@@ -86,6 +86,14 @@ public:
 		EBoarLevelTransitionStyle Style = EBoarLevelTransitionStyle::Menu,
 		bool bAbsolute = true, FString Options = FString(TEXT("")));
 
+	/**
+	 * Level遷移の要求を、Worldごとに最初の1回だけ受け付けます。同じWorldからの2回目以降はfalseです。
+	 * ACF Transitionsは要求が重なると後の要求を優先する（Interrupt）ため、入口に続けて触れたときに行き先が変わったり、
+	 * 読み込み中の要求で2回遷移したりしないよう、遷移を始める前にここで止めます。新しいLevelのWorldでは再び1回受け付けます。
+	 * Worldが分からないときは止めません（true）。
+	 */
+	static bool TryClaimLevelTravel(const UWorld* World);
+
 	/** 演出を直接指定して遷移します（ポータルなど、配置したActorごとに演出を変えるとき）。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Level", meta = (WorldContext = "WorldContextObject", AdvancedDisplay = "bAbsolute,Options"))
 	static void OpenLevelWithTransitionEntry(const UObject* WorldContextObject, FName LevelName, const FBoarLevelTransitionEntry& Transition,

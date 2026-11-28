@@ -3,7 +3,14 @@
 #include "ACFTransitionCatalog.h"
 #include "ACFTransitionPreset.h"
 #include "ACFTransitionSubsystem.h"
+#include "Engine/Engine.h"
 #include "Kismet/GameplayStatics.h"
+
+namespace
+{
+	/** 遷移を要求済みのWorld。Worldの寿命は延ばさず、Level遷移でWorldが破棄されると自然に外れる。 */
+	TWeakObjectPtr<const UWorld> GLevelTravelRequestedWorld;
+}
 
 UBoarLevelTransitionSettings::UBoarLevelTransitionSettings()
 {
@@ -41,6 +48,15 @@ void UBoarLevelTransitionLibrary::OpenLevelWithTransitionEntry(const UObject* Wo
 {
 	if (LevelName.IsNone())
 		return;
+
+	const UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	if (!TryClaimLevelTravel(World))
+	{
+		UE_LOG(LogREBoarGetch, Warning, TEXT("[LevelTransition] このLevelからは既に遷移を要求しているため、%s への要求を無視します。"),
+			*LevelName.ToString());
+		return;
+	}
+
 	// ACFは常にbAbsolute=trueでOpenLevelするため、相対Travelの要求だけは演出なしで直接開く。
 	UACFTransitionSubsystem* Subsystem = bAbsolute ? UACFTransitionSubsystem::Get(WorldContextObject) : nullptr;
 	if (Subsystem)
@@ -73,6 +89,18 @@ void UBoarLevelTransitionLibrary::OpenLevelWithTransitionEntry(const UObject* Wo
 	}
 
 	UGameplayStatics::OpenLevel(WorldContextObject, LevelName, bAbsolute, Options);
+}
+
+bool UBoarLevelTransitionLibrary::TryClaimLevelTravel(const UWorld* World)
+{
+	if (!World)
+		return true;
+
+	if (GLevelTravelRequestedWorld.Get() == World)
+		return false;
+
+	GLevelTravelRequestedWorld = World;
+	return true;
 }
 
 void UBoarLevelTransitionLibrary::OpenLevelBySoftObjectPtrWithTransition(const UObject* WorldContextObject, const TSoftObjectPtr<UWorld> Level,
