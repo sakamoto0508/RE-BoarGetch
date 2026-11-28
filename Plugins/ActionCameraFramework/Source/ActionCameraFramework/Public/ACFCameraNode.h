@@ -11,15 +11,15 @@ struct FInstancedStruct;
 class AActor;
 
 /**
- * When a node runs. A rig always evaluates its nodes stage by stage (array order only matters
- * inside a stage), so a preset cannot accidentally aim before it positions:
+ * ノードがいつ動くか。Rig はノードを必ず段ごとに評価する（配列の順番は段の中でだけ意味を持つ）ので、プリセットがうっかり
+ * 位置を決める前に向きを決めてしまうことはない:
  *
- *   Body      : camera position (Follow, Orbital Follow, Position Composer, Fixed Pose)
- *   Aim       : camera rotation (Look At, Rotation Composer)
- *   Framing   : composition once position AND rotation are known: combat distance / shoulder / FOV (Combat
- *               Camera, runs first), then fitting subjects on screen (Group Framing). Never changes rotation.
- *   PostBlend : corrections of the FINAL pose, run once after request blending (Collision).
- *               This keeps a blend between two cameras from passing through walls.
+ *   Body      : カメラの位置（Follow、Orbital Follow、Position Composer、Fixed Pose）
+ *   Aim       : カメラの回転（Look At、Rotation Composer）
+ *   Framing   : 位置と回転が決まった後の構図: 戦闘の距離・肩越し・FOV（Combat Camera。最初に動く）、次に被写体を画面に収める
+ *               （Group Framing）。回転は変えない。
+ *   PostBlend : 最終の姿勢の補正。要求のブレンドの後に1回だけ動く（Collision）。
+ *               こうして、2つのカメラの間のブレンドが壁を通り抜けないようにする。
  */
 UENUM(BlueprintType)
 enum class EACFCameraNodeStage : uint8
@@ -31,125 +31,187 @@ enum class EACFCameraNodeStage : uint8
 };
 
 #if !UE_BUILD_SHIPPING
-/** Debug information nodes publish while evaluating (compiled out of Shipping). */
+/** ノードが評価中に公開するデバッグの情報（Shipping からは外す）。 */
 struct FACFCameraRigDebug
 {
+	/** 追従の対象の位置があるか。 */
 	bool bHasFollowTarget = false;
+	/** 追従の対象の位置（ワールド座標）。 */
 	FVector FollowTarget = FVector::ZeroVector;
+	/** 注視の対象の位置があるか。 */
 	bool bHasLookAtTarget = false;
+	/** 注視の対象の位置（ワールド座標）。 */
 	FVector LookAtTarget = FVector::ZeroVector;
+	/** 先読みした対象の位置があるか。 */
 	bool bHasPrediction = false;
+	/** 先読みした対象の位置（ワールド座標）。 */
 	FVector PredictedTarget = FVector::ZeroVector;
+	/** 軌道の値があるか。 */
 	bool bHasOrbit = false;
+	/** 軌道の Yaw（degree）。 */
 	float OrbitYaw = 0.f;
+	/** 軌道の Pitch（degree）。 */
 	float OrbitPitch = 0.f;
+	/** 軌道の距離（cm）。 */
 	float OrbitDistance = 0.f;
+	/** 構図の値があるか。 */
 	bool bHasComposition = false;
+	/** 対象を置く画面上の位置（正規化した座標）。 */
 	FVector2D ScreenPosition = FVector2D::ZeroVector;
+	/** Dead Zone の大きさ（正規化した座標）。 */
 	FVector2D DeadZone = FVector2D::ZeroVector;
+	/** Soft Zone の大きさ（正規化した座標）。 */
 	FVector2D SoftZone = FVector2D::ZeroVector;
+	/** 対象が実際に映っている画面上の位置（正規化した座標）。 */
 	FVector2D TargetOnScreen = FVector2D::ZeroVector;
-	// Group framing: subjects (xyz = centre, w = radius after weighting), fixed size (no per-frame allocation).
+	// Group Framing: 被写体（xyz = 中心、w = 重み付け後の半径）。大きさは固定（フレームごとに確保しない）。
 	static constexpr int32 MaxGroupSubjects = 16;
+	/** 記録した被写体の数。 */
 	int32 NumGroupSubjects = 0;
+	/** 被写体（xyz = 中心、w = 重み付け後の半径）。 */
 	FVector4 GroupSubjects[MaxGroupSubjects];
+	/** グループの値があるか。 */
 	bool bHasGroup = false;
+	/** グループの中心（ワールド座標）。 */
 	FVector GroupCenter = FVector::ZeroVector;
+	/** 収めるために前後へ動いた距離（cm）。 */
 	float GroupDolly = 0.f;
+	/** 収めるために変えた FOV（degree）。 */
 	float GroupFovDelta = 0.f;
+	/** 構図の範囲の大きさ（正規化した座標）。 */
 	FVector2D GroupFramingSize = FVector2D::ZeroVector;
+	/** 戦闘の値があるか。 */
 	bool bHasCombat = false;
+	/** 戦闘中か。 */
 	bool bInCombat = false;
+	/** 戦闘のプロファイルの今の強さ（0..1）。 */
 	float CombatWeight = 0.f;
+	/** アームの長さに掛けた倍率。 */
 	float CombatDistanceScale = 1.f;
+	/** FOV に足した角度（degree）。 */
 	float CombatFovOffset = 0.f;
+	/** 敵との距離（cm。敵がいなければ -1）。 */
 	float CombatRange = -1.f;
+	/** Lock-On の値があるか。 */
 	bool bHasLockOn = false;
+	/** Lock-On の対象を失ったか。 */
 	bool bLockOnTargetLost = false;
+	/** ロックしている点（ワールド座標）。 */
 	FVector LockOnPoint = FVector::ZeroVector;
+	/** カメラが注視している点（ワールド座標）。 */
 	FVector LockOnFocus = FVector::ZeroVector;
+	/** 対象との距離（cm）。 */
 	float LockOnRange = 0.f;
+	/** Collision の値があるか。 */
 	bool bHasCollision = false;
+	/** Collision が当たったか。 */
 	bool bCollisionHit = false;
+	/** Sweep の開始点（ワールド座標）。 */
 	FVector CollisionOrigin = FVector::ZeroVector;
+	/** 当たった点（ワールド座標）。 */
 	FVector CollisionHit = FVector::ZeroVector;
+	/** 当たる前に望んでいたカメラの位置（ワールド座標）。 */
 	FVector CollisionDesired = FVector::ZeroVector;
-	// Phase 7B-1: movement assistance of the Orbital Follow (plain values; the debugger formats them at UI rate).
+	// Orbital Follow の移動の補助（素の値。Debugger が UI の頻度で整形する）。
 	bool bHasAssistance = false;
+	/** 移動の補助が有効か。 */
 	bool bAssistanceEnabled = false;
+	/** 止め元が補助を止めているか。 */
 	bool bAssistanceSuppressedBySource = false;
+	/** 補助が向ける方向の種類。 */
 	EACFCameraRecenterHeading AssistanceHeading = EACFCameraRecenterHeading::TargetFacing;
+	/** 補助の状態。 */
 	EACFCameraAssistanceState AssistanceState = EACFCameraAssistanceState::Disabled;
+	/** 補助が回さない理由。 */
 	EACFCameraAssistanceReason AssistanceReason = EACFCameraAssistanceReason::NotEnabled;
+	/** 補助の目標の Yaw があるか。 */
 	bool bHasAssistanceTargetYaw = false;
+	/** 補助の目標の Yaw（degree）。 */
 	float AssistanceTargetYaw = 0.f;
+	/** 対象の水平の速さ（cm/s）。 */
 	float AssistanceMovementSpeed = 0.f;
+	/** 止めるものが無くなってからの待ち時間（秒）。 */
 	float AssistanceWaitTime = 0.f;
+	/** Recenter Delay（秒）。 */
 	float AssistanceRecenterDelay = 0.f;
+	/** 移動し続けている時間（秒）。 */
 	float AssistanceMovementTime = 0.f;
+	/** Required Movement Duration（秒）。 */
 	float AssistanceRequiredMovementTime = 0.f;
-	// Phase 7B-2: manual input activity (deg/s after Sensitivity) and the threshold above which it blocks the assistance.
+	// 手動の入力の強さ（Sensitivity を掛けた後の deg/s）と、それを超えると補助を止めるしきい値。
 	bool bHasAssistanceInput = false;
+	/** 手動の入力の強さ（deg/s）。 */
 	float AssistanceInputActivity = 0.f;
+	/** 補助を止める入力の強さのしきい値（deg/s）。 */
 	float AssistanceInputThreshold = 0.f;
 };
 #endif
 
 /**
- * Per-evaluation scratch shared by the nodes of ONE rig evaluation (not stored between frames).
- * Body nodes publish the pivot they orbit / follow, so post-blend Collision can sweep from it.
- */
-/**
- * Hard position constraint published by the Collision node of the camera in control. The director keeps
- * it for the final guard (UACFCameraCollisionGuardModifier), which re-applies it after the Weight blend
- * with the UE camera and after camera shakes.
+ * 画面を握っているカメラの Collision ノードが公開する、位置の固い制約。Director は最後のガード（UACFCameraCollisionGuardModifier）の
+ * ためにそれを持ち、ガードは UE のカメラとの Weight のブレンドと Camera Shake の後でそれを適用し直す。
  */
 struct FACFCameraCollisionConstraint
 {
+	/** 制約が有効か。 */
 	bool bValid = false;
+	/** カメラが近づけるピボット（ワールド座標）。 */
 	FVector Pivot = FVector::ZeroVector;
+	/** 確認に使う球の半径（cm）。 */
 	float ProbeRadius = 0.f;
+	/** 確認に使う Collision のチャンネル。 */
 	ECollisionChannel Channel = ECC_Camera;
+	/** 確認で無視する Actor（その評価の間だけ有効）。 */
 	TArray<const AActor*, TInlineAllocator<4>> IgnoredActors;
 };
 
+/**
+ * 1つの Rig の評価のノードの間で共有する作業用のデータ（フレームをまたいでは保存しない）。
+ * Body のノードは自分が回る・追従するピボットを公開し、PostBlend の Collision がそこから Sweep できるようにする。
+ */
 struct FACFCameraRigScratch
 {
-	/** Safe point the camera is attached to (target + pivot offset, without lookahead / damping). */
+	/** カメラが付いている安全な点（対象 + ピボットのオフセット。先読み・Damping なし）。 */
 	bool bHasPivot = false;
+	/** カメラが付いている安全な点（ワールド座標）。 */
 	FVector Pivot = FVector::ZeroVector;
 
-	/** Actor the pivot belongs to (ignored by collision when the Collision node asks for it). */
+	/** ピボットの持ち主の Actor（Collision ノードが望めば、Collision はこれを無視する）。 */
 	const AActor* PivotActor = nullptr;
 
 	/**
-	 * Smoothed location of the locked target published by the Lock-On node (without its Lock Target Offset).
-	 * Group Framing uses it for the Look At subject so framing glides with the camera on target switches.
+	 * Lock-On ノードが公開する、ロックした対象のなめらかにした位置（その Lock Target Offset なし）。
+	 * Group Framing は Look At の被写体にこれを使い、対象を切り替えたときに構図がカメラと一緒になめらかに動くようにする。
 	 */
 	bool bHasLockOnTarget = false;
+	/** ロックした対象のなめらかにした位置（ワールド座標）。 */
 	FVector LockOnTargetLocation = FVector::ZeroVector;
 
 	/**
-	 * Subjects Group Framing fitted (after its Weight rule) and its framing area, published for the constraint
-	 * solver (Collision node): it re-checks them after the camera was moved (deoccluder, collision).
+	 * Group Framing が（その Weight の規則の後で）収めた被写体と、その構図の範囲。Constraint Solver（Collision ノード）のために公開する:
+	 * カメラが動かされた後（Deoccluder、Collision）にそれらを確かめ直す。
 	 */
 	bool bHasFramingSubjects = false;
+	/** Group Framing が収めた被写体。 */
 	FACFCameraFramingSubjects FramingSubjects;
+	/** Group Framing の構図の範囲の大きさ（正規化した座標）。 */
 	FVector2D FramingSize = FVector2D(1.0, 1.0);
 
-	/** Filled by the Collision node's constraint solver. */
+	/** Collision ノードの Constraint Solver が埋める。 */
 	bool bHasSolverReport = false;
+	/** Constraint Solver の報告。 */
 	FACFCameraSolverReport SolverReport;
 
-	/** Filled by the Collision node (PostBlend). */
+	/** Collision ノード（PostBlend）が埋める。 */
 	FACFCameraCollisionConstraint Constraint;
 
 #if !UE_BUILD_SHIPPING
+	/** ノードが公開したデバッグの情報。 */
 	FACFCameraRigDebug Debug;
 #endif
 };
 
-/** Inputs handed to every node while a rig is evaluated (stage 3 of the pipeline). */
+/** Rig の評価中に全てのノードへ渡す入力（パイプラインの3段目）。 */
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraNodeContext
 {
 	FACFCameraNodeContext(const FACFCameraEvaluationContext& InEvaluation, const FACFCameraRequestParams& InRequest)
@@ -157,16 +219,17 @@ struct ACTIONCAMERAFRAMEWORK_API FACFCameraNodeContext
 	{
 	}
 
+	/** このフレームの評価の状況。 */
 	const FACFCameraEvaluationContext& Evaluation;
+	/** 評価している要求のパラメータ。 */
 	const FACFCameraRequestParams& Request;
 
-	/** Written by Body / Aim nodes, read by later nodes of the same rig evaluation. */
+	/** Body / Aim のノードが書き、同じ Rig の評価の後のノードが読む。 */
 	mutable FACFCameraRigScratch Scratch;
 
 	/**
-	 * Phase 7B-1: this rig belongs to the request in control (the active request, also while it blends in). False for the
-	 * outgoing camera of a blend and a released request blending out: they keep evaluating, but camera assistance does not
-	 * turn them. Set by the director.
+	 * この Rig が画面を握っている要求のものか（有効な要求。ブレンドイン中も）。ブレンドの出ていくカメラと、ブレンドアウト中の解放された
+	 * 要求では false: それらは評価され続けるが、カメラの補助はそれらを回さない。Director が設定する。
 	 */
 	bool bInControl = true;
 
@@ -174,17 +237,15 @@ struct ACTIONCAMERAFRAMEWORK_API FACFCameraNodeContext
 };
 
 /**
- * One composable step of a camera rig (Follow, LookAt, Damping, Collision, ...).
+ * カメラの Rig の、組み合わせられる1つの手順（Follow、LookAt、Damping、Collision など）。
  *
- * Nodes are instanced sub-objects of a UACFCameraPreset and therefore SHARED by every player
- * and every request that uses the preset. A node must never write to its own members at
- * runtime. Anything that changes per frame (previous damped location, timers, ...) lives in a
- * runtime state struct declared by GetRuntimeStateType(); the rig instance allocates one copy
- * per request, so local players never share state.
+ * ノードは UACFCameraPreset の Instanced のサブオブジェクトなので、そのプリセットを使う全てのプレイヤーと全ての要求で共有される。
+ * ノードは実行時に自分のメンバーに書き込んではいけない。フレームごとに変わるもの（前回の Damping 後の位置、タイマーなど）は、
+ * GetRuntimeStateType() が宣言する実行時の状態の構造体に置く。Rig のインスタンスは要求ごとにそのコピーを1つ確保するので、
+ * ローカルプレイヤーが状態を共有することはない。
  *
- * Nodes run stage by stage (GetStage), in array order inside a stage, and each one refines the
- * pose produced by the previous one. The first node receives the upstream UE camera pose.
- * Nodes must not advance their state when DeltaTime <= 0 (frame guard contract).
+ * ノードは段ごとに（GetStage）、段の中では配列の順に動き、それぞれが前のノードが作った姿勢を詰める。最初のノードは上流の UE の
+ * カメラの姿勢を受け取る。ノードは DeltaTime <= 0 のときに状態を進めてはいけない（フレームのガードの約束）。
  */
 UCLASS(Abstract, EditInlineNew, DefaultToInstanced, DontCollapseCategories, BlueprintType)
 class ACTIONCAMERAFRAMEWORK_API UACFCameraNode : public UObject
@@ -198,21 +259,21 @@ public:
 
 	virtual EACFCameraNodeStage GetStage() const { return EACFCameraNodeStage::Body; }
 
-	/** Order inside the stage (smaller first; ties keep the array order). Lets a node require running first in its stage. */
+	/** 段の中での順番（小さいほうが先。同じなら配列の順）。ノードが自分の段で最初に動く必要があるときに使う。 */
 	virtual int32 GetStageOrder() const { return 0; }
 
 	/**
-	 * Struct type of the per-request runtime state, or null if the node is stateless.
-	 * Allocated once when the request is created, never per frame.
+	 * 要求ごとの実行時の状態の構造体の型。ノードが状態を持たなければ null。
+	 * 要求を作るときに1回だけ確保し、フレームごとには確保しない。
 	 */
 	virtual const UScriptStruct* GetRuntimeStateType() const { return nullptr; }
 
-	/** Called when the owning request becomes the active camera (also after being re-activated). */
+	/** それを持つ要求が有効なカメラになったときに呼ばれる（再び有効になった後も）。 */
 	virtual void OnActivated(const FACFCameraNodeContext& Context, FInstancedStruct* RuntimeState) const {}
 
-	/** Teleport / hard cut: drop interpolation history so the next evaluation snaps. */
+	/** テレポート・強いカット: 補間の履歴を捨て、次の評価で一気に合わせる。 */
 	virtual void ResetInterpolation(FInstancedStruct* RuntimeState) const {}
 
-	/** Refines InOutPose. RuntimeState is null when GetRuntimeStateType() returns null. */
+	/** InOutPose を詰める。GetRuntimeStateType() が null を返すとき、RuntimeState は null。 */
 	virtual void Evaluate(const FACFCameraNodeContext& Context, FACFCameraPose& InOutPose, FInstancedStruct* RuntimeState) const {}
 };

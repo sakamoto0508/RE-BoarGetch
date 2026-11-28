@@ -6,10 +6,9 @@
 #include "ACFCameraNode_Follow.generated.h"
 
 /**
- * Body: moves the camera to the request's FollowTarget plus an offset, optionally damped per axis.
- * Position only: rotation is left to Aim nodes (LookAt, Rotation Composer) or the upstream camera.
- * Without a FollowTarget the node does nothing. Use Orbital Follow for player-controlled cameras
- * and Position Composer for screen-space framing; only one Body position node should be enabled.
+ * Body: カメラを要求の FollowTarget + オフセットへ動かす（任意で軸ごとに Damping）。位置だけで、回転は Aim のノード（LookAt、
+ * Rotation Composer）か上流のカメラに任せる。FollowTarget が無ければ何もしない。プレイヤーが操作するカメラには Orbital Follow、
+ * 画面空間の構図には Position Composer を使う。有効にする Body の位置のノードは1つだけにする。
  */
 UCLASS(meta = (DisplayName = "Follow"))
 class ACTIONCAMERAFRAMEWORK_API UACFCameraNode_Follow : public UACFCameraNode
@@ -25,11 +24,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Follow")
 	EACFCameraOffsetSpace OffsetSpace = EACFCameraOffsetSpace::TargetLocal;
 
-	/** Per-axis time constants. A constant-velocity target is trailed by Velocity * Time on each axis. */
+	/** 軸ごとの時定数。一定速度の対象は、各軸で Velocity * Time だけ遅れて追われる。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Follow")
 	FACFCameraPositionDamping Damping;
 
-	/** Target loss, teleport detection and lookahead (the camera leads the predicted position). */
+	/** 対象を失ったとき、テレポートの検出、先読み（カメラは予測した位置を先回りする）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Follow")
 	FACFCameraTargetMotionSettings TargetMotion;
 

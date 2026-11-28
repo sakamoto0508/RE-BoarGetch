@@ -23,7 +23,7 @@
 #include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
 
-/** Phase 7A-2: the editor tuning panel (model, widget handlers, real PIE). README 25 章. */
+/** Editor の調整パネルのテスト（モデル、Widget の処理、実際の PIE）。README の調整の章。 */
 namespace ACFTuningPanelTests
 {
 	constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
@@ -38,7 +38,7 @@ namespace ACFTuningPanelTests
 		return Preset;
 	}
 
-	/** Two Follow nodes (same class), a FOV-only Fixed Pose and a Collision. */
+	/** 2つの Follow ノード（同じクラス）、FOV だけの Fixed Pose、Collision。 */
 	inline UACFCameraPreset* MakeTwoFollowPreset()
 	{
 		UACFCameraPreset* Preset = MakePreset();
@@ -118,7 +118,7 @@ bool FACFTuningPanelWorldTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Without PIE: no target world (the editor world is never listed)"), Worlds.Num(), 0);
 
 	FACFCameraTuningPanelModel Model;
-	Model.SelectWorld(GEditor ? GEditor->GetEditorWorldContext().World() : nullptr); // even if a tool passed it
+	Model.SelectWorld(GEditor ? GEditor->GetEditorWorldContext().World() : nullptr); // ツールが渡していても選ぶ
 	TestNull(TEXT("The editor world does not resolve to a camera"), Model.ResolveDirector());
 	TestTrue(TEXT("Validate drops the editor world"), Model.Validate() && Model.GetWorld() == nullptr);
 	TestEqual(TEXT("Start without PIE: NoPlayer"), Model.Start(), EResult::NoPlayer);
@@ -184,7 +184,7 @@ bool FACFTuningPanelModelTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("FOV 60"), Model.SetValue(EParam::FieldOfView, FVector(60.0, 0.0, 0.0)), EResult::Ok);
 	TestEqual(TEXT("FOV on screen"), Driver.Step(Director.Get()).Pose.FieldOfView, 60.f);
 
-	// Compare: original values for a moment, then the tuned ones again (no second request, the rig keeps its state).
+	// 比較: 一時的に元の値にし、その後で調整した値に戻す（2つ目の要求は使わず、Rig は状態を保つ）。
 	const int32 NumRequestsBefore = Director->GetNumRequests();
 	TestEqual(TEXT("Show original"), Model.ToggleCompare(), EResult::Ok);
 	TestTrue(TEXT("Showing original"), Model.IsShowingOriginal());
@@ -235,12 +235,12 @@ bool FACFTuningPanelStaleTest::RunTest(const FString& Parameters)
 	Model.Start();
 	TestFalse(TEXT("Valid target: nothing to drop"), Model.Validate());
 
-	// A node index whose class does not match (e.g. after the request changed) is never written.
+	// クラスが一致しないノードの位置（例: 要求が変わった後）には書き込まない。
 	Model.SelectNode(0, UACFCameraNode_Collision::StaticClass()->GetFName());
 	TestEqual(TEXT("Mismatching node: NoNode"), Model.SetValue(EParam::CameraOffset, FVector::ZeroVector), EResult::NoNode);
 	TestTrue(TEXT("Validate drops the mismatching node"), Model.Validate() && Model.GetNodeIndex() == INDEX_NONE);
 
-	// The request ends: the selection is dropped, operations fail without touching anything.
+	// 要求が終わる: 選択は捨てられ、操作は何にも触れずに失敗する。
 	Model.SelectNode(0, UACFCameraNode_Follow::StaticClass()->GetFName());
 	Director->RemoveRequest(Handle, nullptr, false);
 	Driver.Step(Director.Get());
@@ -249,7 +249,7 @@ bool FACFTuningPanelStaleTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Set after the request ended: NoRequest"), Model.SetValue(EParam::CameraOffset, FVector::ZeroVector), EResult::NoRequest);
 	TestEqual(TEXT("The director has no tuning left (it ended with the request)"), Director->GetNumTunedRequests(), 0);
 
-	// The director goes away (the player / PIE ended): nothing resolves any more.
+	// Director が無くなる（プレイヤー・PIE が終わった）: もう何も解決できない。
 	Model.SelectRequest(Handle);
 	Director.Reset();
 	CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
@@ -282,7 +282,7 @@ bool FACFTuningPanelPlayersTest::RunTest(const FString& Parameters)
 	M1.SelectNode(2, UACFCameraNode_FixedPose::StaticClass()->GetFName());
 	M1.Start();
 	M1.SetValue(EParam::FieldOfView, FVector(50.0, 0.0, 0.0));
-	M2.SelectRequest(H1); // P1's handle on P2's panel
+	M2.SelectRequest(H1); // P2 のパネルに P1 のハンドルを渡す
 	TestEqual(TEXT("Another player's handle does not resolve"), M2.Start(), EResult::NoRequest);
 	M2.SelectRequest(H2);
 	TestFalse(TEXT("P2 is not tuning"), M2.IsTuning());
@@ -307,7 +307,7 @@ bool FACFTuningPanelWidgetTest::RunTest(const FString& Parameters)
 	FDriver Driver;
 	Driver.Step(Director.Get());
 
-	// The real widget, driven through the handlers its buttons / list / spin boxes call (not by synthesized mouse events).
+	// 実際の Widget を、ボタン・一覧・スピンボックスが呼ぶ処理を通して動かす（合成したマウスのイベントではない）。
 	TSharedRef<SACFCameraTuningPanel> Panel = SNew(SACFCameraTuningPanel).DirectorForTesting(Director.Get());
 	Panel->Refresh();
 	TestEqual(TEXT("The request is listed"), Panel->GetNumListedRequests(), 1);
@@ -348,8 +348,8 @@ bool FACFTuningPanelCostTest::RunTest(const FString& Parameters)
 		AddWarning(TEXT("Skipped: Slate is not initialized."));
 		return true;
 	}
-	// The panel never runs inside a camera evaluation: it polls on its own timer (4 Hz). Here every evaluation is followed by
-	// a panel refresh (far more than 4 Hz) to separate the two costs.
+	// パネルはカメラの評価の中では動かず、自分の Timer（4 Hz）で読む。ここでは2つの負荷を分けるため、評価のたびに
+	// パネルを更新する（4 Hz よりはるかに多い）。
 	TStrongObjectPtr<UACFCameraPreset> Preset(MakeTwoFollowPreset());
 	TStrongObjectPtr<USceneComponent> Target(MakeTarget());
 	auto Measure = [&](int32 Mode, double& OutEvalUs, double& OutRefreshUs)
@@ -411,8 +411,8 @@ bool FACFTuningPanelCostTest::RunTest(const FString& Parameters)
 }
 
 // -------------------------------------------------------------------------------------------------
-// Real PIE (automation drives the editor's own Play In Editor): the panel model finds the PIE world, not the editor
-// world, tunes the PIE player's camera on the real PlayerCameraManager, and forgets everything when PIE ends.
+// 実際の PIE（自動テストが Editor 自身の Play In Editor を動かす）: パネルのモデルは Editor の World ではなく PIE の World を見つけ、
+// 実際の PlayerCameraManager で PIE のプレイヤーのカメラを調整し、PIE が終わったら全て忘れる。
 
 namespace ACFTuningPanelTests
 {
@@ -425,7 +425,7 @@ namespace ACFTuningPanelTests
 		uint64 MarkFrame = 0;
 		int32 Cycle = 0;
 	};
-	using FPieStep = TFunction<bool(FPieState&)>; // true = step done, false = wait (retry next frame)
+	using FPieStep = TFunction<bool(FPieState&)>; // true = 手順が終わった、false = 待つ（次のフレームでやり直す）
 
 	class FPieScenario : public IAutomationLatentCommand
 	{
@@ -480,7 +480,7 @@ namespace ACFTuningPanelTests
 			const APlayerController* PC = Players.Num() > 0 ? Players[0].Player->GetPlayerController(Worlds[0].World.Get()) : nullptr;
 			if (!PC || !PC->PlayerCameraManager)
 			{
-				return false; // PIE still starting
+				return false; // PIE がまだ始まっていない
 			}
 			S.Test->TestEqual(FString::Printf(TEXT("Cycle %d: one PIE world listed"), S.Cycle), Worlds.Num(), 1);
 			UWorld* PieWorld = Worlds[0].World.Get();
@@ -495,8 +495,8 @@ namespace ACFTuningPanelTests
 		});
 		Steps.Add([](FPieState& S)
 		{
-			// The camera is ACF's once the PCM has updated with the request (a few frames; more after other PIE sessions, where
-			// the PIE viewport may not be updated yet in the first frames). Wait for it, up to 180 frames.
+			// PCM が要求で更新されると、カメラは ACF のものになる（数フレーム。他の PIE のセッションの後では、最初のフレームで PIE の
+			// Viewport がまだ更新されていないことがあり、もっとかかる）。最大 180 フレーム待つ。
 			const APlayerCameraManager* PCM = PiePcm(S);
 			return GFrameCounter > S.MarkFrame + 180 || (GFrameCounter > S.MarkFrame + 5 && PCM && FMath::IsNearlyEqual(PCM->GetFOVAngle(), 70.f, 0.01f));
 		});
@@ -518,7 +518,7 @@ namespace ACFTuningPanelTests
 			S.Test->TestTrue(FString::Printf(TEXT("Tuned FOV on the PIE camera (%.2f)"), PCM ? PCM->GetFOVAngle() : -1.f), PCM && FMath::IsNearlyEqual(PCM->GetFOVAngle(), 50.f, 0.01f));
 			if (S.Cycle == 0)
 			{
-				return true; // the first cycle ends PIE while tuning: nothing may survive it
+				return true; // 最初の周回は調整中に PIE を終える: 何も残ってはいけない
 			}
 			S.Test->TestEqual(TEXT("Stop"), S.Model.Stop(), EACFCameraTuningResult::Ok);
 			S.MarkFrame = GFrameCounter;
@@ -568,7 +568,7 @@ bool FACFTuningPanelPieTest::RunTest(const FString& Parameters)
 			FACFCameraTuningPanelModel::GetPIEWorlds(Worlds);
 			if (Worlds.Num() > 0 || (GEditor && GEditor->PlayWorld))
 			{
-				return false; // PIE still shutting down
+				return false; // PIE がまだ終わっていない
 			}
 			S.Test->TestTrue(TEXT("PIE ended: the panel drops the old target"), S.Model.Validate() && !S.Model.GetWorld() && !S.Model.GetPlayer() && !S.Model.GetRequest().IsValid());
 			S.Test->TestNull(TEXT("PIE ended: nothing resolves"), S.Model.ResolveDirector());

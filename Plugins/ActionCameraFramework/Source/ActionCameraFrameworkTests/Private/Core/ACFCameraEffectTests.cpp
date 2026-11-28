@@ -13,12 +13,12 @@
 #include "Engine/World.h"
 #include "Components/SceneComponent.h"
 
-/** Phase 3 camera effects: envelope, handles, composition rules, FOV limits, attenuation, shakes. */
+/** カメラのエフェクトのテスト: エンベロープ、ハンドル、合わせ方の規則、FOV の上限、減衰、Shake。 */
 namespace ACFEffectTests
 {
 	using namespace ACFTests;
 
-	/** Fixed ACF camera at the origin looking along +X (yaw Yaw), FOV 90, so effects are visible directly. */
+	/** 原点で +X（Yaw は Yaw）を見る固定の ACF のカメラ（FOV 90）。エフェクトが直接見える。 */
 	struct FRig
 	{
 		TStrongObjectPtr<UACFCameraDirector> Director;
@@ -140,7 +140,7 @@ bool FACFEffectHandleStopTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("No offset left"), Rig.Step(1 / 60.f).Pose.Location.Equals(FVector::ZeroVector, 0.01));
 	TestFalse(TEXT("Unknown handle"), Rig.Director->StopEffect(FACFCameraEffectHandle(999999), false));
 
-	// StopAll + same-frame play/stop.
+	// StopAll + 同じフレームでの再生・停止。
 	Rig.Director->PlayEffect(A.Get(), FACFCameraEffectParams());
 	Rig.Director->PlayEffect(B.Get(), FACFCameraEffectParams());
 	Rig.Director->StopAllEffects(false);
@@ -153,7 +153,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFEffectSpaceTest, "ActionCameraFramework.Eff
 bool FACFEffectSpaceTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFEffectTests;
-	FRig Rig(90.f); // camera looks along +Y
+	FRig Rig(90.f); // カメラは +Y を見る
 	TStrongObjectPtr<UACFCameraEffectPreset> Local(NewEffect());
 	TStrongObjectPtr<UACFCameraEffectPreset> World(NewEffect());
 	Punch(Local.Get(), FVector(100, 0, 0), Envelope(0.f, -1.f, 0.f), EACFCameraEffectSpace::Camera);
@@ -204,7 +204,7 @@ bool FACFEffectAttenuationTest::RunTest(const FString& Parameters)
 	FRig Rig;
 	TStrongObjectPtr<UACFCameraEffectPreset> Effect(NewEffect());
 	UACFCameraEffect_Impulse* Impulse = NewObject<UACFCameraEffect_Impulse>(Effect.Get());
-	Impulse->Frequency = 0.f; // single push
+	Impulse->Frequency = 0.f; // 1回の押し
 	Impulse->Amplitude = 100.f;
 	Impulse->RotationAmplitude = FRotator::ZeroRotator;
 	Impulse->Envelope = Envelope(0.f, -1.f, 0.f);
@@ -214,7 +214,7 @@ bool FACFEffectAttenuationTest::RunTest(const FString& Parameters)
 
 	FACFCameraEffectParams Params;
 	Params.bUseSourceLocation = true;
-	Params.SourceLocation = FVector(0, -600, 0); // 600 cm away -> 50 %
+	Params.SourceLocation = FVector(0, -600, 0); // 600 cm 離れている → 50 %
 	const FACFCameraEffectHandle Handle = Rig.Director->PlayEffect(Effect.Get(), Params);
 	TestTrue(TEXT("Pushed away from the source at half strength"), Rig.Step(1 / 60.f).Pose.Location.Equals(FVector(0, 50, 0), 0.01));
 	Rig.Director->StopEffect(Handle, true);
@@ -224,7 +224,7 @@ bool FACFEffectAttenuationTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Beyond the outer radius: nothing"), Rig.Step(1 / 60.f).Pose.Location.Equals(FVector::ZeroVector, 0.01));
 	Rig.Director->StopAllEffects(true);
 
-	// Intensity curve over time (seconds -> multiplier).
+	// 時間に対する強さのカーブ（秒 → 倍率）。
 	TStrongObjectPtr<UCurveFloat> Curve(NewObject<UCurveFloat>(GetTransientPackage(), NAME_None, RF_Transient));
 	Curve->FloatCurve.AddKey(0.f, 0.f);
 	Curve->FloatCurve.AddKey(1.f, 1.f);
@@ -254,7 +254,7 @@ bool FACFEffectRecoilTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Two shots stack: kick back"), FMath::IsNearlyEqual(Result.Pose.Location.X, -2.0 * Recoil->KickBack, 0.01));
 	TestTrue(TEXT("Aim pose excludes rotation effects"), FMath::IsNearlyEqual(Result.AimPose.Rotation.Pitch, 0.0, 0.01));
 
-	// Spread is deterministic per seed.
+	// ばらつきはシードごとに決定的。
 	Recoil->YawSpread = 3.f;
 	auto YawFor = [&](int32 Seed)
 	{
@@ -297,7 +297,7 @@ bool FACFEffectShakeUnitTest::RunTest(const FString& Parameters)
 	FRig Rig(90.f);
 	TStrongObjectPtr<UACFCameraEffectPreset> Effect(NewEffect());
 	UACFCameraEffect_Shake* Shake = NewObject<UACFCameraEffect_Shake>(Effect.Get());
-	Shake->ShakeClass = UACFTestCameraShake::StaticClass(); // constant 60 cm backwards (camera local)
+	Shake->ShakeClass = UACFTestCameraShake::StaticClass(); // 一定に 60 cm 後ろへ（カメラのローカル）
 	Effect->Layers.Add(Shake);
 	const int32 ShakesBefore = CountLiveTestShakes();
 	const FACFCameraEffectHandle Handle = Rig.Director->PlayEffect(Effect.Get(), FACFCameraEffectParams());
@@ -306,7 +306,7 @@ bool FACFEffectShakeUnitTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Shake location is part of the aim-independent pre-collision pose; rotation untouched"), Result.Pose.Rotation.Equals(FRotator(0, 90, 0), 0.01f));
 	TestEqual(TEXT("One ACF-owned shake instance"), CountLiveTestShakes(), ShakesBefore + 1);
 
-	Rig.Director->StopEffect(Handle, false); // the shake's own (zero) blend out
+	Rig.Director->StopEffect(Handle, false); // Shake 自身の（0 の）Blend Out
 	Rig.Step(1 / 60.f);
 	TestEqual(TEXT("Layer removed when the shake finished"), Rig.Director->GetNumActiveEffects(), 0);
 	CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
@@ -315,11 +315,11 @@ bool FACFEffectShakeUnitTest::RunTest(const FString& Parameters)
 }
 
 // -------------------------------------------------------------------------------------------------
-// Phase 6B / B-9: Speed FOV / Roll with a fixed DeltaTime (the logic part of .Integration.SpeedFovAndRoll).
+// 固定の DeltaTime での Speed FOV / Roll（.Integration.SpeedFovAndRoll の処理の部分）。
 
 namespace ACFEffectTests
 {
-	/** Same layers as .Integration.SpeedFovAndRoll: +20 deg up to MaxFOV 105, roll 0.01 deg per cm/s up to 5 deg. */
+	/** .Integration.SpeedFovAndRoll と同じ層: MaxFOV 105 まで +20 度、5 度まで cm/s あたり 0.01 度の Roll。 */
 	inline UACFCameraEffectPreset* MakeMotionPreset()
 	{
 		UACFCameraEffectPreset* P = NewEffect();
@@ -348,9 +348,8 @@ namespace ACFEffectTests
 	};
 
 	/**
-	 * Fixed camera at the origin looking along +X; the motion target runs along +Y (camera right). Frames[i] is the
-	 * DeltaTime of frame i. Each frame the target moves by Velocity * Moves[i] before the camera evaluates with Frames[i]
-	 * (Moves = Frames: the target moves with the same clock as the camera, like a character in the World tick).
+	 * 原点で +X を見る固定のカメラ。動きの対象は +Y（カメラの右）へ走る。Frames[i] はフレーム i の DeltaTime。毎フレーム、カメラが Frames[i] で
+	 * 評価する前に、対象が Velocity * Moves[i] だけ動く（Moves = Frames: World の Tick のキャラクターのように、対象はカメラと同じ時計で動く）。
 	 */
 	inline TArray<FMotionSample> RunMotion(UWorld* World, const TArray<float>& Frames, const TArray<float>& Moves, const TArray<double>& Speeds)
 	{
@@ -379,7 +378,7 @@ namespace ACFEffectTests
 		return Out;
 	}
 
-	/** Seconds of motion at 1000 cm/s, then seconds at rest, at a constant frame time. */
+	/** 一定のフレーム時間で、1000 cm/s で動く秒数、その後止まる秒数。 */
 	inline void MakeRunThenStop(float Dt, double MovingSeconds, double RestSeconds, TArray<float>& Frames, TArray<double>& Speeds)
 	{
 		const int32 Moving = FMath::RoundToInt(MovingSeconds / Dt);
@@ -403,7 +402,7 @@ bool FACFEffectSpeedFovRollFixedStepTest::RunTest(const FString& Parameters)
 	}
 	UWorld* World = Wrapper.GetTestWorld();
 
-	// 1. Fixed steps at 30 / 60 / 144 Hz: the same values at the same time, whatever the frame rate.
+	// 30 / 60 / 144 Hz の固定の歩幅: フレームレートに関係なく、同じ時刻に同じ値。
 	TArray<FMotionSample> Ends;
 	TArray<FMotionSample> Rests;
 	TArray<FMotionSample> Mids;
@@ -428,12 +427,12 @@ bool FACFEffectSpeedFovRollFixedStepTest::RunTest(const FString& Parameters)
 	}
 	for (int32 I = 1; I < Mids.Num(); ++I)
 	{
-		// The approach is exponential in time (frame-rate independent). Only the first sample (no velocity yet) costs one frame,
-		// at most 1/30 s here: about 0.12 deg at 0.3 s, while the roll still rises.
+		// 近づき方は時間に対して指数的（フレームレートに依存しない）。最初の標本（まだ速度が無い）だけが1フレーム分かかり、ここでは最大
+		// 1/30 秒: 0.3 秒で約 0.12 度で、Roll はまだ上がっている。
 		TestTrue(FString::Printf(TEXT("Frame rate independent while rising (0.3 s: %.4f vs %.4f)"), Mids[0].Roll, Mids[I].Roll), Mids[I].Roll < 4.9f && FMath::Abs(Mids[0].Roll - Mids[I].Roll) < 0.15f);
 	}
 
-	// 2. Same input twice: bit-identical output (no hidden state between two plays of the effect).
+	// 同じ入力を2回: ビット単位で同じ出力（エフェクトの2回の再生の間に隠れた状態が無い）。
 	{
 		TArray<float> Frames;
 		TArray<double> Speeds;
@@ -448,21 +447,20 @@ bool FACFEffectSpeedFovRollFixedStepTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Repeated run: identical FOV / roll every frame"), bSame);
 	}
 
-	// 3. Root cause of the old flaky integration test. It moved the target from the latent command (after the camera
-	//    update) by the world time of the PREVIOUS frame; the effect divides by the CURRENT DeltaTime. One 50 ms frame after
-	//    16.7 ms frames samples a third of the real speed, and the roll drops from 5 to about 4.4 (a failed run logged 4.38).
-	//    With motion on the camera's own clock the same frame spike changes nothing.
+	// 以前の不安定な結合テストの根本原因。それは Latent Command から（カメラ更新の後に）、前のフレームのワールド時間だけ対象を動かして
+	// いた。エフェクトは今の DeltaTime で割る。16.7 ms のフレームの後の 50 ms のフレーム1回は、実際の速さの3分の1を測り、Roll は 5 から
+	// 約 4.4 に下がる（失敗した実行のログでは 4.38）。動きがカメラ自身の時計で進めば、同じフレームの急な伸びでも何も変わらない。
 	{
 		TArray<float> Frames;
 		TArray<double> Speeds;
 		MakeRunThenStop(1.f / 60.f, 1.2, 0.0, Frames, Speeds);
-		Frames.Add(0.05f); // the spike, still running
+		Frames.Add(0.05f); // 急な伸び。まだ動いている
 		Speeds.Add(1000.0);
 		TArray<float> Lagged;
 		Lagged.Add(Frames[0]);
 		for (int32 I = 1; I < Frames.Num(); ++I)
 		{
-			Lagged.Add(Frames[I - 1]); // old test: moved by the previous frame's time
+			Lagged.Add(Frames[I - 1]); // 以前のテスト: 前のフレームの時間で動かした
 		}
 		const float Consistent = FMath::Abs(RunMotion(World, Frames, Frames, Speeds).Last().Roll);
 		const float Old = FMath::Abs(RunMotion(World, Frames, Lagged, Speeds).Last().Roll);

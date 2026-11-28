@@ -6,65 +6,70 @@
 
 class UCurveFloat;
 
-/** Where the orbit starts (angle 0 of the spiral, seen from the focus point). */
+/** 軌道がどこから始まるか（螺旋の角度 0。注視点から見て）。 */
 UENUM(BlueprintType)
 enum class EACFCameraSpiralStart : uint8
 {
-	/** Behind the player's view: the yaw of the control rotation (the gameplay camera's side). Default. */
+	/** プレイヤーの視点の後ろ: Control Rotation の Yaw（ゲームプレイのカメラの側）。既定。 */
 	ControlRotation,
-	/** The side the follow target (attacker / player) stands on, seen from the focus. */
+	/** 注視点から見て、追従の対象（攻撃側・プレイヤー）が立っている側。 */
 	FollowTarget,
-	/** World yaw Start Angle Offset. */
+	/** ワールドの Yaw が Start Angle Offset。 */
 	World,
 };
 
-/** One evaluated point of the spiral (also used by the game for debug drawing and feasibility checks). */
+/** 螺旋の評価した点1つ（ゲームのデバッグの描画や、収まるかの確認にも使う）。 */
 USTRUCT(BlueprintType)
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraSpiralSample
 {
 	GENERATED_BODY()
 
-	/** 0..1 progress of the orbit (time / Duration, clamped). */
+	/** 軌道の進み具合 0..1（時間 / Duration。範囲に収める）。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Spiral Orbit") float Progress = 0.f;
-	/** Degrees travelled since the start (0..Rotation Degrees). */
+	/** 開始から進んだ角度（degree。0..Rotation Degrees）。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Spiral Orbit") float AngleTravelled = 0.f;
-	/** World yaw of the camera seen from the focus. */
+	/** 注視点から見たカメラのワールドの Yaw。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Spiral Orbit") float Yaw = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Spiral Orbit") float Radius = 0.f;
-	/** Camera height above the focus point. */
+	/** 注視点からのカメラの高さ。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Spiral Orbit") float Height = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Spiral Orbit") FVector Location = FVector::ZeroVector;
 	UPROPERTY(BlueprintReadOnly, Category = "Spiral Orbit") FVector LookAt = FVector::ZeroVector;
 };
 
-/** Runtime state of a Spiral Orbit (per request). */
+/** Spiral Orbit の実行時の状態（要求ごと）。 */
 USTRUCT()
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraSpiralOrbitState
 {
 	GENERATED_BODY()
 
+	/** 軌道を始めたか。 */
 	bool bStarted = false;
+	/** 軌道を始めてからの秒数。 */
 	float Elapsed = 0.f;
+	/** 開始時の Yaw（degree）。 */
 	float StartYaw = 0.f;
+	/** Damping 後の注視点（ワールド座標）。 */
 	FVector Focus = FVector::ZeroVector;
+	/** 注視の対象。寿命は延ばさない。 */
 	TWeakObjectPtr<const AActor> FocusActor;
+	/** 最後に評価した点（Duration の後はこれを保つ）。 */
 	FACFCameraSpiralSample Last;
 };
 
 /**
- * Body + aim: the camera ORBITS a focus point (its position travels on a circle around it, it does not just spin in
- * place) while rising, and keeps looking at the focus. One evaluation = one point of a continuous spiral:
+ * Body + 狙い: カメラは注視点の周りを回り（その場で回るのではなく、位置がその周りの円の上を進む）、上がりながら注視点を見続ける。
+ * 1回の評価 = 連続した螺旋の1点:
  *
  *   Angle(t)  = Start + Direction * RotationDegrees * AngleCurve(t / Duration)
  *   Radius(t) = Lerp(RadiusStart, RadiusEnd, RadiusCurve(t / Duration))
  *   Height(t) = Lerp(HeightStart, HeightEnd, HeightCurve(t / Duration))
- *   Location  = Focus + (cos Angle * Radius, sin Angle * Radius, Height),  Rotation = look at Focus + Look At Offset, Roll 0
+ *   Location  = Focus + (cos Angle * Radius, sin Angle * Radius, Height),  Rotation = Focus + Look At Offset を見る、Roll 0
  *
- * Time is the request's camera time (pauses with the game, starts when the request becomes active). After Duration the
- * last point is held until the request ends. The focus is the Look At Target (else the Follow Target) + Focus Offset:
- * give it a lightweight proxy actor when the subject may disappear (a lost target keeps the last focus).
- * Publishes the focus as the rig pivot, so the Collision node pulls the camera towards the subject instead of into
- * a wall when the ideal circle is blocked.
+ * 時間は要求のカメラの時間（ゲームと一緒に Pause し、要求が有効になったときに始まる）。Duration の後は、要求が終わるまで最後の点を
+ * 保つ。注視点は Look At Target（無ければ Follow Target）+ Focus Offset: 被写体が消えるかもしれないときは軽い代理の Actor を渡す
+ * （失った対象は最後の注視点を保つ）。注視点を Rig のピボットとして公開するので、理想の円が塞がれていると、Collision ノードは
+ * カメラを壁の中ではなく被写体の方へ引き寄せる。
  */
 UCLASS(meta = (DisplayName = "Spiral Orbit"))
 class ACTIONCAMERAFRAMEWORK_API UACFCameraNode_SpiralOrbit : public UACFCameraNode
@@ -72,11 +77,11 @@ class ACTIONCAMERAFRAMEWORK_API UACFCameraNode_SpiralOrbit : public UACFCameraNo
 	GENERATED_BODY()
 
 public:
-	/** Offset added to the focus target location (world space). */
+	/** 注視の対象の位置に足すオフセット（ワールド空間）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Focus")
 	FVector FocusOffset = FVector::ZeroVector;
 
-	/** Damping of the focus point when the focus target moves (0 = rigid). */
+	/** 注視の対象が動いたときの注視点の Damping（0 = 固い）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Focus", meta = (ClampMin = "0.0", UIMax = "1.0", Units = s))
 	float FocusDampingTime = 0.12f;
 
@@ -84,7 +89,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Orbit")
 	EACFCameraSpiralStart StartMode = EACFCameraSpiralStart::ControlRotation;
 
-	/** Added to the start yaw (degrees). */
+	/** 開始の Yaw に足す角度（degree）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Orbit", meta = (Units = deg))
 	float StartAngleOffset = 0.f;
 
@@ -92,7 +97,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Orbit", meta = (ClampMin = "0.0", UIMax = "720.0", Units = deg))
 	float RotationDegrees = 360.f;
 
-	/** +1 = counter-clockwise seen from above, -1 = clockwise. */
+	/** +1 = 上から見て反時計回り、-1 = 時計回り。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Orbit", meta = (ClampMin = "-1", ClampMax = "1"))
 	int32 Direction = 1;
 
@@ -108,7 +113,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Path", meta = (ClampMin = "10.0", Units = cm))
 	float RadiusEnd = 340.f;
 
-	/** Camera height above the focus at the start (may be negative = slightly below the subject). */
+	/** 開始時の注視点からのカメラの高さ（負 = 被写体より少し下でもよい）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Path", meta = (Units = cm))
 	float HeightStart = 10.f;
 
@@ -116,23 +121,23 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Path", meta = (Units = cm))
 	float HeightEnd = 260.f;
 
-	/** Angle progress over normalized time (0..1 -> 0..1). Empty = ease in-out (Angle Ease Exponent). */
+	/** 正規化した時間に対する角度の進み具合（0..1 -> 0..1）。空ならイーズインアウト（Angle Ease Exponent）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Curves")
 	TObjectPtr<UCurveFloat> AngleCurve = nullptr;
 
-	/** Exponent of the built-in ease in-out of the angle when Angle Curve is empty (1 = constant speed). */
+	/** Angle Curve が空のときの、組み込みの角度のイーズインアウトの指数（1 = 一定の速さ）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Curves", meta = (ClampMin = "1.0", UIMax = "4.0"))
 	float AngleEaseExponent = 1.6f;
 
-	/** Height progress over normalized time (0..1 -> 0..1). Empty = smooth step. */
+	/** 正規化した時間に対する高さの進み具合（0..1 -> 0..1）。空なら Smooth Step。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Curves")
 	TObjectPtr<UCurveFloat> HeightCurve = nullptr;
 
-	/** Radius progress over normalized time (0..1 -> 0..1). Empty = linear. */
+	/** 正規化した時間に対する半径の進み具合（0..1 -> 0..1）。空なら線形。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Curves")
 	TObjectPtr<UCurveFloat> RadiusCurve = nullptr;
 
-	/** The camera looks at Focus + this (e.g. slightly above the subject's centre). */
+	/** カメラは Focus + これを見る（例: 被写体の中心より少し上）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Focus")
 	FVector LookAtOffset = FVector::ZeroVector;
 
@@ -150,7 +155,7 @@ public:
 	virtual void ResetInterpolation(FInstancedStruct* RuntimeState) const override;
 	virtual void Evaluate(const FACFCameraNodeContext& Context, FACFCameraPose& InOutPose, FInstancedStruct* RuntimeState) const override;
 
-	/** The spiral point at Time seconds for a given focus and start yaw (pure; for debug drawing and feasibility checks). */
+	/** 指定した注視点と開始の Yaw に対する、Time 秒の螺旋の点（純粋な関数。デバッグの描画と収まるかの確認用）。 */
 	UFUNCTION(BlueprintPure, Category = "Action Camera|Spiral Orbit")
 	FACFCameraSpiralSample SampleSpiral(const FVector& Focus, float StartYaw, float Time) const;
 };

@@ -6,21 +6,26 @@
 #include "GameFramework/PlayerController.h"
 #include "ACFCameraZoneTestListener.generated.h"
 
-/** Phase 7C-3B (tests only): receives UACFCameraZoneSubsystem::OnZoneChanged like a Blueprint binding does. */
+/** テスト専用: Blueprint の結び付けと同じように UACFCameraZoneSubsystem::OnZoneChanged を受け取る。 */
 UCLASS(NotBlueprintable, HideDropdown, Transient)
 class UACFCameraZoneTestListener : public UObject
 {
 	GENERATED_BODY()
 
 public:
+	/** 受け取った通知1つ。 */
 	struct FCall
 	{
+		/** 通知の PlayerController。寿命は延ばさない。 */
 		TWeakObjectPtr<APlayerController> PlayerController;
+		/** 前のゾーン。 */
 		TWeakObjectPtr<UACFCameraZoneComponent> Previous;
+		/** 新しいゾーン。 */
 		TWeakObjectPtr<UACFCameraZoneComponent> New;
 	};
+	/** 受け取った通知（順番どおり）。 */
 	TArray<FCall> Calls;
-	/** Phase C: optional reaction (re-entrant calls from a Blueprint-like listener). */
+	/** 任意の反応（Blueprint のような受け取り側からの再入の呼び出し）。 */
 	TFunction<void(APlayerController*, UACFCameraZoneComponent*, UACFCameraZoneComponent*)> Callback;
 
 	UFUNCTION()

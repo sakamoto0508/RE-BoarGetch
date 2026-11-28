@@ -8,7 +8,7 @@
 #include "LevelSequenceActor.h"
 #include "LevelSequencePlayer.h"
 
-#if ACF_WITH_SAMPLE_COMMANDS // Phase 6B / B-10: the sample command switch of ACFCameraTypes.h
+#if ACF_WITH_SAMPLE_COMMANDS // サンプルのコンソールコマンドを入れるかの切り替え（ACFCameraTypes.hで定義）
 
 /**
  * 手動確認用（L_ACFCameraTest）。ゲーム側が Level Sequence を再生・停止する操作をコンソールから再現する:

@@ -4,33 +4,39 @@
 #include "ACFCameraNode.h"
 #include "ACFCameraNode_Combat.generated.h"
 
-/** Per-request runtime state of a Combat Camera node (damped outputs). */
+/** Combat Camera ノードの、要求ごとの実行時の状態（Damping した出力）。 */
 USTRUCT()
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraCombatNodeState
 {
 	GENERATED_BODY()
 
+	/** 敵との距離による Near / Far の割合（0 = Near、1 = Far）。 */
 	float RangeAlpha = 1.f;
+	/** Damping 後のアームの長さの倍率。 */
 	float DistanceScale = 1.f;
+	/** Damping 後の FOV のオフセット（degree）。 */
 	float FovOffset = 0.f;
+	/** Damping 後の肩越しのオフセット（カメラ空間、cm）。 */
 	FVector Shoulder = FVector::ZeroVector;
+	/** 敵との距離（cm）。 */
 	float Range = 0.f;
+	/** 距離の規則に使う敵がいるか。 */
 	bool bHasEnemy = false;
+	/** 状態が初期化済みか。 */
 	bool bInitialized = false;
 };
 
 /**
- * Framing (runs FIRST in the Framing stage, before Group Framing): combat composition on top of the camera
- * that Body / Aim produced (Orbital Follow for normal combat, Lock-On for lock-on combat).
+ * Framing（Framing の段で最初に、Group Framing より前に動く）: Body / Aim が作ったカメラ（普通の戦闘なら Orbital Follow、Lock-On の
+ * 戦闘なら Lock-On）の上に、戦闘の構図を作る。
  *
- *  - arm length around the rig's pivot x DistanceScale (from the player-enemy distance, Near / Far)
+ *  - Rig のピボットの周りのアームの長さ x DistanceScale（プレイヤーと敵の距離、Near / Far から）
  *  - FOV + FieldOfViewOffset
- *  - over-the-shoulder offset in camera space
- * all scaled by the combat weight (0 out of combat, Intensity in combat) and damped (Enter / Exit time).
+ *  - カメラ空間での肩越しのオフセット
+ * 全て戦闘の Weight（戦闘の外は 0、戦闘中は Intensity）を掛け、Damping する（Enter / Exit の時間）。
  *
- * The combat state comes from gameplay (UACFCameraSubsystem::SetCombatState); this node never decides
- * whether the player is fighting. Group Framing (after it) still keeps the subjects on screen, effects
- * play on top, and Collision / the constraint solver run afterwards on the final pose.
+ * 戦闘の状態はゲームプレイから来る（UACFCameraSubsystem::SetCombatState）。このノードはプレイヤーが戦っているかを決めない。
+ * その後の Group Framing はやはり被写体を画面に保ち、エフェクトは上に重なり、Collision・Constraint Solver は最終の姿勢に対して後で動く。
  */
 UCLASS(meta = (DisplayName = "Combat Camera"))
 class ACTIONCAMERAFRAMEWORK_API UACFCameraNode_Combat : public UACFCameraNode
@@ -38,19 +44,19 @@ class ACTIONCAMERAFRAMEWORK_API UACFCameraNode_Combat : public UACFCameraNode
 	GENERATED_BODY()
 
 public:
-	/** Used unless the combat state overrides it (FACFCameraCombatState::bOverrideProfile). */
+	/** 戦闘の状態が上書きしない限り使う（FACFCameraCombatState::bOverrideProfile）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat")
 	FACFCameraCombatProfile Profile;
 
-	/** Time constant entering combat / intensity going up. */
+	/** 戦闘に入る・強さが上がるときの時定数。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat", meta = (ClampMin = "0.0", Units = s))
 	float EnterTime = 0.35f;
 
-	/** Time constant leaving combat. */
+	/** 戦闘から出るときの時定数。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat", meta = (ClampMin = "0.0", Units = s))
 	float ExitTime = 0.8f;
 
-	/** Time constant of the enemy-distance factor (no pumping when the enemy dashes in and out). */
+	/** 敵との距離の割合の時定数（敵が出入りしてもカメラが脈打たない）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat", meta = (ClampMin = "0.0", Units = s))
 	float RangeDampingTime = 0.5f;
 

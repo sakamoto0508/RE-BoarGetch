@@ -84,7 +84,7 @@ namespace ACFTuningPanelView
 		case EACFCameraTuningParameter::FieldOfView:
 			return { EGroup::Lens, LOCTEXT("FieldOfViewTip", "Camera field of view (degrees). Higher values fit more of the scene in the frame. Lower values make subjects appear larger.") };
 		case EACFCameraTuningParameter::CameraOffset:
-			// The same tuning parameter maps to different properties and axes depending on the node.
+			// 同じ調整パラメータでも、ノードによって対応するプロパティと軸が違う。
 			if (Property == TEXT("ShoulderOffset"))
 			{
 				return { EGroup::FollowAndPosition, LOCTEXT("ShoulderOffsetTip", "Offset along the orbit camera's axes (cm). Positive X moves forward along the view, positive Y moves right, and positive Z moves up along the camera's up axis.") };
@@ -139,7 +139,7 @@ namespace ACFTuningPanelView
 		return Low + TEXT(", ") + High;
 	}
 
-	/** Slider range of the editors (convenience only: typed values outside it reach the runtime, which validates them). */
+	/** 入力欄のスライダーの範囲（便利のためだけ。範囲外の値も入力すれば実行時の処理に届き、そこで検証される）。 */
 	static void SliderRange(EACFCameraTuningParameter Parameter, double& OutMin, double& OutMax, double& OutDelta)
 	{
 		switch (Parameter)
@@ -147,7 +147,7 @@ namespace ACFTuningPanelView
 		case EACFCameraTuningParameter::FollowDamping: OutMin = 0.0; OutMax = 2.0; OutDelta = 0.01; break;
 		case EACFCameraTuningParameter::FieldOfView: OutMin = 5.0; OutMax = 170.0; OutDelta = 0.5; break;
 		case EACFCameraTuningParameter::CollisionRadius: OutMin = 0.0; OutMax = 100.0; OutDelta = 0.5; break;
-		// Phase 7B-2: Orbital Follow recenter / Movement Assistance.
+		// Orbital Follow の Recenter / Movement Assistance。
 		case EACFCameraTuningParameter::RecenterDelay: OutMin = 0.0; OutMax = 5.0; OutDelta = 0.05; break;
 		case EACFCameraTuningParameter::RecenterTime: OutMin = 0.01; OutMax = 3.0; OutDelta = 0.01; break;
 		case EACFCameraTuningParameter::AssistStartSpeed:
@@ -235,7 +235,7 @@ void SACFCameraTuningPanel::Construct(const FArguments& InArgs)
 		.Padding(6.f)
 		[
 			SNew(SVerticalBox)
-			// Target: PIE World and local player.
+			// 対象: PIE の World とローカルプレイヤー。
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f)
 			[
 				MakeTargetSelectors()
@@ -245,13 +245,13 @@ void SACFCameraTuningPanel::Construct(const FArguments& InArgs)
 			[
 				SNew(STextBlock).Text(this, &SACFCameraTuningPanel::GetTargetText).AutoWrapText(true)
 			]
-			// Operations on the selected request.
+			// 選んでいる要求への操作。
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f)
 			[
 				MakeTuningActions()
 
 			]
-			// Four views share the target and tuning controls above.
+			// 4つのビューが、上の対象と調整の操作を共有する。
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f)
 			[
 				SNew(SSegmentedControl<int32>)
@@ -445,9 +445,9 @@ EActiveTimerReturnType SACFCameraTuningPanel::OnTimer(double CurrentTime, float 
 void SACFCameraTuningPanel::Refresh()
 {
 	Model->Validate();
-	Diagnostics->Validate(); // Phase 7A-4: profiling follows the target (released when it changes)
+	Diagnostics->Validate(); // 計測は対象に従う（対象が変わったら解放する）
 
-	// PIE Worlds (auto-select the only one, and its first player, for the common single-player case).
+	// PIE の World（1つしか無ければそれと、その最初のプレイヤーを自動で選ぶ。よくある1人プレイのため）。
 	TArray<FACFCameraTuningPanelModel::FWorldEntry> Worlds;
 	FACFCameraTuningPanelModel::GetPIEWorlds(Worlds);
 	bool bWorldsChanged = Worlds.Num() != WorldItems.Num();
@@ -496,7 +496,7 @@ void SACFCameraTuningPanel::Refresh()
 		Model->SelectPlayer(PlayerItems[0]->Player.Get());
 	}
 
-	// Requests and nodes: lists are rebuilt only when their content changed.
+	// 要求とノード: 中身が変わったときだけ一覧を作り直す。
 	TArray<FACFCameraRequestInfo> Requests;
 	Model->GetRequests(Requests);
 	bool bRequestsChanged = Requests.Num() != RequestItems.Num();
@@ -543,7 +543,7 @@ void SACFCameraTuningPanel::Refresh()
 			NodeList->RequestListRefresh();
 		}
 	}
-	// Two requests can expose identical node rows. Sync selection even when the list did not need rebuilding.
+	// 2つの要求が同じノードの行を見せることがある。一覧を作り直す必要が無くても、選択を合わせる。
 	ACFTuningPanelView::SyncListSelection(*NodeList, NodeItems, [this](const auto& Item)
 	{
 		return Item->NodeIndex == Model->GetNodeIndex();
@@ -561,8 +561,8 @@ void SACFCameraTuningPanel::Refresh()
 		RebuildParameterBox();
 	}
 
-	// Phase 7A-3: keep the change set current (read-only), rebuild its rows only when the list itself changed. The row
-	// states are read live, so Undo / Redo / external edits show up without a rebuild.
+	// 変更の記録を最新に保ち（読み取り専用）、一覧そのものが変わったときだけ行を作り直す。行の状態はその場で読むので、
+	// Undo / Redo や外部の編集は作り直さなくても表示に出る。
 	Model->CaptureAll();
 	FString NewChangesShape;
 	const TArray<FACFCameraTuningChangeSet::FChange>& Changes = Model->GetChangeSet().GetChanges();
@@ -579,10 +579,10 @@ void SACFCameraTuningPanel::Refresh()
 		ChangesShape = NewChangesShape;
 		RebuildChangesBox();
 	}
-	RefreshDiagnostics(); // Phase 7A-4: only the visible diagnostics view
+	RefreshDiagnostics(); // 表示している診断のビューだけ
 }
 
-// --- Phase 7A-3: changes for the preset assets -------------------------------------------------------------------------
+// --- プリセットの Asset に適用する変更 -------------------------------------------------------------------------------------
 
 TSharedRef<SWidget> SACFCameraTuningPanel::MakeChangesSection()
 {
@@ -843,7 +843,7 @@ void SACFCameraTuningPanel::RebuildParameterBox()
 		FText Tooltip;
 	};
 	TArray<FGroupedRow> GroupRows[UE_ARRAY_COUNT(GroupTitles)];
-	// Keep the row index from the model so live value bindings still address the original row.
+	// モデルの行の位置を保つ。値のバインドが元の行を指し続けるように。
 	for (int32 Index = 0; Index < Rows.Num(); ++Index)
 	{
 		const FACFCameraTuningPanelModel::FParameterRow& Row = Rows[Index];
@@ -914,7 +914,7 @@ TSharedRef<SWidget> SACFCameraTuningPanel::MakeParameterRow(int32 RowIndex, cons
 			.OnValueCommitted(this, &SACFCameraTuningPanel::OnComponentCommitted, Parameter, Axis)
 			.OnValueChanged_Lambda([this, Parameter, Axis](double Value)
 			{
-				// Live while dragging: the runtime applies it from the next camera update.
+				// ドラッグ中もその場で反映する。実行時の処理は次のカメラ更新から適用する。
 				if (CanEdit())
 				{
 					Model->SetComponent(Parameter, Axis, Value);
@@ -1050,7 +1050,7 @@ FReply SACFCameraTuningPanel::OnResetParameter(EACFCameraTuningParameter Paramet
 void SACFCameraTuningPanel::OnComponentCommitted(double Value, ETextCommit::Type Commit, EACFCameraTuningParameter Parameter, int32 Axis)
 {
 	Model->SetComponent(Parameter, Axis, Value);
-	Diagnostics->NotifyTuningChanged(); // Phase 7A-4: a profile period from here on mixes before / after
+	Diagnostics->NotifyTuningChanged(); // ここからの計測期間は、変更の前後が混ざる
 	Refresh();
 }
 

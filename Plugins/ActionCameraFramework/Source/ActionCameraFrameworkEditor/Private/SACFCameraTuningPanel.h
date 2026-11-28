@@ -10,21 +10,21 @@ template <typename OptionType> class SComboBox;
 class SVerticalBox;
 
 /**
- * Editor tab for tuning and diagnosing a PIE camera. The views share one selected world, player and request.
- * A Slate timer polls the model while the tab is open. Runtime tuning and preset Check / Apply / Save are
- * routed through the model.
+ * PIE のカメラを調整・診断する Editor のタブ。ビューは、選んだ World・プレイヤー・要求を共有する。
+ * タブを開いている間、Slate の Timer がモデルを定期的に読む。実行時の調整と、プリセットの Check / Apply / Save は
+ * モデルを通して行う。
  */
 class SACFCameraTuningPanel : public SCompoundWidget
 {
 public:
 	SLATE_BEGIN_ARGS(SACFCameraTuningPanel) {}
-		/** Tests bind a director directly (no PIE needed). */
+		/** テストは Director を直接結び付ける（PIE は要らない）。 */
 		SLATE_ARGUMENT(TWeakObjectPtr<UACFCameraDirector>, DirectorForTesting)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
 
-	/** Re-reads the model (also what the timer does). Public for the tests. */
+	/** モデルを読み直す（Timer もこれを行う）。テストのために public。 */
 	void Refresh();
 
 	FACFCameraTuningPanelModel& GetModel() { return *Model; }
@@ -32,7 +32,7 @@ public:
 	int32 GetNumListedNodes() const { return NodeItems.Num(); }
 	int32 GetNumParameterRows() const { return Rows.Num(); }
 
-	// Button / editor handlers (the tests call them as a click would).
+	// ボタンと入力欄の処理（テストはクリックと同じようにこれを呼ぶ）。
 	FReply OnStart();
 	FReply OnStop();
 	FReply OnResetAll();
@@ -42,7 +42,7 @@ public:
 	void OnRequestSelected(TSharedPtr<FACFCameraRequestInfo> Item, ESelectInfo::Type Info);
 	void OnNodeSelected(TSharedPtr<FACFCameraTuningNodeInfo> Item, ESelectInfo::Type Info);
 
-	// Phase 7A-3: changes for the preset assets (README 26 章).
+	// プリセットの Asset に適用する変更（README の調整の章）。
 	FReply OnCheckChanges();
 	FReply OnApplyChanges();
 	FReply OnSaveChanges();
@@ -54,7 +54,7 @@ public:
 	FText GetChangeStateText(int32 ChangeIndex) const;
 	FText GetChangesSummary() const;
 
-	// Phase 7A-4: Profiler / Debugger / Composition views of the same target (README 27 章).
+	// 同じ対象の Profiler / Debugger / Composition のビュー（README の診断の章）。
 	enum class EView : uint8 { Tuning, Profiler, Debugger, Composition };
 	void SetActiveView(EView View);
 	EView GetActiveView() const { return ActiveView; }
@@ -63,13 +63,13 @@ public:
 	FReply OnStopProfiling();
 	FReply OnResetStatistics();
 	FReply OnCaptureBaseline();
-	/** The text the visible view shows (tests read what the user would read). */
+	/** 表示しているビューの文字（テストは、ユーザーが読むものを読む）。 */
 	const FString& GetProfilerText() const { return ProfilerText; }
 	const FString& GetDebuggerText() const { return DebuggerText; }
 	const FString& GetCompositionText() const { return CompositionText; }
-	/** Diagnostics refreshes done (they run only for the visible view; tests check that). */
+	/** 行った診断の更新の回数（表示しているビューの分だけ行う。テストがそれを確かめる）。 */
 	int32 GetNumDiagnosticsRefreshes() const { return NumDiagnosticsRefreshes; }
-	/** Profile statistics actually recomputed (at most once per second, and after a button). */
+	/** 実際に計算し直した計測の統計の回数（最大で1秒に1回と、ボタンの後）。 */
 	int32 GetNumProfileComputations() const { return NumProfileComputations; }
 
 private:
@@ -80,23 +80,36 @@ private:
 	TSharedRef<SWidget> MakeDebuggerView();
 	TSharedRef<SWidget> MakeCompositionView();
 	void RefreshDiagnostics();
+	/** 表示しているビュー。 */
 	EView ActiveView = EView::Tuning;
+	/** Profiler のビューの文字。 */
 	FString ProfilerText;
+	/** Debugger のビューの文字。 */
 	FString DebuggerText;
+	/** Composition のビューの文字。 */
 	FString CompositionText;
+	/** 行った診断の更新の回数。 */
 	int32 NumDiagnosticsRefreshes = 0;
+	/** 最後に計測の統計を計算した時刻（実時間・秒）。 */
 	double LastProfileUpdate = 0.0;
+	/** 計測の統計を計算し直すべきか（ボタンの後など）。 */
 	bool bProfileDirty = true;
+	/** 計測の統計を計算し直した回数。 */
 	int32 NumProfileComputations = 0;
 
 	TSharedRef<SWidget> MakeChangesSection();
 	void RebuildChangesBox();
 	FText GetChangeDescription(int32 Index) const;
 	void ShowReport(const FACFCameraTuningChangeSet::FReport& Report);
+	/** 変更の一覧の行を並べる Box。 */
 	TSharedPtr<SVerticalBox> ChangesBox;
+	/** 変更の一覧の形（変わったときだけ行を作り直す）。 */
 	FString ChangesShape;
+	/** 変更の一覧の行の数。 */
 	int32 NumChangeRows = 0;
+	/** 最後の検証の結果の文字。 */
 	FString ValidationText;
+	/** 警告があっても Apply することを確認したか。 */
 	bool bConfirmWarnings = false;
 
 	EActiveTimerReturnType OnTimer(double CurrentTime, float DeltaTime);
@@ -108,21 +121,32 @@ private:
 	bool CanEdit() const;
 	FText GetTargetText() const;
 
+	/** 選択と操作を持つモデル。 */
 	TSharedPtr<FACFCameraTuningPanelModel> Model;
-	/** Declared after Model: destroyed first (it refers to the model and releases the profiler it forced). */
+	/** Model より後に宣言して、先に破棄する（モデルを参照し、自分が強制した Profiler を解放するため）。 */
 	TSharedPtr<FACFCameraDiagnosticsModel> Diagnostics;
 
+	/** World の選択肢。 */
 	TArray<TSharedPtr<FACFCameraTuningPanelModel::FWorldEntry>> WorldItems;
+	/** プレイヤーの選択肢。 */
 	TArray<TSharedPtr<FACFCameraTuningPanelModel::FPlayerEntry>> PlayerItems;
+	/** 要求の一覧の項目。 */
 	TArray<TSharedPtr<FACFCameraRequestInfo>> RequestItems;
+	/** ノードの一覧の項目。 */
 	TArray<TSharedPtr<FACFCameraTuningNodeInfo>> NodeItems;
+	/** パラメータの行。 */
 	TArray<FACFCameraTuningPanelModel::FParameterRow> Rows;
-	/** Shape of the parameter box (node / parameters / availability): rebuilt only when it changes. */
+	/** パラメータの Box の形（ノード・パラメータ・調整できるか）。変わったときだけ作り直す。 */
 	FString RowsShape;
 
+	/** World を選ぶ Combo Box。 */
 	TSharedPtr<SComboBox<TSharedPtr<FACFCameraTuningPanelModel::FWorldEntry>>> WorldCombo;
+	/** プレイヤーを選ぶ Combo Box。 */
 	TSharedPtr<SComboBox<TSharedPtr<FACFCameraTuningPanelModel::FPlayerEntry>>> PlayerCombo;
+	/** 要求の一覧。 */
 	TSharedPtr<SListView<TSharedPtr<FACFCameraRequestInfo>>> RequestList;
+	/** ノードの一覧。 */
 	TSharedPtr<SListView<TSharedPtr<FACFCameraTuningNodeInfo>>> NodeList;
+	/** パラメータの行を並べる Box。 */
 	TSharedPtr<SVerticalBox> ParameterBox;
 };

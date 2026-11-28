@@ -7,7 +7,7 @@
 
 UACFCameraOutputModifier::UACFCameraOutputModifier()
 {
-	// Before UCameraModifier_CameraShake (default 127) so UE shakes layer on top of ACF.
+	// UCameraModifier_CameraShake（既定 127）より前。UE の Shake が ACF の上に重なるように。
 	Priority = 64;
 }
 
@@ -39,26 +39,25 @@ AActor* UACFCameraModifierBase::GetViewTargetBeingUpdated(const FMinimalViewInfo
 
 bool UACFCameraOutputModifier::ModifyCamera(float DeltaTime, FMinimalViewInfo& InOutPOV)
 {
-	// Deliberately does not call Super: the base class steps its own Alpha by DeltaTime on every
-	// call, and the PCM calls modifiers twice per frame while blending view targets. ACF weight
-	// comes from the director, which evaluates once per frame.
+	// あえて Super を呼ばない: 基底クラスは呼ばれるたびに自分の Alpha を DeltaTime だけ進め、PCM は ViewTarget のブレンド中は
+	// 1フレームに2回 Modifier を呼ぶ。ACF の Weight は、1フレームに1回評価する Director から来る。
 	UACFCameraSubsystem* OwnerSubsystem = Subsystem.Get();
 	if (!OwnerSubsystem)
 	{
 		return false;
 	}
 
-	// Phase 5A: 外部 ViewTarget（Sequencer のカメラなど）には何も書かない。評価もしない:
+	// 外部 ViewTarget（Sequencer のカメラなど）には何も書かない。評価もしない:
 	// 同じフレームにゲームプレイ側の ViewTarget が更新されればそこで、されなければカメラ更新後の裏評価で 1 回だけ進む。
-	// Phase 6B / B-2: POV がコピーの PCM でも、PCM の状態から ViewTarget を判定する（判定できない場合は外部カメラを守る）。
+	// POV がコピーの PCM でも、PCM の状態から ViewTarget を判定する（判定できない場合は外部カメラを守る）。
 	if (!OwnerSubsystem->BeginOutputForModifierPass(CameraOwner, InOutPOV, DeltaTime))
 	{
 		return false;
 	}
 
-	// Stage 7: output.
+	// 7段目: 出力。
 	const FACFCameraEvaluationResult& Result = OwnerSubsystem->EvaluateForOutput(DeltaTime, InOutPOV);
-	// B-4: the director guarantees a valid pose whenever it has influence; checked once more where ACF writes into UE.
+	// Director は影響がある間は必ず有効な姿勢を保証する。ACF が UE に書く場所で、もう一度確かめる。
 	if (!Result.HasInfluence() || !ACFCameraValidation::IsValidPose(Result.Pose))
 	{
 		return false;
@@ -70,7 +69,7 @@ bool UACFCameraOutputModifier::ModifyCamera(float DeltaTime, FMinimalViewInfo& I
 		&& ACFCameraValidation::IsValidFov(InOutPOV.FOV);
 	if (!bUpstreamValid && Result.Weight < 1.f)
 	{
-		// The pose UE gave ACF for this (non-external) view target is invalid: a partial blend would carry it to the screen.
+		// この（外部ではない）ViewTarget のために UE が ACF に渡した姿勢が無効: 途中のブレンドがそれを画面に運んでしまう。
 		OwnerSubsystem->NoteInvalidOutputUpstream();
 	}
 	if (Result.Weight >= 1.f || !bUpstreamValid)
@@ -87,13 +86,13 @@ bool UACFCameraOutputModifier::ModifyCamera(float DeltaTime, FMinimalViewInfo& I
 		InOutPOV.FOV = FMath::Lerp(InOutPOV.FOV, Pose.FieldOfView, W);
 	}
 
-	// Let lower priority modifiers (camera shakes, ...) run after us.
+	// 優先度の低い Modifier（Camera Shake など）を後で動かす。
 	return false;
 }
 
 void UACFCameraOutputModifier::DisplayDebug(UCanvas* Canvas, const FDebugDisplayInfo& DebugDisplay, float& YL, float& YPos)
 {
-	// Shown by "showdebug camera" (APlayerCameraManager::DisplayDebug lists modifiers).
+	// 「showdebug camera」で表示される（APlayerCameraManager::DisplayDebug が Modifier を並べる）。
 	const UACFCameraSubsystem* OwnerSubsystem = Subsystem.Get();
 	if (!Canvas || !OwnerSubsystem)
 	{
@@ -125,8 +124,8 @@ void UACFCameraOutputModifier::DisplayDebug(UCanvas* Canvas, const FDebugDisplay
 
 UACFCameraCollisionGuardModifier::UACFCameraCollisionGuardModifier()
 {
-	// Last of the standard modifiers (UCameraModifier_CameraShake is 127). Modifiers added later with
-	// the same priority are inserted before this one (APlayerCameraManager::AddCameraModifierToList).
+	// 標準の Modifier の最後（UCameraModifier_CameraShake は 127）。後で同じ優先度で追加された Modifier は、これより前に入る
+	// （APlayerCameraManager::AddCameraModifierToList）。
 	Priority = 255;
 }
 

@@ -13,19 +13,18 @@
 #include "UObject/StrongObjectPtr.h"
 
 /**
- * Phase 7B-1 / 7B-2 measurement (not a regression test): the cost of the Orbital Follow movement assistance in its states, on the
- * same standalone director evaluation (Orbital Follow only, so the assistance is a visible share). Runs only with
- * -ACFProfile (e.g. in the profile context of RunTests.sh, filter ActionCameraFramework.Profile) and writes
- * Saved/ACFProfile/7B2_Assistance.md (7B-1 wrote 7B1_Assistance.md with variants 0 - 4):
- *   0 NoRecenter     recenter off (the evaluation without any recenter code)
- *   1 Disabled       Recenter When Idle (Phase 2 path), assistance off, target moving
- *   2 Waiting        assistance on, never starts (Recenter Delay 1e9), target moving
- *   3 Assisting      assistance on, target on a circle (the heading changes every frame: always turning)
- *   4 ManualInput    assistance on, camera input every frame (assistance suppressed by input)
- *   5 NoiseInput     7B-2: assistance on, stick drift 2 deg/s + mouse jitter every frame (below the threshold: assisting)
- *   6 MouseInput     7B-2: assistance on, a 0.5 deg mouse delta every frame (30 deg/s: manual input)
- * CPU: 9 interleaved rounds x 4000 evaluations, profiler off. Allocations: one extra run of 600 evaluations with the
- * profiler and the allocation counter on. Pose: yaw / location after the timing run (deterministic inputs).
+ * 計測（回帰テストではない）: Orbital Follow の移動の補助の、状態ごとの負荷を、同じ単独の Director の評価で測る（Orbital Follow だけ
+ * なので、補助の割合が目に見える）。-ACFProfile のときだけ動き（例: RunTests.sh の profile のコンテキストで、フィルタ
+ * ActionCameraFramework.Profile）、結果を Saved/ACFProfile/ に書く:
+ *   0 NoRecenter     Recenter をオフ（Recenter のコードの無い評価）
+ *   1 Disabled       Recenter When Idle（従来の経路）、補助はオフ、対象は動く
+ *   2 Waiting        補助はオンだが始まらない（Recenter Delay 1e9）、対象は動く
+ *   3 Assisting      補助はオン、対象は円の上（向きが毎フレーム変わる: 常に回している）
+ *   4 ManualInput    補助はオン、毎フレームのカメラの入力（入力で補助が止まる）
+ *   5 NoiseInput     補助はオン、毎フレームのスティックのドリフト 2 deg/s + マウスの揺れ（しきい値より下: 補助する）
+ *   6 MouseInput     補助はオン、毎フレームの 0.5 度のマウスの差分（30 deg/s: 手動の入力）
+ * CPU: 交互に9回 x 4000 回の評価、Profiler はオフ。確保: Profiler と確保の数え方をオンにした 600 回の評価を1回追加。
+ * 姿勢: 時間の計測の後の Yaw・位置（決定的な入力）。
  */
 namespace ACFAssistBench
 {
@@ -33,7 +32,7 @@ namespace ACFAssistBench
 
 	static const TCHAR* Name(EVariant V)
 	{
-		static const TCHAR* Names[] = { TEXT("NoRecenter"), TEXT("Disabled (Phase 2 recenter)"), TEXT("Waiting"), TEXT("Assisting"), TEXT("ManualInput"), TEXT("NoiseInput (7B-2)"), TEXT("MouseInput (7B-2)") };
+		static const TCHAR* Names[] = { TEXT("NoRecenter"), TEXT("Disabled (idle recenter)"), TEXT("Waiting"), TEXT("Assisting"), TEXT("ManualInput"), TEXT("NoiseInput"), TEXT("MouseInput") };
 		return Names[static_cast<int32>(V)];
 	}
 
@@ -67,7 +66,7 @@ namespace ACFAssistBench
 		Context.UpstreamPose.FieldOfView = 90.f;
 		auto Frame = [&](int32 I)
 		{
-			const double Angle = I * (1.0 / 60.0) * FMath::DegreesToRadians(60.0); // a 60 deg/s circle of 4 m (~420 cm/s)
+			const double Angle = I * (1.0 / 60.0) * FMath::DegreesToRadians(60.0); // 4 m の 60 deg/s の円（約 420 cm/s）
 			Target->SetWorldLocation(FVector(FMath::Cos(Angle) * 400.0, FMath::Sin(Angle) * 400.0, 100.0));
 			if (Variant == EVariant::ManualInput)
 			{
@@ -85,7 +84,7 @@ namespace ACFAssistBench
 			Context.FrameNumber = 80000000ull + I;
 			Director->Evaluate(Context);
 		};
-		for (int32 I = 0; I < 120; ++I) // warm up: activation, waits passed
+		for (int32 I = 0; I < 120; ++I) // 暖機: 有効化、待ちを過ぎる
 		{
 			Frame(I);
 		}
@@ -124,13 +123,13 @@ bool FACFAssistBenchTest::RunTest(const FString& Parameters)
 	using namespace ACFAssistBench;
 	if (!FParse::Param(FCommandLine::Get(), TEXT("ACFProfile")))
 	{
-		AddInfo(TEXT("Skipped: Phase 7B-1 / 7B-2 measurement, run with -ACFProfile."));
+		AddInfo(TEXT("Skipped: movement assistance measurement, run with -ACFProfile."));
 		return true;
 	}
 	constexpr int32 NumVariants = static_cast<int32>(EVariant::Num);
 	TArray<double> Us[NumVariants];
 	FResult Last[NumVariants];
-	for (int32 Round = 0; Round < 9; ++Round) // interleaved: drift / turbo spread over every variant
+	for (int32 Round = 0; Round < 9; ++Round) // 交互に: ずれ・ターボを全ての種類に散らす
 	{
 		for (int32 V = 0; V < NumVariants; ++V)
 		{
@@ -148,7 +147,7 @@ bool FACFAssistBenchTest::RunTest(const FString& Parameters)
 		{
 			Run(static_cast<EVariant>(V), 600, true, &Allocations);
 		}
-		const FACFCameraProfileStats S = FACFCameraProfileStats::Compute(Us[V]); // sorts: Us[V][0] is the minimum
+		const FACFCameraProfileStats S = FACFCameraProfileStats::Compute(Us[V]); // 並べ替える: Us[V][0] が最小
 		Rows += FString::Printf(TEXT("| %s | %.3f | %.3f | %.3f | %+.3f | %s | %s | %.2f | %s |\n"), Name(static_cast<EVariant>(V)), S.Median, Us[V][0], S.Max, S.Median - Base,
 			bCounter ? *FString::FromInt(Allocations) : TEXT("n/a"), *UEnum::GetDisplayValueAsText(Last[V].State).ToString(), Last[V].Pose.Rotation.Yaw, *Last[V].Pose.Location.ToCompactString());
 		if (bCounter)
@@ -156,16 +155,16 @@ bool FACFAssistBenchTest::RunTest(const FString& Parameters)
 			TestEqual(FString::Printf(TEXT("%s: no allocation in 600 evaluations"), Name(static_cast<EVariant>(V))), Allocations, 0u);
 		}
 	}
-	const FString Text = FString::Printf(TEXT("# Phase 7B-2: movement assistance and input activity cost\n\nStandalone director, Orbital Follow only (rotation damping 0.1), target on a 4 m circle at 60 deg/s, 1/60 s steps. ")
+	const FString Text = FString::Printf(TEXT("# Movement assistance and input activity cost\n\nStandalone director, Orbital Follow only (rotation damping 0.1), target on a 4 m circle at 60 deg/s, 1/60 s steps. ")
 		TEXT("CPU: 9 interleaved rounds x 4000 evaluations, us per evaluation (profiler off). Allocations: 600 evaluations with the allocation counter. Pose after the last timing run.\n\n")
 		TEXT("| Variant | median us | min | max | vs NoRecenter | allocations | state | yaw | location |\n|---|---|---|---|---|---|---|---|---|\n%s"), *Rows);
-	FFileHelper::SaveStringToFile(Text, *(FPaths::ProjectSavedDir() / TEXT("ACFProfile") / TEXT("7B2_Assistance.md")));
+	FFileHelper::SaveStringToFile(Text, *(FPaths::ProjectSavedDir() / TEXT("ACFProfile") / TEXT("Assistance_Cost.md")));
 	AddInfo(Text);
 	TestTrue(TEXT("Assisting variant really assists"), Last[static_cast<int32>(EVariant::Assisting)].State == EACFCameraAssistanceState::Assisting);
 	TestTrue(TEXT("Waiting variant waits"), Last[static_cast<int32>(EVariant::Waiting)].State == EACFCameraAssistanceState::Waiting);
 	TestTrue(TEXT("Manual input variant is suppressed"), Last[static_cast<int32>(EVariant::ManualInput)].State == EACFCameraAssistanceState::Suppressed);
-	TestTrue(TEXT("7B-2: noise variant still assists"), Last[static_cast<int32>(EVariant::NoiseInput)].State == EACFCameraAssistanceState::Assisting);
-	TestTrue(TEXT("7B-2: mouse variant is manual input"), Last[static_cast<int32>(EVariant::MouseInput)].State == EACFCameraAssistanceState::Suppressed);
+	TestTrue(TEXT("Noise variant still assists"), Last[static_cast<int32>(EVariant::NoiseInput)].State == EACFCameraAssistanceState::Assisting);
+	TestTrue(TEXT("Mouse variant is manual input"), Last[static_cast<int32>(EVariant::MouseInput)].State == EACFCameraAssistanceState::Suppressed);
 	return true;
 }
 

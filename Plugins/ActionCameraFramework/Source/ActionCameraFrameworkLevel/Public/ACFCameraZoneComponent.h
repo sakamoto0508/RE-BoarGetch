@@ -9,28 +9,26 @@
 class UACFCameraPreset;
 class UShapeComponent;
 
-/** How a zone camera takes over (or hands back) the camera rotation (Phase 7C-1B, README 32 章). */
+/** ゾーンのカメラが、カメラの回転をどう引き継ぐ（または返す）か（README のカメラゾーンの章）。 */
 UENUM(BlueprintType)
 enum class EACFCameraZoneRotationHandoff : uint8
 {
 	/**
-	 * Continue from the view on screen: the camera that takes over gets the current view rotation (its Orbital Follow
-	 * rotation; for a camera driven by the Control Rotation, the PlayerController's control rotation). Only when the zone
-	 * camera is (or was) the camera on screen: a Lock-On / Finisher above it is never changed.
+	 * 画面の視点から続ける: 引き継ぐカメラに今の視点の回転を渡す（その Orbital Follow の回転。Control Rotation で動くカメラなら
+	 * PlayerController の Control Rotation）。ゾーンのカメラが画面のカメラである（あった）ときだけ。その上にある Lock-On / Finisher は変えない。
 	 */
 	KeepView,
-	/** Leave the rotation to the camera (its Initial Rotation, its own orbit state or the control rotation). */
+	/** 回転はカメラに任せる（その Initial Rotation、自分の軌道の状態、または Control Rotation）。 */
 	UseCameraSetting,
 };
 
 /**
- * Phase 7C-1A: a Camera Zone (README 32 章). The space is a Box or Sphere component of the same actor; a player whose pawn
- * is inside selects the zone (ZonePriority and the tie-breaks of ACFCameraZoneResolver.h decide between overlapping zones).
- * The zone registers itself with the World's UACFCameraZoneSubsystem from BeginPlay to EndPlay (destruction, level
- * streaming, end of play). Inside / outside is a point test of the shape every frame, not overlap events: the shape's
- * collision is not used at all.
- * 7C-1B: while a player has the zone selected, the zone subsystem keeps one camera request of Preset for that player
- * (Priority: UACFCameraZoneSettings::ZoneRequestPriority).
+ * カメラゾーン（README のカメラゾーンの章）。空間は同じ Actor の Box か Sphere の Component で、Pawn が中にいるプレイヤーが
+ * このゾーンを選ぶ（重なるゾーンの間は、ZonePriority と ACFCameraZoneResolver.h の決め手で決まる）。
+ * ゾーンは BeginPlay から EndPlay（破棄・レベルストリーミング・プレイの終了）まで、World の UACFCameraZoneSubsystem に登録される。
+ * 中か外かは、Overlap イベントではなく毎フレームの形の点判定で決める。形の Collision は全く使わない。
+ * プレイヤーがこのゾーンを選んでいる間、ゾーンのサブシステムはそのプレイヤーのために Preset のカメラの要求を1つ持つ
+ * （Priority: UACFCameraZoneSettings::ZoneRequestPriority）。
  */
 UCLASS(ClassGroup = "Action Camera", meta = (BlueprintSpawnableComponent, DisplayName = "ACF Camera Zone"))
 class ACTIONCAMERAFRAMEWORKLEVEL_API UACFCameraZoneComponent : public UActorComponent
@@ -40,100 +38,101 @@ class ACTIONCAMERAFRAMEWORKLEVEL_API UACFCameraZoneComponent : public UActorComp
 public:
 	UACFCameraZoneComponent();
 
-	/** Among overlapping zones the highest wins. Equal: the zone the player is in stays, then the smaller one, then a stable order. */
+	/** 重なったゾーンの間では高いほうが勝つ。同じなら、プレイヤーがいるゾーンを保ち、次に小さいほう、次に一定の順。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Zone")
 	int32 ZonePriority = 0;
 
 	/**
-	 * Spatial hysteresis: once selected, the zone is kept until the pawn is this far outside its shape (cm, world units).
-	 * Entering uses the shape itself. Walking along the boundary therefore does not switch back and forth.
+	 * 空間のヒステリシス: 一度選ばれたら、Pawn が形の外側へこの距離（cm、ワールド単位）出るまで保つ。
+	 * 入るときは形そのもので判定する。そのため、境界に沿って歩いても行ったり来たりしない。
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Zone", meta = (ClampMin = "0.0", Units = cm))
 	float ExitMargin = 50.f;
 
 	/**
-	 * Phase 7C-2A: seconds (game time, not while paused) a player must stay in this zone before it is selected. Zone A to
-	 * zone B waits max(A's Exit Delay, B's Enter Delay). 0: at once. Teleports, a new pawn, a disabled / removed zone and
-	 * a player without pawn do not wait.
+	 * プレイヤーがこのゾーンに留まってから選ばれるまでの秒数（ゲーム時間。Pause 中は進まない）。ゾーン A からゾーン B へは
+	 * max(A の Exit Delay, B の Enter Delay) 待つ。0 ならすぐ。テレポート、新しい Pawn、無効化・除去されたゾーン、
+	 * Pawn の無いプレイヤーは待たない。
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Zone", meta = (ClampMin = "0.0", Units = s))
 	float EnterDelay = 0.f;
 
-	/** Phase 7C-2A: seconds a player must be out of this zone (beyond Exit Margin) before it is left. See Enter Delay. */
+	/** プレイヤーがこのゾーンの外（Exit Margin より外）にいてから離れるまでの秒数。Enter Delay を参照。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Zone", meta = (ClampMin = "0.0", Units = s))
 	float ExitDelay = 0.f;
 
-	/** The shape: a Box or Sphere component of the owner. Empty: the owner's first Box or Sphere component. */
+	/** 形: Owner の Box か Sphere の Component。空なら Owner の最初の Box か Sphere の Component。 */
 	UPROPERTY(EditAnywhere, Category = "Zone", meta = (UseComponentPicker, AllowedClasses = "/Script/Engine.BoxComponent,/Script/Engine.SphereComponent"))
 	FComponentReference Shape;
 
-	/** The camera of the zone. Empty: the zone is selected but requests nothing (a warning is logged once). */
+	/** ゾーンのカメラ。空なら、ゾーンは選ばれるが何も要求しない（警告を1回ログに出す）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<UACFCameraPreset> Preset;
 
-	/** Look-At target of the request (an actor of the level). Empty or destroyed: the request has no Look-At target. */
+	/** 要求の Look-At の対象（レベルの Actor）。空・破棄済みなら Look-At の対象なし。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<AActor> LookAtTarget;
 
+	/** Blend In を上書きするか。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera", meta = (InlineEditConditionToggle))
 	bool bOverrideBlendIn = false;
 
-	/** Blend into this zone's camera (from the exploration camera or another zone). Default: the preset's Default Blend In. */
+	/** このゾーンのカメラへのブレンド（探索用のカメラや別のゾーンから）。既定はプリセットの Default Blend In。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera", meta = (EditCondition = "bOverrideBlendIn"))
 	FACFCameraBlendSettings BlendIn;
 
+	/** Blend Out を上書きするか。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera", meta = (InlineEditConditionToggle))
 	bool bOverrideBlendOut = false;
 
 	/**
-	 * Blend when the player leaves the zone for no zone while this camera is on screen: to the camera below it (the
-	 * exploration request) or to the UE camera. Default: the preset's Default Blend Out. To another zone, that zone's Blend
-	 * In is used.
+	 * このカメラが画面に出ているときに、プレイヤーがゾーンを出てどのゾーンにも入らないときのブレンド。下のカメラ（探索用の要求）
+	 * か UE のカメラへ戻る。既定はプリセットの Default Blend Out。別のゾーンへ移るときは、そのゾーンの Blend In を使う。
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera", meta = (EditCondition = "bOverrideBlendOut"))
 	FACFCameraBlendSettings BlendOut;
 
 	/**
-	 * Rotation of this zone's camera when it takes over. Default Use Camera Setting (7C-2A): Keep View is an opt-in.
+	 * 引き継ぐときの、このゾーンのカメラの回転。既定は Use Camera Setting で、Keep View は必要なときに選ぶ。
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera")
 	EACFCameraZoneRotationHandoff EnterRotation = EACFCameraZoneRotationHandoff::UseCameraSetting;
 
 	/**
-	 * Rotation of the camera that takes over when the player leaves this zone for no zone. Default Use Camera Setting (7C-2A):
-	 * Keep View is an opt-in, because for a camera driven by the Control Rotation it sets the player's control rotation
-	 * (the movement direction of most games changes with it).
+	 * プレイヤーがこのゾーンを出てどのゾーンにも入らないときの、引き継ぐカメラの回転。既定は Use Camera Setting で、
+	 * Keep View は必要なときに選ぶ。Control Rotation で動くカメラではプレイヤーの Control Rotation を変えるため
+	 * （多くのゲームでは移動の向きもそれに合わせて変わる）。
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera")
 	EACFCameraZoneRotationHandoff ExitRotation = EACFCameraZoneRotationHandoff::UseCameraSetting;
 
-	/** Blend Out if overridden, else the preset's Default Blend Out (a default blend without preset). */
+	/** 上書きしていればその Blend Out、していなければプリセットの Default Blend Out（プリセットが無ければ既定のブレンド）。 */
 	FACFCameraBlendSettings GetExitBlend() const;
 
-	/** Preset, or null with a warning (logged once per zone). */
+	/** Preset。無ければ null を返して警告する（ゾーンごとに1回だけログに出す）。 */
 	UACFCameraPreset* GetPresetOrWarn() const;
 
-	/** A disabled zone is not selected (players inside leave it at once). */
+	/** 無効なゾーンは選ばれない（中にいるプレイヤーはすぐに離れる）。 */
 	UFUNCTION(BlueprintCallable, Category = "Action Camera|Zone")
 	void SetZoneEnabled(bool bEnabled);
 
 	UFUNCTION(BlueprintPure, Category = "Action Camera|Zone")
 	bool IsZoneEnabled() const { return bZoneEnabled; }
 
-	/** The shape in use (Box or Sphere), null if the owner has none. */
+	/** 使っている形（Box か Sphere）。Owner に無ければ null。 */
 	UShapeComponent* GetShapeComponent() const;
 
-	/** Is the world point inside the shape grown by Margin cm (false without a valid shape). */
+	/** ワールドの点が、形を Margin cm 広げた中にあるか（有効な形が無ければ false）。 */
 	bool ContainsPoint(const FVector& WorldPoint, double Margin = 0.0) const;
 
-	/** World volume of the shape (cm^3), 0 without a valid shape. */
+	/** 形のワールドでの体積（cm^3）。有効な形が無ければ 0。 */
 	double GetZoneVolume() const;
 
-	/** The final tie-break of the resolver: the path name, fixed at BeginPlay (unique, the same in every run of the map). */
+	/** Resolver の最後の決め手。BeginPlay で決まるパス名（一意で、同じマップならどの実行でも同じ）。 */
 	const FString& GetStableKey() const { return StableKey; }
 
 #if WITH_EDITOR
-	/** Phase 7C-3A: Data Validation and Map Check (ACFCameraZoneValidation.h). */
+	/** Data Validation と Map Check（ACFCameraZoneValidation.h）。 */
 	virtual EDataValidationResult IsDataValid(class FDataValidationContext& Context) const override;
 	virtual void CheckForErrors() override;
 #endif
@@ -142,16 +141,20 @@ protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-	/** Initial state (Set Zone Enabled at run time). */
+	/** 初期の有効・無効（実行中は Set Zone Enabled で変える）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Zone", meta = (DisplayName = "Zone Enabled"))
 	bool bZoneEnabled = true;
 
 private:
-	/** Resolves Shape (cached; looked up again if the component went away). */
+	/** Shape を解決する（キャッシュする。Component が消えていたら探し直す）。 */
 	UShapeComponent* ResolveShape() const;
 
+	/** 解決した形のキャッシュ。寿命は延ばさない。 */
 	mutable TWeakObjectPtr<UShapeComponent> CachedShape;
+	/** Resolver の最後の決め手にするパス名（BeginPlay で決める）。 */
 	FString StableKey;
+	/** ゾーンのサブシステムに登録しているか。 */
 	bool bRegistered = false;
+	/** Preset が無いという警告を出したか（ゾーンごとに1回だけ出すため）。 */
 	mutable bool bWarnedMissingPreset = false;
 };

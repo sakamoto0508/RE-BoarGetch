@@ -4,7 +4,7 @@
 #include "Engine/DeveloperSettings.h"
 #include "ACFCameraZoneSettings.generated.h"
 
-/** Project Settings > Plugins > Action Camera Framework Zones (Phase 7C-1B, README 32 章). */
+/** Project Settings > Plugins > Action Camera Framework Zones（README のカメラゾーンの章）。 */
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Action Camera Framework Zones"))
 class ACTIONCAMERAFRAMEWORKLEVEL_API UACFCameraZoneSettings : public UDeveloperSettings
 {
@@ -14,29 +14,30 @@ public:
 	UACFCameraZoneSettings();
 
 	/**
-	 * Priority of every zone camera request (each local player has at most one; the zones decide among themselves).
-	 * Contract: the game's exploration camera below this value (recommended 0), cameras that must win over zones above it
-	 * (Lock-On / aim / sequences: the samples use 10 and 1000). A game request with the same priority competes with the
-	 * zone by "the most recent wins": the zone subsystem logs a warning once per player when it sees one.
+	 * 全てのゾーンのカメラの要求の優先度（各ローカルプレイヤーは最大1つ持ち、ゾーン同士はゾーンの間で決める）。
+	 * 約束: ゲームの探索用のカメラはこの値より下（推奨は 0）、ゾーンより勝たなければならないカメラは上
+	 * （Lock-On・エイム・シーケンス。サンプルは 10 と 1000）。同じ優先度のゲームの要求は、ゾーンと「一番新しいものが勝つ」で
+	 * 競合する。ゾーンのサブシステムはそれを見つけると、プレイヤーごとに1回警告を出す。
 	 */
 	UPROPERTY(Config, EditAnywhere, Category = "Requests")
 	int32 ZoneRequestPriority = 5;
 
 	/**
-	 * A zone request that disappears while the player stays in the zone (released by the game, lost instigator) is requested
-	 * again after this delay (seconds, real time), doubled after each further loss up to Max Retry Delay. Leaving the zone
-	 * or staying with a live request for Max Retry Delay resets it. Never less than 0.1 s.
+	 * プレイヤーがゾーンにいる間に消えたゾーンの要求（ゲームが解放した、Instigator を失った）を、この待ち時間（秒、実時間）の後で
+	 * 要求し直す。さらに失うたびに Max Retry Delay まで倍にする。ゾーンを出るか、要求が Max Retry Delay の間生き続けたら
+	 * 元に戻す。0.1 秒より短くはしない。
 	 */
 	UPROPERTY(Config, EditAnywhere, Category = "Requests", meta = (ClampMin = "0.1", Units = s))
 	float RequestRetryDelay = 1.f;
 
+	/** やり直しの待ち時間の上限（秒、実時間）。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Requests", meta = (ClampMin = "0.1", Units = s))
 	float RequestRetryMaxDelay = 8.f;
 
 	/**
-	 * Phase 7C-2A: a pawn that moves farther than this between two zone updates (one frame) is treated as teleported: its zone
-	 * is resolved again at once, without Enter / Exit Delay and Exit Margin, and the zone camera changes with a cut. The game's
-	 * NotifyTeleport on the player's ACF camera and a new pawn count as a teleport too.
+	 * 2回のゾーンの更新（1フレーム）の間にこれより遠くへ動いた Pawn はテレポートしたとみなす。ゾーンをすぐに決め直し
+	 * （Enter / Exit Delay と Exit Margin なし）、ゾーンのカメラはカットで変わる。プレイヤーの ACF のカメラへのゲームの
+	 * NotifyTeleport と、新しい Pawn もテレポートとみなす。
 	 */
 	UPROPERTY(Config, EditAnywhere, Category = "Selection", meta = (ClampMin = "1.0", Units = cm))
 	float TeleportDistance = 1000.f;

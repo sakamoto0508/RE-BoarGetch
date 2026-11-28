@@ -7,7 +7,7 @@
 #include "UObject/StrongObjectPtr.h"
 
 /**
- * Phase 5A: 画面の所有権（出力抑制の重複、出力バイパス中の裏評価、外部カメラからの復帰ブレンド）を
+ * 画面の所有権（出力抑制の重複、出力バイパス中の裏評価、外部カメラからの復帰ブレンド）を
  * Director 単体（ワールドなし）で確認する。Sequencer 実機との結合は ActionCameraFrameworkSequencer 側のテスト。
  */
 namespace ACFAuthorityTests

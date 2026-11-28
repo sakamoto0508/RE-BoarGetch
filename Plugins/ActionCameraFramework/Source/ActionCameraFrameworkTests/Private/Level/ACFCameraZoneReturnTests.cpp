@@ -13,10 +13,9 @@
 #include "UObject/StrongObjectPtr.h"
 
 /**
- * Phase 7C-2B: returning from a camera above the zone (Lock-On, Finisher, a Sequencer camera) to the zone camera (README 32 章).
- * Standalone director, the zone update before the camera evaluation every frame (as in the game). The view given to the
- * zone is the pose on screen (the last evaluation; the Sequencer's camera while it owns the screen). Rotation continuity is
- * measured frame by frame as the angle between two consecutive poses.
+ * ゾーンの上のカメラ（Lock-On、フィニッシャー、Sequencer のカメラ）からゾーンのカメラへ戻るテスト（README のカメラゾーンの章）。
+ * 単独の Director で、毎フレーム、カメラの評価の前にゾーンを更新する（ゲームと同じ）。ゾーンに渡す視点は画面の姿勢（最後の評価。
+ * Sequencer が画面を握っている間はそのカメラ）。回転の連続性は、続く2つの姿勢の間の角度としてフレームごとに測る。
  */
 namespace ACFZoneReturnTests
 {
@@ -33,9 +32,9 @@ namespace ACFZoneReturnTests
 		float Dt = 1.f / 60.f;
 		double Time = 100.0;
 		int32 ControlRotationSets = 0;
-		/** The Sequencer camera on screen while the driver evaluates as output-bypassed. */
+		/** Driver が出力をバイパスして評価している間、画面に出ている Sequencer のカメラ。 */
 		FRotator ExternalView = FRotator::ZeroRotator;
-		/** Largest frame-to-frame rotation change since ResetSteps (degrees), and the frame it happened. */
+		/** ResetSteps からのフレームの間の回転の変化の最大（degree）と、それが起きたフレーム。 */
 		double MaxStep = 0.0;
 		int32 MaxStepFrame = 0;
 		int32 Frames = 0;
@@ -97,7 +96,7 @@ namespace ACFZoneReturnTests
 			return Director->AddRequest(Preset, Params);
 		}
 
-		/** The view on screen: the Sequencer camera while bypassed, else the last ACF pose. */
+		/** 画面の視点: バイパス中は Sequencer のカメラ、それ以外は最後の ACF の姿勢。 */
 		FRotator View() const { return Driver.bOutputBypassed ? ExternalView : Last.Pose.Rotation; }
 
 		EACFCameraZoneRequestEvent Update(UACFCameraZoneComponent* Selected, bool bCut = false)
@@ -141,13 +140,13 @@ namespace ACFZoneReturnTests
 		void ResetSteps() { MaxStep = 0.0; MaxStepFrame = 0; }
 	};
 
-	/** The largest step a linear blend of TotalDegrees over Seconds may make in one frame of Dt (5% + 0.05 deg slack). */
+	/** TotalDegrees を Seconds で線形にブレンドするとき、Dt の1フレームに進んでよい最大の歩幅（5% + 0.05 度の余裕）。 */
 	inline double StepBound(double TotalDegrees, float Seconds, float Dt) { return TotalDegrees * Dt / Seconds * 1.05 + 0.05; }
 }
 
-// Zone A, Lock-On, the player moves to zone B under the Lock-On, the Lock-On ends: a Keep View zone B (never shown) appears
-// where the Lock-On was looking, with no rotation at all; a Use Camera Setting B turns to its own rotation in one smooth blend.
-// The same results at 30 / 60 / 120 fps. The Lock-On's own rotation is never changed.
+// ゾーン A、Lock-On、Lock-On の下でプレイヤーがゾーン B へ動き、Lock-On が終わる: Keep View のゾーン B（一度も表示されていない）は
+// Lock-On が見ていたところに、回転なしで現れる。Use Camera Setting の B は、1回のなめらかなブレンドで自分の回転へ回る。
+// 30 / 60 / 120 fps で同じ結果。Lock-On 自身の回転は変わらない。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneReturnLockOnTest, "ActionCameraFramework.Zone.Return.LockOnToAnotherZone", ACFTests::Flags)
 bool FACFZoneReturnLockOnTest::RunTest(const FString& Parameters)
 {
@@ -167,10 +166,10 @@ bool FACFZoneReturnLockOnTest::RunTest(const FString& Parameters)
 			R.Run(A, 0.3f);
 			const FRotator LockOnView = R.Last.Pose.Rotation;
 			TestTrue(FString::Printf(TEXT("%s: Lock-On at yaw 150"), *Case), FMath::Abs(FRotator::NormalizeAxis(LockOnView.Yaw - 150.0)) < 0.5);
-			R.Run(B, 0.3f); // moved to B under the Lock-On
+			R.Run(B, 0.3f); // Lock-On の下で B へ動いた
 			TestTrue(FString::Printf(TEXT("%s: the Lock-On untouched"), *Case), Angle(R.Last.Pose.Rotation, LockOnView) < 0.01);
 			TestEqual(FString::Printf(TEXT("%s: B follows the view while hidden only with Keep View"), *Case), R.State.IsTrackingView(), bKeep);
-			// The game ends the Lock-On with a 0.4 s return blend.
+			// ゲームが 0.4 秒の戻りブレンドで Lock-On を終える。
 			const FACFCameraBlendSettings Return = ACFTests::Linear(0.4f);
 			R.Director->RemoveRequest(LockOn, &Return, /*bOverrideAnyReturn*/ true);
 			R.ResetSteps();
@@ -191,8 +190,8 @@ bool FACFZoneReturnLockOnTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// The Lock-On ends and the zone changes in the same frame, in both orders: one blend from the Lock-On to B (A never comes
-// back on screen), B at the Lock-On's view (Keep View).
+// 同じフレームに Lock-On が終わりゾーンが変わる（両方の順で）: Lock-On から B への1回のブレンド（A は画面に戻らない）、B は Lock-On の
+// 視点（Keep View）。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneReturnSameFrameTest, "ActionCameraFramework.Zone.Return.SameFrameReleaseAndZoneChange", ACFTests::Flags)
 bool FACFZoneReturnSameFrameTest::RunTest(const FString& Parameters)
 {
@@ -229,8 +228,8 @@ bool FACFZoneReturnSameFrameTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// A finisher (its own Return Blend) while the zone changes: the new Keep View zone appears at the finisher's view, even though
-// the finisher ends inside the camera update (after the zone update of that frame). 30 / 60 / 120 fps.
+// ゾーンが変わる間の（自分の Return Blend を持つ）フィニッシャー: フィニッシャーがカメラ更新の中で（そのフレームのゾーンの更新の後で）
+// 終わっても、新しい Keep View のゾーンはフィニッシャーの視点に現れる。30 / 60 / 120 fps。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneReturnFinisherTest, "ActionCameraFramework.Zone.Return.FinisherToAnotherZone", ACFTests::Flags)
 bool FACFZoneReturnFinisherTest::RunTest(const FString& Parameters)
 {
@@ -241,7 +240,7 @@ bool FACFZoneReturnFinisherTest::RunTest(const FString& Parameters)
 		R.Game(R.Orbit(0.f), 0);
 		UACFCameraZoneComponent* A = R.Zone(R.Orbit(30.f), 0.3f, EACFCameraZoneRotationHandoff::KeepView);
 		UACFCameraZoneComponent* B = R.Zone(R.Orbit(90.f), 0.3f, EACFCameraZoneRotationHandoff::KeepView);
-		UACFCameraPreset* FinisherPreset = ACFTests::MakeFixedPreset(FVector(0.0, -1000.0, 300.0), 60.f); // rotation (-10, 45)
+		UACFCameraPreset* FinisherPreset = ACFTests::MakeFixedPreset(FVector(0.0, -1000.0, 300.0), 60.f); // 回転 (-10, 45)
 		R.Keep.Emplace(FinisherPreset);
 		R.Run(A, 0.5f);
 		const FACFCameraSequenceHandle Finisher = R.Director->PlayFinisherPreset(FinisherPreset, nullptr, nullptr, 0.5f, FACFCameraBlendSettings::MakeCut(), ACFTests::Linear(0.3f), 1000);
@@ -264,9 +263,9 @@ bool FACFZoneReturnFinisherTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// A Sequencer camera owns the screen (output bypassed) and ACF blends back from its last pose (Blend From Pose, what the
-// Sequencer integration does): a zone shown before the sequence comes back with its own rotation (the Sequencer's "Keep"
-// policy, unchanged); a Keep View zone entered during the sequence appears at the Sequencer camera's rotation.
+// Sequencer のカメラが画面を握り（出力をバイパス）、ACF がその最後の姿勢からブレンドで戻る（Blend From Pose。Sequencer との連携が
+// すること）: シーケンスの前に表示されたゾーンは自分の回転で戻る（Sequencer の「Keep」の方針。変わらない）。シーケンスの間に入った
+// Keep View のゾーンは、Sequencer のカメラの回転に現れる。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneReturnSequencerTest, "ActionCameraFramework.Zone.Return.SequencerToZone", ACFTests::Flags)
 bool FACFZoneReturnSequencerTest::RunTest(const FString& Parameters)
 {
@@ -280,23 +279,23 @@ bool FACFZoneReturnSequencerTest::RunTest(const FString& Parameters)
 		UACFCameraZoneComponent* B = R.Zone(R.Orbit(90.f), 0.3f, EACFCameraZoneRotationHandoff::KeepView);
 		R.Run(A, 0.5f);
 		const FRotator BeforeSequence = R.Last.Pose.Rotation;
-		// The sequence: its camera looks at yaw -60, pitch -20.
+		// シーケンス: そのカメラは Yaw -60、Pitch -20 を見る。
 		FACFCameraPose SequencerPose;
 		SequencerPose.Location = FVector(800.0, 800.0, 400.0);
 		SequencerPose.Rotation = FRotator(-20.0, -60.0, 0.0);
 		SequencerPose.FieldOfView = 60.f;
 		R.ExternalView = SequencerPose.Rotation;
 		R.Driver.bOutputBypassed = true;
-		R.Run(A, 0.2f); // the sequence has been on screen for a while
+		R.Run(A, 0.2f); // シーケンスはしばらく画面に出ていた
 		UACFCameraZoneComponent* Zone = bNewZone ? B : A;
 		R.Run(Zone, 0.5f);
 		if (bNewZone)
 		{
 			TestTrue(FString::Printf(TEXT("%s: B follows the Sequencer view while the Sequencer owns the screen"), Case), R.State.IsTrackingView());
 		}
-		// The sequence ends: ACF returns from the Sequencer's last pose in 0.4 s.
+		// シーケンスが終わる: ACF は Sequencer の最後の姿勢から 0.4 秒で戻る。
 		R.Driver.bOutputBypassed = false;
-		R.Last.Pose = SequencerPose; // the screen showed the Sequencer camera until now
+		R.Last.Pose = SequencerPose; // 今まで画面は Sequencer のカメラを見せていた
 		TestTrue(TEXT("Blend From Pose"), R.Director->BlendFromPose(SequencerPose, ACFTests::Linear(0.4f)));
 		R.ResetSteps();
 		R.Run(Zone, 0.6f);
@@ -310,8 +309,8 @@ bool FACFZoneReturnSequencerTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// A Lock-On interrupts the A -> B blend; after it, B (already shown) keeps its own rotation and blends back smoothly. A
-// teleport into C under a Lock-On: C is not cut (the Lock-On has the screen) and appears at the Lock-On's view with a blend.
+// Lock-On が A → B のブレンドを中断する。その後、B（既に表示された）は自分の回転を保ち、なめらかにブレンドで戻る。Lock-On の下での
+// C へのテレポート: C はカットされず（Lock-On が画面を持つ）、Lock-On の視点にブレンドで現れる。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneReturnInterruptTest, "ActionCameraFramework.Zone.Return.InterruptAndTeleport", ACFTests::Flags)
 bool FACFZoneReturnInterruptTest::RunTest(const FString& Parameters)
 {
@@ -322,7 +321,7 @@ bool FACFZoneReturnInterruptTest::RunTest(const FString& Parameters)
 	UACFCameraZoneComponent* B = R.Zone(R.Orbit(90.f), 0.4f, EACFCameraZoneRotationHandoff::UseCameraSetting);
 	UACFCameraZoneComponent* C = R.Zone(R.Orbit(-90.f), 0.4f, EACFCameraZoneRotationHandoff::KeepView);
 	R.Run(A, 0.5f);
-	R.Run(B, 0.2f); // half way through A -> B
+	R.Run(B, 0.2f); // A → B の途中
 	TestTrue(TEXT("A -> B blending"), R.Last.bIsBlending);
 	const FACFCameraBlendSettings In = ACFTests::Linear(0.3f);
 	FACFCameraRequestHandle LockOn = R.Game(R.Orbit(150.f), 10, &In);
@@ -339,7 +338,7 @@ bool FACFZoneReturnInterruptTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(TEXT("Back to B at its own yaw 90 (%.2f)"), R.Last.Pose.Rotation.Yaw), FMath::Abs(FRotator::NormalizeAxis(R.Last.Pose.Rotation.Yaw - 90.0)) < 0.5);
 	TestTrue(FString::Printf(TEXT("One smooth return: largest step %.3f"), R.MaxStep), R.MaxStep <= StepBound(Angle(LockOnView, R.Last.Pose.Rotation), 0.4f, R.Dt));
 
-	// Teleport into C under a new Lock-On.
+	// 新しい Lock-On の下で C へテレポートする。
 	LockOn = R.Game(R.Orbit(150.f), 10);
 	R.Run(B, 0.3f);
 	const FRotator LockOnView2 = R.Last.Pose.Rotation;
@@ -358,9 +357,9 @@ bool FACFZoneReturnInterruptTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Control Rotation games: a Keep View zone camera driven by the control rotation, requested under a Lock-On, never changes
-// the control rotation (neither under the Lock-On nor when it appears); a Control Rotation exploration camera after a zone
-// left under the Lock-On is not changed either. Two players with their own Lock-Ons get their own results.
+// Control Rotation のゲーム: Lock-On の下で要求した、Control Rotation で動く Keep View のゾーンのカメラは、Control Rotation を変えない
+// （Lock-On の下でも、現れるときも）。Lock-On の下でゾーンを離れた後の Control Rotation の探索用のカメラも変わらない。自分の
+// Lock-On を持つ2人のプレイヤーは、それぞれの結果になる。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneReturnControlRotationTest, "ActionCameraFramework.Zone.Return.ControlRotationAndPlayers", ACFTests::Flags)
 bool FACFZoneReturnControlRotationTest::RunTest(const FString& Parameters)
 {
@@ -380,7 +379,7 @@ bool FACFZoneReturnControlRotationTest::RunTest(const FString& Parameters)
 		R.Run(B, 0.6f);
 		TestEqual(TEXT("... nor when it appears"), R.ControlRotationSets, SetsBefore);
 		TestTrue(TEXT("It shows the control rotation (yaw 0)"), FMath::Abs(FRotator::NormalizeAxis(R.Last.Pose.Rotation.Yaw)) < 0.5);
-		// Leave the zone under another Lock-On: the Control Rotation exploration camera returns with nothing changed.
+		// 別の Lock-On の下でゾーンを離れる: Control Rotation の探索用のカメラは何も変わらずに戻る。
 		LockOn = R.Game(R.Orbit(150.f), 10);
 		R.Run(B, 0.2f);
 		R.Run(nullptr, 0.2f);
@@ -389,7 +388,7 @@ bool FACFZoneReturnControlRotationTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Zone left under the Lock-On: no control rotation change"), R.ControlRotationSets, SetsBefore);
 	}
 	{
-		// Two players (two directors, two zone states) with different Lock-On views at the same time.
+		// 同時に違う Lock-On の視点を持つ2人のプレイヤー（2つの Director、2つのゾーンの状態）。
 		FRig P1;
 		FRig P2;
 		FRig* Players[] = { &P1, &P2 };

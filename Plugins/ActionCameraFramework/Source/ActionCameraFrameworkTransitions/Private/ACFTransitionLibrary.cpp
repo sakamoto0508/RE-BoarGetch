@@ -62,7 +62,7 @@ EACFTransitionEffect UACFTransitionLibrary::ParseTransitionEffect(const FString&
 	return ACFTransition::ParseEffect(Text);
 }
 
-// ------------------------------------------------------------------------------------------------ async action
+// ------------------------------------------------------------------------------------------------ 非同期アクション
 
 UACFPlayTransitionAction* UACFPlayTransitionAction::PlayTransitionAsync(const UObject* WorldContextObject, const FACFTransitionSettings& Settings, EACFTransitionPhase Phase, const FACFTransitionOptions& Options)
 {
@@ -105,16 +105,16 @@ void UACFPlayTransitionAction::Activate()
 		SetReadyToDestroy();
 		return;
 	}
-	// Bind first: the events of the new handle can be sent while it starts.
+	// 先に登録する。新しいハンドルのイベントは、開始処理の途中で送られることがあるため。
 	Binding = S->OnTransitionEventNative.AddUObject(this, &UACFPlayTransitionAction::HandleEvent);
-	MyHandle = FACFTransitionHandle(); // unknown until Starter returns; events before that are matched below
+	MyHandle = FACFTransitionHandle(); // Starter が戻るまでは不明。それより前のイベントは下で照合する
 	const FACFTransitionHandle Handle = Starter(*S);
 	if (!MyHandle.IsValid())
 	{
 		MyHandle = Handle;
 	}
-	// A request that already ended inside Starter (e.g. Close on a covered screen is immediate next tick) is followed
-	// through the normal events; GetTransitionInfo covers one that ended synchronously.
+	// Starter の中で既に終わった要求（例: 覆われた画面への Close は次の Tick ですぐ終わる）は、通常のイベントで追う。
+	// 同期的に終わったものは GetTransitionInfo で拾う。
 	const FACFTransitionInfo Info = S->GetTransitionInfo(Handle);
 	if (!Info.bActive && !Info.bQueued && ACFTransition::IsTerminal(Info.LastEvent) && Binding.IsValid())
 	{
@@ -126,7 +126,7 @@ void UACFPlayTransitionAction::HandleEvent(FACFTransitionHandle Handle, EACFTran
 {
 	if (!MyHandle.IsValid() && Event == EACFTransitionEvent::Started)
 	{
-		MyHandle = Handle; // the first Started after binding is ours (Starter runs synchronously)
+		MyHandle = Handle; // 登録後に最初に届く Started がこのアクションのもの（Starter は同期的に動く）
 	}
 	if (Handle != MyHandle || !Binding.IsValid())
 	{
@@ -153,7 +153,7 @@ void UACFPlayTransitionAction::HandleEvent(FACFTransitionHandle Handle, EACFTran
 	}
 }
 
-// ------------------------------------------------------------------------------------------------ preset
+// ------------------------------------------------------------------------------------------------ プリセット
 
 FPrimaryAssetId UACFTransitionPreset::GetPrimaryAssetId() const
 {

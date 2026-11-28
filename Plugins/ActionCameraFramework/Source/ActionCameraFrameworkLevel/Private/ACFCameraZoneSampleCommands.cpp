@@ -1,6 +1,6 @@
-// Phase 7C-3A: ACF.Sample.Zone, the console command of the Camera Zone sample in L_ACFCameraTest (README 32 章 "サンプル").
-// Development builds only. The sample zones are the actors tagged ACFSampleZone (Scripts/CreateZoneSampleAssets.py);
-// ACFSampleZone_<Name> names one of them (Plaza, Corridor, Alcove).
+// ACF.Sample.Zone: L_ACFCameraTest のカメラゾーンのサンプルのコンソールコマンド（README のカメラゾーンの章「サンプル」）。
+// Development ビルドのみ。サンプルのゾーンは ACFSampleZone の Tag が付いた Actor（Scripts/CreateZoneSampleAssets.py で作る）。
+// ACFSampleZone_<Name> がそのうちの1つを指す（Plaza、Corridor、Alcove）。
 
 #if !UE_BUILD_SHIPPING
 
@@ -18,7 +18,7 @@
 
 namespace ACFCameraZoneSample
 {
-	/** Where Go puts the pawn (L_ACFCameraTest: the zone area in the north-west corner of the floor). */
+	/** Go で Pawn を置く場所（L_ACFCameraTest: 床の北西の角にあるゾーンの区域）。 */
 	static const FVector Entrance(-1800.0, 2900.0, 120.0);
 
 	static void GetZones(UWorld* World, TArray<UACFCameraZoneComponent*>& Out, const FString& Name = FString())
@@ -79,7 +79,7 @@ namespace ACFCameraZoneSample
 				return;
 			}
 			FVector Where = Entrance;
-			FRotator Facing(0.0, 180.0, 0.0); // looking west, into the zone area
+			FRotator Facing(0.0, 180.0, 0.0); // 西向き（ゾーンの区域の方）
 			if (Args.IsValidIndex(1) && Args[1] != TEXT("Entrance"))
 			{
 				TArray<UACFCameraZoneComponent*> Named;
@@ -94,8 +94,8 @@ namespace ACFCameraZoneSample
 			}
 			Pawn->TeleportTo(Where, Facing);
 			PC->SetControlRotation(FRotator(-15.0, Facing.Yaw, 0.0));
-			// What a game does after a teleport (7C-3B): the cameras drop their history, and the zone subsystem resolves the
-			// zone at once with a cut (also for short jumps below Teleport Distance).
+			// テレポートの後にゲームがすること: カメラが履歴を捨て、ゾーンのサブシステムがすぐにカットでゾーンを決め直す
+			// （Teleport Distance より短い移動でも）。
 			if (UACFCameraSubsystem* Acf = PC->GetLocalPlayer() ? PC->GetLocalPlayer()->GetSubsystem<UACFCameraSubsystem>() : nullptr)
 			{
 				Acf->NotifyTeleport(true);

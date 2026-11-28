@@ -8,7 +8,7 @@ ACFFraming::FLens ACFFraming::MakeLens(float HorizontalFovDegrees, float AspectR
 	Lens.TanHalfH = FMath::Tan(FMath::DegreesToRadians(FMath::Clamp(static_cast<double>(HorizontalFovDegrees), 1.0, 170.0)) * 0.5);
 	if (HorizontalFovScale != 1.f && FMath::IsFinite(HorizontalFovScale) && HorizontalFovScale > 0.f)
 	{
-		Lens.TanHalfH *= HorizontalFovScale; // the renderer's projection (exactly 1 keeps the historical arithmetic)
+		Lens.TanHalfH *= HorizontalFovScale; // レンダラの投影（ちょうど 1 なら従来の計算のまま）
 	}
 	Lens.TanHalfV = Lens.TanHalfH / FMath::Max(static_cast<double>(AspectRatio), 0.1);
 	return Lens;
@@ -42,7 +42,7 @@ FRotator ACFFraming::AimAt(const FRotator& Rotation, const FVector& CameraLocati
 	{
 		return Rotation;
 	}
-	// Direction (camera space) that projects to DesiredScreen.
+	// DesiredScreen に投影される方向（カメラ空間）。
 	const double DesiredY = 2.0 * DesiredScreen.X * Lens.TanHalfH;
 	const double DesiredZ = 2.0 * DesiredScreen.Y * Lens.TanHalfV;
 	const double DesiredYaw = FMath::RadiansToDegrees(FMath::Atan(DesiredY));
@@ -77,13 +77,13 @@ bool ACFFraming::ComputeRenderedLens(FMinimalViewInfo& InOutViewSettings, int32 
 	{
 		return false;
 	}
-	InOutViewSettings.FOV = 90.f; // tan(45 deg) = 1: the matrix then holds the scale itself
+	InOutViewSettings.FOV = 90.f; // tan(45 deg) = 1: 行列がそのまま倍率を持つ
 	FSceneViewProjectionData Projection;
 	Projection.SetViewRectangle(ViewRect);
 	const TEnumAsByte<EAspectRatioAxisConstraint> Constraint(static_cast<EAspectRatioAxisConstraint>(AspectRatioAxisConstraint));
 	if (Viewport)
 	{
-		FMinimalViewInfo::CalculateProjectionMatrixGivenView(InOutViewSettings, Constraint, Viewport, Projection); // letterbox like the renderer
+		FMinimalViewInfo::CalculateProjectionMatrixGivenView(InOutViewSettings, Constraint, Viewport, Projection); // レンダラと同じようにレターボックスにする
 	}
 	else
 	{

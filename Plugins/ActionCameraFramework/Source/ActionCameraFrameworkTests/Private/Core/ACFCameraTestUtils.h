@@ -8,7 +8,7 @@
 #include "Nodes/ACFCameraNode_FixedPose.h"
 #include "UObject/Package.h"
 
-/** Shared helpers for ACF automation tests (header-only so unity builds never see duplicates). */
+/** ACF の自動テストが共有する補助関数（ヘッダだけなので、Unity ビルドで重複を見ることはない）。 */
 namespace ACFTests
 {
 	constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter;
@@ -34,17 +34,22 @@ namespace ACFTests
 		return Blend;
 	}
 
-	/** Simulates the output adapter: one evaluation per frame with a fixed upstream camera. */
+	/** 出力の処理を真似る: 固定の上流のカメラで、フレームごとに評価1回。 */
 	struct FFrameDriver
 	{
+		/** 次の評価の Engine のフレーム番号。 */
 		uint64 Frame = 1000;
+		/** 上流（UE のカメラ）の姿勢。 */
 		FACFCameraPose Upstream;
+		/** Control Rotation。 */
 		FRotator ControlRotation = FRotator::ZeroRotator;
+		/** ControlRotation が有効か。 */
 		bool bHasControlRotation = false;
+		/** 視点の縦横比。 */
 		float AspectRatio = 16.f / 9.f;
-		/** Phase 5A: 出力バイパス（ViewTarget が Modifier を通さない間の裏評価）として評価する。 */
+		/** 出力バイパス（ViewTarget が Modifier を通さない間の裏評価）として評価する。 */
 		bool bOutputBypassed = false;
-		/** Phase 7B-2: the World's time dilation the subsystem would report (DeltaTime stays the game time given to Step). */
+		/** サブシステムが報告するはずの World の Time Dilation（DeltaTime は Step に渡したゲーム時間のまま）。 */
 		float TimeDilation = 1.f;
 
 		void Fill(FACFCameraEvaluationContext& Context) const

@@ -14,16 +14,16 @@ void AACFSequencerTestCameraManager::ApplyCameraModifiers(float DeltaTime, FMini
 
 	if (Mode == EACFTestPovMode::Standard)
 	{
-		Super::ApplyCameraModifiers(DeltaTime, InOutPOV); // POV by reference, like the base class
+		Super::ApplyCameraModifiers(DeltaTime, InOutPOV); // 基底クラスと同じく、POV は参照で渡す
 		return;
 	}
 
-	// The modifiers only ever see a copy (ACF cannot match the address against ViewTarget.POV / PendingViewTarget.POV).
+	// Modifier はコピーしか見ない（ACF はアドレスを ViewTarget.POV / PendingViewTarget.POV と照合できない）。
 	AActor* PassViewTarget = &InOutPOV == &PendingViewTarget.POV ? PendingViewTarget.Target.Get() : ViewTarget.Target.Get();
 	FMinimalViewInfo Copy = InOutPOV;
 	if (Mode == EACFTestPovMode::CopyWithExplicitViewTarget)
 	{
-		FACFScopedOutputViewTarget Scope(this, PassViewTarget); // the integration API for such camera managers
+		FACFScopedOutputViewTarget Scope(this, PassViewTarget); // このような PlayerCameraManager のための連携の API
 		Super::ApplyCameraModifiers(DeltaTime, Copy);
 	}
 	else
@@ -37,7 +37,7 @@ void AACFSequencerTestCameraManager::SetViewTarget(AActor* NewViewTarget, FViewT
 {
 	if (Mode == EACFTestPovMode::CopySingleView)
 	{
-		// Like AGameplayCamerasPlayerCameraManager: never use PendingViewTarget.
+		// AGameplayCamerasPlayerCameraManager と同じく、PendingViewTarget は使わない。
 		TransitionParams = FViewTargetTransitionParams();
 	}
 	Super::SetViewTarget(NewViewTarget, TransitionParams);
@@ -48,7 +48,7 @@ void AACFSequencerTestCameraManager::UpdateCamera(float DeltaTime)
 	++UpdateDepth;
 	if (PreUpdate)
 	{
-		TFunction<void()> Hook = MoveTemp(PreUpdate); // one shot
+		TFunction<void()> Hook = MoveTemp(PreUpdate); // 1回だけ
 		PreUpdate.Reset();
 		Hook();
 	}

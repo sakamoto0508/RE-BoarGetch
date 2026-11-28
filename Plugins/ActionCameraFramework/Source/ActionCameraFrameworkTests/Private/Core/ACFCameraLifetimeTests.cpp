@@ -21,11 +21,11 @@
 #include "UObject/UObjectGlobals.h"
 
 /**
- * Phase 6B / B-3: Actor の参照と寿命。実際の World（FTestWorldWrapper の Game World）・Actor・GC を使う。
+ * Actor の参照と寿命。実際の World（FTestWorldWrapper の Game World）・Actor・GC を使う。
  * 「コンテナから消えた」ではなく、GC の後に Actor / World のメモリが本当に解放されたか（TWeakObjectPtr::Get(true) が null）と、
  * Director が World の Actor を強参照していないか（FReferencerFinder）を確認する。
  * gc.GarbageEliminationEnabled（Garbage への強参照を GC が null にする機能）は ini / -DisableGarbageElimination で無効にでき、
- * Compact Set を既定にしたエンジンでは常に無効なので、どちらの設定でも成り立つことをテストする（README 17 章）。
+ * Compact Set を既定にしたエンジンでは常に無効なので、どちらの設定でも成り立つことをテストする（README の GC の章）。
  */
 namespace ACFLifetimeTests
 {
@@ -58,7 +58,7 @@ namespace ACFLifetimeTests
 		return Actor;
 	}
 
-	/** Orbit (fixed, 600 cm behind) + Look At + Collision (with the deoccluder checking the look-at target). */
+	/** Orbit（固定、600 cm 後ろ）+ Look At + Collision（注視の対象を確かめる Deoccluder つき）。 */
 	static UACFCameraPreset* MakeCollisionPreset(bool bDeoccluder)
 	{
 		UACFCameraPreset* Preset = NewObject<UACFCameraPreset>(GetTransientPackage(), NAME_None, RF_Transient);
@@ -93,7 +93,7 @@ namespace ACFLifetimeTests
 		}
 	};
 
-	/** True if the object's memory was released by the GC (not merely marked as garbage / destroyed). */
+	/** オブジェクトのメモリが GC で解放されていれば true（Garbage の印や破棄だけではない）。 */
 	static bool IsReleased(const FWeakObjectPtr& Weak)
 	{
 		return Weak.Get(/*bEvenIfGarbage*/ true) == nullptr;
@@ -101,7 +101,7 @@ namespace ACFLifetimeTests
 
 	static bool IsReferencedBy(UObject* Object, const UObject* Referencer)
 	{
-		const TArray<UObject*> Referencers = FReferencerFinder::GetAllReferencers(TArray<UObject*>{ Object }, nullptr, EReferencerFinderFlags::SkipWeakReferences); // strong references only
+		const TArray<UObject*> Referencers = FReferencerFinder::GetAllReferencers(TArray<UObject*>{ Object }, nullptr, EReferencerFinderFlags::SkipWeakReferences); // 強参照だけ
 		return Referencers.Contains(Referencer);
 	}
 
@@ -127,7 +127,7 @@ bool FACFLifetimeIgnoredActorTest::RunTest(const FString& Parameters)
 	UWorld* World = Wrapper.GetTestWorld();
 	AActor* Player = SpawnPoint(World, FVector(0.0, 0.0, 200.0));
 	AActor* Look = SpawnPoint(World, FVector(1000.0, 0.0, 200.0));
-	AActor* Doomed = SpawnBox(World, FVector(-300.0, 0.0, 200.0), FVector(20.0)); // between the pivot and the camera
+	AActor* Doomed = SpawnBox(World, FVector(-300.0, 0.0, 200.0), FVector(20.0)); // ピボットとカメラの間
 	AActor* Kept = SpawnBox(World, FVector(-450.0, 0.0, 200.0), FVector(20.0));
 	TStrongObjectPtr<UACFCameraDirector> Director(NewObject<UACFCameraDirector>());
 	TStrongObjectPtr<UACFCameraPreset> Preset(MakeCollisionPreset(false));
@@ -178,7 +178,7 @@ bool FACFLifetimeWorldDestroyedTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFLifetimeTests;
 	AddInfo(GcMode());
-	TStrongObjectPtr<UACFCameraDirector> Director(NewObject<UACFCameraDirector>()); // outlives the world, like the subsystem
+	TStrongObjectPtr<UACFCameraDirector> Director(NewObject<UACFCameraDirector>()); // サブシステムのように、World より長く生きる
 	TStrongObjectPtr<UACFCameraPreset> Preset(MakeCollisionPreset(true));
 	FStepper Stepper;
 	FWeakObjectPtr WorldWeak;
@@ -198,7 +198,7 @@ bool FACFLifetimeWorldDestroyedTest::RunTest(const FString& Parameters)
 		Params.LookAtTarget.Actor = Enemy;
 		Params.CollisionIgnoredActors.Add(Ignored);
 		Director->AddRequest(Preset.Get(), Params);
-		// Finisher: attacker / target are added to the shot's collision ignore list automatically.
+		// フィニッシャー: 攻撃側と対象は、自動でショットの Collision の無視する一覧に入る。
 		Director->PlayFinisherPreset(Preset.Get(), Player, Enemy, 0.f, FACFCameraBlendSettings::MakeCut(), FACFCameraBlendSettings::MakeCut(), 100);
 		for (int32 I = 0; I < 10; ++I)
 		{
@@ -222,7 +222,7 @@ bool FACFLifetimeWorldDestroyedTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("Actors of the destroyed world released"), Released, ActorsWeak.Num());
 
-	// The director outlives the world (like the subsystem across map travel): keeps evaluating without the old actors.
+	// Director は World より長く生きる（マップの移動をまたぐサブシステムのように）: 古い Actor なしで評価を続ける。
 	for (int32 I = 0; I < 5; ++I)
 	{
 		const FACFCameraEvaluationResult& Result = Stepper.Step(Director.Get(), nullptr);
@@ -248,7 +248,7 @@ bool FACFLifetimeDeoccluderIdentityTest::RunTest(const FString& Parameters)
 	UWorld* World = Wrapper.GetTestWorld();
 	const FVector Hidden(1000.0, 0.0, 200.0);
 	AActor* Player = SpawnPoint(World, FVector(0.0, 0.0, 200.0));
-	SpawnBox(World, Hidden, FVector(80.0)); // encloses the look-at target: it can never be revealed
+	SpawnBox(World, Hidden, FVector(80.0)); // 注視の対象を囲む: 決して見せられない
 	AActor* First = SpawnPoint(World, Hidden);
 	TStrongObjectPtr<UACFCameraDirector> Director(NewObject<UACFCameraDirector>());
 	TStrongObjectPtr<UACFCameraPreset> Preset(MakeCollisionPreset(true));
@@ -263,7 +263,7 @@ bool FACFLifetimeDeoccluderIdentityTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("The enclosed target is confirmed hidden"), Director->GetLastSolverReport().NumOccluded, 1);
 
-	// Between two camera updates (e.g. an enemy killed and respawned, or map travel): destroy, GC, spawn a new actor.
+	// 2回のカメラ更新の間に（例: 敵が倒れて再スポーンした、マップの移動）: 破棄、GC、新しい Actor のスポーン。
 	const void* OldAddress = First;
 	First->Destroy();
 	CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
@@ -327,10 +327,10 @@ bool FACFLifetimeIndependenceTest::RunTest(const FString& Parameters)
 	Params.FollowTarget.Actor = Player;
 	Params.LookAtTarget.Actor = Look;
 	FACFCameraRequestParams P1 = Params;
-	P1.CollisionIgnoredActors.Add(WallA); // player 1 ignores wall A: stopped by wall B
+	P1.CollisionIgnoredActors.Add(WallA); // プレイヤー 1 は壁 A を無視する: 壁 B で止まる
 	FACFCameraRequestParams P2 = Params;
 	P2.CollisionIgnoredActors.Add(WallA);
-	P2.CollisionIgnoredActors.Add(WallB); // player 2 ignores both: full distance
+	P2.CollisionIgnoredActors.Add(WallB); // プレイヤー 2 は両方を無視する: 全ての距離
 	D1->AddRequest(Preset.Get(), P1);
 	D2->AddRequest(Preset.Get(), P2);
 	FStepper S1;
@@ -338,7 +338,7 @@ bool FACFLifetimeIndependenceTest::RunTest(const FString& Parameters)
 	uint32 Hash = 0;
 	for (int32 I = 0; I < 120; ++I)
 	{
-		// Move the player sideways so the camera slides along the walls (deterministic collision results).
+		// プレイヤーを横へ動かし、カメラが壁に沿って滑るようにする（決定的な Collision の結果）。
 		Player->SetActorLocation(FVector(0.0, 300.0 * FMath::Sin(I / 20.0), 200.0));
 		const FACFCameraEvaluationResult& R1 = S1.Step(D1.Get(), World);
 		Hash = FCrc::MemCrc32(&R1.Pose.Location, sizeof(FVector), Hash);
@@ -349,15 +349,15 @@ bool FACFLifetimeIndependenceTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(FString::Printf(TEXT("Player 1 is stopped by wall B (x %.1f)"), D1->GetLastResult().Pose.Location.X), D1->GetLastResult().Pose.Location.X > -450.0 && D1->GetLastResult().Pose.Location.X < -400.0);
 	TestTrue(FString::Printf(TEXT("Player 2 ignores both walls (x %.1f)"), D2->GetLastResult().Pose.Location.X), FMath::IsNearlyEqual(D2->GetLastResult().Pose.Location.X, -600.0, 1.0));
-	// Recorded with the build before B-3 (Phase 6B / B-4), same scenario, Development Win64.
+	// 弱参照に変える前のビルドで記録した値（同じシナリオ、Development Win64）。
 	constexpr uint32 Expected = 0xc843776fu;
 	AddInfo(FString::Printf(TEXT("Collision pose checksum: 0x%08x"), Hash));
-	TestEqual(TEXT("Normal collision results identical to the build before B-3 (bit-exact checksum)"), Hash, Expected);
+	TestEqual(TEXT("Normal collision results identical to the build before the weak ignore list (bit-exact checksum)"), Hash, Expected);
 
-	// Player 2's ignored wall B is destroyed: player 1 (who collides with it) and player 2 both go on correctly.
+	// プレイヤー 2 の無視する壁 B が破棄される: プレイヤー 1（それに当たる）とプレイヤー 2 の両方が正しく続く。
 	WallB->Destroy();
 	CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
-	for (int32 I = 0; I < 180; ++I) // the collision returns to full distance with its own (smoothed) return time
+	for (int32 I = 0; I < 180; ++I) // Collision は自分の（なめらかにした）戻りの時間で全ての距離に戻る
 	{
 		S1.Step(D1.Get(), World);
 		S2.Step(D2.Get(), World);
@@ -370,7 +370,7 @@ bool FACFLifetimeIndependenceTest::RunTest(const FString& Parameters)
 }
 
 // -------------------------------------------------------------------------------------------------
-// Phase 6B / B-5: 演出を載せられる ACF カメラがあるか（要求 / フェードアウト中 / カットで解除）と、World が変わると演出が終わること。
+// 演出を載せられる ACF カメラがあるか（要求 / フェードアウト中 / カットで解除）と、World が変わると演出が終わること。
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFLifetimeEffectsHostTest, "ActionCameraFramework.Lifetime.EffectsNeedAnAcfCameraAndEndWithTheWorld", ACFTests::Flags)
 bool FACFLifetimeEffectsHostTest::RunTest(const FString& Parameters)
@@ -382,7 +382,7 @@ bool FACFLifetimeEffectsHostTest::RunTest(const FString& Parameters)
 	TStrongObjectPtr<UACFCameraEffectPreset> Effect(NewObject<UACFCameraEffectPreset>(GetTransientPackage(), NAME_None, RF_Transient));
 	UACFCameraEffect_Punch* Punch = NewObject<UACFCameraEffect_Punch>(Effect.Get());
 	Punch->Envelope.Attack = 0.f;
-	Punch->Envelope.Sustain = -1.f; // infinite: only a stop ends it
+	Punch->Envelope.Sustain = -1.f; // 無限: 止めるときだけ終わる
 	Punch->Envelope.Release = 0.f;
 	Effect->Layers.Add(Punch);
 	FStepper Stepper;
@@ -411,7 +411,7 @@ bool FACFLifetimeEffectsHostTest::RunTest(const FString& Parameters)
 	Stepper.Step(Director.Get(), nullptr);
 	TestFalse(TEXT("After the cut"), Director->CanHostEffects());
 
-	// Effects are stopped when the camera moves to another World (map travel): nothing carries over.
+	// カメラが別の World へ移ると（マップの移動）、エフェクトは止まる: 何も持ち越さない。
 	UWorld* WorldA = nullptr;
 	for (const FWorldContext& WorldContext : GEngine->GetWorldContexts())
 	{
@@ -425,7 +425,7 @@ bool FACFLifetimeEffectsHostTest::RunTest(const FString& Parameters)
 		Stepper.Step(Director.Get(), WorldA);
 	}
 	TestTrue(TEXT("Same world: the infinite effect keeps running"), Director->IsEffectActive(Infinite));
-	Stepper.Step(Director.Get(), nullptr); // another world
+	Stepper.Step(Director.Get(), nullptr); // 別の World
 	TestFalse(TEXT("Another world: the effect of the previous world was stopped"), Director->IsEffectActive(Infinite));
 	TestEqual(TEXT("Another world: no effect left"), Director->GetNumActiveEffects(), 0);
 	TestTrue(TEXT("Another world: the request itself is kept (it belongs to the local player)"), Director->HasRequest(Handle));

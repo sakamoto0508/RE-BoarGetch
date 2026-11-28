@@ -85,7 +85,7 @@ void FACFCameraTuningPanelModel::SelectWorld(UWorld* InWorld)
 {
 	if (bShowingOriginal)
 	{
-		ToggleCompare(); // give the previous request its tuned values back before leaving it
+		ToggleCompare(); // 離れる前に、前の要求に調整した値を戻す
 	}
 	World = InWorld;
 	Player.Reset();
@@ -157,7 +157,7 @@ bool FACFCameraTuningPanelModel::Validate()
 	{
 		if ((World.IsValid() || !World.IsExplicitlyNull()) && !ACFTuningPanelImpl::IsLiveTunableWorld(World.Get()))
 		{
-			// PIE ended (or the World is going away): forget everything, the old objects are not touched again.
+			// PIE が終わった（または World が無くなる）: 全て忘れ、古いオブジェクトには二度と触れない。
 			World.Reset();
 			Player.Reset();
 			Request.Invalidate();
@@ -193,7 +193,7 @@ bool FACFCameraTuningPanelModel::Validate()
 		}
 		else if (bShowingOriginal && !Found->bTuning)
 		{
-			ClearCompare(); // tuning was stopped elsewhere: nothing to switch back to
+			ClearCompare(); // 調整が別の場所で止められたので、戻すものは無い
 			bChanged = true;
 		}
 	}
@@ -257,7 +257,7 @@ void FACFCameraTuningPanelModel::GetParameterRows(TArray<FParameterRow>& Out) co
 	{
 		if (!ACFCameraTuning::IsAlwaysListed(Parameter))
 		{
-			continue; // 7B-2: recenter / assistance rows appear only on an Orbital Follow that uses them
+			continue; // Recenter / Assistance の行は、それを使う Orbital Follow にだけ出す
 		}
 		const FString Reason = Director->GetTuningUnavailableReason(Request, Parameter);
 		if (!Reason.IsEmpty())
@@ -295,7 +295,7 @@ EACFCameraTuningResult FACFCameraTuningPanelModel::Start()
 	const EACFCameraTuningResult Result = Director->StartTuning(Request);
 	if (Result == EACFCameraTuningResult::Ok)
 	{
-		// Phase 7A-3: record the asset values right away; they are the base the conflict check compares with.
+		// Asset の値をすぐに記録する。競合の確認はこれを元の値として比べる。
 		TArray<FACFCameraRequestInfo> Infos;
 		Director->GetRequestInfos(Infos);
 		if (const FACFCameraRequestInfo* Info = Infos.FindByPredicate([this](const FACFCameraRequestInfo& Entry) { return Entry.Handle == Request; }))
@@ -313,11 +313,11 @@ EACFCameraTuningResult FACFCameraTuningPanelModel::Stop()
 	{
 		return Report(EACFCameraTuningResult::NoPlayer, TEXT("Stop Tuning"));
 	}
-	ClearCompare(); // stopping discards the tuned values anyway
+	ClearCompare(); // 止めると、調整した値はどのみち捨てられる
 	const EACFCameraTuningResult Result = Request.IsValid() ? Director->StopTuning(Request) : EACFCameraTuningResult::NoRequest;
 	if (Result == EACFCameraTuningResult::Ok)
 	{
-		ChangeSet.Discard(MakeSourceKey(Request)); // Phase 7A-3: "discard" also means: nothing of it is offered for the asset
+		ChangeSet.Discard(MakeSourceKey(Request)); // 「捨てる」は、その変更を Asset への適用の候補にも出さないという意味でもある
 	}
 	return Report(Result, TEXT("Stop Tuning"));
 }
@@ -351,7 +351,7 @@ EACFCameraTuningResult FACFCameraTuningPanelModel::SetComponent(EACFCameraTuning
 	FACFCameraTuningValue Current;
 	if (!Director || !Request.IsValid() || NodeIndex == INDEX_NONE || Director->GetTuningValue(Request, Parameter, NodeIndex, Current) != EACFCameraTuningResult::Ok)
 	{
-		return SetValue(Parameter, FVector::ZeroVector); // reports why (no player / request / node)
+		return SetValue(Parameter, FVector::ZeroVector); // 理由を伝える（プレイヤー・要求・ノードが無い）
 	}
 	FVector NewValue = Current.Value;
 	NewValue[FMath::Clamp(Axis, 0, 2)] = Value;
@@ -387,7 +387,7 @@ EACFCameraTuningResult FACFCameraTuningPanelModel::ResetAll()
 	const EACFCameraTuningResult Result = Request.IsValid() ? Director->ResetAllTuningValues(Request) : EACFCameraTuningResult::NoRequest;
 	if (Result == EACFCameraTuningResult::Ok)
 	{
-		ClearCompare(); // everything is the original now: nothing to switch back to
+		ClearCompare(); // 今は全て元の値なので、戻すものは無い
 	}
 	return Report(Result, TEXT("Reset All"));
 }
@@ -402,7 +402,7 @@ EACFCameraTuningResult FACFCameraTuningPanelModel::ToggleCompare()
 	}
 	if (bShowingOriginal)
 	{
-		// Back to the tuned values (they are written again; the rig state is kept as for any Set).
+		// 調整した値に戻す（もう一度書き込む。Rig の状態は、普通の Set と同じく保つ）。
 		EACFCameraTuningResult Result = EACFCameraTuningResult::Ok;
 		for (const FStashed& Stashed : CompareStash)
 		{
@@ -416,7 +416,7 @@ EACFCameraTuningResult FACFCameraTuningPanelModel::ToggleCompare()
 	{
 		return Report(EACFCameraTuningResult::NotTuning, TEXT("Show original values"));
 	}
-	// Record the tuned values before the preview replaces them with the preset values.
+	// プレビューがプリセットの値で置き換える前に、調整した値を記録する。
 	CaptureAll();
 	CompareStash.Reset();
 	TArray<FACFCameraTuningNodeInfo> Nodes;
@@ -443,7 +443,7 @@ void FACFCameraTuningPanelModel::ClearCompare()
 	bShowingOriginal = false;
 }
 
-// --- Phase 7A-3 --------------------------------------------------------------------------------------------------------
+// --- プリセットの Asset に適用する変更 -------------------------------------------------------------------------------------
 
 FACFCameraTuningPanelModel::FACFCameraTuningPanelModel()
 {
@@ -455,14 +455,14 @@ FACFCameraTuningPanelModel::~FACFCameraTuningPanelModel()
 	FEditorDelegates::PrePIEEnded.Remove(PrePIEEndedHandle);
 	if (bShowingOriginal)
 	{
-		// The preview belongs to this panel. Restore the tuned values when it closes during PIE.
+		// プレビューはこのパネルのもの。PIE 中に閉じたら、調整した値を戻す。
 		ToggleCompare();
 	}
 }
 
 void FACFCameraTuningPanelModel::OnPrePIEEnded(bool bIsSimulating)
 {
-	// The PIE worlds still exist here; right after, the tuning sessions end with them (only the change set remains).
+	// ここではまだ PIE の World がある。この直後に、調整のセッションは World と一緒に終わる（変更の記録だけが残る）。
 	CaptureAll();
 }
 
@@ -501,7 +501,7 @@ int32 FACFCameraTuningPanelModel::CaptureAll()
 		Director.GetRequestInfos(Infos);
 		for (const FACFCameraRequestInfo& Info : Infos)
 		{
-			// The selected request is displaying temporary originals while its tuned values are stashed.
+			// 選んでいる要求は、調整した値を退避して、一時的に元の値を表示している。
 			if (Info.bTuning && !(bShowingOriginal && bSelectedPlayer && Info.Handle == Request))
 			{
 				NumChanged += ChangeSet.Capture(Director, Info.Handle, MakeSourceKey(Info.Handle), MakeSourceLabel(Info));
@@ -513,7 +513,7 @@ int32 FACFCameraTuningPanelModel::CaptureAll()
 		CaptureDirector(*Director, true);
 		return NumChanged;
 	}
-	// Every PIE player, not only the selected one: the key / label are built from the selection, so select each in turn.
+	// 選んでいるプレイヤーだけでなく、全ての PIE のプレイヤー。キーとラベルは選択から作るので、順に1人ずつ選ぶ。
 	const TWeakObjectPtr<UWorld> SavedWorld = World;
 	const TWeakObjectPtr<ULocalPlayer> SavedPlayer = Player;
 	TArray<FWorldEntry> Worlds;

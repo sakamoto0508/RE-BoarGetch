@@ -12,9 +12,9 @@ class UCanvas;
 class UWorld;
 
 /**
- * ACF debug visualisation (compiled out of Shipping; costs nothing unless ACF.Debug.Draw > 0).
- *   ACF.Debug.Draw 1 : world (targets, prediction, pivot, collision sweep / hit, camera)
- *   ACF.Debug.Draw 2 : world + screen (dead / soft zones, target on screen, orbit / state text)
+ * ACF のデバッグの表示（Shipping からは外す。ACF.Debug.Draw > 0 でない限り負荷は無い）。
+ *   ACF.Debug.Draw 1 : ワールド（対象、予測、ピボット、Collision の Sweep・当たり、カメラ）
+ *   ACF.Debug.Draw 2 : ワールド + 画面（Dead / Soft Zone、画面上の対象、軌道・状態の文字）
  */
 namespace ACFCameraDebug
 {

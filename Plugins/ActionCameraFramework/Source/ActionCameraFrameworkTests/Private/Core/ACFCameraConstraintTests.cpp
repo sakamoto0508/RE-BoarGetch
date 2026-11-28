@@ -14,14 +14,14 @@
 #include "Nodes/ACFCameraNode_OrbitalFollow.h"
 #include "UObject/StrongObjectPtr.h"
 
-/** Phase 4B unit tests: constraint solver (deoccluder, framing recovery) with injected geometry, Combat Camera. */
+/** Constraint Solver（Deoccluder、構図の回復）を外から渡したジオメトリで、と Combat Camera のユニットテスト。 */
 namespace ACFConstraintTests
 {
 	using namespace ACFTests;
 	constexpr float Dt = 1.f / 60.f;
 	constexpr float Aspect = 16.f / 9.f;
 
-	/** Axis-aligned boxes standing in for level geometry. */
+	/** レベルのジオメトリの代わりの、軸に揃った箱。 */
 	struct FFakeWorld
 	{
 		TArray<FBox> Boxes;
@@ -57,7 +57,7 @@ namespace ACFConstraintTests
 			return false;
 		}
 
-		/** Slab test: does the segment A -> B touch the box? */
+		/** スラブの判定: 線分 A -> B は箱に触れるか。 */
 		static bool SegmentHitsBox(const FBox& Box, const FVector& A, const FVector& B, double* OutTime = nullptr)
 		{
 			double T0 = 0.0;
@@ -101,7 +101,7 @@ namespace ACFConstraintTests
 		S.Radius = Radius;
 		S.Weight = Weight;
 		S.bIsPlayer = bPlayer;
-		S.Actor = static_cast<const AActor*>(Key); // identity only in these tests (never dereferenced)
+		S.Actor = static_cast<const AActor*>(Key); // このテストでは識別だけに使う（参照外しはしない）
 		return S;
 	}
 
@@ -112,7 +112,7 @@ namespace ACFConstraintTests
 		return Settings;
 	}
 
-	/** Pivot at the origin, camera 400 cm behind and 100 cm up, looking at the pivot. */
+	/** ピボットは原点、カメラは 400 cm 後ろ・100 cm 上で、ピボットを見る。 */
 	inline FACFCameraPose BasePose()
 	{
 		FACFCameraPose Pose;
@@ -143,7 +143,7 @@ namespace ACFConstraintTests
 		}
 	};
 
-	/** Thin pillar on the camera -> enemy line (enemy at (1000, 0, 0)), clear of the pivot -> camera line. */
+	/** カメラ → 敵の線（敵は (1000, 0, 0)）の上の細い柱。ピボット → カメラの線からは外れている。 */
 	inline FBox EnemyBlocker() { return FBox(FVector(-220, -30, 75), FVector(-180, 30, 200)); }
 
 	inline USceneComponent* MakeTarget(const FVector& Location)
@@ -156,7 +156,7 @@ namespace ACFConstraintTests
 }
 
 // -------------------------------------------------------------------------------------------------
-// Solver math
+// Solver の計算
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFSolverOrbitCorrectionTest, "ActionCameraFramework.Constraints.OrbitCorrectionMath", ACFTests::Flags)
 bool FACFSolverOrbitCorrectionTest::RunTest(const FString& Parameters)
@@ -206,7 +206,7 @@ bool FACFDeoccluderClearTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("No obstacle: no search"), Run.Searches, 0);
 	TestEqual(TEXT("No obstacle: 1 sweep + 1 trace per subject per frame"), Run.MaxTracesPerFrame, 3);
 
-	// Blocked for 0.15 s (< Occluded Delay 0.25 s): ignored, the camera does not move at all.
+	// 0.15 秒遮られる（< Occluded Delay 0.25 秒）: 無視し、カメラは全く動かない。
 	World.Boxes.Add(EnemyBlocker());
 	for (int32 Frame = 0; Frame < 9; ++Frame)
 	{
@@ -220,7 +220,7 @@ bool FACFDeoccluderClearTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Transient occlusion: no search"), Run.Searches, 0);
 	TestTrue(TEXT("Transient occlusion: camera never moved"), Run.State.Goal.IsZero() && Run.State.Current.IsZero());
 
-	// Flicker (blocked 0.1 s, clear 0.1 s, ...): never reaches the delay, so no oscillation.
+	// ちらつき（0.1 秒遮られ、0.1 秒見え、…）: 待ち時間に届かないので、振動しない。
 	for (int32 Frame = 0; Frame < 120; ++Frame)
 	{
 		World.Boxes.Reset();
@@ -272,7 +272,7 @@ bool FACFDeoccluderPersistentTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Correction is damped (no jump)"), MaxStep < 25.0);
 	TestTrue(TEXT("Search cost is bounded (<= 1 + 10 candidates x (1 + subjects))"), Run.MaxTracesPerFrame <= 3 + 10 * 3 + 3);
 
-	// The obstacle goes away: hold for Clear Delay (0.5 s), then glide back.
+	// 障害物が無くなる: Clear Delay（0.5 秒）の間保ち、その後なめらかに戻る。
 	World.Boxes.Reset();
 	const FVector Corrected = Run.Pose.Location;
 	for (int32 Frame = 0; Frame < 25; ++Frame)
@@ -302,11 +302,11 @@ bool FACFDeoccluderMultiTest::RunTest(const FString& Parameters)
 	FACFCameraFramingSubjects Subjects;
 	Subjects.Add(Subject(FVector(1000, 0, 0), 80.f, 1.f, false, &EnemyAKey));
 	Subjects.Add(Subject(FVector(1200, 400, 0), 80.f, 2.f, false, &EnemyBKey));
-	Subjects.Add(Subject(FVector::ZeroVector, 50.f, 1.f, true, &PlayerKey)); // listed last: still checked first
+	Subjects.Add(Subject(FVector::ZeroVector, 50.f, 1.f, true, &PlayerKey)); // 最後に並べても、やはり最初に確かめる
 	const FACFCameraDeoccluderSettings Settings = Deoccluder();
 	FFakeWorld World;
-	World.Boxes.Add(EnemyBlocker());                                              // hides A from the base camera
-	World.Boxes.Add(FBox(FVector(1150, 350, -50), FVector(1250, 450, 50)));      // B is inside a closed box: never visible
+	World.Boxes.Add(EnemyBlocker());                                              // 元のカメラから A を隠す
+	World.Boxes.Add(FBox(FVector(1150, 350, -50), FVector(1250, 450, 50)));      // B は閉じた箱の中: 決して見えない
 	FRun Run;
 	for (int32 Frame = 0; Frame < 120; ++Frame)
 	{
@@ -318,7 +318,7 @@ bool FACFDeoccluderMultiTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Player stays visible"), Run.Report.bPlayerOccluded);
 	TestTrue(TEXT("Unresolved: searches are throttled (Retry Interval 0.3 s -> <= 7 in 1.75 s)"), Run.Searches <= 7);
 
-	// Player itself unrevealable: bounded correction, reported, no NaN.
+	// プレイヤー自身が見せられない: 補正に上限があり、報告され、NaN にならない。
 	FACFCameraFramingSubjects PlayerOnly;
 	PlayerOnly.Add(Subject(FVector(0, 0, -20), 50.f, 1.f, true, &PlayerKey));
 	FFakeWorld Sealed;
@@ -333,7 +333,7 @@ bool FACFDeoccluderMultiTest::RunTest(const FString& Parameters)
 		&& Hidden.State.Current.Y <= Settings.MaxPitchOffset + 0.01f && Hidden.State.Current.Z <= Settings.MaxPullIn + 0.01f);
 	TestFalse(TEXT("Unsolvable: finite"), Hidden.Pose.Location.ContainsNaN());
 
-	// A subject disappears (destroyed) while hidden: its state is dropped, the camera returns.
+	// 隠れている間に被写体が消える（破棄）: その状態は捨てられ、カメラは戻る。
 	FACFCameraFramingSubjects Fewer;
 	Fewer.Add(Subjects[2]);
 	for (int32 Frame = 0; Frame < 400; ++Frame)
@@ -347,13 +347,13 @@ bool FACFDeoccluderMultiTest::RunTest(const FString& Parameters)
 }
 
 // -------------------------------------------------------------------------------------------------
-// Framing recovery (Collision vs Group Framing)
+// 構図の回復（Collision と Group Framing）
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFFramingRecoveryTest, "ActionCameraFramework.Constraints.FramingRecoveryFovLimitAndPlayer", ACFTests::Flags)
 bool FACFFramingRecoveryTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFConstraintTests;
-	// Collision pushed the camera to 150 cm behind the player; the enemies to the sides no longer fit at 70 deg.
+	// Collision がカメラをプレイヤーの 150 cm 後ろまで押した。横の敵は 70 度ではもう収まらない。
 	FACFCameraFramingSubjects Subjects;
 	Subjects.Add(Subject(FVector::ZeroVector, 50.f, 1.f, true, nullptr));
 	Subjects.Add(Subject(FVector(500, 350, 0), 80.f, 1.f, false, nullptr));
@@ -367,7 +367,7 @@ bool FACFFramingRecoveryTest::RunTest(const FString& Parameters)
 	auto Recover = [&](const FACFCameraFramingRecoverySettings& Settings, const FACFCameraPose& Input, int32 Frames, FACFCameraSolverReport& Report, float* OutFirst = nullptr)
 	{
 		FACFCameraFramingRecoveryState State;
-		State.bInitialized = true; // as after activation: changes are damped
+		State.bInitialized = true; // 有効化の後のように: 変化は Damping される
 		FACFCameraPose Pose;
 		for (int32 Frame = 0; Frame < Frames; ++Frame)
 		{
@@ -396,7 +396,7 @@ bool FACFFramingRecoveryTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Not limited"), Report.bFramingLimited);
 	TestTrue(TEXT("Recovery does not move the camera"), Recovered.Location.Equals(Pushed.Location));
 
-	// FOV limit reached: stop at the cap, report it.
+	// FOV の上限に届いた: 上限で止め、報告する。
 	Settings.MaxFieldOfViewIncrease = 8.f;
 	const FACFCameraPose Capped = Recover(Settings, Pushed, 90, Report);
 	TestTrue(TEXT("FOV capped at incoming + Max Increase"), FMath::IsNearlyEqual(Capped.FieldOfView, 78.f, 0.05f));
@@ -405,12 +405,12 @@ bool FACFFramingRecoveryTest::RunTest(const FString& Parameters)
 	Settings.MaxFieldOfView = 75.f;
 	TestTrue(TEXT("Absolute Max FOV also caps"), FMath::IsNearlyEqual(Recover(Settings, Pushed, 90, Report).FieldOfView, 75.f, 0.05f));
 
-	// Already framed: no change at all (no fight with Group Framing).
+	// 既に収まっている: 全く変えない（Group Framing とぶつからない）。
 	FACFCameraPose Wide = Pushed;
 	Wide.FieldOfView = static_cast<float>(Required) + 2.f;
 	TestEqual(TEXT("Already framed: FOV untouched"), Recover(Settings, Wide, 30, Report).FieldOfView, Wide.FieldOfView);
 
-	// Player off screen even at the limit: a bounded turn towards the player.
+	// 上限でもプレイヤーが画面の外: プレイヤーの方へ上限つきで回す。
 	FACFCameraPose Away = Pushed;
 	Away.Rotation = FRotator(-5.f, 60.f, 0.f);
 	Settings.MaxFieldOfView = 80.f;
@@ -437,7 +437,7 @@ namespace ACFConstraintTests
 		Orbit->PivotOffset = FVector::ZeroVector;
 		Orbit->Distance = 400.f;
 		UACFCameraNode_Combat* Combat = NewObject<UACFCameraNode_Combat>(Preset);
-		Preset->Nodes = { Combat, Orbit }; // listed first: the Framing stage still runs it after the Body node
+		Preset->Nodes = { Combat, Orbit }; // 先に並べても、Framing の段はやはり Body のノードの後に動かす
 		Preset->DefaultBlendIn = Blend;
 		Preset->DefaultBlendOut = Blend;
 		*OutCombat = Combat;
@@ -486,7 +486,7 @@ bool FACFCombatStateTest::RunTest(const FString& Parameters)
 	Run(Director.Get(), D, 3.f);
 	const FACFCameraPose Fight = Director->GetLastResult().Pose;
 	const FACFCameraCombatProfile& P = Combat->Profile;
-	// Enemy at 300 cm = Near Range: arm x Near Distance Scale, + shoulder in camera space, FOV + offset.
+	// 敵が 300 cm = Near Range: アーム x Near Distance Scale、カメラ空間で肩越しを足し、FOV + オフセット。
 	const FVector Expected = FVector(-400.0 * P.NearDistanceScale, P.ShoulderOffset.Y, P.ShoulderOffset.Z);
 	AddInfo(FString::Printf(TEXT("Combat: first frame %s, settled %s (expected %s), FOV %.2f"), *FirstFrame.Location.ToString(), *Fight.Location.ToString(), *Expected.ToString(), Fight.FieldOfView));
 	TestTrue(TEXT("Entering combat is smooth (first frame moves < 10 cm)"), FVector::Dist(FirstFrame.Location, Explore.Location) < 10.0);
@@ -494,12 +494,12 @@ bool FACFCombatStateTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Combat: FOV + offset"), FMath::IsNearlyEqual(Fight.FieldOfView, 90.f + P.FieldOfViewOffset, 0.05f));
 	TestTrue(TEXT("Combat: rotation untouched"), Fight.Rotation.Equals(Explore.Rotation, 0.01f));
 
-	// Far enemy -> Far scale (damped by Range Damping Time).
+	// 遠い敵 → Far の倍率（Range Damping Time で Damping される）。
 	Enemy->SetWorldLocation(FVector(3000, 0, 0));
 	Run(Director.Get(), D, 4.f);
 	TestTrue(TEXT("Far enemy -> Far Distance Scale"), FMath::IsNearlyEqual(-Director->GetLastResult().Pose.Location.X, 400.0 * P.FarDistanceScale, 0.5));
 
-	// Intensity 0.5 and a runtime profile from gameplay.
+	// Intensity 0.5 と、ゲームプレイからの実行時のプロファイル。
 	State.Intensity = 0.5f;
 	State.bOverrideProfile = true;
 	State.Profile = P;
@@ -508,7 +508,7 @@ bool FACFCombatStateTest::RunTest(const FString& Parameters)
 	Run(Director.Get(), D, 4.f);
 	TestTrue(TEXT("Intensity 0.5 x override profile FOV 20 -> +10"), FMath::IsNearlyEqual(Director->GetLastResult().Pose.FieldOfView, 100.f, 0.05f));
 
-	// Exit: back to the exploration camera (slower Exit Time).
+	// Exit: 探索用のカメラへ戻る（Exit Time はもっとゆっくり）。
 	State = FACFCameraCombatState();
 	Director->SetCombatState(State);
 	Run(Director.Get(), D, 0.3f);
@@ -529,7 +529,7 @@ bool FACFCombatBlendEffectsTest::RunTest(const FString& Parameters)
 	TStrongObjectPtr<USceneComponent> Enemy(MakeTarget(FVector(900, 300, 0)));
 	UACFCameraNode_Combat* Combat = nullptr;
 	TStrongObjectPtr<UACFCameraPreset> Orbit(MakeCombatOrbitPreset(&Combat));
-	// Lock-On preset with its own Combat Camera node (lock-on combat).
+	// 自分の Combat Camera ノードを持つ Lock-On のプリセット（Lock-On の戦闘）。
 	TStrongObjectPtr<UACFCameraPreset> Lock(NewObject<UACFCameraPreset>(GetTransientPackage(), NAME_None, RF_Transient));
 	Lock->Nodes = { NewObject<UACFCameraNode_LockOn>(Lock.Get()), NewObject<UACFCameraNode_Combat>(Lock.Get()) };
 	Lock->DefaultBlendIn = Linear(0.5f);
@@ -546,7 +546,7 @@ bool FACFCombatBlendEffectsTest::RunTest(const FString& Parameters)
 	Run(Director.Get(), D, 0.5f);
 	Run(Reference.Get(), RefD, 0.5f);
 
-	// Combat starts while the lock-on blend runs: both rigs see it, no pop.
+	// Lock-On のブレンド中に戦闘が始まる: 両方の Rig がそれを見て、飛ばない。
 	FACFCameraCombatState State;
 	State.bInCombat = true;
 	Params.Priority = 10;
@@ -561,7 +561,7 @@ bool FACFCombatBlendEffectsTest::RunTest(const FString& Parameters)
 	for (int32 Frame = 0; Frame < 60; ++Frame)
 	{
 		const FACFCameraPose Now = D.Step(Director.Get(), Dt).Pose;
-		const FACFCameraPose Again = D.Repeat(Director.Get(), Dt).Pose; // second PCM call in the same frame
+		const FACFCameraPose Again = D.Repeat(Director.Get(), Dt).Pose; // 同じフレームの PCM の2回目の呼び出し
 		const FACFCameraPose Ref = RefD.Step(Reference.Get(), Dt).Pose;
 		bSame &= Now.Location.Equals(Again.Location, 1e-4) && Now.Location.Equals(Ref.Location, 1e-3) && FMath::IsNearlyEqual(Now.FieldOfView, Ref.FieldOfView, 1e-3f);
 		MaxStep = FMath::Max(MaxStep, FVector::Dist(Now.Location, Previous.Location));
@@ -574,7 +574,7 @@ bool FACFCombatBlendEffectsTest::RunTest(const FString& Parameters)
 	const float CombatFov = Director->GetLastResult().Pose.FieldOfView;
 	TestTrue(TEXT("Lock-on combat FOV offset applied"), FMath::IsNearlyEqual(CombatFov, 90.f + Combat->Profile.FieldOfViewOffset, 0.1f));
 
-	// Effects on top of combat: FOV punch adds after the combat FOV.
+	// 戦闘の上のエフェクト: FOV のパンチは戦闘の FOV の後に足す。
 	TStrongObjectPtr<UACFCameraEffectPreset> Punch(NewObject<UACFCameraEffectPreset>(GetTransientPackage(), NAME_None, RF_Transient));
 	UACFCameraEffect_Punch* Layer = NewObject<UACFCameraEffect_Punch>(Punch.Get());
 	Layer->FOV = 10.f;
@@ -587,7 +587,7 @@ bool FACFCombatBlendEffectsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Effect FOV adds on top of the combat FOV"), FMath::IsNearlyEqual(Director->GetLastResult().Pose.FieldOfView, CombatFov + 10.f, 0.1f));
 	Director->StopAllEffects(true);
 
-	// Suppressed: combat ends meanwhile; the camera keeps evaluating and resumes already out of combat.
+	// 抑制中: その間に戦闘が終わる。カメラは評価を続け、既に戦闘の外の状態で再開する。
 	Director->SuppressOutput(Source.Get(), 0.f);
 	Director->SetCombatState(FACFCameraCombatState());
 	Run(Director.Get(), D, 5.f);

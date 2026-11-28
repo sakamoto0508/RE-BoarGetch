@@ -11,95 +11,102 @@ class UACFCameraSubsystem;
 class AActor;
 class APlayerController;
 
-/** Phase 7C-3B (Blueprint): the selected zone of a local player changed. Either zone can be null (no zone). */
+/** （Blueprint）ローカルプレイヤーが選んでいるゾーンが変わった。どちらのゾーンも null（ゾーン無し）のことがある。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FACFCameraZoneChangedSignature, APlayerController*, PlayerController, UACFCameraZoneComponent*, PreviousZone, UACFCameraZoneComponent*, NewZone);
 
 #if !UE_BUILD_SHIPPING
-/** Phase 7C-3B: cost of the zone updates since ResetCost (measurement, development builds only; off by default). */
+/** ResetCost からのゾーンの更新の負荷（計測用。Development ビルドのみで、既定はオフ）。 */
 struct FACFCameraZoneCost
 {
-	/** Point-in-shape tests of the registered zones (FindCandidate's loop). */
+	/** 登録されたゾーンの点判定（FindCandidate のループ）。 */
 	uint64 GeometryCycles = 0;
-	/** ACFCameraZoneResolver::Resolve over the candidates. */
+	/** 候補に対する ACFCameraZoneResolver::Resolve。 */
 	uint64 ResolverCycles = 0;
-	/** The zone request of the player (FACFCameraZoneRequestState::Update and its director calls). */
+	/** プレイヤーのゾーンの要求（FACFCameraZoneRequestState::Update と、その Director の呼び出し）。 */
 	uint64 RequestCycles = 0;
+	/** 計測したプレイヤーの更新の回数。 */
 	int32 Updates = 0;
+	/** 点判定したゾーンの数。 */
 	int32 ZonesTested = 0;
+	/** Resolver に渡した候補の数。 */
 	int32 Candidates = 0;
 };
 #endif
 
-/** Phase 7C-3A: what the zone subsystem knows about one player, for the Debugger (read only, copied). */
+/** Debugger 用の、ゾーンのサブシステムが1人のプレイヤーについて知っていること（読み取り専用のコピー）。 */
 struct FACFCameraZonePlayerDebug
 {
-	/** The selected zone (Resolver + delays), null if none. */
+	/** 選んでいるゾーン（Resolver と待ち時間による）。無ければ null。 */
 	TWeakObjectPtr<UACFCameraZoneComponent> Selected;
-	/** The Pending Candidate waiting for its delay (bHasPending with a null zone: leaving to no zone). */
+	/** 待ち時間を待っている候補（bHasPending でゾーンが null なら、ゾーン無しへ離れるのを待っている）。 */
 	bool bHasPending = false;
+	/** 待っている候補のゾーン。 */
 	TWeakObjectPtr<UACFCameraZoneComponent> Pending;
+	/** 候補を待ち始めてからの秒数（ゲーム時間）。 */
 	float PendingElapsed = 0.f;
-	/** The delay the pending change needs: max(selected's Exit Delay, pending's Enter Delay). */
+	/** 待っている変化に必要な待ち時間: max(選んでいるゾーンの Exit Delay, 候補の Enter Delay)。 */
 	float PendingRequired = 0.f;
+	/** このプレイヤーで見つけたテレポートと Pawn の変化の回数。 */
 	int32 NumTeleports = 0;
-	/** The zone camera request this subsystem owns for the player (FACFCameraZoneRequestState). */
+	/** このサブシステムがプレイヤーのために持つ、ゾーンのカメラの要求（FACFCameraZoneRequestState）。 */
 	TWeakObjectPtr<UACFCameraZoneComponent> RequestZone;
+	/** ゾーンのカメラの要求のハンドル（無ければ無効）。 */
 	FACFCameraRequestHandle ZoneRequest;
+	/** ゾーンのカメラを要求できなかったか（プリセットが無い）。 */
 	bool bRequestFailed = false;
+	/** 失った要求のやり直しを待っているか。 */
 	bool bWaitingForRetry = false;
+	/** ゾーンを選んでから要求を失った回数。 */
 	int32 NumLost = 0;
-	/** Seconds until the retry (real time), when waiting. */
+	/** やり直しまでの秒数（実時間。待っているときだけ）。 */
 	double RetryIn = 0.0;
+	/** 最初に表示されるまで、画面の視点に追従しているか。 */
 	bool bTrackingView = false;
-	/** 7C-3B: zone requests are suppressed (Suppress Zone Requests): the selection goes on, no request is kept. */
+	/** ゾーンの要求を止めているか（Suppress Zone Requests）: 選択は続くが、要求は持たない。 */
 	bool bRequestsSuppressed = false;
 };
 
-/** Phase 7C-2A: one update of a player's zone (the frame driver fills everything; direct calls may set only Location). */
+/** プレイヤーのゾーンの1回分の更新（フレーム処理が全て埋める。直接の呼び出しは Location だけ設定してもよい）。 */
 struct FACFCameraZonePlayerUpdate
 {
-	/** The point tested against the zones (the pawn location). Null: no pawn; the zone is left at once. */
+	/** ゾーンと判定する点（Pawn の位置）。null なら Pawn が無く、すぐにゾーンを離れる。 */
 	const FVector* Location = nullptr;
 
-	/** Game time since the previous update (Enter / Exit Delay). 0: no time passes. */
+	/** 前回の更新からのゲーム時間（Enter / Exit Delay 用）。0 なら時間は進まない。 */
 	float DeltaTime = 0.f;
 
 	/**
-	 * The pawn the location belongs to. A different pawn than in the previous update (possession, respawn) is resolved like a
-	 * teleport; a jump of more than Teleport Distance of the same pawn too. Null: no pawn tracking (direct calls).
+	 * 位置の持ち主の Pawn。前回の更新と違う Pawn（Possess、リスポーン）はテレポートのように決め直す。同じ Pawn が Teleport Distance
+	 * より大きく飛んだときも同じ。null なら Pawn を追わない（直接の呼び出し）。
 	 */
 	const AActor* Pawn = nullptr;
 
-	/** Teleport (the game's NotifyTeleport, or the caller): resolved at once, no delay, no Exit Margin, cut. */
+	/** テレポート（ゲームの NotifyTeleport、または呼び出し元の指定）: 待ち時間も Exit Margin もなく、すぐにカットで決め直す。 */
 	bool bTeleport = false;
 };
 
 /**
- * Phase 7C-1A: the Camera Zones of a World and the zone each local player has selected (README 32 章).
+ * World のカメラゾーンと、各ローカルプレイヤーが選んでいるゾーン（README のカメラゾーンの章）。
  *
- * - Zones register from BeginPlay to EndPlay (destruction, level streaming, end of play); the list keeps weak references.
- * - Selection: once per frame for every local player of the World, from the player's pawn location: ACFCameraZoneResolver
- *   over every registered zone. The subsystem ticks with the World's tickable objects, after the actors (the pawn has moved)
- *   and before the camera update of the same frame; also when ACF has no request (OnPreEvaluate only fires while ACF's
- *   output modifier is attached), not while the game is paused. Each local player has its own state; a player without a
- *   pawn selects nothing.
- * - A zone that unregisters or is disabled is left at once: the players that had selected it are resolved again from
- *   their last location (the next zone, or none), without waiting for the next frame.
- * - 7C-2A: a different zone (the Pending Candidate) must stay the resolver's answer for the Enter / Exit Delay before it
- *   becomes the selection; a change of the candidate restarts the wait, the candidate going back to the selection drops it
- *   (no request is made while waiting). Teleports (distance, the game's NotifyTeleport), a new pawn, a pawn that goes, a
- *   disabled / removed selected zone change the selection at once (teleports also without Exit Margin, with cuts).
- * - 7C-1B: after every resolve the player's zone camera request is brought in line with the selection
- *   (FACFCameraZoneRequestState: at most one request per player, Priority UACFCameraZoneSettings::ZoneRequestPriority).
- *   The request is released when the zone is left, disabled, destroyed or streamed out, when the player leaves this World
- *   or is removed, and when the World ends.
- * - Notifications and re-entrancy (README 32 章「通知と再入」): a selection change is told to the listeners
- *   (OnZoneSelectionChanged, then OnZoneChanged, per change) after the call that made it has finished all of its work:
- *   the selection and the zone request of every player it touched are up to date, and no reference into the players'
- *   states is held. Changes are told once each, in the order they happened. A listener may call any function of this
- *   subsystem (UpdatePlayer of any player, RemovePlayer, enable / disable / destroy zones); the changes its calls make
- *   are told after the current ones by the same dispatch (no nested broadcast), at most 1024 per dispatch (the rest at
- *   the next call). Nothing is told after the World ends.
+ * - ゾーンは BeginPlay から EndPlay（破棄・レベルストリーミング・プレイの終了）まで登録される。一覧は弱参照で持つ。
+ * - 選択: World の全てのローカルプレイヤーについて、プレイヤーの Pawn の位置から1フレームに1回、登録された全てのゾーンに
+ *   ACFCameraZoneResolver を掛ける。サブシステムは World の Tickable のオブジェクトと一緒に Tick し、Actor の後（Pawn は移動済み）、
+ *   同じフレームのカメラ更新の前に動く。ACF に要求が無いときも動き（OnPreEvaluate は ACF の出力の Modifier が付いている間しか
+ *   来ないため）、ゲームの Pause 中は動かない。ローカルプレイヤーごとに状態を持ち、Pawn の無いプレイヤーは何も選ばない。
+ * - 登録を解除された・無効にされたゾーンはすぐに離れる。それを選んでいたプレイヤーは、次のフレームを待たずに最後の位置から
+ *   決め直す（次のゾーン、または無し）。
+ * - 別のゾーン（Pending Candidate）は、Enter / Exit Delay の間 Resolver の答えであり続けてから選択になる。候補が変わったら
+ *   待ち直し、候補が選択に戻ったら待ちをやめる（待っている間は何も要求しない）。テレポート（距離、ゲームの NotifyTeleport）、
+ *   新しい Pawn、Pawn の消滅、無効化・除去された選択中のゾーンは、すぐに選択を変える（テレポートは Exit Margin もなく、カットで）。
+ * - 決め直すたびに、プレイヤーのゾーンのカメラの要求を選択に合わせる（FACFCameraZoneRequestState: プレイヤーごとに最大1つ、
+ *   Priority は UACFCameraZoneSettings::ZoneRequestPriority）。要求は、ゾーンを出たとき、無効化・破棄・ストリーミングで除去
+ *   されたとき、プレイヤーがこの World を出た・削除されたとき、World が終わったときに解放する。
+ * - 通知と再入（README「通知と再入」の章）: 選択の変化は、それを起こした呼び出しが自分の処理を全て終えた後で受け取る側に伝える
+ *   （変化ごとに OnZoneSelectionChanged、次に OnZoneChanged）。その時点で、触れた全てのプレイヤーの選択とゾーンの要求は最新で、
+ *   プレイヤーの状態への参照は持っていない。変化はそれぞれ1回、起きた順に伝える。受け取る側はこのサブシステムのどの関数を
+ *   呼んでもよい（どのプレイヤーの UpdatePlayer でも、RemovePlayer でも、ゾーンの有効化・無効化・破棄でも）。その呼び出しによる
+ *   変化は、同じ配信の中で今の変化の後に伝える（入れ子の Broadcast はしない）。1回の配信で最大 1024 件（残りは次の呼び出しで）。
+ *   World が終わった後は何も伝えない。
  */
 UCLASS(BlueprintType)
 class ACTIONCAMERAFRAMEWORKLEVEL_API UACFCameraZoneSubsystem : public UTickableWorldSubsystem
@@ -107,24 +114,25 @@ class ACTIONCAMERAFRAMEWORKLEVEL_API UACFCameraZoneSubsystem : public UTickableW
 	GENERATED_BODY()
 
 public:
-	/** Native: (local player, previous zone, new zone); either can be null. Called when the selection changes (see the class
-	 *  comment for when: after the change and its zone request, never while the players' states are being updated). */
+	/** C++ 用: （ローカルプレイヤー、前のゾーン、新しいゾーン）。どちらのゾーンも null のことがある。選択が変わったときに呼ぶ（いつかはクラスの
+	 *  コメントを参照: 変化とそのゾーンの要求の後で、プレイヤーの状態を更新している最中には呼ばない）。 */
 	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnZoneSelectionChanged, ULocalPlayer*, UACFCameraZoneComponent*, UACFCameraZoneComponent*);
+	/** 選択が変わったときの C++ 用の通知（OnZoneChanged より先に呼ぶ）。 */
 	FOnZoneSelectionChanged OnZoneSelectionChanged;
 
-	/** 7C-3B (Blueprint): the selected zone of a local player changed (after Enter / Exit Delay; at once for teleports). */
+	/** （Blueprint）ローカルプレイヤーが選んでいるゾーンが変わった（Enter / Exit Delay の後。テレポートならすぐ）。 */
 	UPROPERTY(BlueprintAssignable, Category = "Action Camera|Zone", meta = (DisplayName = "On ACF Camera Zone Changed"))
 	FACFCameraZoneChangedSignature OnZoneChanged;
 
-	/** 7C-3B (Blueprint): the zone the player is in (its selected zone), null if none. */
+	/** （Blueprint）プレイヤーがいるゾーン（選んでいるゾーン）。無ければ null。 */
 	UFUNCTION(BlueprintPure, Category = "Action Camera|Zone", meta = (DisplayName = "Get ACF Camera Zone"))
 	UACFCameraZoneComponent* GetZoneOfPlayer(const APlayerController* PlayerController) const;
 
 	/**
-	 * 7C-3B: while at least one source suppresses them, no zone camera is requested for any player (the zone requests are
-	 * released now: with the zone's Blend Out when on screen); the selection and the delays go on. When the last source is
-	 * released (or destroyed), the players in a zone get its camera again. Use it to stop zone cameras on purpose (a cut
-	 * scene, a menu) instead of releasing the zone request, which the zone subsystem requests again. A source counts once.
+	 * 1つ以上の止め元が止めている間は、どのプレイヤーにもゾーンのカメラを要求しない（ゾーンの要求は今解放する。画面に出ていれば
+	 * ゾーンの Blend Out で）。選択と待ち時間は続く。最後の止め元が解除される（または破棄される）と、ゾーンの中にいるプレイヤーは
+	 * そのカメラを取り戻す。ゾーンのカメラを意図的に止めたいとき（カットシーン、メニュー）は、ゾーンの要求を解放するのではなく
+	 * これを使う（解放しても、ゾーンのサブシステムが要求し直すため）。同じ止め元は1回だけ数える。
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Action Camera|Zone", meta = (DefaultToSelf = "Source", DisplayName = "Suppress ACF Camera Zone Requests"))
 	void SuppressZoneRequests(UObject* Source);
@@ -136,9 +144,9 @@ public:
 	bool AreZoneRequestsSuppressed() const;
 
 #if !UE_BUILD_SHIPPING
-	/** 7C-3B: measures the cost of the zone updates (FACFCameraZoneCost). Off by default; tests / ACF.Zone.Profile. */
+	/** ゾーンの更新の負荷を計る（FACFCameraZoneCost）。既定はオフ。テスト・ACF.Zone.Profile 用。 */
 	void SetCostRecording(bool bEnabled) { bRecordCost = bEnabled; Cost = FACFCameraZoneCost(); }
-	/** ACF.Zone.Profile: measures the next Frames frame updates and logs the result. */
+	/** ACF.Zone.Profile: 次の Frames 回のフレームの更新を計り、結果をログに出す。 */
 	void StartProfile(int32 Frames);
 	bool IsRecordingCost() const { return bRecordCost; }
 	void ResetCost() { Cost = FACFCameraZoneCost(); }
@@ -152,118 +160,132 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
-	/** Called by the zones (BeginPlay / EndPlay / Set Zone Enabled). */
+	/** ゾーンから呼ばれる（BeginPlay / EndPlay / Set Zone Enabled）。 */
 	void RegisterZone(UACFCameraZoneComponent* Zone);
 	void UnregisterZone(UACFCameraZoneComponent* Zone);
 	void NotifyZoneChanged(UACFCameraZoneComponent* Zone);
 
-	/** Registered zones that still exist (registration order). */
+	/** 登録されていて、まだ存在するゾーン（登録順）。 */
 	void GetZones(TArray<UACFCameraZoneComponent*>& Out) const;
 	int32 GetNumZones() const;
 
 	/**
-	 * Resolves the player's zone at Location (null Location: no pawn, nothing selected) and remembers it. The frame driver
-	 * calls it with the pawn location; tests and tools can call it directly. Returns the selected zone.
+	 * Location でのプレイヤーのゾーンを決めて覚える（Location が null なら Pawn が無く、何も選ばない）。フレーム処理は Pawn の位置で
+	 * 呼ぶ。テストやツールは直接呼んでもよい。選ばれたゾーンを返す。
 	 */
 	UACFCameraZoneComponent* UpdatePlayer(ULocalPlayer* Player, const FVector* Location);
 
-	/** 7C-2A: the same with game time (Enter / Exit Delay), the pawn (teleport / pawn change detection) and a teleport hint. */
+	/** 上と同じものを、ゲーム時間（Enter / Exit Delay）、Pawn（テレポート・Pawn の変化の検出）、テレポートの指定つきで行う。 */
 	UACFCameraZoneComponent* UpdatePlayer(ULocalPlayer* Player, const FACFCameraZonePlayerUpdate& Update);
 
 	/**
-	 * 7C-2A: the zone waiting to become the player's selection (Enter / Exit Delay). False if none is waiting. OutZone null
-	 * with true: leaving to no zone is waiting.
+	 * プレイヤーの選択になるのを待っているゾーン（Enter / Exit Delay）。待っているものが無ければ false。OutZone が null で
+	 * true なら、ゾーン無しへ離れるのを待っている。
 	 */
 	bool GetPendingZone(const ULocalPlayer* Player, UACFCameraZoneComponent*& OutZone, float& OutElapsed) const;
 
-	/** 7C-2A: teleports (distance, NotifyTeleport, hint) and pawn changes seen for the player. Tests / debugging. */
+	/** プレイヤーで見つけたテレポート（距離、NotifyTeleport、指定）と Pawn の変化の回数。テスト・デバッグ用。 */
 	int32 GetNumTeleports(const ULocalPlayer* Player) const;
 
-	/** 7C-3A: the player's selection, pending change and zone request in one copy. False if the player is unknown. */
+	/** プレイヤーの選択・待っている変化・ゾーンの要求をまとめたコピー。プレイヤーが分からなければ false。 */
 	bool GetPlayerDebug(const ULocalPlayer* Player, FACFCameraZonePlayerDebug& Out) const;
 
-	/** The player's selected zone, null if none (or the player is unknown). */
+	/** プレイヤーが選んでいるゾーン。無ければ（またはプレイヤーが分からなければ）null。 */
 	UACFCameraZoneComponent* GetSelectedZone(const ULocalPlayer* Player) const;
 
-	/** Number of local players with a state (players that are gone are dropped at the next update). */
+	/** 状態を持つローカルプレイヤーの数（消えたプレイヤーは次の更新で外れる）。 */
 	int32 GetNumPlayerStates() const;
 
 	/**
-	 * 7C-2B: releases the player's zone request and drops its state now (a local player that is being removed, the bare local
-	 * players of tests). Players of the GameInstance are dropped by the frame driver without it. True if it had a state.
+	 * プレイヤーのゾーンの要求を解放し、その状態を今すぐ捨てる（削除中のローカルプレイヤー、テストの素のローカルプレイヤー）。
+	 * GameInstance のプレイヤーは、これを呼ばなくてもフレーム処理が外す。状態を持っていたら true。
 	 */
 	bool RemovePlayer(const ULocalPlayer* Player);
 
 	/**
-	 * 7C-1B: releases every player's zone camera request (plain release) and clears the selections (what the end of the
-	 * World does). The next frame selects and requests again for the players still inside a zone.
+	 * 全てのプレイヤーのゾーンのカメラの要求を解放し（普通の解放）、選択を消す（World の終了時と同じ処理）。
+	 * 次のフレームで、まだゾーンの中にいるプレイヤーは選び直して要求し直す。
 	 */
 	void ReleaseAllZoneRequests();
 
-	/** 7C-1B: the player's zone camera request (invalid if none: no zone, no preset, or lost and waiting for a retry). */
+	/** プレイヤーのゾーンのカメラの要求（無ければ無効: ゾーン無し、プリセット無し、または失ってやり直しを待っている）。 */
 	FACFCameraRequestHandle GetZoneRequest(const ULocalPlayer* Player) const;
 
-	/** 7C-1B: the player's request state (null if the player is unknown). Tests / debugging. */
+	/** プレイヤーの要求の状態（プレイヤーが分からなければ null）。テスト・デバッグ用。 */
 	const FACFCameraZoneRequestState* GetRequestState(const ULocalPlayer* Player) const;
 
 private:
+	/** ローカルプレイヤー1人分のゾーンの状態。 */
 	struct FPlayerState
 	{
+		/** 状態の持ち主のローカルプレイヤー。寿命は延ばさない。 */
 		TWeakObjectPtr<ULocalPlayer> Player;
+		/** 選んでいるゾーン。無ければ null。 */
 		TWeakObjectPtr<UACFCameraZoneComponent> Selected;
+		/** 最後に判定した位置（ワールド座標）。 */
 		FVector Location = FVector::ZeroVector;
+		/** Location が有効か（Pawn がいたか）。 */
 		bool bHasLocation = false;
-		/** Updated by the frame driver (a player of the GameInstance), not only by direct UpdatePlayer calls. */
+		/** フレーム処理が更新するか（GameInstance のプレイヤー）。直接の UpdatePlayer の呼び出しだけで更新するのではない。 */
 		bool bDrivenByTick = false;
+		/** このプレイヤーのゾーンのカメラの要求。 */
 		FACFCameraZoneRequestState Request;
-		/** 7C-2A: the candidate waiting for its delay (bHasPending with a null zone: leaving to no zone). */
+		/** 待ち時間を待っている候補（bHasPending でゾーンが null なら、ゾーン無しへ離れるのを待っている）。 */
 		TWeakObjectPtr<UACFCameraZoneComponent> Pending;
+		/** 候補を待っているか。 */
 		bool bHasPending = false;
+		/** 候補を待ち始めてからの秒数（ゲーム時間）。 */
 		float PendingElapsed = 0.f;
-		/** 7C-2A: the pawn of the last update (pawn changes), the director's teleport count of the last frame. */
+		/** 前回の更新の Pawn（Pawn の変化の検出用）。 */
 		TWeakObjectPtr<const AActor> LastPawn;
+		/** 前回のフレームの Director のテレポートの回数（NotifyTeleport の検出用）。 */
 		uint32 LastTeleportCount = 0;
+		/** LastTeleportCount が有効か。 */
 		bool bHasTeleportCount = false;
+		/** このプレイヤーで見つけたテレポートと Pawn の変化の回数。 */
 		int32 NumTeleports = 0;
 	};
 
-	/** How a resolve may change the selection. */
+	/** 決め直しで選択をどう変えてよいか。 */
 	enum class EResolveMode : uint8
 	{
-		/** Through the Pending Candidate and its delay; Exit Margin applies. */
+		/** Pending Candidate とその待ち時間を通す。Exit Margin を使う。 */
 		Normal,
-		/** At once (no delay): the selected zone went away / was disabled, or there is no pawn. Exit Margin applies. */
+		/** すぐに（待ち時間なしで）: 選んでいたゾーンが消えた・無効になった、または Pawn が無い。Exit Margin を使う。 */
 		Immediate,
-		/** At once, without Exit Margin, and the camera change is a cut (teleport, new pawn). */
+		/** すぐに、Exit Margin なしで、カメラはカットで変わる（テレポート、新しい Pawn）。 */
 		Teleport,
 	};
 
 	FPlayerState& FindOrAddState(ULocalPlayer* Player);
 	void Resolve(FPlayerState& State, EResolveMode Mode = EResolveMode::Normal, float DeltaTime = 0.f);
-	/** The resolver's answer at the player's location (Exit Margin for the selected zone when bUseMargin). */
+	/** プレイヤーの位置での Resolver の答え（bUseMargin なら、選んでいるゾーンには Exit Margin を使う）。 */
 	UACFCameraZoneComponent* FindCandidate(const FPlayerState& State, const UACFCameraZoneComponent* Selected, bool bUseMargin) const;
-	/** Registered, enabled, with a shape. */
+	/** 登録されていて、有効で、形があるか。 */
 	bool IsUsable(const UACFCameraZoneComponent* Zone) const;
 	void ResolvePlayersOf(const UACFCameraZoneComponent* Zone);
-	/** 7C-1B: brings the player's zone camera request in line with its selection. */
+	/** プレイヤーのゾーンのカメラの要求を、その選択に合わせる。 */
 	void SyncRequest(FPlayerState& State, bool bCut = false);
-	/** Releases the player's zone request (no blend override) and forgets its selection. */
+	/** プレイヤーのゾーンの要求を解放し（ブレンドの上書きなし）、その選択を忘れる。 */
 	void ReleasePlayer(FPlayerState& State);
 
-	/** 7C-3B: suppression sources still alive (drops the destroyed ones; true if any changed). */
+	/** まだ生きている止め元（破棄されたものを外す。変わったら true）。 */
 	bool PruneSuppressionSources();
-	/** Brings every player's zone request in line (after the suppression changed). */
+	/** 全てのプレイヤーのゾーンの要求を合わせる（止め元が変わった後）。 */
 	void SyncAllRequests();
 
-	/** A selection change waiting to be told (no reference into Players: listeners may add / remove players). */
+	/** 伝えるのを待っている選択の変化（Players への参照は持たない。受け取る側がプレイヤーを追加・削除することがあるため）。 */
 	struct FZoneNotification
 	{
+		/** 変化があったローカルプレイヤー。 */
 		TWeakObjectPtr<ULocalPlayer> Player;
+		/** 前のゾーン（null ならゾーン無し）。 */
 		TWeakObjectPtr<UACFCameraZoneComponent> Previous;
+		/** 新しいゾーン（null ならゾーン無し）。 */
 		TWeakObjectPtr<UACFCameraZoneComponent> New;
 	};
 
-	/** Public entry points that change selections: the outermost one tells the listeners when it has finished. */
+	/** 選択を変える公開の入口。一番外側のものが、終わったときに受け取る側へ伝える。 */
 	struct FNotifyScope
 	{
 		explicit FNotifyScope(UACFCameraZoneSubsystem& InOwner) : Owner(InOwner) { ++Owner.NotifyDepth; }
@@ -274,25 +296,37 @@ private:
 				Owner.DispatchNotifications();
 			}
 		}
+		/** 深さを数える対象のサブシステム。 */
 		UACFCameraZoneSubsystem& Owner;
 	};
 
-	/** Tells the waiting changes, FIFO (re-entrant calls only queue). */
+	/** 待っている変化を、先入れ先出しで伝える（再入した呼び出しはキューに入れるだけ）。 */
 	void DispatchNotifications();
 
+	/** 伝えるのを待っている変化。 */
 	TArray<FZoneNotification> PendingNotifications;
+	/** FNotifyScope の入れ子の深さ。 */
 	int32 NotifyDepth = 0;
+	/** 伝えている最中か（再入しても入れ子で伝えないため）。 */
 	bool bNotifying = false;
+	/** World が終わり、もう伝えないか。 */
 	bool bNotificationsClosed = false;
 
+	/** 登録されたゾーン（登録順）。寿命は延ばさない。 */
 	TArray<TWeakObjectPtr<UACFCameraZoneComponent>> Zones;
+	/** ローカルプレイヤーごとの状態。 */
 	TArray<FPlayerState> Players;
+	/** ゾーンの要求を止めている止め元。破棄されたものは外す。 */
 	TArray<TWeakObjectPtr<UObject>> SuppressionSources;
 #if !UE_BUILD_SHIPPING
 	void ReportProfile();
+	/** ゾーンの更新の負荷を計っているか。 */
 	bool bRecordCost = false;
+	/** 計った負荷。 */
 	mutable FACFCameraZoneCost Cost;
+	/** ACF.Zone.Profile の残りのフレーム数。 */
 	int32 ProfileFramesLeft = 0;
+	/** ACF.Zone.Profile で計ったフレームごとの CPU サイクル。 */
 	TArray<uint64> ProfileTickCycles;
 #endif
 };

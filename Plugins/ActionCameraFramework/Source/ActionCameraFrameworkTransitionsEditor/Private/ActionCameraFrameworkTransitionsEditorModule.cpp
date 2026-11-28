@@ -17,14 +17,14 @@
 #define LOCTEXT_NAMESPACE "ActionCameraFrameworkTransitionsEditor"
 
 /**
- * Phase 7D editor module (README 33 章「Editor Preview」): the "ACF Transition Preview" tab, next to the other ACF tools
- * (Window > Developer Tools > Debug, like "ACF Camera Tuning"), and console command ACF.Transition.OpenPreview.
+ * Transition の Editor モジュール（README「Editor Preview」の章）。ほかの ACF ツールと同じ場所（Window > Developer Tools >
+ * Debug、「ACF Camera Tuning」と並ぶ）に「ACF Transition Preview」タブを登録し、コンソールコマンド ACF.Transition.OpenPreview を追加する。
  *
- * Cooking: the transition material and the standard presets are only referenced by soft paths, so the cooker would not
- * find them. This module adds every package under /ActionCameraFramework/Transitions (except Samples) to every
- * cook-by-the-book (UE::Cook::FDelegates::ModifyCook), so a project only has to enable the plugin. The sample maps
- * are added too when the cook command line has -ACFCookTransitionSamples (BuildCookRun:
- * -additionalcookeroptions=-ACFCookTransitionSamples).
+ * クック: Transition の Material と標準のプリセットはソフトパスでしか参照されないため、そのままではクッカーが見つけられない。
+ * このモジュールは、/ActionCameraFramework/Transitions 以下の全てのパッケージ（Samples を除く）を、全ての cook-by-the-book に
+ * 追加する（UE::Cook::FDelegates::ModifyCook）。そのため、プロジェクトはプラグインを有効にするだけでよい。サンプルの Map も、
+ * クックのコマンドラインに -ACFCookTransitionSamples があれば追加する（BuildCookRun:
+ * -additionalcookeroptions=-ACFCookTransitionSamples）。
  */
 class FActionCameraFrameworkTransitionsEditorModule : public IModuleInterface
 {
@@ -36,7 +36,7 @@ public:
 		ModifyCookHandle = UE::Cook::FDelegates::ModifyCook.AddStatic(&FActionCameraFrameworkTransitionsEditorModule::AddTransitionContentToCook);
 		if (!FSlateApplication::IsInitialized())
 		{
-			return; // commandlets
+			return; // Slate が無い（コマンドレットなど）ときは、タブを登録しない
 		}
 		FGlobalTabmanager::Get()->RegisterNomadTabSpawner(TabName, FOnSpawnTab::CreateLambda([](const FSpawnTabArgs&)
 			{

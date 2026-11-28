@@ -41,9 +41,9 @@ bool ACFCameraZoneGeometry::BoxContains(const FTransform& Transform, const FVect
 	const FVector Scale = Transform.GetScale3D().GetAbs();
 	if (Scale.X <= UE_SMALL_NUMBER || Scale.Y <= UE_SMALL_NUMBER || Scale.Z <= UE_SMALL_NUMBER || !Transform.IsValid())
 	{
-		return false; // a flattened box has no inside
+		return false; // 潰れた箱には内側が無い
 	}
-	// Rotation and translation only: the extent is scaled instead, so the margin stays in world centimetres on every axis.
+	// 回転と移動だけ。代わりに Extent を拡大縮小するので、Margin はどの軸でもワールドの cm のまま保たれる。
 	const FVector Local = Transform.InverseTransformPositionNoScale(Point);
 	const FVector Half = BoxExtent.GetAbs() * Scale + FVector(FMath::Max(Margin, 0.0));
 	return FMath::Abs(Local.X) <= Half.X && FMath::Abs(Local.Y) <= Half.Y && FMath::Abs(Local.Z) <= Half.Z;

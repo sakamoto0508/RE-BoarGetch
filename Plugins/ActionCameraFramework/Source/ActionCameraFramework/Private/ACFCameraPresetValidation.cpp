@@ -78,9 +78,9 @@ namespace ACFPresetValidationPrivate
 	// --- Parameters -------------------------------------------------------------------------------------------------------
 
 	/**
-	 * EditCondition of a property, evaluated on its container: "bFlag", "!bFlag", "Enum == E::Value", "Enum != E::Value",
-	 * joined with || / &&. Anything else (parentheses, other operators, unknown names) counts as met, so a parameter is never
-	 * skipped because of an expression this parser does not understand.
+	 * プロパティの EditCondition を、その入れ物に対して評価する: "bFlag"、"!bFlag"、"Enum == E::Value"、"Enum != E::Value" を
+	 * || / && でつないだもの。それ以外（括弧、他の演算子、分からない名前）は満たしているものとして数える。こうして、このパーサーが
+	 * 理解できない式のためにパラメータを飛ばすことはない。
 	 */
 	TOptional<bool> EvaluateConditionTerm(FString Term, const UStruct* Owner, const void* Container)
 	{
@@ -161,14 +161,14 @@ namespace ACFPresetValidationPrivate
 		return false;
 	}
 
-	/** Structs whose components share the metadata (ClampMin, ...) of the property that holds them. */
+	/** 成分が、それを持つプロパティのメタデータ（ClampMin など）を共有する構造体。 */
 	bool IsMathStruct(const UScriptStruct* Struct)
 	{
 		return Struct == TBaseStructure<FVector>::Get() || Struct == TBaseStructure<FVector2D>::Get() || Struct == TBaseStructure<FRotator>::Get()
 			|| Struct == TBaseStructure<FVector4>::Get() || Struct == TBaseStructure<FQuat>::Get();
 	}
 
-	/** A pose field of view (not an offset / increase): it must be a valid FOV for UE's projection. */
+	/** 姿勢の視野角（オフセット・増分ではない）: UE の投影にとって有効な FOV でなければならない。 */
 	bool IsFieldOfView(const FProperty& Property)
 	{
 		return Property.GetName().EndsWith(TEXT("FieldOfView"));
@@ -202,7 +202,7 @@ namespace ACFPresetValidationPrivate
 			}
 		}
 
-		/** MetaOwner is the property whose metadata applies (the FVector property for its X / Y / Z, the array for its elements). */
+		/** MetaOwner はメタデータが適用されるプロパティ（X / Y / Z なら FVector のプロパティ、要素なら配列）。 */
 		void VisitValue(const FProperty& Property, const FProperty& MetaOwner, const void* Value, const FString& Path, bool bActive) const
 		{
 			if (const FFloatProperty* Float = CastField<FFloatProperty>(&Property))
@@ -235,7 +235,7 @@ namespace ACFPresetValidationPrivate
 					VisitValue(*Array->Inner, MetaOwner, Helper.GetRawPtr(Index), FString::Printf(TEXT("%s[%d]"), *Path, Index), bActive);
 				}
 			}
-			// Object references (curves, presets) are validated by their own assets.
+			// オブジェクトの参照（Curve、プリセット）は、それ自身の Asset が検証する。
 		}
 
 		static FText OutOfRangeEffect(const FString& Path, bool bBelow)
@@ -279,7 +279,7 @@ namespace ACFPresetValidationPrivate
 			}
 			if (!bActive)
 			{
-				return; // ranges of unused parameters do not matter
+				return; // 使われないパラメータの範囲は関係ない
 			}
 			if (IsFieldOfView(Meta) && !ACFCameraValidation::IsValidFov(static_cast<float>(Value)))
 			{
@@ -288,8 +288,8 @@ namespace ACFPresetValidationPrivate
 					LOCTEXT("InvalidFovFix", "Use a field of view between 5 and 170 degrees."), Path);
 				return;
 			}
-			// Ranges come from the property metadata (what the Details panel enforces); values outside them were set from C++,
-			// Blueprint, Python or an older asset version.
+			// 範囲はプロパティのメタデータ（Details パネルが強制するもの）から取る。範囲外の値は C++・Blueprint・Python・古い版の Asset で
+			// 設定されたもの。
 			const FString* MinText = Meta.FindMetaData(TEXT("ClampMin"));
 			const FString* MaxText = Meta.FindMetaData(TEXT("ClampMax"));
 			const double Min = MinText ? FCString::Atod(**MinText) : 0.0;
@@ -307,7 +307,7 @@ namespace ACFPresetValidationPrivate
 		}
 	};
 
-	/** Min > Max pairs the node itself swaps at runtime (it works, but the author probably mixed the fields up). */
+	/** ノード自身が実行時に入れ替える Min > Max の組（動くが、作った人はおそらく項目を取り違えている）。 */
 	void CheckMinMax(const FCollector& C, const UACFCameraNode& Node, int32 Index, const TCHAR* MinName, float Min, const TCHAR* MaxName, float Max)
 	{
 		if (Min > Max)
@@ -318,7 +318,7 @@ namespace ACFPresetValidationPrivate
 		}
 	}
 
-	/** Near >= Far: the distance-dependent values collapse into a step (Lock-On) or always use the far values (Combat). */
+	/** Near >= Far: 距離に応じた値が段差になる（Lock-On）、または常に Far の値を使う（Combat）。 */
 	void CheckRange(const FCollector& C, const UACFCameraNode& Node, int32 Index, const TCHAR* Prefix, float Near, float Far, FText Effect)
 	{
 		if (Near >= Far)
@@ -358,8 +358,8 @@ namespace ACFPresetValidationPrivate
 	}
 
 	/**
-	 * Phase 7B-1: Orbital Follow movement assistance. Single values (negative speeds / times, angles outside 0..180, NaN) are
-	 * reported by FParameterWalker from the property metadata; these are the relations and the combinations that cannot work.
+	 * Orbital Follow の移動の補助。単独の値（負の速さ・時間、0..180 の外の角度、NaN）は、FParameterWalker がプロパティのメタデータから
+	 * 報告する。ここでは、関係と、動きようのない組み合わせを確かめる。
 	 */
 	void ValidateMovementAssistance(const FCollector& C, const UACFCameraNode_OrbitalFollow& Orbit, int32 Index)
 	{
@@ -404,8 +404,8 @@ namespace ACFPresetValidationPrivate
 				LOCTEXT("AssistControlRotation", "Input Source is Control Rotation: the PlayerController owns the camera rotation and ACF does not write it, so Movement Assistance does nothing."),
 				LOCTEXT("AssistControlRotationFix", "Use Input Source Camera Input (feed the look input with Add Camera Input), or turn the control rotation in game code."), TEXT("InputSource"));
 		}
-		// Phase 7B-2: the threshold is for noise (stick drift, mouse jitter). A deliberate slow turn below it is not manual input,
-		// so the assistance keeps turning against it.
+		// しきい値はノイズ（スティックのドリフト、マウスの揺れ）のためのもの。それより下の意図したゆっくりした回転は手動の入力にならないので、
+		// 補助はそれに逆らって回し続ける。
 		constexpr float NoiseThresholdLimit = 30.f;
 		if (Orbit.InputSource == EACFCameraOrbitInputSource::CameraInput && FMath::IsFinite(Orbit.InputActivityThreshold) && Orbit.InputActivityThreshold > NoiseThresholdLimit)
 		{
@@ -422,7 +422,7 @@ namespace ACFPresetValidationPrivate
 		}
 	}
 
-	/** Relations between parameters of one enabled node (single values are checked by FParameterWalker). */
+	/** 有効なノード1つのパラメータの間の関係（単独の値は FParameterWalker が確かめる）。 */
 	void ValidateNodeSemantics(const FCollector& C, const UACFCameraNode& Node, int32 Index)
 	{
 		if (const UACFCameraNode_OrbitalFollow* Orbit = Cast<UACFCameraNode_OrbitalFollow>(&Node))
@@ -490,7 +490,7 @@ namespace ACFPresetValidationPrivate
 		PoseComponentCount
 	};
 
-	/** Pose components a built-in Body node overwrites (it ignores what earlier Body nodes wrote there). 0 for other nodes. */
+	/** 組み込みの Body のノードが上書きする姿勢の成分（それより前の Body のノードがそこに書いたものは無視する）。他のノードは 0。 */
 	uint8 GetBodyWrites(const UACFCameraNode& Node)
 	{
 		constexpr uint8 L = 1 << PoseLocation;
@@ -528,7 +528,7 @@ namespace ACFPresetValidationPrivate
 		return Node.IsA<UACFCameraNode_LookAt>() || Node.IsA<UACFCameraNode_RotationComposer>();
 	}
 
-	/** Nodes that place the camera away from a target: without Collision such a camera can end up inside geometry. */
+	/** カメラを対象から離して置くノード: Collision が無いと、そのカメラはジオメトリの中に入ることがある。 */
 	bool PlacesCameraAroundTarget(const UACFCameraNode& Node)
 	{
 		return Node.IsA<UACFCameraNode_Follow>() || Node.IsA<UACFCameraNode_OrbitalFollow>() || Node.IsA<UACFCameraNode_LockOn>()
@@ -591,7 +591,7 @@ namespace ACFPresetValidationPrivate
 			}
 		}
 
-		// The rig evaluates by stage, then stage order; the list order only breaks ties (FACFCameraRigInstance).
+		// Rig は段ごと、次に段の中の順番で評価する。一覧の順番は同点を決めるだけ（FACFCameraRigInstance）。
 		TArray<int32> Order;
 		for (int32 Index = 0; Index < Nodes.Num(); ++Index)
 		{
@@ -655,8 +655,8 @@ namespace ACFPresetValidationPrivate
 			}
 		}
 
-		// Body: two nodes that both overwrite the same pose component. Nodes writing different components (Fixed Pose with
-		// FOV only + Orbital Follow, two Fixed Poses for location and FOV) are a valid split and are not reported.
+		// Body: 2つのノードが同じ姿勢の成分を上書きする。違う成分を書くノード（FOV だけの Fixed Pose + Orbital Follow、位置と FOV のための
+		// 2つの Fixed Pose）は正しい分け方なので、報告しない。
 		const FText ComponentNames[PoseComponentCount] = { LOCTEXT("Location", "location"), LOCTEXT("Rotation", "rotation"), LOCTEXT("FieldOfView", "field of view") };
 		for (int32 Component = 0; Component < PoseComponentCount; ++Component)
 		{
@@ -685,8 +685,8 @@ namespace ACFPresetValidationPrivate
 		else if (const FIndexedNode* LookAt = AimNodes.FindByPredicate([](const FIndexedNode& Entry) { return Entry.Node->IsA<UACFCameraNode_LookAt>(); });
 			LookAt && Writers[PoseRotation].Num() > 0)
 		{
-			// Only Look At: it replaces the rotation. Rotation Composer starts from the incoming (Body) rotation, so Orbital
-			// Follow + Rotation Composer is the intended "orbit, then compose" stack and is not reported.
+			// Look At だけ: 回転を置き換える。Rotation Composer は入ってくる（Body の）回転から始めるので、Orbital Follow + Rotation Composer は
+			// 意図した「回ってから構図を作る」重ね方で、報告しない。
 			C.Add(ESeverity::Info, TEXT("ACF.Preset.RotationOverriddenByAim"), LookAt->Node, LookAt->Index,
 				FText::Format(LOCTEXT("RotationOverriddenByAim", "{0} also sets the rotation, but Look At runs later (Aim stage) and replaces it."), JoinLabels(Writers[PoseRotation])),
 				LOCTEXT("RotationOverriddenByAimFix", "Optional: turn the Body node's rotation off (Orbital Follow Control Rotation, Shot Anchor Aim At Anchor, Fixed Pose Override Rotation)."));
@@ -703,7 +703,7 @@ namespace ACFPresetValidationPrivate
 		WarnDuplicates(GroupFramings, TEXT("ACF.Preset.DuplicateGroupFraming"), LOCTEXT("GroupFramings", "More than one Group Framing node; each one moves / zooms the camera again"));
 		WarnDuplicates(Collisions, TEXT("ACF.Preset.DuplicateCollision"), LOCTEXT("Collisions", "More than one Collision node; each one sweeps again and the last one sets the output guard constraint"));
 
-		// Collision is optional (fixed shots, zoom presets, cameras that never come near walls). Only noted.
+		// Collision は任意（固定のショット、ズームのプリセット、壁に近づかないカメラ）。注意として伝えるだけ。
 		bool bAroundTarget = false;
 		for (const int32 Index : Order)
 		{
@@ -734,7 +734,7 @@ namespace ACFPresetValidationPrivate
 		{
 			if (const UACFCameraNode_Collision* Collision = Cast<UACFCameraNode_Collision>(Node); Collision && Collision->bEnabled)
 			{
-				Found = Collision; // the last one sets the constraint
+				Found = Collision; // 最後のものが制約を決める
 			}
 		}
 		return Found;
@@ -750,7 +750,7 @@ namespace ACFCameraPresetValidation
 		const FCollector C{ &Preset, OutIssues };
 		ValidateStructure(C, Preset);
 
-		// Parameters of every node object once (disabled nodes too: their values are checked as "unused").
+		// 全てのノードのオブジェクトのパラメータを1回ずつ（無効なノードも: その値は「使われない」として確かめる）。
 		TSet<const UACFCameraNode*> Visited;
 		for (int32 Index = 0; Index < Preset.Nodes.Num(); ++Index)
 		{
@@ -768,7 +768,7 @@ namespace ACFCameraPresetValidation
 			}
 		}
 
-		// Preset-level parameters (default blends).
+		// プリセットの階層のパラメータ（既定のブレンド）。
 		const FParameterWalker PresetWalker{ C, nullptr, INDEX_NONE };
 		PresetWalker.VisitContainer(UACFCameraPreset::StaticClass(), &Preset, FString(), true);
 		ValidateBlend(C, Preset.DefaultBlendIn, TEXT("DefaultBlendIn"));

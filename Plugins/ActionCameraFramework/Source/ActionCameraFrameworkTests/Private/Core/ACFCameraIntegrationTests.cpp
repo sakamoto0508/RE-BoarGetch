@@ -50,7 +50,7 @@
 #include "GameFramework/ProjectileMovementComponent.h"
 
 /**
- * End-to-end checks against the real PlayerCameraManager. ClientContext only: run in a game process:
+ * 実際の PlayerCameraManager に対する端から端までの確認。ClientContext だけ: ゲームのプロセスで実行する:
  *   UnrealEditor-Cmd <project> <map> -game -NullRHI -ExecCmds="Automation RunTests ActionCameraFramework.Integration"
  */
 namespace ACFIntegration
@@ -76,7 +76,7 @@ namespace ACFIntegration
 		return nullptr;
 	}
 
-	/** Shared state of one scenario; steps run on successive engine frames. */
+	/** シナリオ1つの共有の状態。手順は続く Engine のフレームで1つずつ動く。 */
 	struct FScenario
 	{
 		FAutomationTestBase* Test = nullptr;
@@ -89,7 +89,7 @@ namespace ACFIntegration
 		TArray<TWeakObjectPtr<AActor>> Spawned;
 		TWeakObjectPtr<USceneComponent> Component;
 		TArray<TStrongObjectPtr<UACFCameraEffectPreset>> EffectPresets;
-		/** Phase 4C: assets kept alive for the scenario and the playback under test. */
+		/** シナリオのために生かし続ける Asset と、テストする再生。 */
 		TArray<TStrongObjectPtr<UObject>> Keep;
 		FACFCameraSequenceHandle Sequence;
 		TStrongObjectPtr<UACFCameraPreset> PresetB;
@@ -101,7 +101,7 @@ namespace ACFIntegration
 		FVector SavedLocation = FVector::ZeroVector;
 		FRotator SavedRotation = FRotator::ZeroRotator;
 		double StartTime = 0.0;
-		/** Set by a step to be called again next frame (polling). */
+		/** 次のフレームでもう一度呼ばれるよう、手順が設定する（ポーリング）。 */
 		bool bRetry = false;
 
 		APlayerCameraManager* PCM() const { return Controller.IsValid() ? Controller->PlayerCameraManager.Get() : nullptr; }
@@ -117,9 +117,9 @@ namespace ACFIntegration
 		}
 	};
 
-	using FStep = TFunction<bool(FScenario&)>; // return false to abort the scenario
+	using FStep = TFunction<bool(FScenario&)>; // false を返すとシナリオを中止する
 
-	/** Runs Steps one per Update, waiting WaitFrames engine frames between steps. */
+	/** Steps を Update ごとに1つ動かし、手順の間に WaitFrames 回の Engine のフレームを待つ。 */
 	class FScenarioCommand : public IAutomationLatentCommand
 	{
 	public:
@@ -150,7 +150,7 @@ namespace ACFIntegration
 					State->Test->AddError(TEXT("UACFCameraSubsystem missing on local player."));
 					return true;
 				}
-				// B-9: process-wide state is restored at the end (also on abort); diagnostics count from zero.
+				// プロセス全体の状態は最後に戻す（中止したときも）。診断は 0 から数える。
 				Guard.Capture(PC->GetWorld());
 				SavedControlRotation = PC->GetControlRotation();
 				SavedDefaultAspectRatio = PC->PlayerCameraManager->DefaultAspectRatio;
@@ -181,7 +181,7 @@ namespace ACFIntegration
 					Cleanup();
 					return true;
 				}
-				return false; // same step again next frame
+				return false; // 次のフレームに同じ手順をもう一度
 			}
 			ResumeFrame = GFrameCounter + WaitFrames;
 			if (++Index >= Steps.Num())
@@ -199,7 +199,7 @@ namespace ACFIntegration
 			{
 				State->Subsystem->GetDirector()->StopAllSequences(true);
 				State->Subsystem->ReleaseAllCameras(true);
-				State->Subsystem->StopAllCameraEffects(true); // B-9: effects used to survive into the next test
+				State->Subsystem->StopAllCameraEffects(true); // エフェクトが次のテストまで残っていたため
 			}
 			State->Spawned.Add(State->ActorA);
 			State->Spawned.Add(State->ActorB);
@@ -212,11 +212,11 @@ namespace ACFIntegration
 			}
 			if (State->Controller.IsValid())
 			{
-				State->Controller->SetControlRotation(SavedControlRotation); // B-9: tests that aim the player restore it here
+				State->Controller->SetControlRotation(SavedControlRotation); // プレイヤーの向きを変えるテストは、ここで戻す
 			}
 			if (APlayerCameraManager* CameraManager = State->PCM())
 			{
-				CameraManager->DefaultAspectRatio = SavedDefaultAspectRatio; // Phase 7A: tests that pin the camera aspect restore it here
+				CameraManager->DefaultAspectRatio = SavedDefaultAspectRatio; // カメラの縦横比を固定するテストは、ここで戻す
 			}
 			ACFTestEnvironment::EndScenario(*State->Test, State->Subsystem.Get(), State->PCM(), Guard);
 		}
@@ -337,8 +337,8 @@ bool FACFIntegrationFollowLookAtTest::RunTest(const FString& Parameters)
 	TArray<FStep> Steps;
 	Steps.Add([](FScenario& S)
 	{
-		S.ActorA = SpawnMovablePoint(S.World(), FVector(0, 0, 300));     // follow target
-		S.ActorB = SpawnMovablePoint(S.World(), FVector(800, 300, 100)); // look-at target
+		S.ActorA = SpawnMovablePoint(S.World(), FVector(0, 0, 300));     // 追従の対象
+		S.ActorB = SpawnMovablePoint(S.World(), FVector(800, 300, 100)); // 注視の対象
 		if (!S.Test->TestTrue(TEXT("Spawned targets"), S.ActorA.IsValid() && S.ActorB.IsValid()))
 		{
 			return false;
@@ -386,7 +386,7 @@ bool FACFIntegrationFollowLookAtTest::RunTest(const FString& Parameters)
 	});
 	Steps.Add([](FScenario& S)
 	{
-		// Both targets destroyed: no crash, camera holds the last known framing.
+		// 両方の対象が破棄された: クラッシュせず、カメラは最後に分かっている構図を保つ。
 		CameraIs(S, S.SavedLocation, S.SavedRotation, 0.f, TEXT("Targets destroyed (HoldLastKnown)"));
 		S.Test->TestTrue(TEXT("Request still active after target loss"), S.Subsystem->IsActiveCamera(S.Handle));
 		S.Test->TestTrue(TEXT("Release"), S.Subsystem->ReleaseCamera(S.Handle));
@@ -411,7 +411,7 @@ bool FACFIntegrationCameraManagerRecreatedTest::RunTest(const FString& Parameter
 	Steps.Add([](FScenario& S)
 	{
 		CameraIs(S, FixedLocation, FixedRotation, FixedFOV, TEXT("Before PCM recreation"));
-		// Same PlayerController, new PlayerCameraManager (no PlayerControllerChanged notification).
+		// 同じ PlayerController で、新しい PlayerCameraManager（PlayerControllerChanged の通知は無い）。
 		APlayerCameraManager* Old = S.PCM();
 		S.OldCameraManager = Old;
 		S.Controller->SpawnPlayerCameraManager();
@@ -443,8 +443,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFIntegrationBlueprintApiTest, "ActionCameraF
 bool FACFIntegrationBlueprintApiTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFIntegration;
-	// Assets authored in the editor by Scripts/CreateVerificationAssets.py (preset edited there: FOV 55 -> 65).
-	// Graph: BeginPlay -> Request Camera For Player -> Delay 1.0 -> Release Camera For Player(returned handle).
+	// Editor で Scripts/CreateVerificationAssets.py が作った Asset（そこでプリセットを編集した: FOV 55 -> 65）。
+	// グラフ: BeginPlay -> Request Camera For Player -> Delay 1.0 -> Release Camera For Player（返されたハンドル）。
 	static const TCHAR* BlueprintClassPath = TEXT("/ActionCameraFramework/Verification/BP_ACFBlueprintApiTest.BP_ACFBlueprintApiTest_C");
 	static const FVector PresetLocation(111.f, 222.f, 333.f);
 	static const FRotator PresetRotation(-15.f, 60.f, 0.f);
@@ -473,7 +473,7 @@ bool FACFIntegrationBlueprintApiTest::RunTest(const FString& Parameters)
 	});
 	Steps.Add([](FScenario& S)
 	{
-		S.bRetry = S.World()->GetTimeSeconds() - S.StartTime < 1.3; // wait for Delay -> Release Camera For Player
+		S.bRetry = S.World()->GetTimeSeconds() - S.StartTime < 1.3; // Delay -> Release Camera For Player を待つ
 		return true;
 	});
 	Steps.Add([](FScenario& S)
@@ -490,11 +490,11 @@ bool FACFIntegrationBlueprintApiTest::RunTest(const FString& Parameters)
 
 
 // =================================================================================================
-// Phase 2: third person camera against real collision and the real SpringArm.
+// 実際の Collision と実際の SpringArm に対する三人称のカメラ。
 
 namespace ACFIntegration
 {
-	/** Far from the lobby geometry so only the test's own blockers matter. */
+	/** テスト自身の障害物だけが効くよう、ロビーのジオメトリから遠い場所。 */
 	static const FVector TestArea(20000.f, 20000.f, 6000.f);
 
 	static AActor* SpawnBlocker(FScenario& S, const FVector& Center, const FVector& Extent)
@@ -512,7 +512,7 @@ namespace ACFIntegration
 		return Actor;
 	}
 
-	/** Orbit (fixed rotation, no input) + Collision, following ActorA. Camera desired at pivot - X * Distance. */
+	/** ActorA を追う Orbit（回転は固定、入力なし）+ Collision。カメラが望む位置は pivot - X * Distance。 */
 	static UACFCameraPreset* MakeOrbitCollisionPreset(float Distance, float ReturnDamping, const FACFCameraBlendSettings& BlendIn)
 	{
 		UACFCameraPreset* Preset = NewObject<UACFCameraPreset>(GetTransientPackage(), NAME_None, RF_Transient);
@@ -525,7 +525,7 @@ namespace ACFIntegration
 		Orbit->Distance = Distance;
 		UACFCameraNode_Collision* Collision = NewObject<UACFCameraNode_Collision>(Preset);
 		Collision->ReturnDampingTime = ReturnDamping;
-		Preset->Nodes = { Collision, Orbit }; // deliberately listed first: the PostBlend stage still runs last
+		Preset->Nodes = { Collision, Orbit }; // あえて先に並べる: それでも PostBlend の段が最後に動く
 		Preset->DefaultBlendIn = BlendIn;
 		Preset->DefaultBlendOut = FACFCameraBlendSettings::MakeCut();
 		return Preset;
@@ -548,9 +548,9 @@ bool FACFIntegrationSpringArmTest::RunTest(const FString& Parameters)
 	TArray<FStep> Steps;
 	Steps.Add([](FScenario& S)
 	{
-		// B-9: the test's own SpringArm with explicit settings (it used to read the host project's player pawn, so the
-		// result depended on that pawn's arm and lag). Its rotation is set to the control rotation, like
-		// bUsePawnControlRotation does for a possessed pawn, so no possession change is needed.
+		// テスト自身の、設定を明示した SpringArm（以前はホストのプロジェクトのプレイヤーの Pawn を読んでいたので、結果がその Pawn の
+		// アームと遅れに依存していた）。その回転は、Possess した Pawn に bUsePawnControlRotation がするように Control Rotation に合わせるので、
+		// Possess の変更は要らない。
 		S.ActorA = SpawnMovablePoint(S.World(), TestArea + FVector(-6000, -6000, 0));
 		USpringArmComponent* Arm = NewObject<USpringArmComponent>(S.ActorA.Get(), TEXT("TestArm"));
 		Arm->SetupAttachment(S.ActorA->GetRootComponent());
@@ -571,7 +571,7 @@ bool FACFIntegrationSpringArmTest::RunTest(const FString& Parameters)
 			*Arm->GetPathName(), Arm->TargetArmLength, *Arm->SocketOffset.ToString(), *Arm->TargetOffset.ToString(), Arm->bUsePawnControlRotation ? 1 : 0,
 			Arm->bEnableCameraLag ? 1 : 0, Arm->CameraLagSpeed, Arm->bEnableCameraRotationLag ? 1 : 0, Arm->bDoCollisionTest ? 1 : 0, Arm->ProbeSize));
 
-		// The same camera expressed as an ACF preset (Orbital Follow + Collision), following the arm component.
+		// 同じカメラを ACF のプリセット（Orbital Follow + Collision）で表し、アームの Component を追う。
 		UACFCameraPreset* Preset = NewObject<UACFCameraPreset>(GetTransientPackage(), NAME_None, RF_Transient);
 		UACFCameraNode_OrbitalFollow* Orbit = NewObject<UACFCameraNode_OrbitalFollow>(Preset);
 		Orbit->InputSource = EACFCameraOrbitInputSource::ControlRotation;
@@ -607,8 +607,8 @@ bool FACFIntegrationSpringArmTest::RunTest(const FString& Parameters)
 	});
 	auto Compare = [](FScenario& S, const TCHAR* What)
 	{
-		// Compare with the SpringArm socket itself (what a camera attached to it would see). The level's view
-		// target camera is not necessarily attached to this arm, so the PCM upstream pose is only logged.
+		// SpringArm の Socket そのもの（それに付けたカメラが見るもの）と比べる。レベルの ViewTarget のカメラはこのアームに付いている
+		// とは限らないので、PCM の上流の姿勢はログに出すだけ。
 		const FACFCameraEvaluationResult R = S.Subsystem->GetLastEvaluationResult();
 		const FTransform Socket = S.Component->GetSocketTransform(USpringArmComponent::SocketName);
 		const double LocError = FVector::Dist(R.Pose.Location, Socket.GetLocation());
@@ -619,12 +619,12 @@ bool FACFIntegrationSpringArmTest::RunTest(const FString& Parameters)
 		S.Test->TestTrue(FString::Printf(TEXT("%s: position matches the SpringArm (< 1 cm)"), What), LocError < 1.0);
 		S.Test->TestTrue(FString::Printf(TEXT("%s: rotation matches the SpringArm (< 0.1 deg)"), What), RotError < 0.1);
 	};
-	Steps.Add([](FScenario& S) { S.bRetry = S.World()->GetTimeSeconds() - S.StartTime < 1.5; return true; }); // SpringArm lag settles
+	Steps.Add([](FScenario& S) { S.bRetry = S.World()->GetTimeSeconds() - S.StartTime < 1.5; return true; }); // SpringArm の遅れが落ち着くまで
 	Steps.Add([Compare](FScenario& S)
 	{
 		Compare(S, TEXT("Control rotation (-20, 30)"));
 		S.Controller->SetControlRotation(FRotator(-45.f, 160.f, 0.f));
-		S.Component->SetWorldRotation(FRotator(-45.f, 160.f, 0.f)); // the arm follows the control rotation
+		S.Component->SetWorldRotation(FRotator(-45.f, 160.f, 0.f)); // アームは Control Rotation に従う
 		S.StartTime = S.World()->GetTimeSeconds();
 		return true;
 	});
@@ -632,7 +632,7 @@ bool FACFIntegrationSpringArmTest::RunTest(const FString& Parameters)
 	Steps.Add([Compare](FScenario& S)
 	{
 		Compare(S, TEXT("Control rotation (-45, 160)"));
-		// Obstacle on the arm: both the SpringArm probe and ACF Collision must pull in to the same point.
+		// アームの上の障害物: SpringArm の確認と ACF の Collision の両方が、同じ点まで引き寄せなければならない。
 		const FVector Pivot = S.Component->GetComponentLocation() + CastChecked<USpringArmComponent>(S.Component.Get())->TargetOffset;
 		const FVector Socket = S.Component->GetSocketLocation(USpringArmComponent::SocketName);
 		S.ActorB = SpawnBlocker(S, Pivot + (Socket - Pivot) * 0.6, FVector(30, 30, 30));
@@ -671,7 +671,7 @@ bool FACFIntegrationCollisionTest::RunTest(const FString& Parameters)
 	Steps.Add([](FScenario& S)
 	{
 		CameraCloseTo(S, S.Pivot - FVector(Distance, 0, 0), 0.1, TEXT("No obstacle: full distance"));
-		S.ActorB = SpawnBlocker(S, S.Pivot - FVector(300, 0, 0), FVector(10, 300, 300)); // wall face at pivot.X - 290
+		S.ActorB = SpawnBlocker(S, S.Pivot - FVector(300, 0, 0), FVector(10, 300, 300)); // 壁の面は pivot.X - 290
 		return true;
 	});
 	Steps.Add([](FScenario& S)
@@ -682,7 +682,7 @@ bool FACFIntegrationCollisionTest::RunTest(const FString& Parameters)
 		S.Test->TestTrue(TEXT("Camera stays in front of the wall (probe radius clearance)"), CameraX >= FaceX + 12.0 - 0.5);
 		S.Test->TestTrue(TEXT("Camera pulled in close to the wall"), CameraX <= FaceX + 12.0 + 2.0);
 		S.ActorB->Destroy();
-		S.Value = S.Pivot.X - CameraX; // distance while blocked
+		S.Value = S.Pivot.X - CameraX; // 遮られている間の距離
 		S.StartTime = S.World()->GetTimeSeconds();
 		return true;
 	});
@@ -714,7 +714,7 @@ bool FACFIntegrationBlendCollisionTest::RunTest(const FString& Parameters)
 		S.Pivot = TestArea + FVector(0, 3000, 0);
 		S.ActorA = SpawnMovablePoint(S.World(), S.Pivot);
 		SpawnBlocker(S, S.Pivot - FVector(300, 0, 0), FVector(10, 600, 600));
-		// A: fixed camera behind the wall (no collision of its own). B: orbit + collision, 1s live blend.
+		// A: 壁の後ろの固定のカメラ（自分の Collision なし）。B: Orbit + Collision、1 秒のその場のブレンド。
 		S.Preset.Reset(MakeFixedPreset(S.Pivot + FVector(-900, 200, 150), FRotator(-5, 0, 0), 80.f));
 		FACFCameraBlendSettings Blend;
 		Blend.Curve = EACFCameraBlendCurve::Linear;
@@ -735,7 +735,7 @@ bool FACFIntegrationBlendCollisionTest::RunTest(const FString& Parameters)
 	});
 	Steps.Add([](FScenario& S)
 	{
-		// Every frame of the blend: the final camera must be in front of the wall.
+		// ブレンドの全てのフレームで、最終のカメラが壁の前になければならない。
 		const FACFCameraEvaluationResult R = S.Subsystem->GetLastEvaluationResult();
 		const double CameraX = S.PCM()->GetCameraLocation().X;
 		if (R.bIsBlending)
@@ -766,7 +766,7 @@ bool FACFIntegrationCollisionEdgeCasesTest::RunTest(const FString& Parameters)
 	TArray<FStep> Steps;
 	Steps.Add([](FScenario& S)
 	{
-		// Follow target that itself has blocking collision (like a character capsule).
+		// 自分も遮る Collision を持つ追従の対象（キャラクターのカプセルのように）。
 		S.Pivot = TestArea + FVector(0, -3000, 0);
 		S.ActorA = SpawnBlocker(S, S.Pivot, FVector(50, 50, 90));
 		S.Preset.Reset(MakeOrbitCollisionPreset(600.f, 0.f, FACFCameraBlendSettings::MakeCut()));
@@ -778,15 +778,15 @@ bool FACFIntegrationCollisionEdgeCasesTest::RunTest(const FString& Parameters)
 	Steps.Add([](FScenario& S)
 	{
 		CameraCloseTo(S, S.Pivot - FVector(600, 0, 0), 0.5, TEXT("Follow target collision is ignored"));
-		// Pivot inside some other geometry (character pressed into a wall): no collapse onto the pivot.
+		// ピボットが他のジオメトリの中にある（キャラクターが壁に押し付けられている）: ピボットへ潰れない。
 		SpawnBlocker(S, S.Pivot, FVector(150, 150, 150));
 		return true;
 	});
 	Steps.Add([](FScenario& S)
 	{
 		CameraCloseTo(S, S.Pivot - FVector(600, 0, 0), 0.5, TEXT("Pivot starts inside geometry: camera not collapsed"));
-		// Desired camera position inside a thick wall: placed in front of the wall.
-		SpawnBlocker(S, S.Pivot - FVector(600, 0, 0), FVector(100, 400, 400)); // faces at X-500 / X-700
+		// 望むカメラの位置が厚い壁の中: 壁の前に置かれる。
+		SpawnBlocker(S, S.Pivot - FVector(600, 0, 0), FVector(100, 400, 400)); // 面は X-500 / X-700
 		return true;
 	});
 	Steps.Add([](FScenario& S)
@@ -805,8 +805,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFIntegrationBlueprintOrbitTest, "ActionCamer
 bool FACFIntegrationBlueprintOrbitTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFIntegration;
-	// Scripts/CreateVerificationAssets.py: BeginPlay -> Make Target Request Params(Follow = player pawn)
-	// -> Request Camera For Player(DA_ACFVerify_Orbit) -> Add Camera Input (90, 0) -> Delay 1 -> Release.
+	// Scripts/CreateVerificationAssets.py: BeginPlay -> Make Target Request Params(Follow = プレイヤーの Pawn)
+	// -> Request Camera For Player(DA_ACFVerify_Orbit) -> Add Camera Input (90, 0) -> Delay 1 -> Release。
 	static const TCHAR* ClassPath = TEXT("/ActionCameraFramework/Verification/BP_ACFOrbitInputTest.BP_ACFOrbitInputTest_C");
 	TArray<FStep> Steps;
 	Steps.Add([](FScenario& S)
@@ -846,8 +846,8 @@ bool FACFIntegrationBlueprintOrbitTest::RunTest(const FString& Parameters)
 
 
 // =================================================================================================
-// Phase 2 audit: final camera position after the Weight blend with the UE camera and after camera shakes.
-// Each test first REPRODUCES the problem with the output collision guard disabled, then checks the fix.
+// UE のカメラとの Weight のブレンドの後、Camera Shake の後の最終のカメラの位置。
+// 各テストは、まず出力の Collision のガードを無効にして問題を再現し、その後で直っていることを確かめる。
 
 namespace ACFIntegration
 {
@@ -871,8 +871,8 @@ bool FACFIntegrationWeightBlendPillarTest::RunTest(const FString& Parameters)
 	TArray<FStep> Steps;
 	Steps.Add([](FScenario& S)
 	{
-		// UE camera (a camera actor view target) left of a pillar, ACF camera right of it. Both see the
-		// pivot, but the straight interpolation between them passes through the pillar.
+		// UE のカメラ（カメラの Actor の ViewTarget）は柱の左、ACF のカメラは柱の右。どちらもピボットが見えるが、
+		// その間の直線の補間は柱を通り抜ける。
 		S.Pivot = TestArea + FVector(0, 6000, 0);
 		S.ActorA = SpawnMovablePoint(S.World(), S.Pivot);
 		SpawnBlocker(S, S.Pivot + FVector(-600, 0, 0), PillarExtent);
@@ -882,7 +882,7 @@ bool FACFIntegrationWeightBlendPillarTest::RunTest(const FString& Parameters)
 		S.Controller->SetViewTarget(ViewCamera);
 
 		UACFCameraPreset* Preset = MakeOrbitCollisionPreset(FVector(600, -300, 0).Size(), 0.f, FACFCameraBlendSettings());
-		Cast<UACFCameraNode_OrbitalFollow>(Preset->Nodes[1])->InitialYaw = FVector(600, -300, 0).Rotation().Yaw; // camera at pivot + (-600, +300)
+		Cast<UACFCameraNode_OrbitalFollow>(Preset->Nodes[1])->InitialYaw = FVector(600, -300, 0).Rotation().Yaw; // カメラは pivot + (-600, +300)
 		FACFCameraBlendSettings Blend;
 		Blend.Curve = EACFCameraBlendCurve::Linear;
 		Blend.Duration = 1.5f;
@@ -947,7 +947,7 @@ bool FACFIntegrationShakeCollisionTest::RunTest(const FString& Parameters)
 	{
 		S.Pivot = TestArea + FVector(0, -6000, 0);
 		S.ActorA = SpawnMovablePoint(S.World(), S.Pivot);
-		SpawnBlocker(S, S.Pivot - FVector(300, 0, 0), FVector(10, 300, 300)); // face at pivot.X - 290
+		SpawnBlocker(S, S.Pivot - FVector(300, 0, 0), FVector(10, 300, 300)); // 面は pivot.X - 290
 		S.Preset.Reset(MakeOrbitCollisionPreset(600.f, 0.f, FACFCameraBlendSettings::MakeCut()));
 		FACFCameraRequestParams Params;
 		Params.FollowTarget.Actor = S.ActorA.Get();
@@ -959,7 +959,7 @@ bool FACFIntegrationShakeCollisionTest::RunTest(const FString& Parameters)
 		S.LogCamera(TEXT("Against the wall, no shake"));
 		S.Test->TestTrue(TEXT("Collision keeps the camera in front of the wall"), S.PCM()->GetCameraLocation().X >= S.Pivot.X - 290.0 + 12.0 - 0.5);
 		SetGuardEnabled(false);
-		S.PCM()->StartCameraShake(UACFTestCameraShake::StaticClass(), 1.f); // 60 cm backwards, into the wall
+		S.PCM()->StartCameraShake(UACFTestCameraShake::StaticClass(), 1.f); // 60 cm 後ろへ、壁の中に
 		return true;
 	});
 	Steps.Add([](FScenario& S)
@@ -990,7 +990,7 @@ bool FACFIntegrationShakeCollisionTest::RunTest(const FString& Parameters)
 
 
 // =================================================================================================
-// Manual-verification content smoke test. Run on the sample map:
+// 手動確認のコンテンツの簡単な確認。サンプルのマップで実行する:
 //   UnrealEditor-Cmd <project> /ActionCameraFramework/Samples/L_ACFCameraTest -game ... "Automation RunTests ActionCameraFramework.Samples"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFSampleMapSmokeTest, "ActionCameraFramework.Samples.TestMapSmoke",
@@ -1000,7 +1000,7 @@ bool FACFSampleMapSmokeTest::RunTest(const FString& Parameters)
 	using namespace ACFIntegration;
 	static const TCHAR* Samples[] = { TEXT("Follow"), TEXT("ThirdPerson"), TEXT("FreeLook"), TEXT("Composer") };
 	static const FVector CorridorCenter(0.f, 1500.f, 0.f);
-	// Inner wall faces at Y = 1500 +- 135, ceiling bottom at Z = 250 (Scripts/CreateManualTestAssets.py); sample probe radius 15.
+	// 内側の壁の面は Y = 1500 +- 135、天井の下面は Z = 250（Scripts/CreateManualTestAssets.py）。サンプルの確認の半径は 15。
 	static constexpr double CorridorHalfWidth = 135.0;
 	static constexpr double CeilingBottom = 250.0;
 	static constexpr double Probe = 15.0;
@@ -1036,9 +1036,9 @@ bool FACFSampleMapSmokeTest::RunTest(const FString& Parameters)
 	}
 	Steps.Add([](FScenario& S)
 	{
-		// Real level geometry: put the pawn in the corridor under the low ceiling and look along it from above.
+		// 実際のレベルのジオメトリ: Pawn を低い天井の下の通路に置き、上から通路に沿って見る。
 		S.Controller->GetPawn()->TeleportTo(CorridorCenter + FVector(500.f, 0.f, 100.f), FRotator(0.f, 0.f, 0.f));
-		S.Controller->SetControlRotation(FRotator(-35.f, 90.f, 0.f)); // camera wants to go sideways into a corridor wall
+		S.Controller->SetControlRotation(FRotator(-35.f, 90.f, 0.f)); // カメラは横の通路の壁へ行こうとする
 		GEngine->Exec(S.World(), TEXT("ACF.Sample.Use ThirdPerson 0"));
 		S.StartTime = S.World()->GetTimeSeconds();
 		return true;
@@ -1081,7 +1081,7 @@ bool FACFSampleMapSmokeTest::RunTest(const FString& Parameters)
 
 
 // =================================================================================================
-// Phase 3: camera effects in the real pipeline.
+// 実際のパイプラインでのカメラのエフェクト。
 
 namespace ACFIntegration
 {
@@ -1131,7 +1131,7 @@ bool FACFIntegrationEffectsCollisionTest::RunTest(const FString& Parameters)
 	});
 	Steps.Add([](FScenario& S)
 	{
-		// Free space: the punch really moves the camera backwards.
+		// 何も無い空間: パンチは本当にカメラを後ろへ動かす。
 		S.Subsystem->PlayCameraEffect(S.EffectPresets[0].Get(), FACFCameraEffectParams());
 		S.StartTime = S.World()->GetTimeSeconds();
 		return true;
@@ -1141,13 +1141,13 @@ bool FACFIntegrationEffectsCollisionTest::RunTest(const FString& Parameters)
 	{
 		CameraCloseTo(S, S.Pivot - FVector(750, 0, 0), 1.0, TEXT("Punch in free space moves the camera 150 cm back"));
 		S.Subsystem->StopAllCameraEffects(true);
-		SpawnBlocker(S, S.Pivot - FVector(300, 0, 0), FVector(10, 400, 400)); // face at pivot.X - 290
-		SetGuardEnabled(false); // prove ACF's own Collision handles effects (not the output guard)
+		SpawnBlocker(S, S.Pivot - FVector(300, 0, 0), FVector(10, 400, 400)); // 面は pivot.X - 290
+		SetGuardEnabled(false); // エフェクトを扱うのは ACF 自身の Collision であること（出力のガードではない）を示す
 		return true;
 	});
 	Steps.Add([](FScenario& S)
 	{
-		// Punch + recoil x10 + impulse pushing backwards, all at once.
+		// パンチ + 反動 x10 + 後ろへ押す衝撃を、全て同時に。
 		S.EffectPresets.Emplace(MakeEffectPreset([](UACFCameraEffectPreset* P)
 		{
 			UACFCameraEffect_Recoil* Recoil = NewObject<UACFCameraEffect_Recoil>(P);
@@ -1163,7 +1163,7 @@ bool FACFIntegrationEffectsCollisionTest::RunTest(const FString& Parameters)
 		S.Subsystem->PlayCameraEffect(S.EffectPresets[0].Get(), FACFCameraEffectParams());
 		FACFCameraEffectParams ImpulseParams;
 		ImpulseParams.bUseSourceLocation = true;
-		ImpulseParams.SourceLocation = S.PCM()->GetCameraLocation() + FVector(150, 0, 0); // in front -> pushes back
+		ImpulseParams.SourceLocation = S.PCM()->GetCameraLocation() + FVector(150, 0, 0); // 前にあるので後ろへ押す
 		S.Subsystem->PlayCameraEffect(S.EffectPresets[1].Get(), ImpulseParams);
 		S.StartTime = S.World()->GetTimeSeconds();
 		S.bFlag = true;
@@ -1200,7 +1200,7 @@ bool FACFIntegrationGuardIdleTest::RunTest(const FString& Parameters)
 	TArray<FStep> Steps;
 	Steps.Add([](FScenario& S)
 	{
-		// A UE camera that the ACF collision constraint would definitely move: inside a box, behind a wall.
+		// ACF の Collision の制約が必ず動かす UE のカメラ: 箱の中、壁の後ろ。
 		S.Pivot = TestArea + FVector(0, -9000, 0);
 		S.ActorA = SpawnMovablePoint(S.World(), S.Pivot);
 		SpawnBlocker(S, S.Pivot - FVector(300, 0, 0), FVector(10, 400, 400));
@@ -1308,8 +1308,8 @@ bool FACFIntegrationSpeedFovRollTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// B-9: the same scenario three times in a row in one process (same player, PCM and World): it must give the same
-// result each time, so nothing of a run (effect state, motion history, diagnostics) leaks into the next one.
+// 同じシナリオを1つのプロセス（同じプレイヤー、PCM、World）で3回続けて行う: 毎回同じ結果にならなければならず、1回の実行の
+// もの（エフェクトの状態、動きの履歴、診断）が次へ漏れないこと。
 IMPLEMENT_COMPLEX_AUTOMATION_TEST(FACFIntegrationSpeedFovRollRepeatTest, "ActionCameraFramework.Integration.SpeedFovAndRollRepeated",
 	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 void FACFIntegrationSpeedFovRollRepeatTest::GetTests(TArray<FString>& OutBeautifiedNames, TArray<FString>& OutTestCommands) const
@@ -1358,16 +1358,15 @@ TArray<ACFIntegration::FStep> ACFIntegration::MakeSpeedFovRollSteps()
 		FACFCameraEffectParams Params;
 		Params.TargetActor = S.ActorA.Get();
 		S.Subsystem->PlayCameraEffect(S.EffectPresets[0].Get(), Params);
-		// B-9: the target moves ITSELF during the World tick (velocity x that frame's DeltaTime, before the camera update),
-		// like a real character. The old test moved it from the latent command, i.e. after the camera update, by the
-		// world-time difference of the PREVIOUS frame: the effects divided that by the CURRENT DeltaTime, so a frame
-		// time spike lowered the sampled speed and the roll (4.38 instead of 5 in a failed run). See
-		// .Effects.SpeedFovAndRollFixedStep for the deterministic check of the effect itself.
+		// 対象は本物のキャラクターのように、World の Tick の間に自分で動く（速度 x そのフレームの DeltaTime。カメラ更新の前）。以前のテストは
+		// Latent Command から、つまりカメラ更新の後に、前のフレームのワールド時間の差で動かしていた: エフェクトはそれを今の DeltaTime で
+		// 割っていたので、フレーム時間が急に伸びると、測った速さと Roll が下がった（失敗した実行では 5 ではなく 4.38）。エフェクト自体の
+		// 決定的な確認は .Effects.SpeedFovAndRollFixedStep を参照。
 		UProjectileMovementComponent* Mover = NewObject<UProjectileMovementComponent>(S.ActorA.Get(), TEXT("TestMover"));
 		Mover->ProjectileGravityScale = 0.f;
 		Mover->bRotationFollowsVelocity = false;
 		Mover->SetUpdatedComponent(S.ActorA->GetRootComponent());
-		Mover->Velocity = FVector(0.0, 1000.0, 0.0); // sideways (camera right), 1000 cm/s
+		Mover->Velocity = FVector(0.0, 1000.0, 0.0); // 横（カメラの右）へ 1000 cm/s
 		Mover->RegisterComponent();
 		S.Component = S.ActorA->GetRootComponent();
 		S.StartTime = S.World()->GetTimeSeconds();
@@ -1390,19 +1389,19 @@ TArray<ACFIntegration::FStep> ACFIntegration::MakeSpeedFovRollSteps()
 		S.Test->TestTrue(FString::Printf(TEXT("The target really moved with the World tick (%.1f cm in %.3f s)"), Moved, Elapsed), FMath::IsNearlyEqual(Moved, 1000.0 * Elapsed, 50.0));
 		if (UProjectileMovementComponent* Mover = S.ActorA->FindComponentByClass<UProjectileMovementComponent>())
 		{
-			Mover->StopMovementImmediately(); // target stops
+			Mover->StopMovementImmediately(); // 対象が止まる
 		}
 		S.StartTime = S.World()->GetTimeSeconds();
 		return true;
 	});
-	Steps.Add([](FScenario& S) { S.bRetry = S.World()->GetTimeSeconds() - S.StartTime < 1.0; return true; }); // target stopped
+	Steps.Add([](FScenario& S) { S.bRetry = S.World()->GetTimeSeconds() - S.StartTime < 1.0; return true; }); // 対象が止まった
 	Steps.Add([](FScenario& S)
 	{
 		const FMinimalViewInfo& View = S.PCM()->GetCameraCacheView();
 		S.Test->AddInfo(FString::Printf(TEXT("Stopped: FOV %.2f roll %.2f"), View.FOV, View.Rotation.Roll));
 		S.Test->TestTrue(TEXT("FOV returns to base when the target stops"), FMath::IsNearlyEqual(View.FOV, 90.f, 0.5f));
 		S.Test->TestTrue(TEXT("Roll returns to level"), FMath::Abs(View.Rotation.Roll) < 0.25f);
-		S.ActorA->Destroy(); // motion target destroyed: no crash, effect keeps running at rest
+		S.ActorA->Destroy(); // 動きの対象が破棄された: クラッシュせず、エフェクトは止まったまま動き続ける
 		return true;
 	});
 	Steps.Add([](FScenario& S)
@@ -1430,12 +1429,12 @@ bool FACFIntegrationEffectLifetimeTest::RunTest(const FString& Parameters)
 		Params.FollowTarget.Actor = S.ActorA.Get();
 		S.Handle = S.Subsystem->RequestCamera(S.Preset.Get(), Params);
 		S.EffectPresets.Reset();
-		S.EffectPresets.Emplace(MakeEffectPreset([](UACFCameraEffectPreset* P) { AddPunch(P, FVector(-100, 0, 0), -1.f); })); // infinite
+		S.EffectPresets.Emplace(MakeEffectPreset([](UACFCameraEffectPreset* P) { AddPunch(P, FVector(-100, 0, 0), -1.f); })); // 無限
 		S.Subsystem->PlayCameraEffect(S.EffectPresets[0].Get(), FACFCameraEffectParams());
 		S.StartTime = S.World()->GetTimeSeconds();
 		return true;
 	});
-	Steps.Add([](FScenario& S) { S.bRetry = S.World()->GetTimeSeconds() - S.StartTime < 0.2; return true; }); // past the 0.05 s attack
+	Steps.Add([](FScenario& S) { S.bRetry = S.World()->GetTimeSeconds() - S.StartTime < 0.2; return true; }); // 0.05 秒の Attack を過ぎるまで
 	Steps.Add([](FScenario& S)
 	{
 		CameraCloseTo(S, S.Pivot - FVector(700, 0, 0), 0.01, TEXT("Infinite punch active"));
@@ -1451,7 +1450,7 @@ bool FACFIntegrationEffectLifetimeTest::RunTest(const FString& Parameters)
 	{
 		CameraCloseTo(S, S.Pivot - FVector(700, 0, 0), 0.01, TEXT("Effect still applied after PCM recreation"));
 		S.Subsystem->StopAllCameraEffects(true);
-		// Impulse with a source actor and an instigator actor, both destroyed while it plays.
+		// 発生源の Actor と Instigator の Actor を持つ衝撃。どちらも再生中に破棄する。
 		S.ActorB = SpawnMovablePoint(S.World(), S.Pivot + FVector(-300, 0, 0));
 		AActor* Instigator = SpawnMovablePoint(S.World(), S.Pivot + FVector(0, 500, 0));
 		S.Spawned.Add(Instigator);
@@ -1469,13 +1468,13 @@ bool FACFIntegrationEffectLifetimeTest::RunTest(const FString& Parameters)
 	});
 	Steps.Add([](FScenario& S)
 	{
-		S.ActorB->Destroy(); // source gone: keeps its last location
+		S.ActorB->Destroy(); // 発生源が消えた: 最後の位置を保つ
 		return true;
 	});
 	Steps.Add([](FScenario& S)
 	{
 		S.Test->TestEqual(TEXT("Impulse survives the loss of its source actor"), S.Subsystem->GetActiveCameraEffects().Num(), 1);
-		S.Spawned.Last()->Destroy(); // instigator gone: effect stops
+		S.Spawned.Last()->Destroy(); // Instigator が消えた: エフェクトが止まる
 		return true;
 	});
 	Steps.Add([](FScenario& S)
@@ -1494,8 +1493,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFIntegrationBlueprintEffectsTest, "ActionCam
 bool FACFIntegrationBlueprintEffectsTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFIntegration;
-	// Scripts/CreateVerificationAssets.py: BeginPlay -> request orbit camera -> Play ACF Camera Recoil / Impulse / Shake
-	// -> Delay 0.5 -> Stop ACF Camera Effect(shake handle) -> Delay 0.5 -> Stop All ACF Camera Effects -> release.
+	// Scripts/CreateVerificationAssets.py: BeginPlay -> Orbit のカメラを要求 -> Play ACF Camera Recoil / Impulse / Shake
+	// -> Delay 0.5 -> Stop ACF Camera Effect（Shake のハンドル）-> Delay 0.5 -> Stop All ACF Camera Effects -> 解放。
 	static const TCHAR* ClassPath = TEXT("/ActionCameraFramework/Verification/BP_ACFEffectTest.BP_ACFEffectTest_C");
 	TArray<FStep> Steps;
 	Steps.Add([](FScenario& S)
@@ -1526,7 +1525,7 @@ bool FACFIntegrationBlueprintEffectsTest::RunTest(const FString& Parameters)
 	Steps.Add([](FScenario& S) { S.bRetry = S.World()->GetTimeSeconds() - S.StartTime < 0.75; return true; });
 	Steps.Add([](FScenario& S)
 	{
-		// Recoil (0.33 s) and impulse (0.6 s) have ended; the 2 s shake only ends because Blueprint stopped its handle.
+		// 反動（0.33 秒）と衝撃（0.6 秒）は終わった。2 秒の Shake が終わるのは、Blueprint がそのハンドルを止めたからだけ。
 		S.Test->TestEqual(TEXT("Stop ACF Camera Effect stopped the shake by handle"), S.Subsystem->GetActiveCameraEffects().Num(), 0);
 		return true;
 	});
@@ -1546,7 +1545,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFSampleMapScreenshotTest, "ActionCameraFrame
 bool FACFSampleMapScreenshotTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFIntegration;
-	// Visual check helper (needs a real RHI, i.e. no -NullRHI): saves Saved/Screenshots/<Platform>/ACF_TestMap_<n>.png.
+	// 目で確かめる補助（実際の RHI が要る。つまり -NullRHI ではない）: Saved/Screenshots/<Platform>/ACF_TestMap_<n>.png に保存する。
 	TArray<FStep> Steps;
 	Steps.Add([](FScenario& S)
 	{
@@ -1558,7 +1557,7 @@ bool FACFSampleMapScreenshotTest::RunTest(const FString& Parameters)
 		S.StartTime = S.World()->GetTimeSeconds();
 		return true;
 	});
-	Steps.Add([](FScenario& S) { S.bRetry = S.World()->GetTimeSeconds() - S.StartTime < 3.0; return true; }); // let exposure settle
+	Steps.Add([](FScenario& S) { S.bRetry = S.World()->GetTimeSeconds() - S.StartTime < 3.0; return true; }); // 露出が落ち着くまで
 	Steps.Add([](FScenario& S)
 	{
 		FScreenshotRequest::RequestScreenshot(TEXT("ACF_TestMap_0"), false, false);
@@ -1586,7 +1585,7 @@ bool FACFSampleMapScreenshotTest::RunTest(const FString& Parameters)
 }
 
 // -------------------------------------------------------------------------------------------------
-// Phase 4A: Lock-On with Collision, Effects, target destruction and Target Group in the real camera pipeline.
+// 実際のカメラのパイプラインでの、Collision、エフェクト、対象の破棄、Target Group と一緒の Lock-On。
 
 namespace ACFIntegration
 {
@@ -1620,7 +1619,7 @@ bool FACFIntegrationLockOnTest::RunTest(const FString& Parameters)
 	TArray<FStep> Steps;
 	Steps.Add([](FScenario& S)
 	{
-		// Player and enemy on the X axis: the lock-on camera sits on -X behind the player.
+		// プレイヤーと敵が X 軸の上: Lock-On のカメラはプレイヤーの後ろの -X にいる。
 		S.Pivot = TestArea + FVector(0, 12000, 0);
 		S.ActorA = SpawnMovablePoint(S.World(), S.Pivot);
 		S.ActorB = SpawnMovablePoint(S.World(), S.Pivot + FVector(1500, 0, 0));
@@ -1638,9 +1637,9 @@ bool FACFIntegrationLockOnTest::RunTest(const FString& Parameters)
 		S.LogCamera(TEXT("Lock-on, free space"));
 		S.Test->TestTrue(TEXT("Lock-on: camera behind the player, away from the enemy"), Camera.X < S.Pivot.X - 500.0 && FMath::Abs(Camera.Y - S.Pivot.Y) < 1.0);
 		S.Test->TestTrue(TEXT("Lock-on: looking towards the enemy"), S.PCM()->GetCameraRotation().Vector().X > 0.95);
-		// Wall behind the player: face at pivot.X - 290.
+		// プレイヤーの後ろの壁: 面は pivot.X - 290。
 		SpawnBlocker(S, S.Pivot - FVector(300, 0, 0), FVector(10, 400, 400));
-		SetGuardEnabled(false); // ACF's own Collision must handle it
+		SetGuardEnabled(false); // ACF 自身の Collision が扱わなければならない
 		return true;
 	});
 	Steps.Add([](FScenario& S)
@@ -1650,7 +1649,7 @@ bool FACFIntegrationLockOnTest::RunTest(const FString& Parameters)
 		S.LogCamera(TEXT("Lock-on with a wall behind the player"));
 		S.Test->TestTrue(TEXT("Lock-on + Collision: camera stays in front of the wall"), CameraX >= Clearance - 0.5);
 		S.Value = S.PCM()->GetFOVAngle();
-		// Effects on top of the lock-on camera: FOV punch + backwards punch into the wall.
+		// Lock-On のカメラの上のエフェクト: FOV のパンチ + 壁の中へ後ろへのパンチ。
 		S.EffectPresets.Reset();
 		S.EffectPresets.Emplace(MakeEffectPreset([](UACFCameraEffectPreset* P)
 		{
@@ -1680,8 +1679,8 @@ bool FACFIntegrationLockOnTest::RunTest(const FString& Parameters)
 	});
 	Steps.Add([](FScenario& S)
 	{
-		// Target group on the same request: add an actor far to the side.
-		S.SavedLocation = S.PCM()->GetCameraLocation(); // effects are gone now
+		// 同じ要求の対象グループ: 遠く横に Actor を足す。
+		S.SavedLocation = S.PCM()->GetCameraLocation(); // エフェクトはもう無い
 		S.Spawned.Add(SpawnMovablePoint(S.World(), S.Pivot + FVector(800, 2500, 0)));
 		S.Test->TestTrue(TEXT("Add group actor"), S.Subsystem->AddCameraGroupActor(S.Handle, S.Spawned.Last().Get(), 1.f, 60.f));
 		S.Test->TestEqual(TEXT("Group has one member"), S.Subsystem->GetCameraGroupMembers(S.Handle).Num(), 1);
@@ -1689,7 +1688,7 @@ bool FACFIntegrationLockOnTest::RunTest(const FString& Parameters)
 	});
 	Steps.Add([](FScenario& S)
 	{
-		// The preset frames Follow + Look At only (Frame Target Group off), so the extra member must not change anything yet.
+		// プリセットは Follow + Look At だけを収める（Frame Target Group はオフ）ので、追加のメンバーはまだ何も変えてはいけない。
 		S.Test->TestTrue(TEXT("Group member does not affect a preset whose Group Framing has Frame Target Group off"), S.PCM()->GetCameraLocation().Equals(S.SavedLocation, 0.5));
 		S.Spawned.Last()->Destroy();
 		return true;
@@ -1697,7 +1696,7 @@ bool FACFIntegrationLockOnTest::RunTest(const FString& Parameters)
 	Steps.Add([](FScenario& S)
 	{
 		S.Test->TestEqual(TEXT("Destroyed group actor removed automatically"), S.Subsystem->GetCameraGroupMembers(S.Handle).Num(), 0);
-		// The locked enemy dies: the request releases itself (bReleaseWhenLookAtTargetLost).
+		// ロックした敵が倒れる: 要求は自分で解放する（bReleaseWhenLookAtTargetLost）。
 		S.ActorB->Destroy();
 		return true;
 	});
@@ -1714,11 +1713,11 @@ bool FACFIntegrationLockOnTest::RunTest(const FString& Parameters)
 namespace ACFIntegration
 {
 	/**
-	 * Phase 7A: the lens of what the player really sees, measured independently of ACF: the renderer's projection of its view
-	 * (ULocalPlayer::GetProjectionData of the last rendered frame; the scenarios measure after the camera settled). Without
-	 * a rendered viewport (-NullRHI) the classic lens (PCM FOV over FallbackAspect), which is what ACF uses there too.
-	 * (Under UE's default MaintainYFOV a view target without a camera of the viewport's aspect, e.g. the DefaultPawn with the
-	 * PCM's 4:3 default, is rendered wider than the PCM FOV: 106.3 degrees at FOV 90 on a 16:9 view.)
+	 * プレイヤーが実際に見ているもののレンズを、ACF とは別に測る: その視点のレンダラの投影（最後に描画したフレームの
+	 * ULocalPlayer::GetProjectionData。シナリオはカメラが落ち着いてから測る）。描画された Viewport が無い（-NullRHI）ときは従来のレンズ
+	 * （FallbackAspect に対する PCM の FOV）で、そこでは ACF もそれを使う。
+	 * （UE の既定の MaintainYFOV では、Viewport の縦横比のカメラを持たない ViewTarget、例えば PCM の 4:3 の既定を使う DefaultPawn は、
+	 * PCM の FOV より広く描画される: 16:9 の視点で FOV 90 なら 106.3 度。）
 	 */
 	static ACFFraming::FLens RenderedLens(FScenario& S, float FallbackAspect)
 	{
@@ -1737,7 +1736,7 @@ namespace ACFIntegration
 		return ACFFraming::MakeLens(M->GetFOVAngle(), FallbackAspect);
 	}
 
-	/** True if the sphere is fully on screen in the PlayerCameraManager's final camera. */
+	/** 球が PlayerCameraManager の最終のカメラで画面に完全に入っていれば true。 */
 	static bool SphereOnScreen(FScenario& S, const FVector& Center, float Radius, FVector2D& OutScreen)
 	{
 		const APlayerCameraManager* M = S.PCM();
@@ -1794,7 +1793,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFSampleLockOnGroupTest, "ActionCameraFramewo
 bool FACFSampleLockOnGroupTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFIntegration;
-	// Drives the README console commands on the real sample map (real level geometry, the project's pawn).
+	// README のコンソールコマンドを、実際のサンプルのマップ（実際のレベルのジオメトリ、プロジェクトの Pawn）で動かす。
 	TArray<FStep> Steps;
 	Steps.Add([](FScenario& S)
 	{
@@ -1825,7 +1824,7 @@ bool FACFSampleLockOnGroupTest::RunTest(const FString& Parameters)
 		return true;
 	});
 	Shot(Steps, TEXT("ACF_LockOn_0_Near"));
-	Steps.Add([](FScenario& S) { GEngine->Exec(S.World(), TEXT("ACF.Sample.LockOn 2")); return true; }); // switch to the boss
+	Steps.Add([](FScenario& S) { GEngine->Exec(S.World(), TEXT("ACF.Sample.LockOn 2")); return true; }); // ボスへ切り替える
 	Wait(Steps, 2.0);
 	Steps.Add([](FScenario& S)
 	{
@@ -1834,7 +1833,7 @@ bool FACFSampleLockOnGroupTest::RunTest(const FString& Parameters)
 		return true;
 	});
 	Shot(Steps, TEXT("ACF_LockOn_1_Boss"));
-	Steps.Add([](FScenario& S) { GEngine->Exec(S.World(), TEXT("ACF.Sample.LockOn 1")); return true; }); // far enemy
+	Steps.Add([](FScenario& S) { GEngine->Exec(S.World(), TEXT("ACF.Sample.LockOn 1")); return true; }); // 遠い敵
 	Wait(Steps, 2.0);
 	Steps.Add([](FScenario& S)
 	{
@@ -1867,7 +1866,7 @@ bool FACFSampleLockOnGroupTest::RunTest(const FString& Parameters)
 		return true;
 	});
 	Wait(Steps, 1.0);
-	// Target group: player + near + boss.
+	// 対象グループ: プレイヤー + 近い敵 + ボス。
 	Steps.Add([](FScenario& S)
 	{
 		GEngine->Exec(S.World(), TEXT("ACF.Sample.Group Use"));
@@ -1907,7 +1906,7 @@ bool FACFSampleLockOnGroupTest::RunTest(const FString& Parameters)
 }
 
 // -------------------------------------------------------------------------------------------------
-// Phase 4B: constraint solver (Deoccluder, Collision vs Group Framing) with real level geometry.
+// 実際のレベルのジオメトリでの Constraint Solver（Deoccluder、Collision と Group Framing）。
 
 namespace ACFIntegration
 {
@@ -1938,7 +1937,7 @@ namespace ACFIntegration
 		return Preset;
 	}
 
-	/** Aspect ratio the subsystem uses for this player's view. */
+	/** このプレイヤーの視点にサブシステムが使う縦横比。 */
 	static float ViewAspect(FScenario& S)
 	{
 		const ULocalPlayer* LP = S.Controller->GetLocalPlayer();
@@ -1951,7 +1950,7 @@ namespace ACFIntegration
 		return Size.X > 0.0 && Size.Y > 0.0 ? static_cast<float>(Size.X / Size.Y) : 16.f / 9.f;
 	}
 
-	/** Signed clearance (cm) of a sphere inside the centred framing area of the PCM's final camera (>= 0 = inside). */
+	/** PCM の最終のカメラの、中央の構図の範囲の中での球の符号付きの余裕（cm。>= 0 = 中）。 */
 	static double ClearanceInFrame(FScenario& S, const FVector& Center, float Radius, const FVector2D& Size)
 	{
 		const APlayerCameraManager* M = S.PCM();
@@ -1999,7 +1998,7 @@ bool FACFIntegrationDeoccluderTest::RunTest(const FString& Parameters)
 		S.Pivot = TestArea + FVector(0, 15000, 0);
 		S.ActorA = SpawnMovablePoint(S.World(), S.Pivot);
 		S.ActorB = SpawnMovablePoint(S.World(), S.Pivot + FVector(1500, 0, 0));
-		SpawnBlocker(S, S.Pivot + FVector(600, 0, 0), FVector(40, 40, 300)); // pillar on the player -> enemy line
+		SpawnBlocker(S, S.Pivot + FVector(600, 0, 0), FVector(40, 40, 300)); // プレイヤー → 敵の線の上の柱
 		S.Preset.Reset(MakeSolverLockOnPreset(true, true));
 		FACFCameraRequestParams Params;
 		Params.FollowTarget.Actor = S.ActorA.Get();
@@ -2025,7 +2024,7 @@ bool FACFIntegrationDeoccluderTest::RunTest(const FString& Parameters)
 		S.Test->TestEqual(TEXT("Nothing reported hidden"), S.Subsystem->GetLastEvaluationResult().NumOccludedTargets, 0);
 		S.Test->TestTrue(TEXT("Steady state trace budget (1 sweep + 1 per subject, + base check)"), Report.NumTraces <= 6);
 
-		// Second evaluation in the same frame: cached (no extra traces, same pose).
+		// 同じフレームの2回目の評価: キャッシュを使う（余分なトレースなし、同じ姿勢）。
 		FMinimalViewInfo View = S.PCM()->GetCameraCacheView();
 		const FACFCameraEvaluationResult First = S.Subsystem->EvaluateForOutput(1.f / 60.f, View);
 		const int32 Traces = S.Subsystem->GetDirector()->GetLastSolverReport().NumTraces;
@@ -2033,7 +2032,7 @@ bool FACFIntegrationDeoccluderTest::RunTest(const FString& Parameters)
 		S.Test->TestTrue(TEXT("Same-frame re-evaluation is cached"), First.Pose.Location.Equals(Second.Pose.Location) && First.FrameNumber == Second.FrameNumber
 			&& Traces == S.Subsystem->GetDirector()->GetLastSolverReport().NumTraces);
 
-		// Effect on top of the deoccluded camera.
+		// 見えなくなるのを防いだカメラの上のエフェクト。
 		S.EffectPresets.Reset();
 		S.EffectPresets.Emplace(MakeEffectPreset([](UACFCameraEffectPreset* P) { AddPunch(P, FVector::ZeroVector, 0.5f)->FOV = 8.f; }));
 		S.Value = S.PCM()->GetFOVAngle();
@@ -2046,7 +2045,7 @@ bool FACFIntegrationDeoccluderTest::RunTest(const FString& Parameters)
 		S.Test->TestTrue(TEXT("Effect FOV on top of the deoccluded camera"), S.PCM()->GetFOVAngle() > S.Value + 5.f);
 		S.Test->TestTrue(TEXT("Enemy still visible during the effect"), LineOfSightClear(S, S.ActorB->GetActorLocation(), S.ActorA.Get(), S.ActorB.Get()));
 		S.Subsystem->StopAllCameraEffects(true);
-		// The pillar disappears: after Clear Delay the camera glides back behind the player.
+		// 柱が消える: Clear Delay の後、カメラはなめらかにプレイヤーの後ろへ戻る。
 		S.Spawned[0]->Destroy();
 		return true;
 	});
@@ -2057,7 +2056,7 @@ bool FACFIntegrationDeoccluderTest::RunTest(const FString& Parameters)
 		S.Test->AddInfo(FString::Printf(TEXT("After the pillar was removed: correction %s"), *Correction.ToString()));
 		S.Test->TestTrue(TEXT("Correction released"), Correction.IsNearlyZero(0.5));
 		S.Test->TestTrue(TEXT("Back on the player -> enemy line"), FMath::Abs(S.PCM()->GetCameraLocation().Y - S.Pivot.Y) < 2.0);
-		S.ActorB->Destroy(); // target destroyed while locked (no auto release requested): held, no crash
+		S.ActorB->Destroy(); // ロック中に対象が破棄された（自動の解放は頼んでいない）: 保ち、クラッシュしない
 		return true;
 	});
 	WaitSeconds(Steps, 0.5);
@@ -2080,15 +2079,15 @@ bool FACFIntegrationFramingConflictTest::RunTest(const FString& Parameters)
 	TArray<FStep> Steps;
 	Steps.Add([](FScenario& S)
 	{
-		// Phase 7A: the scenario is built for a 16:9 camera on the 16:9 view (rendered FOV = PCM FOV). A view target without a
-		// camera takes the PCM's 4:3 default, which UE's MaintainYFOV renders wider (106 degrees at 90): pin 16:9.
+		// シナリオは 16:9 の視点の 16:9 のカメラのために作ってある（描画される FOV = PCM の FOV）。カメラの無い ViewTarget は PCM の 4:3 の
+		// 既定を使い、UE の MaintainYFOV はそれを広く描画する（90 で 106 度）: 16:9 に固定する。
 		S.PCM()->DefaultAspectRatio = 16.f / 9.f;
-		// Exploration camera framing a group (player + two enemies to the sides); a wall behind the player.
+		// グループ（プレイヤー + 横の2人の敵）を収める探索用のカメラ。プレイヤーの後ろに壁。
 		S.Pivot = TestArea + FVector(0, 18000, 0);
 		S.ActorA = SpawnMovablePoint(S.World(), S.Pivot);
 		S.Spawned.Add(SpawnMovablePoint(S.World(), S.Pivot + FVector(400, 500, 0)));
 		S.Spawned.Add(SpawnMovablePoint(S.World(), S.Pivot + FVector(400, -500, 0)));
-		SpawnBlocker(S, S.Pivot - FVector(300, 0, 0), FVector(10, 900, 400)); // face at pivot.X - 290
+		SpawnBlocker(S, S.Pivot - FVector(300, 0, 0), FVector(10, 900, 400)); // 面は pivot.X - 290
 		UACFCameraPreset* Preset = NewObject<UACFCameraPreset>(GetTransientPackage(), NAME_None, RF_Transient);
 		UACFCameraNode_OrbitalFollow* Orbit = NewObject<UACFCameraNode_OrbitalFollow>(Preset);
 		Orbit->InputSource = EACFCameraOrbitInputSource::None;
@@ -2113,7 +2112,7 @@ bool FACFIntegrationFramingConflictTest::RunTest(const FString& Parameters)
 		Params.TargetGroup.Members.Add(UACFCameraBlueprintLibrary::MakeTargetGroupMember(S.Spawned[0].Get(), 1.f, 80.f));
 		Params.TargetGroup.Members.Add(UACFCameraBlueprintLibrary::MakeTargetGroupMember(S.Spawned[1].Get(), 1.f, 80.f));
 		S.Handle = S.Subsystem->RequestCamera(S.Preset.Get(), Params);
-		SetSolverCVar(0); // first reproduce the Phase 4A conflict
+		SetSolverCVar(0); // まず、Collision と Group Framing がぶつかる状態を再現する
 		return true;
 	});
 	WaitSeconds(Steps, 0.5);
@@ -2142,7 +2141,7 @@ bool FACFIntegrationFramingConflictTest::RunTest(const FString& Parameters)
 		S.Test->TestTrue(TEXT("FOV widened within the limits"), Fov > 90.5f && Fov <= 130.f);
 		S.Test->TestTrue(TEXT("All subjects back inside the framing area"), Clearance >= -1.0);
 		S.Test->TestFalse(TEXT("Not limited"), S.Subsystem->GetLastEvaluationResult().bFramingLimited);
-		// FOV limit: allow only +4 deg.
+		// FOV の上限: +4 度だけ許す。
 		Cast<UACFCameraNode_Collision>(S.Preset->Nodes[2])->FramingRecovery.MaxFieldOfViewIncrease = 4.f;
 		return true;
 	});
@@ -2154,7 +2153,7 @@ bool FACFIntegrationFramingConflictTest::RunTest(const FString& Parameters)
 		S.Test->TestTrue(TEXT("FOV stops at the limit"), FMath::IsNearlyEqual(Fov, 94.f, 0.1f));
 		S.Test->TestTrue(TEXT("Limit reported"), S.Subsystem->GetLastEvaluationResult().bFramingLimited);
 		S.Test->TestTrue(TEXT("Player still inside the framing area (priority 2)"), ClearanceInFrame(S, S.Pivot, 50.f, Size) >= -1.0);
-		// Lock-on against the same wall.
+		// 同じ壁に対する Lock-On。
 		S.Subsystem->ReleaseAllCameras(true);
 		S.ActorB = SpawnMovablePoint(S.World(), S.Pivot + FVector(1200, 150, 0));
 		S.Preset.Reset(MakeSolverLockOnPreset(true, true));
@@ -2194,7 +2193,7 @@ bool FACFIntegrationCorridorTest::RunTest(const FString& Parameters)
 		SpawnBlocker(S, Base + FVector(0, HalfWidth + 10, 150), FVector(1500, 10, 300));
 		SpawnBlocker(S, Base + FVector(0, -HalfWidth - 10, 150), FVector(1500, 10, 300));
 		SpawnBlocker(S, Base + FVector(0, 0, Ceiling + 10), FVector(1500, 200, 10));
-		SpawnBlocker(S, Base + FVector(450, 0, 100), FVector(15, 15, 100)); // thin post between player and enemy
+		SpawnBlocker(S, Base + FVector(450, 0, 100), FVector(15, 15, 100)); // プレイヤーと敵の間の細い柱
 		S.Preset.Reset(MakeSolverLockOnPreset(true, true));
 		FACFCameraRequestParams Params;
 		Params.FollowTarget.Actor = S.ActorA.Get();
@@ -2202,17 +2201,16 @@ bool FACFIntegrationCorridorTest::RunTest(const FString& Parameters)
 		S.Handle = S.Subsystem->RequestCamera(S.Preset.Get(), Params);
 		S.StartTime = S.World()->GetTimeSeconds();
 		S.bFlag = true;
-		S.Value = 0.0;   // sign changes of the correction
-		// 0.75 s = the Deoccluder's shortest hysteresis cycle with the default settings (OccludedDelay 0.25 s before a
-		// correction + ClearDelay 0.5 s before it is released): a side change faster than that means the hysteresis was
-		// bypassed (B-11 / audit T-7).
-		S.SavedLocation = FVector(-100.0, 0.0, 0.0); // X = time of the last change, Y = changes less than 0.75 s apart
-		S.SavedRotation = FRotator::ZeroRotator; // .Yaw = last correction sign
+		S.Value = 0.0;   // 補正の符号が変わった回数
+		// 0.75 秒 = 既定の設定での Deoccluder のヒステリシスの一番短い周期（補正の前の OccludedDelay 0.25 秒 + それを戻す前の
+		// ClearDelay 0.5 秒）: それより速い側の変化は、ヒステリシスが迂回されたことを意味する。
+		S.SavedLocation = FVector(-100.0, 0.0, 0.0); // X = 最後の変化の時刻、Y = 0.75 秒より短い間隔の変化の数
+		S.SavedRotation = FRotator::ZeroRotator; // .Yaw = 最後の補正の符号
 		return true;
 	});
 	Steps.Add([](FScenario& S)
 	{
-		// Enemy strafes across the corridor for 4 s.
+		// 敵が 4 秒間、通路を横切って左右に動く。
 		const double T = S.World()->GetTimeSeconds() - S.StartTime;
 		S.ActorB->SetActorLocation(S.Pivot + FVector(900, 100.0 * FMath::Sin(T * 2.0), 0));
 		const FVector Camera = S.PCM()->GetCameraLocation();
@@ -2252,10 +2250,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFSampleSolverCombatTest, "ActionCameraFramew
 bool FACFSampleSolverCombatTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFIntegration;
-	// Drives the Phase 4B README commands on the real sample map.
+	// Constraint Solver の README のコマンドを、実際のサンプルのマップで動かす。
 	TArray<FStep> Steps;
 	auto Exec = [&Steps](const TCHAR* Command) { Steps.Add([Command](FScenario& S) { GEngine->Exec(S.World(), Command); return true; }); };
-	// "%s" in Command is replaced by the current index of the enemy whose label starts with Label (indices shift when one is killed).
+	// Command の "%s" は、Label で始まる名前の敵の今の位置で置き換える（1人倒すと位置がずれる）。
 	auto ExecEnemy = [&Steps](const TCHAR* Command, const TCHAR* Label)
 	{
 		Steps.Add([Command, Label](FScenario& S)
@@ -2295,19 +2293,19 @@ bool FACFSampleSolverCombatTest::RunTest(const FString& Parameters)
 	Exec(TEXT("ACF.Sample.Goto Start"));
 	Exec(TEXT("ACF.Sample.Use ThirdPerson 0"));
 	Wait(Steps, 0.5);
-	// Lock-on to the boss behind the wall.
+	// 壁の後ろのボスへ Lock-On。
 	ExecEnemy(TEXT("ACF.Sample.LockOn %s"), TEXT("Enemy_2"));
 	Wait(Steps, 2.5);
 	Steps.Add([ReportOccluded](FScenario& S) { ReportOccluded(S, TEXT("Boss behind the wall"), FindEnemy(S, TEXT("Enemy_2"))); return true; });
 	Shot(Steps, TEXT("ACF_4B_BossBehindWall"));
-	// Enemy patrolling around the pillars.
+	// 柱の周りを巡回する敵。
 	Exec(TEXT("ACF.Sample.Goto Pillars"));
 	ExecEnemy(TEXT("ACF.Sample.LockOn %s"), TEXT("Enemy_4"));
 	Exec(TEXT("ACF.Sample.Enemy Patrol"));
 	Steps.Add([](FScenario& S) { S.StartTime = S.World()->GetTimeSeconds(); S.Value = 0.0; S.bFlag = true; return true; });
 	Steps.Add([](FScenario& S)
 	{
-		// While it patrols (6 s), the camera never ends up inside a pillar.
+		// 巡回している間（6 秒）、カメラが柱の中に入ることはない。
 		const FVector Camera = S.PCM()->GetCameraLocation();
 		for (const double Y : { -1600.0, -1200.0, -800.0 })
 		{
@@ -2324,7 +2322,7 @@ bool FACFSampleSolverCombatTest::RunTest(const FString& Parameters)
 	});
 	Shot(Steps, TEXT("ACF_4B_Pillars"));
 	Exec(TEXT("ACF.Sample.Enemy Patrol"));
-	// Combat state switch (exploration camera <-> combat profile).
+	// 戦闘の状態の切り替え（探索用のカメラ <-> 戦闘のプロファイル）。
 	Exec(TEXT("ACF.Sample.LockOff 0"));
 	Wait(Steps, 0.5);
 	Steps.Add([](FScenario& S) { S.Value = S.PCM()->GetFOVAngle(); GEngine->Exec(S.World(), TEXT("ACF.Sample.Combat On")); return true; });
@@ -2338,7 +2336,7 @@ bool FACFSampleSolverCombatTest::RunTest(const FString& Parameters)
 	});
 	Wait(Steps, 4.0);
 	Steps.Add([](FScenario& S) { S.Test->TestTrue(TEXT("Combat off: back to the exploration FOV"), FMath::IsNearlyEqual(S.PCM()->GetFOVAngle(), static_cast<float>(S.Value), 0.2f)); return true; });
-	// Narrow corridor with a lock-on down the corridor.
+	// 通路の奥へ Lock-On した狭い通路。
 	Exec(TEXT("ACF.Sample.Goto Corridor"));
 	ExecEnemy(TEXT("ACF.Sample.LockOn %s"), TEXT("Enemy_5"));
 	Wait(Steps, 2.0);
@@ -2351,7 +2349,7 @@ bool FACFSampleSolverCombatTest::RunTest(const FString& Parameters)
 		return true;
 	});
 	Shot(Steps, TEXT("ACF_4B_Corridor"));
-	// Collision vs Group Framing at the wall: group of the player and two enemies, back to the wall.
+	// 壁際での Collision と Group Framing: プレイヤーと2人の敵のグループで、背中が壁。
 	Exec(TEXT("ACF.Sample.LockOff 0"));
 	Exec(TEXT("ACF.Sample.Goto Wall"));
 	Exec(TEXT("ACF.Sample.Group Use"));
@@ -2365,7 +2363,7 @@ bool FACFSampleSolverCombatTest::RunTest(const FString& Parameters)
 		S.Test->TestTrue(TEXT("Group at the wall: camera in front of the wall (X <= 690 - probe)"), S.PCM()->GetCameraLocation().X <= 690.0 - 15.0 + 0.5);
 		if (R.bFramingLimited)
 		{
-			// Defined degraded behaviour at the FOV limit: the player's centre stays inside the framing area (0.8).
+			// FOV の上限での決まった劣化の動き: プレイヤーの中心は構図の範囲（0.8）の中に留まる。
 			FVector2D Screen;
 			SphereOnScreen(S, S.Controller->GetPawn()->GetActorLocation(), 0.f, Screen);
 			S.Test->AddInfo(FString::Printf(TEXT("Group at the wall (limited): player centre at (%.3f, %.3f)"), Screen.X, Screen.Y));
@@ -2390,11 +2388,11 @@ bool FACFSampleSolverCombatTest::RunTest(const FString& Parameters)
 
 
 // =================================================================================================
-// Phase 4C: finisher / cinematic camera sequences in the real camera pipeline.
+// 実際のカメラのパイプラインでの、フィニッシャー・演出のカメラのシーケンス。
 
 namespace ACFIntegration
 {
-	/** Shot Anchor (between attacker and target, line-of-action axes) + Collision. Camera at mid + Offset. */
+	/** Shot Anchor（攻撃側と対象の間、動きの軸）+ Collision。カメラは真ん中 + Offset。 */
 	static UACFCameraPreset* MakeShotPreset(FScenario& S, const FVector& Offset, bool bFreeze, bool bDeoccluder = false)
 	{
 		UACFCameraPreset* Preset = NewObject<UACFCameraPreset>(GetTransientPackage(), NAME_None, RF_Transient);
@@ -2475,7 +2473,7 @@ bool FACFIntegrationFinisherAnchorTest::RunTest(const FString& Parameters)
 		S.Test->TestTrue(TEXT("Dynamic shot looks at the middle of the action"), S.PCM()->GetCameraRotation().Equals(Look, 0.1f));
 		S.Test->TestTrue(TEXT("finisher in control"), SeqState(S).bInControl);
 		S.Test->TestTrue(TEXT("Collision guard constraint active during the finisher"), S.Subsystem->GetDirector()->GetOutputConstraint().bValid);
-		// Both actors move: the dynamic shot follows.
+		// 両方の Actor が動く: 動的なショットが追う。
 		S.ActorA->SetActorLocation(S.ActorA->GetActorLocation() + FVector(500, 200, 0));
 		S.ActorB->SetActorLocation(S.ActorB->GetActorLocation() + FVector(500, 200, 0));
 		return true;
@@ -2500,7 +2498,7 @@ bool FACFIntegrationFinisherAnchorTest::RunTest(const FString& Parameters)
 	{
 		CameraCloseTo(S, S.SavedLocation, 0.01, TEXT("Fixed shot does not move with the actors"));
 		S.Test->TestTrue(TEXT("Fixed shot rotation frozen"), S.PCM()->GetCameraRotation().Equals(S.SavedRotation, 0.01f));
-		// The target dies mid-shot: the playback ends (Actor Lost Policy = Finish) and the camera returns.
+		// ショットの途中で対象が倒れる: 再生が終わり（Actor Lost Policy = Finish）、カメラが戻る。
 		S.ActorB->Destroy();
 		return true;
 	});
@@ -2527,9 +2525,9 @@ bool FACFIntegrationFinisherNarrowTest::RunTest(const FString& Parameters)
 		S.ActorA = SpawnMovablePoint(S.World(), S.Pivot);
 		S.ActorB = SpawnMovablePoint(S.World(), S.Pivot + FVector(300, 0, 0));
 		const FVector M = Mid(S);
-		// Wall 200 cm right of the action: the right-side shot (400 cm) does not fit.
+		// 動きの右 200 cm に壁: 右側のショット（400 cm）は収まらない。
 		SpawnBlocker(S, M + FVector(0, 220, 0), FVector(600, 20, 400));
-		// Pillar between the left-side camera and the target.
+		// 左側のカメラと対象の間に柱。
 		SpawnBlocker(S, M + FVector(75, -200, 0), FVector(25, 25, 400));
 		UACFCameraSequence* Sequence = NewSequence(S);
 		UACFCameraPreset* Right = MakeShotPreset(S, FVector(0, 400, 0), false);
@@ -2603,8 +2601,8 @@ bool FACFIntegrationFinisherLockOnNotifyTest::RunTest(const FString& Parameters)
 	Steps.Add([](FScenario& S)
 	{
 		S.Pivot = TestArea + FVector(-6000, -32000, 0);
-		S.ActorA = SpawnMovablePoint(S.World(), S.Pivot);                     // player
-		S.ActorB = SpawnMovablePoint(S.World(), S.Pivot + FVector(800, 0, 0)); // locked enemy
+		S.ActorA = SpawnMovablePoint(S.World(), S.Pivot);                     // プレイヤー
+		S.ActorB = SpawnMovablePoint(S.World(), S.Pivot + FVector(800, 0, 0)); // ロックした敵
 		AActor* Victim = SpawnMovablePoint(S.World(), S.Pivot + FVector(250, 150, 0));
 		S.Spawned.Add(Victim);
 		USkeletalMeshComponent* Mesh = NewObject<USkeletalMeshComponent>(S.ActorA.Get(), TEXT("FinisherMesh"));
@@ -2618,14 +2616,14 @@ bool FACFIntegrationFinisherLockOnNotifyTest::RunTest(const FString& Parameters)
 		Strike.Duration = 3.f;
 		Sequence->ReturnBlend.Curve = EACFCameraBlendCurve::Linear;
 		Sequence->ReturnBlend.Duration = 0.5f;
-		S.Keep.Emplace(Sequence); // Keep.Last() = the sequence for the next step
+		S.Keep.Emplace(Sequence); // Keep.Last() = 次の手順のシーケンス
 		S.Value = 0.0;
 		return true;
 	});
 	WaitSeconds(Steps, 0.3);
 	Steps.Add([](FScenario& S)
 	{
-		S.SavedLocation = S.PCM()->GetCameraLocation(); // lock-on camera
+		S.SavedLocation = S.PCM()->GetCameraLocation(); // Lock-On のカメラ
 		AActor* Victim = S.Spawned.Last().Get();
 		S.Sequence = UACFCameraBlueprintLibrary::StartFinisherCameraForActor(S.ActorA.Get(), Cast<UACFCameraSequence>(S.Keep.Last().Get()), Victim, 1.f);
 		S.Test->TestTrue(TEXT("finisher started for the attacker's local player"), S.Sequence.IsValid());
@@ -2635,7 +2633,7 @@ bool FACFIntegrationFinisherLockOnNotifyTest::RunTest(const FString& Parameters)
 	{
 		S.Test->TestTrue(TEXT("finisher above the lock-on"), SeqState(S).bInControl);
 		S.Test->TestTrue(TEXT("lock-on kept underneath"), S.Subsystem->IsCameraRequestAlive(S.Handle));
-		// Anim notify on the attacker's mesh: next shot.
+		// 攻撃側のメッシュの Anim Notify: 次のショット。
 		UAnimNotify_ACFCameraSequence* Notify = NewObject<UAnimNotify_ACFCameraSequence>();
 		Notify->Command = EACFCameraSequenceCommand::AdvanceShot;
 		Notify->Notify(Cast<USkeletalMeshComponent>(S.Component.Get()), nullptr, FAnimNotifyEventReference());
@@ -2644,7 +2642,7 @@ bool FACFIntegrationFinisherLockOnNotifyTest::RunTest(const FString& Parameters)
 	Steps.Add([](FScenario& S)
 	{
 		S.Test->TestEqual(TEXT("anim notify advanced to Strike"), SeqState(S).ShotIndex, 1);
-		// Hold window (anim notify state) freezes shot time.
+		// Hold の区間（Anim Notify State）がショットの時間を止める。
 		UAnimNotifyState_ACFCameraHoldShot* Hold = NewObject<UAnimNotifyState_ACFCameraHoldShot>();
 		Hold->NotifyBegin(Cast<USkeletalMeshComponent>(S.Component.Get()), nullptr, 1.f, FAnimNotifyEventReference());
 		S.Value = SeqState(S).ShotTime;
@@ -2656,7 +2654,7 @@ bool FACFIntegrationFinisherLockOnNotifyTest::RunTest(const FString& Parameters)
 	{
 		S.Test->TestEqual(TEXT("held by the notify state"), SeqState(S).ShotTime, static_cast<float>(S.Value));
 		Cast<UAnimNotifyState_ACFCameraHoldShot>(S.Keep.Last().Get())->NotifyEnd(Cast<USkeletalMeshComponent>(S.Component.Get()), nullptr, FAnimNotifyEventReference());
-		// Attacker hit-stop: half speed on the attacker -> half speed for the shot.
+		// 攻撃側のヒットストップ: 攻撃側が半分の速さ → ショットも半分の速さ。
 		S.ActorA->CustomTimeDilation = 0.5f;
 		S.Value = SeqState(S).ShotTime;
 		S.StartTime = S.World()->GetTimeSeconds();
@@ -2670,7 +2668,7 @@ bool FACFIntegrationFinisherLockOnNotifyTest::RunTest(const FString& Parameters)
 		S.Test->AddInfo(FString::Printf(TEXT("attacker dilation 0.5: world %.3fs -> shot %.3fs"), World, Shot));
 		S.Test->TestTrue(TEXT("shot time follows the attacker's Custom Time Dilation"), FMath::IsNearlyEqual(Shot, World * 0.5, 0.05));
 		S.ActorA->CustomTimeDilation = 1.f;
-		// Pause: no camera time.
+		// Pause: カメラの時間は進まない。
 		S.Value = SeqState(S).ShotTime;
 		S.bFlag = UGameplayStatics::SetGamePaused(S.World(), true);
 		if (!S.bFlag)
@@ -2687,7 +2685,7 @@ bool FACFIntegrationFinisherLockOnNotifyTest::RunTest(const FString& Parameters)
 			S.Test->TestEqual(TEXT("paused: shot time frozen"), SeqState(S).ShotTime, static_cast<float>(S.Value));
 		}
 		UGameplayStatics::SetGamePaused(S.World(), false);
-		// Finish from an anim notify on the target (routing by actor works for both roles).
+		// 対象の Anim Notify からの Finish（Actor での振り分けは、どちらの役でも働く）。
 		UAnimNotify_ACFCameraSequence* Notify = NewObject<UAnimNotify_ACFCameraSequence>();
 		Notify->Command = EACFCameraSequenceCommand::Finish;
 		USkeletalMeshComponent* VictimMesh = NewObject<USkeletalMeshComponent>(S.Spawned.Last().Get());
@@ -2719,7 +2717,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFSampleFinisherTest, "ActionCameraFramework.
 bool FACFSampleFinisherTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFIntegration;
-	// Drives the Phase 4C README commands on the real sample map (screenshots need a real RHI).
+	// フィニッシャーの README のコマンドを、実際のサンプルのマップで動かす（スクリーンショットには実際の RHI が要る）。
 	TArray<FStep> Steps;
 	auto Exec = [&Steps](const TCHAR* Command) { Steps.Add([Command](FScenario& S) { GEngine->Exec(S.World(), Command); return true; }); };
 	auto ExecEnemy = [&Steps](const TCHAR* Command, const TCHAR* Label)
@@ -2763,11 +2761,11 @@ bool FACFSampleFinisherTest::RunTest(const FString& Parameters)
 	Steps.Add([](FScenario& S)
 	{
 		S.SavedLocation = S.PCM()->GetCameraLocation();
-		S.Handle = S.Subsystem->GetLastEvaluationResult().ActiveRequest; // lock-on
+		S.Handle = S.Subsystem->GetLastEvaluationResult().ActiveRequest; // Lock-On
 		return true;
 	});
 	Exec(TEXT("ACF.Sample.Finisher Play"));
-	Exec(TEXT("ACF.Sample.Finisher Hold")); // keep "Approach" for the check / screenshot
+	Exec(TEXT("ACF.Sample.Finisher Hold")); // 確認・スクリーンショットのため「Approach」を保つ
 	Wait(Steps, 0.6);
 	Steps.Add([Current](FScenario& S)
 	{
@@ -2782,7 +2780,7 @@ bool FACFSampleFinisherTest::RunTest(const FString& Parameters)
 	});
 	Shot(Steps, TEXT("ACF_4C_Approach"));
 	Exec(TEXT("ACF.Sample.Finisher Release"));
-	Wait(Steps, 1.4); // Approach lasts 1.2 s
+	Wait(Steps, 1.4); // Approach は 1.2 秒続く
 	Steps.Add([Current](FScenario& S)
 	{
 		const FACFCameraSequenceState State = Current(S);
@@ -2790,13 +2788,13 @@ bool FACFSampleFinisherTest::RunTest(const FString& Parameters)
 		S.Test->TestEqual(TEXT("Strike: shot 1 after the Approach duration"), State.ShotIndex, 1);
 		S.Test->TestTrue(TEXT("Strike: waits for the event"), State.bWaitingForEvent);
 		S.Test->TestEqual(TEXT("Strike: owns the tension (sequence) and hit (shot) effects"), State.NumOwnedEffects, 2);
-		// Reverse angle: the enemy fills the foreground (its centre must be on screen), the attacker is framed fully.
+		// 切り返しの画角: 敵が手前を埋め（その中心は画面に入っていなければならない）、攻撃側は全身が収まる。
 		ExpectOnScreen(S, FindEnemy(S, TEXT("Enemy_6")), 0.f, TEXT("Strike"));
 		ExpectOnScreen(S, S.Controller->GetPawn(), 40.f, TEXT("Strike"));
 		return true;
 	});
 	Shot(Steps, TEXT("ACF_4C_Strike"));
-	Exec(TEXT("ACF.Sample.Finisher Notify Advance")); // what the anim notify does
+	Exec(TEXT("ACF.Sample.Finisher Notify Advance")); // Anim Notify がすること
 	Wait(Steps, 0.9);
 	Steps.Add([Current](FScenario& S)
 	{
@@ -2818,7 +2816,7 @@ bool FACFSampleFinisherTest::RunTest(const FString& Parameters)
 		CameraCloseTo(S, S.SavedLocation, 5.0, TEXT("finished: lock-on camera restored"));
 		return true;
 	});
-	// Narrow place: the corridor forces the fallback shot; Cancel cuts back.
+	// 狭い場所: 通路が代わりのショットを強い、Cancel でカットで戻る。
 	Exec(TEXT("ACF.Sample.LockOff 0"));
 	Exec(TEXT("ACF.Sample.Goto CorridorFinisher"));
 	Wait(Steps, 1.0);
@@ -2852,7 +2850,7 @@ bool FACFSampleFinisherTest::RunTest(const FString& Parameters)
 
 
 // =================================================================================================
-// Phase 7A-1: runtime tuning on the real PlayerCameraManager (Blueprint library entry points).
+// 実際の PlayerCameraManager での実行時の調整（Blueprint のライブラリの入口）。
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFIntegrationTuningTest, "ActionCameraFramework.Integration.RuntimeTuningOnTheRealCamera",
 	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -2933,7 +2931,7 @@ bool FACFIntegrationFovOnlyFixedPoseTest::RunTest(const FString& Parameters)
 			Lens->bOverrideLocation = false;
 			Lens->bOverrideRotation = false;
 			Lens->FieldOfView = 75.f;
-			Preset->Nodes.Add(Lens); // first in the list: the stage order, not the list order, decides
+			Preset->Nodes.Add(Lens); // 一覧の最初: 一覧の順ではなく段の順が決める
 		}
 		UACFCameraNode_Follow* Follow = NewObject<UACFCameraNode_Follow>(Preset);
 		Follow->Offset = FVector(-300, 80, 150);
@@ -2962,7 +2960,7 @@ bool FACFIntegrationFovOnlyFixedPoseTest::RunTest(const FString& Parameters)
 		const APlayerCameraManager* M = S.PCM();
 		S.SavedLocation = M->GetCameraLocation();
 		S.SavedRotation = M->GetCameraRotation();
-		S.Value = M->GetFOVAngle(); // the UE camera's FOV, passed through
+		S.Value = M->GetFOVAngle(); // UE のカメラの FOV をそのまま通す
 		S.Test->AddInfo(FString::Printf(TEXT("Base: loc=%s rot=%s fov=%.2f"), *S.SavedLocation.ToCompactString(), *S.SavedRotation.ToCompactString(), S.Value));
 		S.Test->TestTrue(TEXT("Base camera follows the target"), S.SavedLocation.Equals(S.Pivot + FVector(-300, 80, 150), 0.1));
 		S.PresetB.Reset(MakeBase(true));
@@ -3004,9 +3002,8 @@ bool FACFIntegrationFovOnlyFixedPoseTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Phase 7A (projection consistency), 1 and 12 on the real camera manager: on a 16:9 view (samples context, 1280 x 720) and
-// without a sized viewport (-NullRHI) the composition lens is the classic one, so the camera is bit for bit the same as with
-// ACF.Projection.RenderedLens 0 (the pre-7A behaviour).
+// 実際の PlayerCameraManager での投影の一致: 16:9 の視点（samples のコンテキスト、1280 x 720）と、大きさのある Viewport が無いとき
+// （-NullRHI）は、構図のレンズは従来のものなので、カメラは ACF.Projection.RenderedLens 0（描画に合わせる前の動き）と1ビットも違わない。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFIntegrationProjectionLensTest, "ActionCameraFramework.Integration.ProjectionLensIsTheRenderedOne",
 	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FACFIntegrationProjectionLensTest::RunTest(const FString& Parameters)
@@ -3025,7 +3022,7 @@ bool FACFIntegrationProjectionLensTest::RunTest(const FString& Parameters)
 		Composer->Composition.ScreenPosition = FVector2D(0.3, 0.2);
 		Composer->Composition.DeadZoneSize = FVector2D::ZeroVector;
 		Composer->Damping = FVector2D::ZeroVector;
-		// A fixed starting rotation: the composer then lands on the same rotation every frame (deterministic, bit for bit).
+		// 最初の回転を固定する: Composer は毎フレーム同じ回転に落ち着く（決定的で、1ビットも違わない）。
 		UACFCameraNode_FixedPose* Start = NewObject<UACFCameraNode_FixedPose>(Preset);
 		Start->bOverrideLocation = false;
 		Start->bOverrideFieldOfView = false;
@@ -3049,7 +3046,7 @@ bool FACFIntegrationProjectionLensTest::RunTest(const FString& Parameters)
 		{
 			Client->GetViewportSize(Viewport);
 		}
-		// The renderer's own projection of this player's view (last rendered frame; the scene is static).
+		// このプレイヤーの視点のレンダラ自身の投影（最後に描画したフレーム。シーンは動かない）。
 		double RenderedScale = 1.0, RenderedAspect = Result.AspectRatio;
 		FSceneViewProjectionData Projection;
 		ULocalPlayer* LocalPlayer = S.Controller->GetLocalPlayer();
@@ -3064,7 +3061,7 @@ bool FACFIntegrationProjectionLensTest::RunTest(const FString& Parameters)
 			Viewport.X, Viewport.Y, S.PCM()->GetCameraCacheView().AspectRatio, Result.AspectRatio, Result.HorizontalFovScale, RenderedAspect, RenderedScale, S.PCM()->GetFOVAngle(),
 			FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(S.PCM()->GetFOVAngle()) * 0.5) * RenderedScale))));
 		S.Test->TestTrue(TEXT("The composition lens is the rendered one"), FMath::IsNearlyEqual(Result.HorizontalFovScale, RenderedScale, 2e-4) && FMath::IsNearlyEqual(Result.AspectRatio, RenderedAspect, 1e-3));
-		// 1 / 12: where the renderer uses the pose FOV (no viewport, or a view with the camera's own aspect), the lens is exactly the classic one.
+		// レンダラが姿勢の FOV を使うところ（Viewport が無い、またはカメラ自身の縦横比の視点）では、レンズは従来のものとちょうど同じ。
 		const bool bClassic = !bRendered || FMath::IsNearlyEqual(RenderedScale, 1.0, 1e-5);
 		S.Test->TestTrue(TEXT("1 / 12. Classic projection: the classic lens, exactly"), !bClassic || Result.HorizontalFovScale == 1.f);
 		S.SavedLocation = S.PCM()->GetCameraLocation();
@@ -3087,9 +3084,9 @@ bool FACFIntegrationProjectionLensTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Phase 7B feel check (README 31 章): ACF.Sample.Assist on the sample map. The command requests DA_ACFSample_Assist itself
-// (so tuned values can be saved to it) and forwards the player's stick / mouse; the toggles go to the tuning copy and never
-// to the asset. This checks the command (the request, the forwarded drift, the control rotation, the toggles), not the feel.
+// カメラ補助の手触りの確認（README のカメラ補助の章）: サンプルのマップでの ACF.Sample.Assist。コマンドは DA_ACFSample_Assist そのものを
+// 要求し（調整した値をそこへ保存できるように）、プレイヤーのスティック・マウスを渡す。切り替えは調整用のコピーに行き、Asset には
+// 行かない。ここで確かめるのはコマンド（要求、渡したドリフト、Control Rotation、切り替え）で、手触りではない。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFSampleAssistTest, "ActionCameraFramework.Samples.AssistCommandOnTestMap",
 	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FACFSampleAssistTest::RunTest(const FString& Parameters)
@@ -3140,7 +3137,7 @@ bool FACFSampleAssistTest::RunTest(const FString& Parameters)
 		S.Handle = S.Subsystem->GetLastEvaluationResult().ActiveRequest;
 		return true;
 	});
-	// Drift 0.02 x 180 deg/s = 3.6 deg/s: forwarded as a stick rate, turns the camera, below the threshold (noise).
+	// ドリフト 0.02 x 180 deg/s = 3.6 deg/s: スティックの速さとして渡し、カメラを回すが、しきい値より下（ノイズ）。
 	Exec(TEXT("ACF.Sample.Assist Drift 0.02"));
 	Wait(Steps, 1.0);
 	Steps.Add([](FScenario& S)
@@ -3154,7 +3151,7 @@ bool FACFSampleAssistTest::RunTest(const FString& Parameters)
 			FMath::Abs(FRotator::NormalizeAxis(S.Controller->GetControlRotation().Yaw - S.PCM()->GetCameraRotation().Yaw)) < 1.f);
 		return true;
 	});
-	// Drift 0.1 = 18 deg/s: manual input.
+	// ドリフト 0.1 = 18 deg/s: 手動の入力。
 	Exec(TEXT("ACF.Sample.Assist Drift 0.1"));
 	Wait(Steps, 0.2);
 	Steps.Add([](FScenario& S)

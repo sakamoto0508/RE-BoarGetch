@@ -7,7 +7,7 @@
 
 namespace ACFDirector
 {
-	/** Process-wide so a stale handle can never alias a newer request (even across directors). */
+	/** プロセス全体で共有する。古いハンドルが新しい要求と重ならないように（Director をまたいでも）。 */
 	static int32 GNextRequestId = 0;
 
 	static int32 AllocateRequestId()
@@ -53,11 +53,11 @@ FACFCameraRequestHandle UACFCameraDirector::AddRequest(const UACFCameraPreset* P
 	FACFCameraRequestEntry& Entry = Requests.AddDefaulted_GetRef();
 	Entry.Handle = FACFCameraRequestHandle(ACFDirector::AllocateRequestId());
 	Entry.Params = Params;
-	Entry.Params.MoveIgnoredActorsToWeak(); // B-3: the director keeps no strong reference to World actors
+	Entry.Params.MoveIgnoredActorsToWeak(); // Director は World の Actor への強参照を持たない
 	Entry.Rig.Initialize(Preset);
 	Entry.Sequence = NextSequence++;
-	// "Explicitly null" means no instigator was supplied. An already-dead instigator still counts
-	// as tracked, so such a request is pruned on the next evaluation instead of living forever.
+	// 「明示的に null」は Instigator が渡されなかったことを意味する。既に死んでいる Instigator も追跡しているとみなすので、
+	// そのような要求はずっと残らず、次の評価で整理される。
 	Entry.bTracksInstigator = !Params.Instigator.IsExplicitlyNull();
 
 	ACFDirector::LogEvent(FString::Printf(TEXT("AddRequest %s"), *ACFDirector::Describe(Entry)));
@@ -80,8 +80,7 @@ bool UACFCameraDirector::RemoveRequest(FACFCameraRequestHandle Handle, const FAC
 	}
 	if (Handle == ActiveHandle || Handle == Transition.LiveSource)
 	{
-		// Still on screen (active, or the live outgoing side of a blend): keep its rig alive until
-		// the blend that replaces it has finished.
+		// まだ画面に出ている（有効か、ブレンドの生きている出ていく側）: それを置き換えるブレンドが終わるまで Rig を生かしておく。
 		RetireActiveEntry(Index, Handle == ActiveHandle ? BlendOutOverride : nullptr);
 	}
 	else
@@ -105,7 +104,7 @@ void UACFCameraDirector::RemoveAllRequests(bool bImmediate)
 		LastResult.bIsBlending = false;
 		LastResult.BlendAlpha = 1.f;
 		LastResult.NumRequests = 0;
-		LastEvaluatedFrame = MAX_uint64; // the next evaluation in this frame must not reuse the cache
+		LastEvaluatedFrame = MAX_uint64; // このフレームの次の評価がキャッシュを使ってはいけない
 		OutputConstraint.bValid = false;
 		bHasPendingReturnBlend = false;
 		bHasPendingEntryBlend = false;
@@ -132,7 +131,7 @@ bool UACFCameraDirector::SetRequestTargets(FACFCameraRequestHandle Handle, const
 	{
 		return false;
 	}
-	// Nodes notice the identity change and reset their damping (no slide across the level).
+	// ノードは識別情報の変化に気づき、Damping をリセットする（レベルをまたいで滑らない）。
 	Entry->Params.FollowTarget = FollowTarget;
 	Entry->Params.LookAtTarget = LookAtTarget;
 	return true;
@@ -207,7 +206,7 @@ bool UACFCameraDirector::HasRequest(FACFCameraRequestHandle Handle) const
 }
 
 // -------------------------------------------------------------------------------------------------
-// Output suppression
+// 出力の抑制
 
 void UACFCameraDirector::SuppressOutput(const UObject* Source, float BlendTime)
 {
@@ -218,7 +217,7 @@ void UACFCameraDirector::SuppressOutput(const UObject* Source, float BlendTime)
 	}
 	if (!SuppressionSources.Add(Source))
 	{
-		return; // already suppressing
+		return; // 既に抑制している
 	}
 	if (SuppressionSources.Num() == 1)
 	{
@@ -247,7 +246,7 @@ void UACFCameraDirector::PruneLostSuppressionSources()
 {
 	if (SuppressionSources.Prune() && SuppressionSources.IsEmpty())
 	{
-		// The owner (e.g. a sequence actor) vanished without releasing: hand control back at once.
+		// 持ち主（例: シーケンスの Actor）が解放せずに消えた: すぐに画面の握り方を戻す。
 		bSuppressionDirty = true;
 		PendingSuppressionBlendTime = 0.f;
 		ACFDirector::LogEvent(TEXT("Output suppression released (source lost)"));
@@ -255,7 +254,7 @@ void UACFCameraDirector::PruneLostSuppressionSources()
 }
 
 // -------------------------------------------------------------------------------------------------
-// Camera assistance suppression (Phase 7B-1)
+// カメラの補助の抑制
 
 bool FACFCameraSourceSet::PruneWorld(const UWorld* World)
 {
@@ -269,7 +268,7 @@ bool FACFCameraSourceSet::PruneWorld(const UWorld* World)
 		const UWorld* SourceWorld = Object->GetWorld();
 		if (!SourceWorld)
 		{
-			return false; // not part of a World (subsystem, game instance, asset): only its own destruction releases
+			return false; // World に属さない（サブシステム、GameInstance、Asset）: 自分が破棄されたときだけ解除する
 		}
 		return !SourceWorld->IsInitialized() || SourceWorld->bIsTearingDown || (World && SourceWorld != World);
 	}) > 0;
@@ -304,7 +303,7 @@ void UACFCameraDirector::StartSuppressionFade(float BlendTime)
 	SuppressionFade.To = SuppressionSources.IsEmpty() ? 1.f : 0.f;
 	if (!FMath::IsFinite(BlendTime))
 	{
-		// An infinite / NaN fade would never finish (B-4).
+		// 無限・NaN のフェードは終わらないため。
 		Health.Report(EACFCameraHealthIssue::RejectedInput, NAME_None, TEXT("output suppression blend time"), TEXT("cut"));
 		BlendTime = 0.f;
 	}
@@ -339,7 +338,7 @@ const FACFCameraEvaluationResult& UACFCameraDirector::Evaluate(const FACFCameraE
 	{
 		return LastResult;
 	}
-	// Phase 6B / B-4: this director is the health sink while it evaluates (target / node reports land here).
+	// 評価している間は、この Director が健全性の報告先になる（対象・ノードの報告はここに届く）。
 	FACFCameraHealth::FActiveScope HealthScope(&Health);
 	if (Health.OwnerName.IsEmpty())
 	{
@@ -348,23 +347,22 @@ const FACFCameraEvaluationResult& UACFCameraDirector::Evaluate(const FACFCameraE
 	Health.CurrentFrame = InContext.FrameNumber;
 	Health.CurrentRequest = ActiveHandle;
 #if ACF_WITH_PROFILER
-	// Measurement only (never changes the result): this player's profiler is active for the whole evaluation.
+	// 計測だけ（結果は変えない）: 評価全体の間、このプレイヤーの Profiler を有効にする。
 	SyncProfiler();
 	FACFCameraProfiler::FActiveScope ProfileActive(&Profiler, InContext.FrameNumber, InContext.DeltaTime, /*bIsEvaluation*/ true, InContext.bOutputBypassed);
 #endif
 	ACF_PROFILE_SCOPE(Evaluate);
 	LastRigEvaluationCount = 0;
 
-	// Stage 1 (input): camera input is consumed only by an evaluation that advances time, so a
-	// zero-delta call (InitializeFor) followed by the real one in the same frame never loses or
-	// doubles it, and cached repeat calls never see it again.
+	// 1段目（入力）: カメラの入力は時間の進む評価だけが使う。こうして、差分 0 の呼び出し（InitializeFor）の後に同じフレームで
+	// 実際の呼び出しが来ても入力を失ったり2回使ったりせず、キャッシュした繰り返しの呼び出しはそれを二度と見ない。
 	FACFCameraEvaluationContext Context = InContext;
-	SanitizeContext(Context); // B-4: delta time, UE camera pose, control rotation
+	SanitizeContext(Context); // 経過時間、UE のカメラの姿勢、Control Rotation
 	Context.Combat = CombatState;
 	if (Context.DeltaTime > 0.f)
 	{
 		Context.CameraInput = PendingInputDelta + InputRate * Context.DeltaTime;
-		Context.CameraInputDelta = PendingInputDelta; // 7B-2: per unit kind (mouse displacement / stick rate)
+		Context.CameraInputDelta = PendingInputDelta; // 単位の種類ごと（マウスの移動量・スティックの速さ）
 		Context.CameraInputRate = InputRate;
 		PendingInputDelta = FVector2D::ZeroVector;
 		InputRate = FVector2D::ZeroVector;
@@ -376,14 +374,14 @@ const FACFCameraEvaluationResult& UACFCameraDirector::Evaluate(const FACFCameraE
 		Context.CameraInputRate = FVector2D::ZeroVector;
 	}
 
-	// Stage 2a: camera sequences (finishers) advance once per frame and switch their shot requests now, so the
-	// request chosen below already reflects this frame's shot.
+	// 2a段目: カメラのシーケンス（フィニッシャー）は1フレームに1回進み、ショットの要求をここで切り替える。そのため下で選ぶ要求は、
+	// 既にこのフレームのショットを反映している。
 	{
 		ACF_PROFILE_SCOPE(SequenceTick);
 		Sequences.Tick(*this, Context);
 	}
 
-	// Stage 2: resolve which request is in control, and who owns the output.
+	// 2段目: どの要求が画面を握るか、誰が出力を持つかを決める。
 	int32 BestIndex = INDEX_NONE;
 	{
 	ACF_PROFILE_SCOPE(ResolveRequests);
@@ -394,7 +392,7 @@ const FACFCameraEvaluationResult& UACFCameraDirector::Evaluate(const FACFCameraE
 		StartSuppressionFade(PendingSuppressionBlendTime);
 		bSuppressionDirty = false;
 	}
-	// Phase 7B-1: assistance suppression of destroyed sources / sources of another World ends here (nothing to fade).
+	// 破棄された止め元・別の World の止め元による補助の抑制は、ここで終わる（フェードするものは無い）。
 	if (!AssistanceSuppressionSources.IsEmpty() && AssistanceSuppressionSources.PruneWorld(Context.World))
 	{
 		ACFDirector::LogEvent(FString::Printf(TEXT("Camera assistance suppression: lost source(s) dropped (%d left)"), AssistanceSuppressionSources.Num()));
@@ -408,7 +406,7 @@ const FACFCameraEvaluationResult& UACFCameraDirector::Evaluate(const FACFCameraE
 		BeginTransition(BestIndex, Context);
 	}
 
-	// Phase 5A: 外部カメラ（Sequencer など）からの復帰ブレンド。上の遷移より後に置くので、復帰と同じフレームに
+	// 外部カメラ（Sequencer など）からの復帰ブレンド。上の遷移より後に置くので、復帰と同じフレームに
 	// 有効な要求が替わっていても「外部の最終姿勢 → 新しく有効になった要求」になる。
 	if (bHasPendingEntryBlend)
 	{
@@ -429,11 +427,11 @@ const FACFCameraEvaluationResult& UACFCameraDirector::Evaluate(const FACFCameraE
 	}
 	} // ResolveRequests
 
-	// Stage 4 (time): advance the transition once for this frame.
+	// 4段目（時間）: このフレームのトランジションを1回進める。
 	const float Alpha = AdvanceTransition(Context.DeltaTime);
 	FACFCameraRequestEntry* LiveSource = Transition.bActive ? FindLiveEntry(Transition.LiveSource) : nullptr;
 
-	// Stage 3: evaluate the rig(s) (Body + Aim), seeded with the upstream UE pose.
+	// 3段目: 上流の UE の姿勢から始めて、Rig（Body + Aim）を評価する。
 	FACFCameraRigScratch TargetScratch;
 	FACFCameraRigScratch SourceScratch;
 	FACFCameraRequestEntry* TargetEntry = nullptr;
@@ -445,16 +443,16 @@ const FACFCameraEvaluationResult& UACFCameraDirector::Evaluate(const FACFCameraE
 	}
 	else if (LiveSource)
 	{
-		// Blending back to UE with a live source: the released camera keeps moving while it fades.
+		// 生きている元から UE へブレンドで戻る: 解放されたカメラは、フェードする間も動き続ける。
 		TargetEntry = LiveSource;
-		TargetPose = EvaluateEntry(*LiveSource, Context, TargetScratch, /*bInControl*/ false); // released: no assistance
+		TargetPose = EvaluateEntry(*LiveSource, Context, TargetScratch, /*bInControl*/ false); // 解放されたものなので、補助は掛けない
 	}
 	else
 	{
-		TargetPose = LastBlendedPose; // blending back to UE from a snapshot: hold the last pose (without effects)
+		TargetPose = LastBlendedPose; // スナップショットから UE へブレンドで戻る: 最後の姿勢（エフェクトなし）を保つ
 	}
 
-	// Stage 4 (mix): request-to-request blend.
+	// 4段目（合成）: 要求の間のブレンド。
 	FACFCameraEvaluationResult Result;
 	const bool bBlendingPose = Transition.bActive && Transition.bBlendPose;
 	if (bBlendingPose)
@@ -464,7 +462,7 @@ const FACFCameraEvaluationResult& UACFCameraDirector::Evaluate(const FACFCameraE
 		Result.Pose = FACFCameraPose::Blend(SourcePose, TargetPose, Alpha);
 		if (bLiveBlend && SourceScratch.bHasPivot && TargetScratch.bHasPivot)
 		{
-			// Collision of a blended camera sweeps from the blended pivot.
+			// ブレンドしたカメラの Collision は、ブレンドしたピボットから Sweep する。
 			TargetScratch.Pivot = FMath::Lerp(SourceScratch.Pivot, TargetScratch.Pivot, static_cast<double>(Alpha));
 		}
 	}
@@ -474,14 +472,14 @@ const FACFCameraEvaluationResult& UACFCameraDirector::Evaluate(const FACFCameraE
 	}
 	Health.CurrentRequest = ActiveHandle;
 
-	// B-4: the blended pose seeds the next transition (LastBlendedPose): never store an invalid one.
+	// ブレンドした姿勢は次のトランジションの元になる（LastBlendedPose）: 無効なものは保存しない。
 	bool bHasValidOutput = !bUpstreamUnusable;
 	if (bHasValidOutput && !ACFCameraValidation::IsValidPose(Result.Pose))
 	{
 		bHasValidOutput = RepairPose(Result.Pose, Context, TEXT("request blend"));
 	}
 
-	// Stage 5a: effects. Evaluated once per frame (inside the frame guard); location before Collision.
+	// 5a段目: エフェクト。1フレームに1回（フレームのガードの中で）評価する。位置は Collision の前。
 	if (bHasValidOutput)
 	{
 		LastBlendedPose = Result.Pose;
@@ -494,13 +492,13 @@ const FACFCameraEvaluationResult& UACFCameraDirector::Evaluate(const FACFCameraE
 	}
 	if (bHasValidOutput && !ACFCameraValidation::IsValidPose(Result.Pose))
 	{
-		Result.Pose = EffectCamera; // B-4: drop this frame's location effects
+		Result.Pose = EffectCamera; // このフレームの位置のエフェクトを捨てる
 		Health.Report(EACFCameraHealthIssue::InvalidEffectOutput, NAME_None, TEXT("location effects (pre-collision)"), TEXT("effects dropped for this frame"));
 	}
 
-	// Stage 5 (corrections of the final pose): PostBlend nodes (Collision) of the camera in control. Location effects
-	// were applied just above, so Collision also keeps them out of walls; rotation / FOV effects come after (5c).
-	// During a blend the incoming camera's PostBlend nodes are used from the first frame.
+	// 5段目（最終の姿勢の補正）: 画面を握っているカメラの PostBlend のノード（Collision）。位置のエフェクトはすぐ上で適用したので、
+	// Collision はそれも壁の外に保つ。回転・FOV のエフェクトはその後（5c）。
+	// ブレンド中は、入ってくるカメラの PostBlend のノードを最初のフレームから使う。
 	if (TargetEntry && TargetEntry->Rig.HasPostBlendNodes())
 	{
 		ACF_PROFILE_SCOPE(PostBlend);
@@ -511,7 +509,7 @@ const FACFCameraEvaluationResult& UACFCameraDirector::Evaluate(const FACFCameraE
 		Health.CurrentRequest = ActiveHandle;
 		TargetScratch = PostContext.Scratch;
 	}
-	// B-4: the output guard sweeps from this pivot every frame; an invalid one would move the camera to NaN.
+	// 出力のガードは毎フレームこのピボットから Sweep するので、無効なものだとカメラが NaN へ動いてしまう。
 	OutputConstraint.bValid = TargetScratch.Constraint.bValid && ACFCameraValidation::IsFinite(TargetScratch.Constraint.Pivot)
 		&& FMath::IsFinite(TargetScratch.Constraint.ProbeRadius);
 	if (OutputConstraint.bValid)
@@ -525,7 +523,7 @@ const FACFCameraEvaluationResult& UACFCameraDirector::Evaluate(const FACFCameraE
 			OutputConstraint.IgnoredActors.Add(Actor);
 		}
 	}
-	// Stage 5c: rotation / FOV effects after Collision (they do not move the camera). The aim pose excludes them.
+	// 5c段目: Collision の後の回転・FOV のエフェクト（カメラは動かさない）。照準用の姿勢はそれを含まない。
 	const FACFCameraPose AimSource = Result.Pose;
 	const UACFCameraSettings* Settings = GetDefault<UACFCameraSettings>();
 	{
@@ -534,21 +532,21 @@ const FACFCameraEvaluationResult& UACFCameraDirector::Evaluate(const FACFCameraE
 	}
 	if (bHasValidOutput && !ACFCameraValidation::IsValidPose(Result.Pose))
 	{
-		Result.Pose = AimSource; // B-4: drop this frame's rotation / FOV effects
+		Result.Pose = AimSource; // このフレームの回転・FOV のエフェクトを捨てる
 		Health.Report(EACFCameraHealthIssue::InvalidEffectOutput, NAME_None, TEXT("rotation / FOV effects (post-collision)"), TEXT("effects dropped for this frame"));
 	}
 #if !UE_BUILD_SHIPPING
 	LastDebug = TargetScratch.Debug;
 #endif
 
-	// Stage 6: final result.
-	// B-4: the last line before the PCM. Anything still invalid falls back (last known good pose of this context, else
-	// the UE camera); without a fallback ACF does not output this frame (weight 0).
+	// 6段目: 最終の結果。
+	// PCM の前の最後の関門。まだ無効なものは代わりの値（この状況の最後の正常な姿勢、無ければ UE のカメラ）に戻す。
+	// 代わりが無ければ、ACF はこのフレームを出力しない（Weight 0）。
 	if (bHasValidOutput && !ACFCameraValidation::IsValidPose(Result.Pose))
 	{
 		bHasValidOutput = RepairPose(Result.Pose, Context, TEXT("final pose"));
 	}
-	Result.Pose.FieldOfView = FMath::Max(Result.Pose.FieldOfView, ACFCameraValidation::MinFieldOfView); // UE's own lower bound
+	Result.Pose.FieldOfView = FMath::Max(Result.Pose.FieldOfView, ACFCameraValidation::MinFieldOfView); // UE 自身の下限
 	Result.RequestWeight = Transition.bActive ? FMath::Lerp(Transition.FromWeight, Transition.ToWeight, Alpha) : Transition.ToWeight;
 	const float OutputFactor = AdvanceSuppressionFade(Context.DeltaTime);
 	Result.Weight = Result.RequestWeight * OutputFactor;
@@ -572,7 +570,7 @@ const FACFCameraEvaluationResult& UACFCameraDirector::Evaluate(const FACFCameraE
 	Result.AimPose = FACFCameraPose::Blend(Context.UpstreamPose, AimSource, Result.Weight);
 	if (!ACFCameraValidation::IsValidPose(Result.AimPose))
 	{
-		Result.AimPose = Result.Pose; // B-4: aim pose from an invalid source (rare: no fallback / invalid UE camera)
+		Result.AimPose = Result.Pose; // 無効な元からの照準用の姿勢（まれ: 代わりが無い・UE のカメラが無効）
 	}
 	Result.ActiveRequest = ActiveHandle;
 	Result.bIsBlending = Transition.bActive;
@@ -600,8 +598,8 @@ FACFCameraPose UACFCameraDirector::EvaluateEntry(FACFCameraRequestEntry& Entry, 
 	ACF_PROFILE_SCOPE(RigEvaluate);
 	FACFCameraPose Pose = Context.UpstreamPose;
 	FACFCameraNodeContext NodeContext(Context, Entry.Params);
-	NodeContext.bInControl = bInControl; // Phase 7B-1: only the request in control is assisted
-	Health.CurrentRequest = Entry.Handle; // node reports name this request
+	NodeContext.bInControl = bInControl; // 補助するのは画面を握っている要求だけ
+	Health.CurrentRequest = Entry.Handle; // ノードの報告はこの要求の名前を出す
 	Entry.Rig.Evaluate(NodeContext, Pose);
 	OutScratch = NodeContext.Scratch;
 	++LastRigEvaluationCount;
@@ -609,13 +607,13 @@ FACFCameraPose UACFCameraDirector::EvaluateEntry(FACFCameraRequestEntry& Entry, 
 }
 
 // -------------------------------------------------------------------------------------------------
-// Input / runtime commands
+// 入力・実行時の命令
 
 void UACFCameraDirector::AddCameraInput(const FVector2D& Delta)
 {
 	if (!ACFCameraValidation::IsFinite(Delta))
 	{
-		// B-4: one NaN delta would stay in the orbit state for good.
+		// NaN の差分が1つでもあると、軌道の状態にずっと残ってしまうため。
 		Health.Report(EACFCameraHealthIssue::RejectedInput, NAME_None, TEXT("camera input delta"), TEXT("input ignored"));
 		return;
 	}
@@ -645,7 +643,7 @@ void UACFCameraDirector::NotifyTeleport(bool bCutBlend)
 	}
 	if (bCutBlend && Transition.bActive)
 	{
-		EndTransition(); // do not blend across the level from the pre-teleport pose
+		EndTransition(); // テレポート前の姿勢から、レベルをまたいでブレンドしない
 	}
 	ACFDirector::LogEvent(FString::Printf(TEXT("NotifyTeleport cutBlend=%d"), bCutBlend ? 1 : 0));
 }
@@ -720,7 +718,7 @@ int32 UACFCameraDirector::SetAllOrbitRotations(const FRotator& Rotation, bool bI
 
 void UACFCameraDirector::PruneLostInstigators()
 {
-	// Destroyed group members are dropped (RemoveAll keeps the allocation: no per-frame heap traffic).
+	// 破棄されたグループのメンバーは外す（RemoveAll は確保を保つので、フレームごとのヒープの出し入れは無い）。
 	for (FACFCameraRequestEntry& Entry : Requests)
 	{
 		Entry.Params.TargetGroup.RemoveLostMembers();
@@ -736,7 +734,7 @@ void UACFCameraDirector::PruneLostInstigators()
 		bool bLookAtLost = false;
 		if (Entry.Params.bReleaseWhenLookAtTargetLost && Entry.Params.LookAtTarget.IsSet())
 		{
-			bLookAtLost = !Entry.Params.LookAtTarget.IsAlive(); // an invalid transform for a frame is not "lost" (B-4)
+			bLookAtLost = !Entry.Params.LookAtTarget.IsAlive(); // 1フレーム Transform が無効なだけでは「失った」としない
 		}
 		if ((Entry.bTracksInstigator && !Entry.Params.Instigator.IsValid()) || bLookAtLost)
 		{
@@ -825,8 +823,8 @@ void UACFCameraDirector::BeginTransition(int32 NewActiveIndex, const FACFCameraE
 	const bool bHadAcfInfluence = LastResult.RequestWeight > 0.f;
 	const FACFCameraRequestHandle PreviousActive = ActiveHandle;
 
-	// Start from whatever ACF produces right now (possibly mid-blend), so interruptions never pop.
-	Transition.FromPose = LastBlendedPose; // without effects, which are re-applied on top every frame
+	// 今 ACF が作っているもの（ブレンドの途中かもしれない）から始めるので、中断で画面が飛ばない。
+	Transition.FromPose = LastBlendedPose; // エフェクトなし。エフェクトは毎フレームその上に掛け直す
 	Transition.FromWeight = LastResult.RequestWeight;
 	Transition.Elapsed = 0.f;
 	Transition.LiveSource.Invalidate();
@@ -837,8 +835,8 @@ void UACFCameraDirector::BeginTransition(int32 NewActiveIndex, const FACFCameraE
 		const UACFCameraPreset* Preset = Entry.Rig.GetPreset();
 		TransitionBlend = Entry.Params.bOverrideBlendIn ? Entry.Params.BlendIn : (Preset ? Preset->DefaultBlendIn : FACFCameraBlendSettings());
 		Transition.ToWeight = 1.f;
-		// Without previous ACF influence the "from" side is the live upstream camera, which is
-		// handled by RequestWeight alone; blending the pose too would blend against stale data.
+		// それまで ACF の影響が無ければ「元」の側は生きている上流のカメラで、それは RequestWeight だけで扱う。
+		// 姿勢もブレンドすると、古いデータとブレンドしてしまう。
 		Transition.bBlendPose = bHadAcfInfluence;
 
 		const FACFCameraNodeContext NodeContext(Context, Entry.Params);
@@ -855,11 +853,11 @@ void UACFCameraDirector::BeginTransition(int32 NewActiveIndex, const FACFCameraE
 		ACFDirector::LogEvent(FString::Printf(TEXT("Return to UE camera (blend %.2fs)"), TransitionBlend.IsCut() ? 0.f : TransitionBlend.Duration));
 	}
 
-	// Live source: the camera that was fully in control keeps being evaluated during the blend.
-	// Interrupting a blend always uses the snapshot (the on-screen pose) instead.
+	// 生きている元: 完全に画面を握っていたカメラは、ブレンドの間も評価され続ける。
+	// ブレンドを中断するときは、代わりに必ずスナップショット（画面の姿勢）を使う。
 	if (bHasPendingReturnBlend)
 	{
-		// The camera that just left asked for its own return blend (sequence end), whoever takes over.
+		// 出ていったばかりのカメラが、誰が引き継いでも自分の戻りブレンドを使うよう求めた（シーケンスの終了）。
 		TransitionBlend = PendingReturnBlend;
 		bHasPendingReturnBlend = false;
 	}
@@ -870,14 +868,14 @@ void UACFCameraDirector::BeginTransition(int32 NewActiveIndex, const FACFCameraE
 		Transition.LiveSource = PreviousActive;
 	}
 
-	// Retired rigs that are not the live source of this blend are no longer needed.
+	// このブレンドの生きている元ではない、解放された Rig はもう要らない。
 	const FACFCameraRequestHandle Keep = Transition.LiveSource;
 	RetiredRequests.RemoveAll([Keep](const FACFCameraRequestEntry& Entry) { return Entry.Handle != Keep; });
 
 	PendingBlendOut = FACFCameraBlendSettings();
 	if (TransitionBlend.Curve != EACFCameraBlendCurve::Cut && !FMath::IsFinite(TransitionBlend.Duration))
 	{
-		// B-4: IsCut() treats a NaN / Inf duration as a cut (it would never end); say so.
+		// IsCut() は NaN / Inf の時間をカットとして扱う（終わらないため）。そのことを伝える。
 		Health.Report(EACFCameraHealthIssue::InvalidBlend, NAME_None, TEXT("blend duration"), TEXT("cut"));
 	}
 	Transition.bActive = !TransitionBlend.IsCut();
@@ -912,7 +910,7 @@ void UACFCameraDirector::EndTransition()
 }
 
 // -------------------------------------------------------------------------------------------------
-// Sequences / probes
+// シーケンス・試し
 
 FACFCameraRequestHandle UACFCameraDirector::GetBestRequest() const
 {
@@ -929,7 +927,7 @@ bool UACFCameraDirector::ProbeCamera(const UACFCameraPreset* Preset, const FACFC
 	}
 	ACF_PROFILE_SCOPE(ShotProbe);
 	ACF_PROFILE_PURPOSE(ShotProbe);
-	// A throw-away rig: no damping history, no time (nodes snap and never advance on a zero delta).
+	// 使い捨ての Rig: Damping の履歴も時間も無い（ノードは一気に合わせ、差分 0 では進まない）。
 	FACFCameraEvaluationContext ProbeContext = Context;
 	ProbeContext.DeltaTime = 0.f;
 	ProbeContext.CameraInput = FVector2D::ZeroVector;
@@ -963,7 +961,7 @@ FACFCameraSequenceHandle UACFCameraDirector::PlayFinisherPreset(const UACFCamera
 		UE_LOG(LogActionCamera, Warning, TEXT("PlayFinisherPreset rejected: preset is null."));
 		return FACFCameraSequenceHandle();
 	}
-	// Created per play (an event, not per frame); kept alive by the playback only.
+	// 再生ごとに作り（フレームごとではなくイベントで）、再生だけが生かし続ける。
 	UACFCameraSequence* Sequence = NewObject<UACFCameraSequence>(this, NAME_None, RF_Transient);
 	FACFCameraShot& Shot = Sequence->Shots.AddDefaulted_GetRef();
 	Shot.Name = TEXT("Finisher");
@@ -986,7 +984,7 @@ void UACFCameraDirector::SyncProfiler()
 	const bool bWant = bProfilerForced || ACFCameraProfiling::IsRequestedByConsole();
 	if (bWant && !Profiler.IsRecording())
 	{
-		Profiler.Start(ACFCameraProfiling::GetRequestedCapacity()); // the recorder's only allocation, outside any measured scope
+		Profiler.Start(ACFCameraProfiling::GetRequestedCapacity()); // 記録の仕組みの唯一の確保。計るスコープの外で行う
 	}
 	else if (!bWant && Profiler.IsRecording() && FACFCameraProfiler::GetActive() != &Profiler)
 	{
@@ -996,18 +994,18 @@ void UACFCameraDirector::SyncProfiler()
 #endif
 
 // -------------------------------------------------------------------------------------------------
-// Health (Phase 6B / B-4)
+// 健全性
 
 bool UACFCameraDirector::IsSameCameraContext(const FACFCameraEvaluationContext& Context) const
 {
-	// The fallback pose only makes sense for the same World and PlayerController (map travel, seamless travel and a
-	// recreated controller start over). View target changes are signalled by the subsystem (InvalidateLastGoodPose).
+	// 代わりの姿勢は、同じ World と PlayerController でだけ意味を持つ（マップの移動、シームレスな移動、作り直された Controller では
+	// やり直す）。ViewTarget の変化はサブシステムが伝える（InvalidateLastGoodPose）。
 	return LastGoodWorld.Get() == Context.World && LastGoodController.Get() == Context.PlayerController;
 }
 
 void UACFCameraDirector::SanitizeContext(FACFCameraEvaluationContext& Context)
 {
-	// Phase 7A: projection inputs from the subsystem (or a caller). Out of range = the classic projection (pose FOV, 16:9).
+	// サブシステム（または呼び出し元）からの投影の入力。範囲外なら従来の投影（姿勢の FOV、16:9）。
 	if (!FMath::IsFinite(Context.HorizontalFovScale) || Context.HorizontalFovScale <= 0.f)
 	{
 		Context.HorizontalFovScale = 1.f;
@@ -1018,17 +1016,17 @@ void UACFCameraDirector::SanitizeContext(FACFCameraEvaluationContext& Context)
 	}
 	if (!FMath::IsFinite(Context.DeltaTime) || Context.DeltaTime < 0.f)
 	{
-		// Time never runs backwards or by NaN: evaluate as a zero-time update (state is reported, not advanced).
+		// 時間は逆にも NaN でも進まない: 時間 0 の更新として評価する（状態は報告し、進めない）。
 		Health.Report(EACFCameraHealthIssue::InvalidDeltaTime, NAME_None, TEXT("delta time"), TEXT("evaluated as zero time"));
 		Context.DeltaTime = 0.f;
 	}
 	if (!FMath::IsFinite(Context.TimeDilation) || Context.TimeDilation <= 0.f)
 	{
-		Context.TimeDilation = 1.f; // 7B-2: only used to convert game time into real time (never a division by 0)
+		Context.TimeDilation = 1.f; // ゲーム時間を実時間に変えるのにだけ使う（0 で割ることはない）
 	}
 
-	// B-5: effects belong to the World they were played in. The director (and its effect stack) outlives map travel, so
-	// effects still running when the camera moves to another World end here, before anything is shown there.
+	// エフェクトは再生した World に属する。Director（とそのエフェクトのスタック）はマップの移動より長く生きるので、カメラが別の World
+	// へ移ったときにまだ動いているエフェクトは、そこで何かを映す前にここで終える。
 	if (bHasEffectsWorld && EffectsWorld.Get() != Context.World && Effects.Num() > 0)
 	{
 		ACFDirector::LogEvent(FString::Printf(TEXT("World changed: %d effect(s) of the previous world stopped"), Effects.Num()));
@@ -1036,7 +1034,7 @@ void UACFCameraDirector::SanitizeContext(FACFCameraEvaluationContext& Context)
 	}
 	EffectsWorld = Context.World;
 	bHasEffectsWorld = true;
-	if (TuningSessions.Num() > 0) // Phase 7A-1: nothing to do (one branch) unless a request is being tuned
+	if (TuningSessions.Num() > 0) // 調整中の要求が無ければ何もしない（分岐1つ）
 	{
 		UpdateTuningSessions(Context.World);
 	}
@@ -1049,7 +1047,7 @@ void UACFCameraDirector::SanitizeContext(FACFCameraEvaluationContext& Context)
 		LastGoodController = Context.PlayerController;
 	}
 
-	// UE camera (upstream): rigs start from it and the weight blend mixes with it.
+	// UE のカメラ（上流）: Rig はそこから始まり、Weight のブレンドはそれと混ぜる。
 	FACFCameraPose& Upstream = Context.UpstreamPose;
 	bUpstreamUnusable = false;
 	if (ACFCameraValidation::IsValidPose(Upstream))
@@ -1069,15 +1067,15 @@ void UACFCameraDirector::SanitizeContext(FACFCameraEvaluationContext& Context)
 		}
 		else if (bLocation || bRotation)
 		{
-			// No valid UE camera in this context yet: the rigs still run (their state keeps up) from a neutral seed so no
-			// node computes with NaN, but nothing from this frame is output or remembered (weight 0, see Evaluate).
+			// この状況ではまだ有効な UE のカメラが無い: どのノードも NaN で計算しないよう、Rig は中立の初期値から動き続ける（状態は追い付く）。
+			// ただし、このフレームのものは何も出力も記憶もしない（Weight 0。Evaluate を参照）。
 			Upstream.Location = bLocation ? FVector::ZeroVector : Upstream.Location;
 			Upstream.Rotation = bRotation ? FRotator::ZeroRotator : Upstream.Rotation;
 			bUpstreamUnusable = true;
 		}
 		if (!ACFCameraValidation::IsValidFov(Upstream.FieldOfView))
 		{
-			Upstream.FieldOfView = Fallback ? Fallback->FieldOfView : 90.f; // 90 = APlayerCameraManager::DefaultFOV default
+			Upstream.FieldOfView = Fallback ? Fallback->FieldOfView : 90.f; // 90 = APlayerCameraManager::DefaultFOV の既定値
 		}
 		Health.Report(EACFCameraHealthIssue::InvalidUpstream, NAME_None, TEXT("UE camera pose (upstream)"),
 			Fallback ? (bHasLastGoodUpstream ? TEXT("last valid UE camera pose") : TEXT("last known good ACF pose"))
@@ -1138,8 +1136,8 @@ bool UACFCameraDirector::RepairPose(FACFCameraPose& Pose, const FACFCameraEvalua
 	}
 	if (bLocation || bRotation)
 	{
-		// The invalid value did not come from one node (those are caught in RigInstance): drop every interpolation
-		// history so nothing invalid survives in a rig. Side effect: damped cameras snap to their goal on the next frame.
+		// 無効な値は1つのノードから来たものではない（それは RigInstance で捕まえる）: Rig に無効なものが残らないよう、全ての補間の
+		// 履歴を捨てる。副作用: Damping するカメラは次のフレームで目標に一気に合う。
 		for (FACFCameraRequestEntry& Entry : Requests)
 		{
 			Entry.Rig.ResetInterpolation();

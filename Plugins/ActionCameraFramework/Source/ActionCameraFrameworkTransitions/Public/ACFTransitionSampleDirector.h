@@ -8,18 +8,18 @@
 class UTextRenderComponent;
 
 /**
- * Sample (README 33 章「サンプル」): placed in /ActionCameraFramework/Transitions/Samples/L_ACFTransitionA and _B.
- * It shows how a game drives a level transition and is the automatic Level A -> B -> A check of packaged builds
- * (Development and Shipping, where console commands do not exist):
+ * サンプル（README「サンプル」の章）。/ActionCameraFramework/Transitions/Samples/L_ACFTransitionA と _B に置いてある。
+ * ゲームがレベル遷移をどう動かすかの例で、パッケージ版（コンソールコマンドが無い Development と Shipping）で
+ * Level A → B → A を自動で確かめるためにも使う:
  *
  *   <Game>.exe /ActionCameraFramework/Transitions/Samples/L_ACFTransitionA -ACFTransitionDemo=Travel:4 [-ACFTransitionClose=41 -ACFTransitionOpen=42] [-ACFTransitionDemoExit]
- *   <Game>.exe /ActionCameraFramework/Transitions/Samples/L_ACFTransitionA -ACFTransitionDemo=All     (every effect, close + open)
+ *   <Game>.exe /ActionCameraFramework/Transitions/Samples/L_ACFTransitionA -ACFTransitionDemo=All     （全ての演出の Close と Open）
  *
- * Shipping ignores a map on the command line; the game then starts on its default map and the plugin opens
- * L_ACFTransitionA right after it (RegisterCommandLineBootstrap).
- * Each step is written to <Saved>/ACFTransitionDemo.log (also in Shipping): the events, whether the screen was fully
- * covered and the overlay present when the map load started and after it, and whether the overlay was gone at the end.
- * Without the command line option the actor does nothing (the maps are plain test maps).
+ * Shipping はコマンドラインのマップを無視する。その場合ゲームは既定のマップで始まり、プラグインがその直後に
+ * L_ACFTransitionA を開く（RegisterCommandLineBootstrap）。
+ * 各手順は <Saved>/ACFTransitionDemo.log に書く（Shipping でも）。書くのは、イベント、マップのロードの開始時と後に画面が完全に
+ * 覆われてオーバーレイがあったか、最後にオーバーレイが消えていたか。
+ * コマンドラインのオプションが無ければ、この Actor は何もしない（マップはただのテスト用マップ）。
  */
 UCLASS(Blueprintable)
 class ACTIONCAMERAFRAMEWORKTRANSITIONS_API AACFTransitionSampleDirector : public AActor
@@ -29,29 +29,31 @@ class ACTIONCAMERAFRAMEWORKTRANSITIONS_API AACFTransitionSampleDirector : public
 public:
 	AACFTransitionSampleDirector();
 
-	/** The map the travel demo goes to (the other sample map). */
+	/** 遷移のデモで向かうマップ（もう一方のサンプルのマップ）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sample")
 	FName NextLevel;
 
+	/** 遷移の Close で使う演出。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sample")
 	EACFTransitionEffect CloseEffect = EACFTransitionEffect::SpiralClose;
 
+	/** 遷移の Open で使う演出。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sample")
 	EACFTransitionEffect OpenEffect = EACFTransitionEffect::SpiralOpen;
 
-	/** Seconds in the map before the next travel. */
+	/** 次の遷移までにマップに留まる秒数。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sample")
 	float StayTime = 1.5f;
 
-	/** Starts a level transition to NextLevel now (also callable from a level Blueprint / UI). */
+	/** 今すぐ NextLevel へのレベル遷移を始める（Level Blueprint や UI からも呼べる）。 */
 	UFUNCTION(BlueprintCallable, Category = "Sample")
 	void TravelToNextLevel();
 
-	/** Appends a line to <Saved>/ACFTransitionDemo.log (and the log). */
+	/** <Saved>/ACFTransitionDemo.log（とログ）に1行追加する。 */
 	static void WriteDemoLog(const FString& Line);
 
-	/** Module start: with -ACFTransitionDemo, a game that starts on another map (Shipping ignores the map on the command
-	 *  line) opens L_ACFTransitionA after its first map. */
+	/** モジュールの開始時に呼ぶ。-ACFTransitionDemo があり、ゲームが別のマップで始まった場合（Shipping はコマンドラインの
+	 *  マップを無視する）、最初のマップの後で L_ACFTransitionA を開く。 */
 	static void RegisterCommandLineBootstrap();
 
 protected:
@@ -63,8 +65,12 @@ private:
 	void PlayNextEffect();
 	void FinishDemo();
 
+	/** 次の遷移・次の演出を始めるまでの Timer。 */
 	FTimerHandle Timer;
+	/** サブシステムのイベントへの登録。EndPlay で外す。 */
 	FDelegateHandle EventBinding;
+	/** 全演出のデモで、次に再生する演出の位置。 */
 	int32 EffectCursor = 0;
+	/** 全演出のデモで、次に Open を再生するか（false なら Close）。 */
 	bool bEffectOpenNext = false;
 };

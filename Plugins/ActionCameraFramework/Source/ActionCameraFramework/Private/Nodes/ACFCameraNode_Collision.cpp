@@ -41,7 +41,7 @@ void UACFCameraNode_Collision::Evaluate(const FACFCameraNodeContext& Context, FA
 		return;
 	}
 
-	// Sweep origin: the rig's pivot, or the follow target as a fallback.
+	// Sweep の始点: Rig のピボット、無ければ追従の対象。
 	FVector Origin;
 	const AActor* PivotActor = Context.Scratch.PivotActor;
 	if (Context.Scratch.bHasPivot)
@@ -67,7 +67,7 @@ void UACFCameraNode_Collision::Evaluate(const FACFCameraNodeContext& Context, FA
 		}
 	}
 
-	// Ignore list (also published as the hard constraint the final output guard re-applies).
+	// 無視する一覧（最後の出力のガードが適用し直す固い制約としても公開する）。
 	FACFCameraCollisionConstraint& Constraint = Context.Scratch.Constraint;
 	Constraint.IgnoredActors.Reset();
 	if (bIgnorePivotActor && PivotActor)
@@ -88,11 +88,10 @@ void UACFCameraNode_Collision::Evaluate(const FACFCameraNodeContext& Context, FA
 			Constraint.IgnoredActors.Add(Pawn);
 		}
 	}
-	// B-3: requests held by the director carry weak references only (IgnoredActorRefs); parameters used directly
-	// (probes) may still carry the input list.
+	// Director が持つ要求は弱参照だけを持つ（IgnoredActorRefs）。直接使うパラメータ（試し）は、まだ入力の一覧を持っていることがある。
 	for (const TWeakObjectPtr<AActor>& Ignored : Context.Request.IgnoredActorRefs)
 	{
-		if (const AActor* Actor = Ignored.Get(); IsValid(Actor)) // destroyed / garbage / GC'd actors resolve to null
+		if (const AActor* Actor = Ignored.Get(); IsValid(Actor)) // 破棄・Garbage・GC された Actor は null になる
 		{
 			Constraint.IgnoredActors.Add(Actor);
 		}
@@ -119,14 +118,14 @@ void UACFCameraNode_Collision::Evaluate(const FACFCameraNodeContext& Context, FA
 	Report = FACFCameraSolverReport();
 	const bool bSolverAllowed = ACFCameraCollision::IsSolverEnabled();
 
-	// Constraint solver step 1 (priority 2 / 3): deocclusion moves the DESIRED camera; the sweep below still wins.
+	// Constraint Solver の1段目（優先度 2 / 3）: 見えなくなるのを防ぐ処理は「望む」カメラを動かす。下の Sweep がやはり勝つ。
 	if (Deoccluder.bEnabled && Context.Request.bEnableDeoccluder && bSolverAllowed)
 	{
 		FACFCameraFramingSubjects DefaultSubjects;
 		const FACFCameraFramingSubjects* Subjects = &Context.Scratch.FramingSubjects;
 		if (!Context.Scratch.bHasFramingSubjects)
 		{
-			// No Group Framing: the player pivot and (optionally) the look-at / lock-on target.
+			// Group Framing が無い: プレイヤーのピボットと（任意で）注視・Lock-On の対象。
 			FACFCameraFramingSubject& Player = DefaultSubjects.AddDefaulted_GetRef();
 			Player.Location = Origin;
 			Player.Weight = 1.f;
@@ -156,7 +155,7 @@ void UACFCameraNode_Collision::Evaluate(const FACFCameraNodeContext& Context, FA
 			{
 				return Want;
 			}
-			FCollisionQueryParams SweepParams = Params; // SweepCamera may add an ignored component
+			FCollisionQueryParams SweepParams = Params; // SweepCamera は無視する Component を足すことがある
 			FHitResult SweepHit;
 			const bool bBlocked = ACFCameraCollision::SweepCamera(*World, Pivot, Want, Probe, Channel, SweepParams, SweepHit);
 			const double Allowed = bBlocked ? FMath::Max(FMath::Clamp(static_cast<double>(SweepHit.Distance), 0.0, Full), FMath::Min(static_cast<double>(MinDist), Full)) : Full;
@@ -176,7 +175,7 @@ void UACFCameraNode_Collision::Evaluate(const FACFCameraNodeContext& Context, FA
 			const bool bHit = LosRadius > 0.f
 				? World->SweepSingleByChannel(LosHit, From, Subject.Location, FQuat::Identity, Channel, FCollisionShape::MakeSphere(LosRadius), Params)
 				: World->LineTraceSingleByChannel(LosHit, From, Subject.Location, Channel, Params);
-			// Reaching the subject's own collision first means it is visible.
+			// 先に被写体自身の Collision に届いたら、それは見えているということ。
 			return bHit && (!Subject.Actor || LosHit.GetActor() != Subject.Actor);
 		};
 		const FACFCameraSolverQueries Queries{ Collide, IsBlocked };
@@ -188,7 +187,7 @@ void UACFCameraNode_Collision::Evaluate(const FACFCameraNodeContext& Context, FA
 		State->Deoccluder.Reset();
 	}
 
-	// Step 2 (priority 1): the camera never ends up inside geometry.
+	// 2段目（優先度 1）: カメラはジオメトリの中に入らない。
 	const FVector Desired = InOutPose.Location;
 	const FVector ToCamera = Desired - Origin;
 	const double FullDistance = ToCamera.Size();
@@ -205,7 +204,7 @@ void UACFCameraNode_Collision::Evaluate(const FACFCameraNodeContext& Context, FA
 	double Current = State->CurrentDistance;
 	if (!State->bInitialized)
 	{
-		Current = Allowed; // activation / teleport: also covers a camera that starts inside a wall
+		Current = Allowed; // 有効化・テレポート: 壁の中から始まるカメラも扱う
 		State->bInitialized = true;
 	}
 	else if (Allowed < Current)
@@ -214,7 +213,7 @@ void UACFCameraNode_Collision::Evaluate(const FACFCameraNodeContext& Context, FA
 	}
 	else if (Current >= State->LastFullDistance - 0.5)
 	{
-		Current = Allowed; // was not obstructed: follow distance changes (FreeLook rings, blends) directly
+		Current = Allowed; // 遮られていなかった: 追従の距離の変化（フリールックのリング、ブレンド）はそのまま反映する
 	}
 	else
 	{
@@ -225,8 +224,8 @@ void UACFCameraNode_Collision::Evaluate(const FACFCameraNodeContext& Context, FA
 	State->LastFullDistance = static_cast<float>(FullDistance);
 	InOutPose.Location = Origin + Direction * Current;
 
-	// Step 3 (priority 3 / 4): if the subjects no longer fit after the camera was moved in, widen the FOV within
-	// limits; as a last resort turn slightly to keep the player on screen.
+	// 3段目（優先度 3 / 4）: カメラを寄せた後で被写体が収まらなくなったら、上限の中で FOV を広げる。最後の手段として、プレイヤーを
+	// 画面に残すために少し回す。
 	if (FramingRecovery.bEnabled && Context.Scratch.bHasFramingSubjects && bSolverAllowed)
 	{
 		FACFCameraConstraintSolver::RecoverFraming(FramingRecovery, Context.Scratch.FramingSubjects, Context.Scratch.FramingSize,
@@ -252,12 +251,12 @@ bool ACFCameraCollision::SweepCamera(const UWorld& World, const FVector& Origin,
 	ECollisionChannel Channel, FCollisionQueryParams& Params, FHitResult& OutHit)
 {
 	const FCollisionShape Sphere = FCollisionShape::MakeSphere(Radius);
-	ACF_PROFILE_QUERY(Sweep); // purpose comes from the caller's scope (Collision, Deoccluder*, OutputGuard, ShotProbe)
+	ACF_PROFILE_QUERY(Sweep); // 目的は呼び出し元のスコープから来る（Collision、Deoccluder*、OutputGuard、ShotProbe）
 	bool bHit = World.SweepSingleByChannel(OutHit, Origin, Desired, FQuat::Identity, Channel, Sphere, Params);
 	if (bHit && OutHit.bStartPenetrating)
 	{
-		// The pivot itself is inside something (e.g. the character pressed into a wall). Ignore what we
-		// start in and sweep again, otherwise the camera would collapse onto the pivot every frame.
+		// ピボット自体が何かの中にある（例: キャラクターが壁に押し付けられている）。始まった場所のものを無視してもう一度 Sweep する。
+		// そうしないと、毎フレームカメラがピボットへ潰れてしまう。
 		if (const UPrimitiveComponent* Started = OutHit.GetComponent())
 		{
 			Params.AddIgnoredComponent(Started);

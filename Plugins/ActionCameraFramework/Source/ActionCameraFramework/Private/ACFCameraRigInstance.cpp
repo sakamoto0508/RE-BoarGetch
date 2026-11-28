@@ -8,9 +8,8 @@
 namespace ACFRigHealth
 {
 	/**
-	 * Phase 6B / B-4: a node turned a valid pose invalid. Drop the invalid components (keep the pose from before the node:
-	 * "reject the node's output" per component) and, if location / rotation were invalid, reset the node's interpolation
-	 * state (its damping history may hold the invalid value; without the reset it would never recover).
+	 * ノードが有効な姿勢を無効にした。無効な成分を捨て（ノードより前の姿勢を保つ: 成分ごとに「ノードの出力を拒否する」）、位置・回転が
+	 * 無効だったらノードの補間の状態をリセットする（その Damping の履歴に無効な値が残っているかもしれず、リセットしないと戻らない）。
 	 */
 	static void RejectInvalidNodeOutput(const UACFCameraNode& Node, FInstancedStruct* State, const FACFCameraPose& Before, FACFCameraPose& InOutPose)
 	{
@@ -59,8 +58,8 @@ void FACFCameraRigInstance::SyncStatesWithPreset()
 		return;
 	}
 
-	// Normally pointer compares only. Reallocates only when the preset was edited while the request
-	// is alive (e.g. tuning in PIE), so a node never sees a state of the wrong type.
+	// ふつうはポインタの比較だけ。要求が生きている間にプリセットが編集されたとき（例: PIE での調整）だけ確保し直すので、ノードが
+	// 違う型の状態を見ることはない。
 	const TArray<TObjectPtr<UACFCameraNode>>& Nodes = Preset->Nodes;
 	bool bOrderDirty = NodeStates.Num() != Nodes.Num() || OrderedNodes.Num() != Nodes.Num();
 	if (NodeStates.Num() != Nodes.Num())
@@ -121,10 +120,10 @@ void FACFCameraRigInstance::RunNodes(const FACFCameraNodeContext& Context, FACFC
 {
 	const TArray<TObjectPtr<UACFCameraNode>>& Nodes = Preset->Nodes;
 #if ACF_WITH_PROFILER
-	// Every node is measured here, in the one loop that runs nodes, so new node classes need no profiling code.
+	// 全てのノードを、ノードを動かす唯一のループであるここで計る。そのため新しいノードのクラスには計測のコードが要らない。
 	FACFCameraProfiler* const Profiler = FACFCameraProfiler::GetActive();
 #endif
-	// B-4: only a node that turns a valid pose invalid is blamed (an invalid input pose is handled by the director).
+	// 有効な姿勢を無効にしたノードだけを責める（無効な入力の姿勢は Director が扱う）。
 	bool bPoseValid = ACFCameraValidation::IsValidPose(InOutPose);
 	for (int32 Position = Begin; Position < End; ++Position)
 	{
@@ -133,7 +132,7 @@ void FACFCameraRigInstance::RunNodes(const FACFCameraNodeContext& Context, FACFC
 		if (Node && Node->bEnabled)
 		{
 			FInstancedStruct& State = NodeStates[Index];
-			// Unreal Insights: one event per node class (only emitted while the CPU trace channel is on).
+			// Unreal Insights: ノードのクラスごとにイベントを1つ（CPU のトレースのチャンネルがオンの間だけ出す）。
 			TRACE_CPUPROFILER_EVENT_SCOPE_TEXT(Node->GetClass()->GetFName());
 #if ACF_WITH_PROFILER
 			const uint64 Start = Profiler ? FPlatformTime::Cycles64() : 0;
@@ -146,7 +145,7 @@ void FACFCameraRigInstance::RunNodes(const FACFCameraNodeContext& Context, FACFC
 			}
 			else if (!bPoseValid)
 			{
-				bPoseValid = ACFCameraValidation::IsValidPose(InOutPose); // a node may produce a valid pose from an invalid input
+				bPoseValid = ACFCameraValidation::IsValidPose(InOutPose); // ノードは無効な入力から有効な姿勢を作ることがある
 			}
 #if ACF_WITH_PROFILER
 			if (Profiler)
@@ -210,7 +209,7 @@ bool FACFCameraRigInstance::RebindPreset(const UACFCameraPreset* NewPreset)
 		bSameLayout = NodeStates[Index].GetScriptStruct() == (Node ? Node->GetRuntimeStateType() : nullptr);
 	}
 	Preset = NewPreset;
-	SyncStatesWithPreset(); // same layout: only the evaluation order is rebuilt (node pointers changed), states stay
+	SyncStatesWithPreset(); // 並びは同じ: 評価の順番だけ作り直し（ノードのポインタが変わった）、状態は保つ
 	return bSameLayout;
 }
 

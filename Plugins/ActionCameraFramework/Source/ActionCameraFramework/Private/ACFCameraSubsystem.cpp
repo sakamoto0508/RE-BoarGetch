@@ -24,7 +24,7 @@
 UACFCameraSubsystem::FOnPreEvaluate UACFCameraSubsystem::OnPreEvaluate;
 
 // -------------------------------------------------------------------------------------------------
-// 外部 ViewTarget（Phase 5A）: ACF を乗せない ViewTarget の集合と、ViewTarget 単位の出力ゲート
+// 外部 ViewTarget: ACF を乗せない ViewTarget の集合と、ViewTarget 単位の出力ゲート
 
 void UACFCameraSubsystem::SetExternalViewTargets(const UObject* Source, TConstArrayView<AActor*> Targets)
 {
@@ -99,7 +99,7 @@ bool UACFCameraSubsystem::BeginOutputForViewTarget(AActor* ViewTarget, float Del
 }
 
 // -------------------------------------------------------------------------------------------------
-// PlayerCameraManager の互換性（Phase 6B / B-2）: Modifier の呼び出しがどの ViewTarget のものかの判定と診断
+// PlayerCameraManager の互換性: Modifier の呼び出しがどの ViewTarget のものかの判定と診断
 
 UACFCameraSubsystem::FModifierPassTarget UACFCameraSubsystem::ResolveModifierPass(const APlayerCameraManager* CameraManager, const FMinimalViewInfo& POV) const
 {
@@ -181,7 +181,7 @@ bool UACFCameraSubsystem::BeginOutputForModifierPass(const APlayerCameraManager*
 	const FModifierPassTarget Pass = ResolveModifierPass(CameraManager, POV);
 	if (Director && CameraManager && CameraManager->ViewTarget.Target != HealthViewTarget.Get())
 	{
-		// B-4: the fallback pose belongs to one camera context; a new view target starts over.
+		// 代わりの姿勢は1つのカメラの状況に属する。新しい ViewTarget ではやり直す。
 		HealthViewTarget = CameraManager->ViewTarget.Target;
 		Director->InvalidateLastGoodPose();
 	}
@@ -281,7 +281,7 @@ void UACFCameraSubsystem::Deinitialize()
 	UDebugDrawService::Unregister(DebugDrawHandle);
 	DebugDrawHandle.Reset();
 #endif
-	// No sequence event is sent after this point (the waiting ones and those of the playbacks stopped now are dropped).
+	// これ以降はシーケンスのイベントを送らない（待っているものと、今止めた再生のものは捨てる）。
 	bSequenceEventsClosed = true;
 	PendingSequenceEvents.Empty();
 	DetachOutput();
@@ -296,8 +296,8 @@ void UACFCameraSubsystem::PlayerControllerChanged(APlayerController* NewPlayerCo
 {
 	Super::PlayerControllerChanged(NewPlayerController);
 
-	// PCM is spawned in APlayerController::PostInitializeComponents, which runs before the
-	// controller is handed to the local player, so it is available here.
+	// PCM は APlayerController::PostInitializeComponents で生成される。それは Controller がローカルプレイヤーに渡されるより前に
+	// 動くので、ここでは PCM がある。
 	if (Director && Director->IsInfluencingOutput())
 	{
 		EnsureOutputAttached();
@@ -306,11 +306,11 @@ void UACFCameraSubsystem::PlayerControllerChanged(APlayerController* NewPlayerCo
 
 void UACFCameraSubsystem::HandleWorldTickStart(UWorld* World, ELevelTick TickType, float DeltaSeconds)
 {
-	// Fallback safe point for sequence events of a camera update that had no post actor tick after it (a paused world
-	// whose controller updates its camera while paused, or an evaluation outside a world tick).
+	// カメラ更新の後に Post Actor Tick が無かった場合（Pause 中にカメラを更新する Controller の、Pause 中の World、または
+	// World の Tick の外の評価）の、シーケンスのイベントの予備の安全な配信点。
 	FlushSequenceEvents();
-	// B-5: effects that are still running when the last request is gone keep the output attached (weight 0, nothing
-	// visible) so their time advances and they end on schedule instead of waiting for the next request.
+	// 最後の要求が無くなってもまだ動いているエフェクトは、出力を付けたままにする（Weight 0 で何も見えない）。こうしてエフェクトの
+	// 時間は進み、次の要求を待たずに予定どおり終わる。
 	if (!Director || (!Director->IsInfluencingOutput() && Director->GetNumActiveEffects() == 0))
 	{
 		return;
@@ -318,7 +318,7 @@ void UACFCameraSubsystem::HandleWorldTickStart(UWorld* World, ELevelTick TickTyp
 	const APlayerCameraManager* CameraManager = GetCurrentCameraManager();
 	if (!CameraManager || CameraManager->GetWorld() != World)
 	{
-		return; // another world (other PIE instance, editor world) or no camera yet
+		return; // 別の World（別の PIE のインスタンス、Editor の World）か、まだカメラが無い
 	}
 	EnsureOutputAttached();
 }
@@ -511,23 +511,23 @@ EACFCameraReturnBlendResult UACFCameraSubsystem::TryBlendFromPose(const FACFCame
 	{
 		if (!FMath::IsFinite(BlendTime))
 		{
-			Director->BlendFromPose(FromPose, Blend); // rejected there; reported in the health diagnostics (B-4)
+			Director->BlendFromPose(FromPose, Blend); // そこで拒否され、健全性の診断に報告される
 		}
 		return EACFCameraReturnBlendResult::InvalidBlendTime;
 	}
 	if (!ACFCameraValidation::IsValidPose(FromPose))
 	{
-		Director->BlendFromPose(FromPose, Blend); // rejected there; reported in the health diagnostics (B-4)
+		Director->BlendFromPose(FromPose, Blend); // そこで拒否され、健全性の診断に報告される
 		return EACFCameraReturnBlendResult::InvalidPose;
 	}
 	if (CameraManager->PendingViewTarget.Target)
 	{
-		// The PCM is blending view targets: its blend already moves the picture (same rule as the Sequencer return).
+		// PCM が ViewTarget をブレンドしている: そのブレンドが既に画面を動かしている（Sequencer からの戻りと同じ規則）。
 		return EACFCameraReturnBlendResult::CameraManagerBlending;
 	}
 	if (IsExternalViewTarget(CameraManager->GetViewTarget()))
 	{
-		// ACF does not output on that view target: the blend would run unseen in the background.
+		// ACF はその ViewTarget に出力しない: ブレンドは見えないところで動いてしまう。
 		return EACFCameraReturnBlendResult::ExternalViewTargetActive;
 	}
 	if (Blend.IsCut())
@@ -547,7 +547,7 @@ EACFCameraReturnBlendResult UACFCameraSubsystem::TryBlendFromCurrentView(float B
 	{
 		return EACFCameraReturnBlendResult::NoCameraManager;
 	}
-	return TryBlendFromPose(GetVisualCameraPose(), BlendTime, Curve); // the last rendered picture (camera cache)
+	return TryBlendFromPose(GetVisualCameraPose(), BlendTime, Curve); // 最後に描画された画面（カメラのキャッシュ）
 }
 
 bool UACFCameraSubsystem::ReleaseCameraWithReturnBlend(FACFCameraRequestHandle& Handle, const FACFCameraBlendSettings& ReturnBlend)
@@ -564,12 +564,12 @@ int32 UACFCameraSubsystem::SetAllOrbitRotations(FRotator Rotation, bool bInstant
 
 void UACFCameraSubsystem::HandleWorldPostActorTick(UWorld* World, ELevelTick TickType, float DeltaSeconds)
 {
-	// The camera update of this world tick is over: the sequence events it made are sent now.
+	// この World の Tick のカメラ更新が終わった: それが作ったシーケンスのイベントをここで送る。
 	FlushSequenceEvents();
 	// このフレームに Modifier 経由で評価済みなら何もしない（通常のゲームプレイ中のコストは比較 1 回だけ）。
 	// 評価されていないのは、更新された ViewTarget がすべて外部 ViewTarget だった（Sequencer の Camera Cut 中など）か、
 	// デバッグ用の CameraStyle で Modifier 自体が呼ばれなかった場合。
-	// B-5: leftover effects (no request any more) also keep advancing while an external view target is on screen.
+	// 残ったエフェクト（もう要求が無い）も、外部 ViewTarget が画面に出ている間は進み続ける。
 	if (!Director || (!Director->IsInfluencingOutput() && Director->GetNumActiveEffects() == 0) || Director->GetLastEvaluatedFrame() == GFrameCounter)
 	{
 		return;
@@ -608,7 +608,7 @@ FACFCameraPose UACFCameraSubsystem::GetAimCameraPose() const
 	{
 		return Director->GetLastResult().AimPose;
 	}
-	// ACF has never evaluated (no request yet): the gameplay camera is the visual UE camera.
+	// ACF はまだ一度も評価していない（まだ要求が無い）: ゲームプレイのカメラは、見えている UE のカメラ。
 	return GetVisualCameraPose();
 }
 
@@ -627,8 +627,8 @@ FACFCameraPose UACFCameraSubsystem::GetVisualCameraPose() const
 
 const FACFCameraEvaluationResult& UACFCameraSubsystem::EvaluateForOutput(float DeltaTime, const FMinimalViewInfo& UpstreamPOV)
 {
-	// Called by the output modifier inside the PlayerCameraManager's update: listeners must not run here (they could
-	// change the view target, destroy actors, start other cameras while the manager is half-way through its update).
+	// PlayerCameraManager の更新の中で出力の Modifier から呼ばれる: ここで受け取る側を動かしてはいけない（PCM の更新の途中で、
+	// ViewTarget を変えたり、Actor を破棄したり、他のカメラを始めたりしかねないため）。
 	++CameraUpdateDepth;
 	ON_SCOPE_EXIT { --CameraUpdateDepth; };
 	return EvaluateInternal(DeltaTime, UpstreamPOV, /*bOutputBypassed*/ false);
@@ -650,10 +650,10 @@ bool UACFCameraSubsystem::ComputeViewProjection(const FMinimalViewInfo& Upstream
 	FViewport* Viewport = LocalPlayer && LocalPlayer->ViewportClient ? LocalPlayer->ViewportClient->Viewport : nullptr;
 	if (!Viewport || UpstreamPOV.ProjectionMode != ECameraProjectionMode::Perspective)
 	{
-		return false; // no viewport (NullRHI / dedicated server) or orthographic: the pose FOV and the default aspect stay
+		return false; // Viewport が無い（NullRHI / 専用サーバー）か正投影: 姿勢の FOV と既定の縦横比のまま
 	}
-	// This player's rectangle exactly as ULocalPlayer::GetProjectionData builds it (split screen origin / size), from the
-	// viewport as it is now (a resize is seen by the next evaluation).
+	// ULocalPlayer::GetProjectionData が作るのとまったく同じ、このプレイヤーの矩形（画面分割の原点・大きさ）。今の Viewport から
+	// 求める（大きさの変更は次の評価で反映される）。
 	const FIntPoint ViewportSize = Viewport->GetSizeXY();
 	const int32 X = FMath::TruncToInt(LocalPlayer->Origin.X * ViewportSize.X);
 	const int32 Y = FMath::TruncToInt(LocalPlayer->Origin.Y * ViewportSize.Y);
@@ -663,8 +663,8 @@ bool UACFCameraSubsystem::ComputeViewProjection(const FMinimalViewInfo& Upstream
 	{
 		return false;
 	}
-	// The engine's own projection code (ACFFraming::ComputeRenderedLens) on THIS frame's camera settings: the upstream POV
-	// ACF is evaluating, not the last rendered camera cache (ULocalPlayer::GetProjectionData would give last frame's).
+	// このフレームのカメラの設定に対する、Engine 自身の投影のコード（ACFFraming::ComputeRenderedLens）。ACF が評価している上流の POV を
+	// 使い、最後に描画したカメラのキャッシュは使わない（ULocalPlayer::GetProjectionData では前のフレームのものになる）。
 	FMinimalViewInfo& Probe = ProjectionProbe;
 	Probe.AspectRatio = UpstreamPOV.AspectRatio;
 	Probe.bConstrainAspectRatio = UpstreamPOV.bConstrainAspectRatio;
@@ -686,7 +686,7 @@ const FACFCameraEvaluationResult& UACFCameraSubsystem::EvaluateInternal(float De
 	// 外部の所有権管理（Sequencer モジュール）に、評価の前に状態を確定させる。1 フレーム 1 回。
 	BroadcastPreEvaluate(DeltaTime);
 
-	// Stage 1: context collection.
+	// 1段目: 状況を集める。
 	FACFCameraEvaluationContext Context;
 	Context.DeltaTime = DeltaTime;
 	Context.FrameNumber = GFrameCounter;
@@ -701,13 +701,13 @@ const FACFCameraEvaluationResult& UACFCameraSubsystem::EvaluateInternal(float De
 		Context.World = PlayerController->GetWorld();
 		Context.ControlRotation = PlayerController->GetControlRotation();
 		Context.bHasControlRotation = true;
-		// 7B-2: the World's time dilation (Set Global Time Dilation, Sequencer play rate), so input can run in real time.
+		// World の Time Dilation（Set Global Time Dilation、Sequencer の再生速度）。入力を実時間で動かせるように。
 		if (const AWorldSettings* WorldSettings = Context.World ? Context.World->GetWorldSettings() : nullptr)
 		{
 			Context.TimeDilation = WorldSettings->GetEffectiveTimeDilation();
 		}
 	}
-	// Aspect ratio for screen-space composition: constrained camera aspect, else this player's view.
+	// 画面空間の構図のための縦横比: カメラが縦横比を制限していればそれ、無ければこのプレイヤーの視点のもの。
 	if (UpstreamPOV.bConstrainAspectRatio && UpstreamPOV.AspectRatio > 0.f)
 	{
 		Context.AspectRatio = UpstreamPOV.AspectRatio;
@@ -716,14 +716,14 @@ const FACFCameraEvaluationResult& UACFCameraSubsystem::EvaluateInternal(float De
 	{
 		FVector2D ViewportSize = FVector2D::ZeroVector;
 		LocalPlayer->ViewportClient->GetViewportSize(ViewportSize);
-		ViewportSize *= LocalPlayer->Size; // split screen
+		ViewportSize *= LocalPlayer->Size; // 画面分割
 		if (ViewportSize.X > 0.0 && ViewportSize.Y > 0.0)
 		{
 			Context.AspectRatio = static_cast<float>(ViewportSize.X / ViewportSize.Y);
 		}
 	}
-	// Phase 7A: what the renderer will really project with (MaintainYFOV renders a view wider than the camera's aspect with
-	// a wider horizontal FOV than the pose's). The historical values are kept exactly when the projection is the classic one.
+	// レンダラが実際に投影に使うもの（MaintainYFOV では、カメラの縦横比より横長の視点を、姿勢より広い水平の FOV で描画する）。
+	// 投影が従来どおりのときは、従来の値をそのまま保つ。
 	float HorizontalFovScale = 1.f;
 	float ProjectedAspect = Context.AspectRatio;
 	if (ACFProjection::CVarRenderedLens.GetValueOnGameThread() != 0 && ComputeViewProjection(UpstreamPOV, HorizontalFovScale, ProjectedAspect))
@@ -738,9 +738,9 @@ const FACFCameraEvaluationResult& UACFCameraSubsystem::EvaluateInternal(float De
 		}
 	}
 
-	// Stages 2-6 (input is consumed inside, once per time-advancing evaluation).
+	// 2〜6段目（入力は中で、時間の進む評価ごとに1回使う）。
 	const FACFCameraEvaluationResult& Result = Director->Evaluate(Context);
-	FlushSequenceEvents(); // queued only inside the camera update (EvaluateForOutput); sent here for the background evaluation
+	FlushSequenceEvents(); // カメラ更新の中（EvaluateForOutput）ではキューに入れるだけ。裏評価ではここで送る
 #if ENABLE_DRAW_DEBUG && !UE_BUILD_SHIPPING
 	if (Result.FrameNumber != LastDebugDrawFrame && ACFCameraDebug::IsWorldDrawEnabled())
 	{
@@ -762,7 +762,7 @@ bool UACFCameraSubsystem::AttachModifier(APlayerCameraManager* CameraManager, TS
 {
 	if (UACFCameraModifierBase* Existing = InOutModifier.Get())
 	{
-		// Fast path: still in the current PCM's list (someone may have removed it).
+		// 速い経路: まだ今の PCM の一覧にある（誰かが外したかもしれないので確かめる）。
 		if (Existing->GetOwningCameraManager() == CameraManager && CameraManager->FindCameraModifierByClass(Existing->GetClass()) == Existing)
 		{
 			return true;
@@ -800,7 +800,7 @@ void UACFCameraSubsystem::EnsureOutputAttached()
 	APlayerCameraManager* CameraManager = GetCurrentCameraManager();
 	if (!CameraManager || !IsValid(CameraManager))
 	{
-		// Retried from PlayerControllerChanged / the next world tick once a camera manager exists.
+		// PCM ができたら、PlayerControllerChanged か次の World の Tick からやり直す。
 		UE_LOG(LogActionCamera, Verbose, TEXT("No PlayerCameraManager yet for %s; output attach deferred."), *GetNameSafe(GetLocalPlayer()));
 		return;
 	}
@@ -813,7 +813,7 @@ void UACFCameraSubsystem::EnsureOutputAttached()
 		UE_LOG(LogActionCamera, Error, TEXT("ACF output disabled for %s."), *GetNameSafe(CameraManager));
 		return;
 	}
-	// The guard is always attached with the output; whether it acts is decided per call by the setting.
+	// ガードは常に出力と一緒に付ける。動くかどうかは、呼び出しごとに設定で決める。
 	AttachModifier(CameraManager, UACFCameraCollisionGuardModifier::StaticClass(), GuardModifier);
 }
 
@@ -842,7 +842,7 @@ bool UACFCameraSubsystem::ApplyOutputCollisionGuard(FVector& InOutLocation)
 	const FACFCameraOutputConstraint& Constraint = Director->GetOutputConstraint();
 	const APlayerCameraManager* CameraManager = GetCurrentCameraManager();
 	const UWorld* World = CameraManager ? CameraManager->GetWorld() : nullptr;
-	if (!Constraint.bValid || !World || !ACFCameraValidation::IsFinite(InOutLocation)) // B-4: never sweep from / to NaN (the PCM pose is left as it is)
+	if (!Constraint.bValid || !World || !ACFCameraValidation::IsFinite(InOutLocation)) // NaN から・NaN へは Sweep しない（PCM の姿勢はそのまま残す）
 	{
 		return false;
 	}
@@ -925,7 +925,7 @@ void UACFCameraSubsystem::HandleDebugDraw(UCanvas* Canvas, APlayerController* Pl
 #endif
 
 // -------------------------------------------------------------------------------------------------
-// Camera effects
+// カメラのエフェクト
 
 FACFCameraEffectHandle UACFCameraSubsystem::PlayCameraEffect(UACFCameraEffectPreset* Preset, const FACFCameraEffectParams& Params)
 {
@@ -935,7 +935,7 @@ FACFCameraEffectHandle UACFCameraSubsystem::PlayCameraEffect(UACFCameraEffectPre
 	}
 	if (!CanPlayCameraEffects())
 	{
-		// B-5: no ACF camera to put the effect on. Keeping it would freeze it until some later request and play it then.
+		// エフェクトを乗せる ACF のカメラが無い。残しておくと、後のどこかの要求まで止まったままで、その時点で再生されてしまう。
 		++NumRejectedEffects;
 		const int32 Count = NumRejectedEffects;
 		if (Count == 1 || Count == 10 || Count == 100 || Count % 1000 == 0)
@@ -971,16 +971,16 @@ UACFCameraEffectPreset* UACFCameraSubsystem::GetDefaultEffectPreset(bool bImpuls
 	FSoftObjectPath& LoadedPath = bImpulse ? LoadedImpulsePath : LoadedRecoilPath;
 	if (Configured.IsNull())
 	{
-		Loaded = nullptr; // the setting was cleared: release the kept preset
+		Loaded = nullptr; // 設定が消されたので、持っていたプリセットを解放する
 		LoadedPath.Reset();
 	}
 	else
 	{
 		if (Loaded && LoadedPath == Configured.ToSoftObjectPath())
 		{
-			return Loaded; // loaded once and kept: no lookup, no load
+			return Loaded; // 一度読み込んで持っている: 探すことも読み込むこともしない
 		}
-		// First use (or the setting changed): a synchronous load unless something already loaded it. Kept from now on.
+		// 最初の使用（または設定が変わった）: 他が既に読み込んでいなければ同期的に読み込む。以降は持ち続ける。
 		Loaded = Configured.LoadSynchronous();
 		LoadedPath = Configured.ToSoftObjectPath();
 		if (Loaded)
@@ -1030,7 +1030,7 @@ FACFCameraEffectHandle UACFCameraSubsystem::PlayCameraShake(TSubclassOf<UCameraS
 	TObjectPtr<UACFCameraEffectPreset>& Preset = ShakePresets.FindOrAdd(ShakeClass.Get());
 	if (!Preset)
 	{
-		// One transient preset per shake class (created once; plays are per-instance runtime state).
+		// Shake のクラスごとに一時的なプリセットを1つ作る（1回だけ作る。再生ごとの状態はインスタンスごと）。
 		Preset = NewObject<UACFCameraEffectPreset>(this, NAME_None, RF_Transient);
 		UACFCameraEffect_Shake* Layer = NewObject<UACFCameraEffect_Shake>(Preset);
 		Layer->ShakeClass = ShakeClass;
@@ -1068,7 +1068,7 @@ UACFCameraEffectPreset* UACFCameraSubsystem::GetOrCreateTransientEffectPreset(FN
 }
 
 // -------------------------------------------------------------------------------------------------
-// Combat / constraints
+// 戦闘・制約
 
 void UACFCameraSubsystem::SetCombatState(const FACFCameraCombatState& State)
 {
@@ -1106,7 +1106,7 @@ bool UACFCameraSubsystem::SetCameraDeoccluderEnabled(FACFCameraRequestHandle Han
 }
 
 // -------------------------------------------------------------------------------------------------
-// Camera sequences / finishers
+// カメラのシーケンス・フィニッシャー
 
 FACFCameraSequenceHandle UACFCameraSubsystem::PlayCameraSequence(UACFCameraSequence* Sequence, const FACFCameraSequenceParams& Params)
 {
@@ -1119,7 +1119,7 @@ FACFCameraSequenceHandle UACFCameraSubsystem::PlayCameraSequence(UACFCameraSeque
 	{
 		EnsureOutputAttached();
 	}
-	FlushSequenceEvents(); // replaced playbacks
+	FlushSequenceEvents(); // 置き換えた再生のもの
 	return Handle;
 }
 
@@ -1237,25 +1237,25 @@ void UACFCameraSubsystem::FlushSequenceEvents()
 		}
 	};
 	Collect();
-	// Re-entrant call (a handler's Play / Finish / Cancel) or inside the camera update: queued; the running dispatch or
-	// the next safe point sends them, in order.
+	// 再入した呼び出し（ハンドラの Play / Finish / Cancel）か、カメラ更新の中: キューに入れる。実行中の配信か次の安全な時点が、
+	// 順に送る。
 	if (PendingSequenceEvents.IsEmpty() || bDispatchingSequenceEvents || CameraUpdateDepth > 0)
 	{
 		return;
 	}
 	TGuardValue<bool> Guard(bDispatchingSequenceEvents, true);
-	// Bounded: handlers that answer every event with a new playback cannot hang the game thread (the rest: next flush).
+	// 回数に上限を設ける。全てのイベントに新しい再生で応えるハンドラがいても、ゲームスレッドを止めないため（残りは次の送り出し）。
 	constexpr int32 MaxPerDispatch = 1024;
 	int32 Sent = 0;
 	while (Sent < PendingSequenceEvents.Num() && Sent < MaxPerDispatch)
 	{
-		const FACFCameraSequenceEvent Event = PendingSequenceEvents[Sent++]; // a copy: handlers may grow the queue
+		const FACFCameraSequenceEvent Event = PendingSequenceEvents[Sent++]; // コピーする。ハンドラがキューを増やすことがあるため
 		OnCameraSequenceEvent.Broadcast(Event);
 		if (bSequenceEventsClosed)
 		{
-			return; // a handler tore the player down (Deinitialize emptied the queue)
+			return; // ハンドラがプレイヤーを片付けた（Deinitialize がキューを空にした）
 		}
-		Collect(); // events of handler calls that do not flush themselves (JumpToCameraShotIndex, play rate, ...)
+		Collect(); // 自分では送り出さないハンドラの呼び出し（JumpToCameraShotIndex、再生速度など）のイベント
 	}
 	PendingSequenceEvents.RemoveAt(0, Sent, EAllowShrinking::No);
 	if (!PendingSequenceEvents.IsEmpty())
@@ -1265,7 +1265,7 @@ void UACFCameraSubsystem::FlushSequenceEvents()
 }
 
 // -------------------------------------------------------------------------------------------------
-// Health (Phase 6B / B-4)
+// 健全性
 
 FACFCameraHealthDiagnostics UACFCameraSubsystem::GetHealthDiagnostics() const
 {

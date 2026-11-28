@@ -7,7 +7,7 @@
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
 
-/** Shared helpers of the Phase 7D transition tests (README 33 章「検証」). */
+/** 遷移のテストが共有する補助関数（README「検証」の章）。 */
 namespace ACFTransitionTest
 {
 	constexpr EAutomationTestFlags Flags = EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter;
@@ -34,11 +34,14 @@ namespace ACFTransitionTest
 		return World && World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<UACFTransitionSubsystem>() : nullptr;
 	}
 
-	/** Records every event of the subsystem. */
+	/** サブシステムの全てのイベントを記録する。 */
 	struct FRecorder
 	{
+		/** 記録するサブシステム。寿命は延ばさない。 */
 		TWeakObjectPtr<UACFTransitionSubsystem> Subsystem;
+		/** サブシステムのイベントへの登録。破棄時に外す。 */
 		FDelegateHandle Binding;
+		/** 記録したイベント（順番どおり）。 */
 		TArray<TPair<FACFTransitionHandle, EACFTransitionEvent>> Events;
 
 		void Bind(UACFTransitionSubsystem* S)
@@ -79,7 +82,7 @@ namespace ACFTransitionTest
 		return S;
 	}
 
-	/** Runs steps (each returns true when done) one per frame, with a time limit. */
+	/** フレームごとに1つずつ、時間の上限つきで手順（それぞれ終わったら true を返す）を動かす。 */
 	class FSteps : public IAutomationLatentCommand
 	{
 	public:
@@ -116,10 +119,13 @@ namespace ACFTransitionTest
 			}
 		}
 
+		/** 結果を報告するテスト。 */
 		FAutomationTestBase* Test;
 		TArray<TFunction<bool()>> Steps;
 		TFunction<void()> Cleanup;
+		/** 時間の上限（実時間・秒）。 */
 		double Limit;
+		/** 次に動かす手順の位置。 */
 		int32 Index = 0;
 	};
 }

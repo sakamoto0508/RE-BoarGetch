@@ -5,9 +5,8 @@
 #include "ACFCameraNode_FixedPose.generated.h"
 
 /**
- * Overrides location, rotation and / or field of view with constant world-space values.
- * Components that are not overridden keep the value from the previous node (or the upstream
- * UE camera), e.g. "FOV only" makes a simple zoom preset.
+ * 位置・回転・視野角のどれかを、ワールド空間の一定の値で上書きする。上書きしない成分は前のノード（または上流の UE のカメラ）の値を
+ * 保つ。例: 「FOV だけ」で簡単なズームのプリセットになる。
  */
 UCLASS(meta = (DisplayName = "Fixed Pose"))
 class ACTIONCAMERAFRAMEWORK_API UACFCameraNode_FixedPose : public UACFCameraNode

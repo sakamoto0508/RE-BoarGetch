@@ -22,7 +22,7 @@ double UACFCameraNode_GroupFraming::ComputeRequiredDolly(const FACFCameraFraming
 	float FieldOfView, float AspectRatio, const FVector2D& FramingSize, float NearClearance, float HorizontalFovScale)
 {
 	const ACFFraming::FLens Lens = ACFFraming::MakeLens(FieldOfView, AspectRatio, HorizontalFovScale);
-	// Tangent of the framing half-angles: a point (x, y) in camera space is inside when |y| <= F * x.
+	// 構図の半角の tan: カメラ空間の点 (x, y) は |y| <= F * x のとき中にある。
 	const double Fh = Lens.TanHalfH * FMath::Clamp(FramingSize.X, 0.05, 1.0);
 	const double Fv = Lens.TanHalfV * FMath::Clamp(FramingSize.Y, 0.05, 1.0);
 	const double Sh = FMath::Sqrt(1.0 + Fh * Fh);
@@ -30,8 +30,8 @@ double UACFCameraNode_GroupFraming::ComputeRequiredDolly(const FACFCameraFraming
 	double Required = -UE_BIG_NUMBER;
 	for (const FACFCameraFramingSubject& Subject : Subjects)
 	{
-		// Moving the camera back by D adds D to the depth x. A sphere is inside a side plane of the framing
-		// pyramid when its centre is at least r from it: F * (x + D) - |y| >= r * sqrt(1 + F^2).
+		// カメラを D だけ後ろへ動かすと、奥行き x に D が足される。球は、その中心が構図の錐の側面から少なくとも r 離れているとき、
+		// その側面の内側にある: F * (x + D) - |y| >= r * sqrt(1 + F^2)。
 		const FVector Local = CameraRotation.UnrotateVector(Subject.Location - CameraLocation);
 		const double R = Subject.Radius;
 		Required = FMath::Max(Required, (FMath::Abs(Local.Y) + R * Sh) / Fh - Local.X);
@@ -48,7 +48,7 @@ double UACFCameraNode_GroupFraming::ComputeRequiredFov(const FACFCameraFramingSu
 	const double MaxTan = FMath::Tan(FMath::DegreesToRadians(FMath::Clamp(static_cast<double>(MaxFov), 1.0, 170.0)) * 0.5);
 	const double SizeX = FMath::Clamp(FramingSize.X, 0.05, 1.0);
 	const double SizeY = FMath::Clamp(FramingSize.Y, 0.05, 1.0);
-	// Half-angle (in one camera plane) of the cone tangent to the sphere's cross-section.
+	// 球の断面に接する円錐の（カメラの1つの平面での）半角。
 	auto HalfAngleTan = [](double Lateral, double Depth, double Radius, double& OutTan)
 	{
 		const double Dist = FMath::Sqrt(Lateral * Lateral + Depth * Depth);
@@ -68,13 +68,13 @@ double UACFCameraNode_GroupFraming::ComputeRequiredFov(const FACFCameraFramingSu
 		double TanV = 0.0;
 		if (Local.X <= Subject.Radius + NearClearance || !HalfAngleTan(Local.Y, Local.X, Subject.Radius, TanH) || !HalfAngleTan(Local.Z, Local.X, Subject.Radius, TanV))
 		{
-			NeededTanH = MaxTan; // behind / inside the near clearance: no FOV can frame it
+			NeededTanH = MaxTan; // カメラの後ろ・近くの余裕の内側: どの FOV でも収められない
 			break;
 		}
-		// The vertical half-angle tangent is the horizontal one divided by the aspect ratio.
+		// 縦の半角の tan は、水平のものを縦横比で割ったもの。
 		NeededTanH = FMath::Max(NeededTanH, FMath::Max(TanH / SizeX, TanV / SizeY * Aspect));
 	}
-	// NeededTanH is in the rendered view; the pose FOV that renders it is smaller / larger by HorizontalFovScale.
+	// NeededTanH は描画される視点でのもの。それを描画する姿勢の FOV は、HorizontalFovScale だけ小さい・大きい。
 	const double Scale = HorizontalFovScale > 0.f && FMath::IsFinite(HorizontalFovScale) ? static_cast<double>(HorizontalFovScale) : 1.0;
 	const double PoseTan = NeededTanH >= MaxTan || Scale == 1.0 ? NeededTanH : NeededTanH / Scale;
 	return FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Min(PoseTan, MaxTan)));
@@ -102,7 +102,7 @@ void UACFCameraNode_GroupFraming::Evaluate(const FACFCameraNodeContext& Context,
 	const bool bHasSubjects = ApplyWeights(Subjects, Center);
 	if (bHasSubjects)
 	{
-		// For the constraint solver (Collision node): re-checked after deocclusion / collision moved the camera.
+		// Constraint Solver（Collision ノード）のため: 見えなくなるのを防ぐ処理・Collision がカメラを動かした後で確かめ直す。
 		Context.Scratch.bHasFramingSubjects = true;
 		Context.Scratch.FramingSubjects = Subjects;
 		Context.Scratch.FramingSize = FramingSize;
@@ -115,7 +115,7 @@ void UACFCameraNode_GroupFraming::Evaluate(const FACFCameraNodeContext& Context,
 	const float MinFov = FMath::Min(MinFieldOfView, MaxFieldOfView);
 	const float MaxFov = FMath::Max(MinFieldOfView, MaxFieldOfView);
 
-	// 1. Goal along the view axis (relative to the incoming camera, so it never accumulates).
+	// 視線の軸に沿った目標（入ってくるカメラに対する相対値なので、たまらない）。
 	double GoalDolly = 0.0;
 	if (bHasSubjects && Mode != EACFCameraGroupFramingMode::FieldOfView)
 	{
@@ -124,7 +124,7 @@ void UACFCameraNode_GroupFraming::Evaluate(const FACFCameraNodeContext& Context,
 		GoalDolly = FMath::Clamp(Required, MinDolly, static_cast<double>(MaxDollyOut));
 	}
 
-	// 2. Goal FOV at the goal position (FOV only covers what moving could not, without fighting the dolly damping).
+	// 目標の位置での目標の FOV（FOV は動かして足りなかった分だけを補い、Dolly の Damping とぶつからない）。
 	double GoalFovDelta = 0.0;
 	if (bHasSubjects && Mode != EACFCameraGroupFramingMode::Distance)
 	{
@@ -136,7 +136,7 @@ void UACFCameraNode_GroupFraming::Evaluate(const FACFCameraNodeContext& Context,
 		GoalFovDelta = GoalFov - InFov;
 	}
 
-	// 3. Damping: widen / pull back fast, narrow / move in slowly. Zero-delta evaluations never advance.
+	// Damping: 広げる・引くのは速く、狭める・寄るのはゆっくり。差分 0 の評価では進まない。
 	auto Damp = [this, Dt](float Current, double Goal)
 	{
 		const float Time = Goal > Current ? WidenDampingTime : NarrowDampingTime;

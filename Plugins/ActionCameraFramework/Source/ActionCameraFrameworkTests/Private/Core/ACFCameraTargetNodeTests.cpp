@@ -9,8 +9,8 @@
 #include "UObject/StrongObjectPtr.h"
 
 /**
- * Follow / LookAt / damping / target lifetime / live blend tests. Targets are bare
- * USceneComponents (no world needed); actor targets are covered by the in-game integration test.
+ * Follow / LookAt / Damping / 対象の寿命 / その場のブレンドのテスト。対象は素の USceneComponent（World は要らない）。Actor の対象は、
+ * ゲームの中の結合テストが扱う。
  */
 namespace ACFNodeTests
 {
@@ -64,7 +64,7 @@ namespace ACFNodeTests
 		return Blend;
 	}
 
-	/** Moves Target at Velocity for Duration seconds at the given frame rate; returns the camera X. */
+	/** 指定したフレームレートで、Duration 秒の間 Velocity で Target を動かす。カメラの X を返す。 */
 	inline double RunConstantVelocity(float FrameRate, float DampingTime, double Velocity, double Duration, double StopAt)
 	{
 		TStrongObjectPtr<UACFCameraDirector> Director(NewObject<UACFCameraDirector>());
@@ -77,7 +77,7 @@ namespace ACFNodeTests
 		Director->AddRequest(Preset.Get(), Params);
 
 		FFrameDriver Driver;
-		Driver.Step(Director.Get(), 1.f / FrameRate); // t = 0: activation snaps to the target
+		Driver.Step(Director.Get(), 1.f / FrameRate); // t = 0: 有効化で対象に一気に合わせる
 		const int32 Frames = FMath::RoundToInt(Duration * FrameRate);
 		const float Dt = 1.f / FrameRate;
 		for (int32 Frame = 1; Frame <= Frames; ++Frame)
@@ -106,7 +106,7 @@ bool FACFFollowMovingTargetTest::RunTest(const FString& Parameters)
 	FACFCameraRequestHandle LocalHandle = Director->AddRequest(LocalPreset.Get(), Params);
 	FFrameDriver Driver;
 
-	Target->SetWorldRotation(FRotator(0, 90, 0)); // facing +Y: local "behind" is -Y
+	Target->SetWorldRotation(FRotator(0, 90, 0)); // +Y を向く: ローカルの「後ろ」は -Y
 	TestTrue(TEXT("Local offset rotates with target"), Driver.Step(Director.Get(), 1 / 60.f).Pose.Location.Equals(FVector(100, -300, 100), 0.01));
 
 	Target->SetWorldLocation(FVector(500, 200, 0));
@@ -141,12 +141,12 @@ bool FACFFollowLookAtSeparateTargetsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Camera aims at the separate look-at target"), Pose.Rotation.Equals(Expected, 0.01f));
 	TestEqual(TEXT("No roll"), Pose.Rotation.Roll, 0.0);
 
-	// Swap only the look-at target at runtime.
+	// 実行中に注視の対象だけを入れ替える。
 	TStrongObjectPtr<USceneComponent> Other(MakeTarget(FVector(-1000, 0, 500)));
 	TestTrue(TEXT("SetRequestTargets"), Director->SetRequestTargets(Handle, TargetOf(FollowTarget.Get()), TargetOf(Other.Get())));
 	TestTrue(TEXT("Looks at the new target"), Driver.Step(Director.Get(), 1 / 60.f).Pose.Rotation.Equals(FRotator(0, 180, 0), 0.01f));
 
-	// No look-at target: LookAt does nothing, upstream rotation shows through.
+	// 注視の対象が無い: LookAt は何もせず、上流の回転がそのまま出る。
 	TestTrue(TEXT("Clear look-at"), Director->SetRequestTargets(Handle, TargetOf(FollowTarget.Get()), FACFCameraTarget()));
 	Driver.Upstream.Rotation = FRotator(-5, 33, 0);
 	TestTrue(TEXT("Without target the node passes through"), Driver.Step(Director.Get(), 1 / 60.f).Pose.Rotation.Equals(FRotator(-5, 33, 0), 0.01f));
@@ -177,7 +177,7 @@ bool FACFTargetLifetimeTest::RunTest(const FString& Parameters)
 
 	Doomed->MarkAsGarbage();
 	LookDoomed->MarkAsGarbage();
-	const FACFCameraPose After = Driver.Step(Director.Get(), 1 / 60.f).Pose; // must not crash
+	const FACFCameraPose After = Driver.Step(Director.Get(), 1 / 60.f).Pose; // クラッシュしてはいけない
 	TestTrue(TEXT("HoldLastKnown keeps the follow point"), After.Location.Equals(Before.Location, 0.01));
 	TestTrue(TEXT("HoldLastKnown keeps the aim"), After.Rotation.Equals(Before.Rotation, 0.01f));
 	Driver.Step(Director.Get(), 1.f);
@@ -190,7 +190,7 @@ bool FACFTargetLifetimeTest::RunTest(const FString& Parameters)
 	Doomed2->MarkAsGarbage();
 	TestTrue(TEXT("PassThrough falls back to upstream"), Driver.Step(Director.Get(), 1 / 60.f).Pose.Location.Equals(Driver.Upstream.Location, 0.01));
 
-	// A target that was never alive: node does nothing, no crash.
+	// 一度も生きていなかった対象: ノードは何もせず、クラッシュしない。
 	USceneComponent* NeverAlive = MakeTarget(FVector::ZeroVector);
 	NeverAlive->MarkAsGarbage();
 	Params.FollowTarget = TargetOf(NeverAlive);
@@ -206,7 +206,7 @@ bool FACFDampingFrameRateTest::RunTest(const FString& Parameters)
 	constexpr float Damping = 0.25f;
 	constexpr double Velocity = 600.0;
 
-	// Constant velocity for 1s: analytical trail = V*T*(1 - e^(-t/T)).
+	// 1 秒の一定速度: 解析的な遅れ = V*T*(1 - e^(-t/T))。
 	const double Expected = Velocity * 1.0 - Velocity * Damping * (1.0 - FMath::Exp(-1.0 / Damping));
 	const double X30 = RunConstantVelocity(30.f, Damping, Velocity, 1.0, 10.0);
 	const double X60 = RunConstantVelocity(60.f, Damping, Velocity, 1.0, 10.0);
@@ -217,7 +217,7 @@ bool FACFDampingFrameRateTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("120fps matches analytical"), FMath::IsNearlyEqual(X120, Expected, 0.5));
 	TestTrue(TEXT("Damping actually lags"), X60 < Velocity - 100.0);
 
-	// Start / stop: target stops at t = 0.5 and the camera settles.
+	// 開始・停止: 対象は t = 0.5 で止まり、カメラは落ち着く。
 	const double S30 = RunConstantVelocity(30.f, Damping, Velocity, 1.5, 0.5);
 	const double S60 = RunConstantVelocity(60.f, Damping, Velocity, 1.5, 0.5);
 	const double S120 = RunConstantVelocity(120.f, Damping, Velocity, 1.5, 0.5);
@@ -249,7 +249,7 @@ bool FACFDampingFrameGuardTest::RunTest(const FString& Parameters)
 	{
 		Target->SetWorldLocation(FVector(10.0 * (Frame + 1), 0, 0));
 		DriverA.Step(A.Get(), 1 / 60.f);
-		// B: same frames, but the PCM calls the modifier 3x per frame (view-target blend + InitializeFor-like zero delta).
+		// B: 同じフレームだが、PCM はフレームあたり3回 Modifier を呼ぶ（ViewTarget のブレンド + InitializeFor のような差分 0）。
 		DriverB.Step(B.Get(), 0.f);
 		DriverB.Repeat(B.Get(), 1 / 60.f);
 		DriverB.Repeat(B.Get(), 1 / 60.f);
@@ -281,10 +281,10 @@ bool FACFLiveBlendTest::RunTest(const FString& Parameters)
 
 		FFrameDriver Driver;
 		Director->AddRequest(PresetA.Get(), ParamsA);
-		Driver.Step(Director.Get(), 2.f); // fully on A
+		Driver.Step(Director.Get(), 2.f); // 全て A
 
 		Director->AddRequest(PresetB.Get(), ParamsB);
-		Driver.Step(Director.Get(), 0.f); // transition starts with A at X=0
+		Driver.Step(Director.Get(), 0.f); // A が X=0 のところでトランジションが始まる
 		TargetA->SetWorldLocation(FVector(200, 0, 0));
 		TargetB->SetWorldLocation(FVector(1100, 0, 0));
 		const FACFCameraEvaluationResult& Half = Driver.Step(Director.Get(), 0.5f);
@@ -292,7 +292,7 @@ bool FACFLiveBlendTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("%s: blend uses %s outgoing pose"), *Mode, bLive ? TEXT("live") : TEXT("frozen")), FMath::IsNearlyEqual(Half.Pose.Location.X, ExpectedX, 0.01));
 		TestEqual(FString::Printf(TEXT("%s: rigs evaluated this frame"), *Mode), Director->GetLastRigEvaluationCount(), bLive ? 2 : 1);
 
-		// Interrupt mid-blend with C: first frame must equal the on-screen pose (no jump), then move smoothly.
+		// ブレンドの途中で C で中断する: 最初のフレームは画面の姿勢と同じでなければならず（飛ばない）、その後なめらかに動く。
 		const FVector OnScreen = Half.Pose.Location;
 		TStrongObjectPtr<UACFCameraPreset> PresetC(ACFTests::MakeFixedPreset(FVector(0, 3000, 0), 90.f, LinearFrom(1.f, Source)));
 		Director->AddRequest(PresetC.Get(), FACFCameraRequestParams());
@@ -302,7 +302,7 @@ bool FACFLiveBlendTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("%s: first interrupted frame moves ~1/60 of the gap"), *Mode), FVector::Dist(OnScreen, Next) <= Gap / 60.0 + 1.0);
 	}
 
-	// Releasing a live-followed camera: it keeps tracking its target while fading back to UE.
+	// その場で追っているカメラを解放する: UE へフェードで戻る間も、対象を追い続ける。
 	TStrongObjectPtr<UACFCameraDirector> Director(NewObject<UACFCameraDirector>());
 	TStrongObjectPtr<USceneComponent> Target(MakeTarget(FVector(0, 0, 0)));
 	TStrongObjectPtr<UACFCameraPreset> Preset(MakePreset(LinearFrom(1.f, EACFCameraBlendSource::Live)));
@@ -352,7 +352,7 @@ bool FACFSuppressionAndAimTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Release fades back in"), Mid > 0.f && Mid < 1.f);
 	TestEqual(TEXT("Fully back"), Driver.Step(Director.Get(), 0.6f).Weight, 1.f);
 
-	// A destroyed source releases its suppression.
+	// 破棄された止め元は、その抑制を解除する。
 	UACFCameraPreset* Doomed = NewObject<UACFCameraPreset>(GetTransientPackage(), NAME_None, RF_Transient);
 	Director->SuppressOutput(Doomed, 0.f);
 	TestEqual(TEXT("Suppressed by doomed source"), Driver.Step(Director.Get(), 1 / 60.f).Weight, 0.f);

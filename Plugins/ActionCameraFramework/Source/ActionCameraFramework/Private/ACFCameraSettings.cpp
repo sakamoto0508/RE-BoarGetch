@@ -8,7 +8,7 @@ UACFCameraSettings::UACFCameraSettings()
 
 TSubclassOf<UACFCameraOutputModifier> UACFCameraSettings::ResolveOutputModifierClass() const
 {
-	// Loaded at most once per attach (first request / controller change), never per frame.
+	// 付けるときに最大1回だけ読み込む（最初の要求・Controller の変化）。毎フレームは読み込まない。
 	if (UClass* Loaded = OutputModifierClass.LoadSynchronous())
 	{
 		return Loaded;

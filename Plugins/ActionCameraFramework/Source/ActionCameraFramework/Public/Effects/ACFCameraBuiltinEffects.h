@@ -8,7 +8,7 @@
 // -------------------------------------------------------------------------------------------------
 // Punch
 
-/** Instant camera kick shaped by the envelope: location / rotation / FOV offsets (also a dash FOV punch). */
+/** エンベロープで形を付けた、瞬間的なカメラの蹴り: 位置・回転・FOV のオフセット（ダッシュの FOV のパンチにも）。 */
 UCLASS(meta = (DisplayName = "Camera Punch"))
 class ACTIONCAMERAFRAMEWORK_API UACFCameraEffect_Punch : public UACFCameraEffect
 {
@@ -29,7 +29,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Punch")
 	FRotator Rotation = FRotator::ZeroRotator;
 
-	/** Degrees (Additive), absolute FOV (Override) or factor (Multiply). */
+	/** degree（Additive）、絶対的な FOV（Override）、または倍率（Multiply）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Punch")
 	float FOV = 0.f;
 
@@ -39,15 +39,18 @@ public:
 // -------------------------------------------------------------------------------------------------
 // Recoil
 
+/** 反動の層の、再生ごとの状態。 */
 USTRUCT()
 struct FACFCameraRecoilState
 {
 	GENERATED_BODY()
+	/** 今回の発射の Yaw のばらつき（degree）。 */
 	float Yaw = 0.f;
+	/** 今回の発射の Roll のばらつき（degree）。 */
 	float Roll = 0.f;
 };
 
-/** Attack recoil: kick back + pitch up, with a per-shot random yaw / roll spread. Shots stack. */
+/** 攻撃の反動: 後ろへの蹴りと上向きの Pitch に、発射ごとのランダムな Yaw / Roll のばらつき。発射ごとに重なる。 */
 UCLASS(meta = (DisplayName = "Camera Recoil"))
 class ACTIONCAMERAFRAMEWORK_API UACFCameraEffect_Recoil : public UACFCameraEffect
 {
@@ -56,7 +59,7 @@ class ACTIONCAMERAFRAMEWORK_API UACFCameraEffect_Recoil : public UACFCameraEffec
 public:
 	UACFCameraEffect_Recoil();
 
-	/** Camera moves backwards by this many cm (PreCollision). */
+	/** カメラが後ろへ動く距離（cm。PreCollision）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Recoil", meta = (Units = cm))
 	float KickBack = 12.f;
 
@@ -64,11 +67,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Recoil", meta = (Units = cm))
 	float KickUp = 2.f;
 
-	/** Pitch up in degrees (PostCollision). */
+	/** 上向きの Pitch（degree。PostCollision）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Recoil", meta = (Units = deg))
 	float PitchKick = 2.5f;
 
-	/** Random yaw in [-YawSpread, YawSpread] per shot. */
+	/** 発射ごとの [-YawSpread, YawSpread] のランダムな Yaw。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Recoil", meta = (ClampMin = "0.0", Units = deg))
 	float YawSpread = 0.8f;
 
@@ -87,26 +90,26 @@ public:
 UENUM(BlueprintType)
 enum class EACFCameraImpulseDirection : uint8
 {
-	/** From the source towards the camera (explosions); falls back to Params.Direction / camera up. */
+	/** 発生源からカメラへ（爆発）。無ければ Params.Direction・カメラの上。 */
 	AwayFromSource,
-	/** Params.Direction (world). Falls back to Fixed. */
+	/** Params.Direction（ワールド）。無ければ Fixed。 */
 	ParamsDirection,
-	/** FixedDirection in Space. */
+	/** Space での FixedDirection。 */
 	Fixed,
 };
 
+/** 衝撃の層の、再生ごとの状態。 */
 USTRUCT()
 struct FACFCameraImpulseState
 {
 	GENERATED_BODY()
-	/** World direction latched at start (the impulse does not rotate with the camera). */
+	/** 開始時に決めたワールドの方向（衝撃はカメラと一緒に回らない）。 */
 	FVector Direction = FVector::UpVector;
 };
 
 /**
- * Shock (explosion, landing, hit): a displacement along a direction, optionally oscillating as a damped
- * wave (Frequency > 0), plus an optional rotation kick. Distance attenuation via DistanceAttenuation.
- * This is a single deterministic waveform, not a noise shake: use the Camera Shake layer for noise.
+ * 衝撃（爆発、着地、ヒット）: ある方向への変位。任意で減衰する波として振動し（Frequency > 0）、回転の蹴りも付けられる。
+ * 距離による減衰は DistanceAttenuation。ノイズの Shake ではなく、1つの決定的な波形: ノイズには Camera Shake の層を使う。
  */
 UCLASS(meta = (DisplayName = "Camera Impulse"))
 class ACTIONCAMERAFRAMEWORK_API UACFCameraEffect_Impulse : public UACFCameraEffect
@@ -132,11 +135,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impulse", meta = (Units = cm))
 	float Amplitude = 25.f;
 
-	/** Oscillations per second (0 = a single push shaped by the envelope). */
+	/** 1秒あたりの振動の回数（0 = エンベロープで形を付けた1回の押し）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impulse", meta = (ClampMin = "0.0"))
 	float Frequency = 12.f;
 
-	/** Rotation kick (degrees), oscillating with the same wave. */
+	/** 回転の蹴り（degree）。同じ波で振動する。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impulse")
 	FRotator RotationAmplitude = FRotator(1.5f, 0.f, 1.f);
 
@@ -146,24 +149,24 @@ public:
 };
 
 // -------------------------------------------------------------------------------------------------
-// Camera Shake (reuses UE's UCameraShakeBase)
+// Camera Shake（UE の UCameraShakeBase を使う）
 
+/** Camera Shake の層の、再生ごとの状態。 */
 USTRUCT()
 struct FACFCameraShakeLayerState
 {
 	GENERATED_BODY()
 
-	/** ACF-owned shake instance. Never registered with the PlayerCameraManager, so UE never applies it too. */
+	/** ACF が持つ Shake のインスタンス。PlayerCameraManager には登録しないので、UE がこれを二重に適用することはない。 */
 	UPROPERTY()
 	TObjectPtr<UCameraShakeBase> Shake = nullptr;
 };
 
 /**
- * Plays a standard UCameraShakeBase (any pattern: wave oscillator, Perlin noise, sequence, ...) inside the
- * ACF pipeline: the shake is evaluated on a copy of the camera, its location delta goes to PreCollision
- * (so it is collided) and its rotation / FOV delta to PostCollision. Its own blend in / out and duration
- * are used; the layer envelope defaults to "until the shake finishes". Post-process output of the shake
- * is forwarded to the PlayerCameraManager like UE does.
+ * 標準の UCameraShakeBase（波の発振器、Perlin ノイズ、シーケンスなど、どのパターンでも）を ACF のパイプラインの中で再生する:
+ * Shake はカメラのコピーで評価し、その位置の差分は PreCollision へ（Collision を通す）、回転・FOV の差分は PostCollision へ送る。
+ * Shake 自身の Blend In / Out と長さを使い、層のエンベロープの既定は「Shake が終わるまで」。Shake のポストプロセスの出力は、UE と
+ * 同じく PlayerCameraManager へ渡す。
  */
 UCLASS(meta = (DisplayName = "Camera Shake (UE)"))
 class ACTIONCAMERAFRAMEWORK_API UACFCameraEffect_Shake : public UACFCameraEffect
@@ -195,20 +198,26 @@ public:
 };
 
 // -------------------------------------------------------------------------------------------------
-// Speed-based FOV
+// 速さに応じた FOV
 
+/** 動きに反応する層（Speed FOV・Roll）の、再生ごとの状態。 */
 USTRUCT()
 struct FACFCameraMotionState
 {
 	GENERATED_BODY()
+	/** 前回の対象の位置（ワールド座標）。 */
 	FVector PreviousLocation = FVector::ZeroVector;
+	/** 前回の対象の Yaw（degree）。 */
 	float PreviousYaw = 0.f;
+	/** 動きを測る対象。寿命は延ばさない。 */
 	TWeakObjectPtr<const AActor> Target;
+	/** なめらかにした今の値（FOV の degree か Roll の degree）。 */
 	float Value = 0.f;
+	/** 状態が初期化済みか。 */
 	bool bInitialized = false;
 };
 
-/** Widens the FOV with the target's speed (dash / sprint feel). Usually played once with an infinite sustain. */
+/** 対象の速さで FOV を広げる（ダッシュ・スプリントの感じ）。ふつうは無限の Sustain で1回再生する。 */
 UCLASS(meta = (DisplayName = "Speed FOV"))
 class ACTIONCAMERAFRAMEWORK_API UACFCameraEffect_SpeedFOV : public UACFCameraEffect
 {
@@ -217,7 +226,7 @@ class ACTIONCAMERAFRAMEWORK_API UACFCameraEffect_SpeedFOV : public UACFCameraEff
 public:
 	UACFCameraEffect_SpeedFOV();
 
-	/** No change below this speed. */
+	/** この速さより下では変えない。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed FOV", meta = (ClampMin = "0.0"))
 	float MinSpeed = 300.f;
 
@@ -225,11 +234,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed FOV", meta = (ClampMin = "0.0"))
 	float MaxSpeed = 1200.f;
 
-	/** Extra degrees at MaxSpeed. */
+	/** MaxSpeed で足す角度（degree）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed FOV", meta = (Units = deg))
 	float FOVAtMaxSpeed = 15.f;
 
-	/** The camera FOV including this effect stays inside [MinFOV, MaxFOV] (relative to the FOV it is applied to). */
+	/** このエフェクトを含むカメラの FOV を [MinFOV, MaxFOV] に収める（適用する先の FOV に対して）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed FOV", meta = (Units = deg))
 	float MinFOV = 30.f;
 
@@ -237,7 +246,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed FOV", meta = (Units = deg))
 	float MaxFOV = 110.f;
 
-	/** Time constants for widening / narrowing (seconds). */
+	/** 広げる・狭めるときの時定数（秒）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed FOV", meta = (ClampMin = "0.0", Units = s))
 	float RiseTime = 0.25f;
 
@@ -256,7 +265,7 @@ public:
 // -------------------------------------------------------------------------------------------------
 // Roll
 
-/** Banks the camera into turns and sideways motion of the target (roll offset, smoothed). */
+/** 対象の曲がりと横の動きに合わせてカメラを傾ける（Roll のオフセット。なめらかにする）。 */
 UCLASS(meta = (DisplayName = "Camera Roll"))
 class ACTIONCAMERAFRAMEWORK_API UACFCameraEffect_Roll : public UACFCameraEffect
 {
@@ -265,11 +274,11 @@ class ACTIONCAMERAFRAMEWORK_API UACFCameraEffect_Roll : public UACFCameraEffect
 public:
 	UACFCameraEffect_Roll();
 
-	/** Degrees of roll per (degree / second) of target yaw rate. */
+	/** 対象の Yaw の速さ（degree/s）あたりの Roll（degree）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll")
 	float RollPerYawRate = 0.02f;
 
-	/** Degrees of roll per (cm / second) of sideways speed relative to the camera. */
+	/** カメラに対する横の速さ（cm/s）あたりの Roll（degree）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll")
 	float RollPerLateralSpeed = 0.006f;
 
@@ -277,7 +286,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll", meta = (ClampMin = "0.0", Units = deg))
 	float MaxRoll = 6.f;
 
-	/** Time constant towards the target roll (also the return to level). */
+	/** 目標の Roll への時定数（水平に戻るときも）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll", meta = (ClampMin = "0.0", Units = s))
 	float ResponseTime = 0.2f;
 

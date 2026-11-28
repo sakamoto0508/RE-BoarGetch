@@ -40,7 +40,7 @@ void UACFCameraNode_Combat::Evaluate(const FACFCameraNodeContext& Context, FACFC
 	const FACFCameraCombatProfile& P = Combat.bOverrideProfile ? Combat.Profile : Profile;
 	const float Dt = Context.GetDeltaTime();
 
-	// 1. Player-enemy distance (enemy: focus target > lock-on point / look-at target > nearest group member).
+	// プレイヤーと敵の距離（敵: 注視の対象 > Lock-On の点・注視の対象 > 一番近いグループのメンバー）。
 	FVector Player = Context.Scratch.Pivot;
 	const bool bHasPlayer = ACFCombat::ResolveLocation(Context.Request.FollowTarget, Player) || Context.Scratch.bHasPivot;
 	FVector Enemy = FVector::ZeroVector;
@@ -61,7 +61,7 @@ void UACFCameraNode_Combat::Evaluate(const FACFCameraNodeContext& Context, FACFC
 		{
 			FVector Location;
 			const double Dist = ACFCombat::ResolveLocation(Member.Target, Location) ? FVector::DistSquared(Location, Player) : UE_BIG_NUMBER;
-			if (Member.Weight > 0.f && Dist > 1.0 && Dist < Best) // > 1: skip the player itself
+			if (Member.Weight > 0.f && Dist > 1.0 && Dist < Best) // > 1: プレイヤー自身を飛ばす
 			{
 				Best = Dist;
 				Enemy = Location;
@@ -72,11 +72,11 @@ void UACFCameraNode_Combat::Evaluate(const FACFCameraNodeContext& Context, FACFC
 	const float Range = bHasEnemy && bHasPlayer ? static_cast<float>(FVector::Dist(Player, Enemy)) : P.FarRange;
 	const float AlphaGoal = P.FarRange > P.NearRange ? FMath::Clamp((Range - P.NearRange) / (P.FarRange - P.NearRange), 0.f, 1.f) : 1.f;
 
-	// 2. Goals, scaled by the combat weight.
+	// 目標。戦闘の Weight を掛ける。
 	const float Weight = Combat.bInCombat ? FMath::Clamp(Combat.Intensity, 0.f, 1.f) : 0.f;
 	const float ScaleGoalAtRange = FMath::Lerp(P.NearDistanceScale, P.FarDistanceScale, State->bInitialized ? State->RangeAlpha : AlphaGoal);
 
-	// 3. Damping (snap on activation / teleport; the request blend smooths activation).
+	// Damping（有効化・テレポートでは一気に合わせる。要求のブレンドが有効化をなめらかにする）。
 	if (!State->bInitialized)
 	{
 		State->RangeAlpha = AlphaGoal;
@@ -98,7 +98,7 @@ void UACFCameraNode_Combat::Evaluate(const FACFCameraNodeContext& Context, FACFC
 	State->Range = Range;
 	State->bHasEnemy = bHasEnemy;
 
-	// 4. Apply: arm around the pivot (keeps the pivot at its screen position), shoulder, FOV. Rotation untouched.
+	// 適用: ピボットの周りのアーム（ピボットの画面上の位置を保つ）、肩越し、FOV。回転には触れない。
 	if (Context.Scratch.bHasPivot)
 	{
 		InOutPose.Location = Context.Scratch.Pivot + (InOutPose.Location - Context.Scratch.Pivot) * State->DistanceScale;

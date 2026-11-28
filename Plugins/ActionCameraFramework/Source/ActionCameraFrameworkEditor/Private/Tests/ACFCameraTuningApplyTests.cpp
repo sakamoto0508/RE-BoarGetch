@@ -36,9 +36,9 @@
 #include "UObject/StrongObjectPtr.h"
 
 /**
- * Phase 7A-3: applying tuned values to the preset assets (change set, conflicts, validation, one transaction, Undo / Redo,
- * save, reload, PIE). README 26 章. The assets are created in a temporary content root mounted on Saved/ACFTuningTest (never
- * a tracked asset), with the real editor transaction buffer and the real package save / reload.
+ * 調整した値をプリセットの Asset に適用するテスト（変更の記録、競合、検証、1つのトランザクション、Undo / Redo、保存、再読み込み、
+ * PIE）。README の調整の章。Asset は Saved/ACFTuningTest にマウントした一時的なコンテンツのルートに作り（管理対象の Asset は
+ * 使わない）、実際の Editor のトランザクションのバッファと、実際のパッケージの保存・再読み込みを使う。
  */
 namespace ACFTuningApplyTests
 {
@@ -54,13 +54,13 @@ namespace ACFTuningApplyTests
 		return FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("ACFTuningTest/"));
 	}
 
-	/** Mounts the temporary content root for one test and deletes its files afterwards (also read-only ones). */
+	/** テスト1つの間、一時的なコンテンツのルートをマウントし、後でそのファイルを消す（読み取り専用のものも）。 */
 	struct FTestRoot
 	{
 		FTestRoot() { FPackageName::RegisterMountPoint(Root, RootDir()); }
 		~FTestRoot()
 		{
-			// A loaded / reloaded package keeps its file open through its linker: release them first, or the delete fails.
+			// 読み込んだ・再読み込みしたパッケージは Linker を通してファイルを開いたままにするので、先に解放しないと削除に失敗する。
 			for (TObjectIterator<UPackage> It; It; ++It)
 			{
 				if (It->GetName().StartsWith(Root))
@@ -90,10 +90,10 @@ namespace ACFTuningApplyTests
 	enum class EKind { Basic, TwoFollows, InvalidLens, NoCollision };
 
 	/**
-	 * A preset asset in its own package: [0] Follow, [1] FOV-only Fixed Pose (90), [2] Collision (radius 20). TwoFollows adds a
-	 * second Follow at [1] (two nodes write the location: a validation Warning), InvalidLens an extra Fixed Pose with FOV 0
-	 * (a validation Error already in the asset), NoCollision drops the Collision (Info). The nodes are created like
-	 * instanced subobjects without RF_Transactional: Apply must record them anyway.
+	 * 自分のパッケージにあるプリセットの Asset: [0] Follow、[1] FOV だけの Fixed Pose（90）、[2] Collision（半径 20）。TwoFollows は
+	 * [1] に2つ目の Follow を足し（2つのノードが位置を書く: 検証の Warning）、InvalidLens は FOV 0 の Fixed Pose を足し（Asset に
+	 * 最初からある検証の Error）、NoCollision は Collision を外す（Info）。ノードは RF_Transactional なしの Instanced の
+	 * サブオブジェクトのように作る: それでも Apply は記録しなければならない。
 	 */
 	inline UACFCameraPreset* MakeAsset(const TCHAR* Name, EKind Kind = EKind::Basic)
 	{
@@ -168,7 +168,7 @@ namespace ACFTuningApplyTests
 		}
 	};
 
-	/** A standalone director with one request on Preset, tuned through a panel model (Start records the base values). */
+	/** Preset の要求を1つ持つ単独の Director。パネルのモデルを通して調整する（Start で元の値を記録する）。 */
 	struct FTuned
 	{
 		TStrongObjectPtr<UACFCameraDirector> Director;
@@ -219,8 +219,8 @@ namespace ACFTuningApplyTests
 	}
 }
 
-// 1, 2, 3, 4, 5, 10, 11, 12, 13: nothing to apply, one parameter, several parameters in one transaction, nothing else changes,
-// one Undo reverts the whole Apply, Redo re-applies it, the instanced nodes are recorded, the package becomes dirty.
+// 適用するものが無い、パラメータ1つ、1つのトランザクションで複数のパラメータ、他は変わらない、1回の Undo で Apply 全体が戻る、
+// Redo で適用し直す、Instanced のノードも記録される、パッケージが未保存になる。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFTuningApplyBasicsTest, "ActionCameraFramework.Editor.TuningApply.ApplyUndoRedo", ACFTuningApplyTests::Flags)
 bool FACFTuningApplyBasicsTest::RunTest(const FString& Parameters)
 {
@@ -244,14 +244,14 @@ bool FACFTuningApplyBasicsTest::RunTest(const FString& Parameters)
 	FACFCameraTuningPanelModel& Model = *Tuned.Model;
 	TestTrue(TEXT("Tuning started"), Model.IsTuning());
 
-	// 1. Nothing changed: nothing to apply.
+	// 何も変えていない: 適用するものは無い。
 	FACFCameraTuningChangeSet::FReport Report = Model.ApplyChanges(false);
 	TestFalse(TEXT("1. No change: Apply refused"), Report.bOk);
 	TestEqual(TEXT("1. No change: nothing written"), Report.NumDone, 0);
 	TestEqual(TEXT("1. No change: no pending change"), Model.GetChangeSet().CountState(EState::Pending, true), 0);
 	TestFalse(TEXT("1. No change: package clean"), Package->IsDirty());
 
-	// 2. One parameter.
+	// パラメータ1つ。
 	TestEqual(TEXT("Tune the offset"), Tuned.Set(0, FollowClass, EParam::CameraOffset, FVector(-500.0, 20.0, 200.0)), EResult::Ok);
 	TestEqual(TEXT("Asset untouched while tuning"), NodeAt<UACFCameraNode_Follow>(Asset.Get(), 0)->Offset, FVector(-300.0, 0.0, 150.0));
 	Model.CaptureAll();
@@ -271,7 +271,7 @@ bool FACFTuningApplyBasicsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("The change shows as applied"), Model.GetChangeSet().CountState(EState::Applied, true), 1);
 	TestFalse(TEXT("Applying again: nothing to apply"), Model.ApplyChanges(false).bOk);
 
-	// 10 / 11. Undo / Redo of one parameter.
+	// パラメータ1つの Undo / Redo。
 	TestTrue(TEXT("10. Undo"), GEditor->UndoTransaction());
 	TestTrue(TEXT("10. Undo: the node is byte for byte as before"), Snapshot(Asset->Nodes[0]) == NodesBefore[0]);
 	TestEqual(TEXT("10. Undo: pending again"), Model.GetChangeSet().CountState(EState::Pending, true), 1);
@@ -279,7 +279,7 @@ bool FACFTuningApplyBasicsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("11. Redo: applied value"), NodeAt<UACFCameraNode_Follow>(Asset.Get(), 0)->Offset, FVector(-500.0, 20.0, 200.0));
 	TestEqual(TEXT("11. Redo: applied again"), Model.GetChangeSet().CountState(EState::Applied, true), 1);
 
-	// 3. Several parameters of several nodes, one transaction.
+	// 複数のノードの複数のパラメータを、1つのトランザクションで。
 	TestEqual(TEXT("Tune the damping"), Tuned.Set(0, FollowClass, EParam::FollowDamping, FVector(0.25, 0.25, 0.5)), EResult::Ok);
 	TestEqual(TEXT("Tune the FOV"), Tuned.Set(1, LensClass, EParam::FieldOfView, FVector(70.0, 0.0, 0.0)), EResult::Ok);
 	TestEqual(TEXT("Tune the radius"), Tuned.Set(2, CollisionClass, EParam::CollisionRadius, FVector(35.0, 0.0, 0.0)), EResult::Ok);
@@ -302,15 +302,15 @@ bool FACFTuningApplyBasicsTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("Both undone: node %d as before"), Index), Snapshot(Asset->Nodes[Index]) == NodesBefore[Index]);
 	}
 	TestTrue(TEXT("Undo: the preset as before"), Snapshot(Asset.Get()) == PresetBefore);
-	// UE records the package dirty flag in the transaction: undoing back to before the first Apply restores it (the package
-	// was clean then). After a save, Undo leaves it dirty instead (SaveReloadAndFailure).
+	// UE はパッケージの未保存の印をトランザクションに記録する: 最初の Apply の前まで Undo すると、それが戻る（そのとき
+	// パッケージは保存済みだった）。保存の後なら、Undo しても未保存のまま（SaveReloadAndFailure）。
 	TestFalse(TEXT("13. Undone to before the first Apply: the dirty flag of that moment (clean)"), Package->IsDirty());
 	TestTrue(TEXT("11. Redo 1"), GEditor->RedoTransaction());
 	TestTrue(TEXT("11. Redo 2"), GEditor->RedoTransaction());
 	TestEqual(TEXT("11. Redo: four applied"), Model.GetChangeSet().CountState(EState::Applied, true), 4);
 	TestEqual(TEXT("11. Redo: radius"), NodeAt<UACFCameraNode_Collision>(Asset.Get(), 2)->ProbeRadius, 35.f);
 
-	// Repeated Undo / Redo keeps the values exact.
+	// Undo / Redo を繰り返しても、値は正確なまま。
 	for (int32 Round = 0; Round < 5; ++Round)
 	{
 		GEditor->UndoTransaction();
@@ -322,12 +322,12 @@ bool FACFTuningApplyBasicsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Undo / Redo x5: FOV"), NodeAt<UACFCameraNode_FixedPose>(Asset.Get(), 1)->FieldOfView, 70.f);
 	TestTrue(TEXT("Undo / Redo x5: the tuning copy is not the asset"), Tuned.Director->GetRequestPreset(Tuned.Handle) != Asset.Get());
 	Tuned.Director->StopAllTuning();
-	GEditor->ResetTransaction(FText::FromString(TEXT("ACF tuning apply test"))); // the test assets leave the undo history
+	GEditor->ResetTransaction(FText::FromString(TEXT("ACF tuning apply test"))); // テスト用の Asset を Undo の履歴から外す
 	DropAsset(Asset.Get());
 	return true;
 }
 
-// 6, 7, 8, 9 (+ Info): validation errors and warnings, external edits of the asset, node layout changes.
+// 検証のエラーと警告（と情報）、Asset の外部での編集、ノードの並びの変更。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFTuningApplyRefusalsTest, "ActionCameraFramework.Editor.TuningApply.ValidationAndConflicts", ACFTuningApplyTests::Flags)
 bool FACFTuningApplyRefusalsTest::RunTest(const FString& Parameters)
 {
@@ -335,7 +335,7 @@ bool FACFTuningApplyRefusalsTest::RunTest(const FString& Parameters)
 	FTestRoot TestRoot;
 	TestRoot.Test = this;
 
-	// 7. Warning: shown, applied only after confirmation.
+	// Warning: 表示され、確認の後でだけ適用される。
 	{
 		TStrongObjectPtr<UACFCameraPreset> Asset(MakeAsset(TEXT("DA_Warning"), EKind::TwoFollows));
 		FTuned Tuned(Asset.Get());
@@ -352,7 +352,7 @@ bool FACFTuningApplyRefusalsTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("7. Confirmed: asset value"), NodeAt<UACFCameraNode_Follow>(Asset.Get(), 0)->Offset, FVector(-350.0, 0.0, 150.0));
 		DropAsset(Asset.Get());
 	}
-	// 6. Error (already in the asset): refused even when warnings are confirmed.
+	// Error（Asset に最初からある）: 警告を確認しても拒否される。
 	{
 		TStrongObjectPtr<UACFCameraPreset> Asset(MakeAsset(TEXT("DA_Error"), EKind::InvalidLens));
 		const TArray<uint8> Before = Snapshot(Asset->Nodes[0]);
@@ -364,7 +364,7 @@ bool FACFTuningApplyRefusalsTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("6. Error: the asset is untouched"), Snapshot(Asset->Nodes[0]) == Before && !Asset->GetPackage()->IsDirty());
 		DropAsset(Asset.Get());
 	}
-	// Info only: shown, applied without confirmation.
+	// Info だけ: 表示され、確認なしで適用される。
 	{
 		TStrongObjectPtr<UACFCameraPreset> Asset(MakeAsset(TEXT("DA_Info"), EKind::NoCollision));
 		FTuned Tuned(Asset.Get());
@@ -373,7 +373,7 @@ bool FACFTuningApplyRefusalsTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("Info only: applied (%d info)"), Applied.NumInfos), Applied.bOk && Applied.NumInfos > 0 && Applied.NumWarnings == 0);
 		DropAsset(Asset.Get());
 	}
-	// 8 / 9. The asset changes after tuning started.
+	// 調整を始めた後で Asset が変わる。
 	{
 		TStrongObjectPtr<UACFCameraPreset> Asset(MakeAsset(TEXT("DA_Conflict")));
 		FTuned Tuned(Asset.Get());
@@ -382,7 +382,7 @@ bool FACFTuningApplyRefusalsTest::RunTest(const FString& Parameters)
 		Model.CaptureAll();
 		UACFCameraNode_Follow* Follow = NodeAt<UACFCameraNode_Follow>(Asset.Get(), 0);
 
-		// 8. Another editor operation changes the same parameter.
+		// 別の Editor の操作が、同じパラメータを変える。
 		Follow->Modify();
 		Follow->Offset = FVector(-320.0, 0.0, 150.0);
 		TestEqual(TEXT("8. External edit: conflict"), Model.GetChangeSet().CountState(EState::Conflict, true), 1);
@@ -393,7 +393,7 @@ bool FACFTuningApplyRefusalsTest::RunTest(const FString& Parameters)
 		Follow->Offset = FVector(-300.0, 0.0, 150.0);
 		TestEqual(TEXT("8. Back to the base value: pending again"), Model.GetChangeSet().CountState(EState::Pending, true), 1);
 
-		// 9. Node added, removed, reordered, replaced.
+		// ノードの追加、削除、並べ替え、置き換え。
 		UACFCameraNode* Added = NewObject<UACFCameraNode_Collision>(Asset.Get());
 		Asset->Nodes.Add(Added);
 		TestEqual(TEXT("9. Node added: conflict"), Model.GetChangeSet().CountState(EState::Conflict, true), 1);
@@ -413,7 +413,7 @@ bool FACFTuningApplyRefusalsTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("9. Layout restored: pending again"), Model.GetChangeSet().CountState(EState::Pending, true), 1);
 		TestEqual(TEXT("9. Asset still untouched"), Follow->Offset, FVector(-300.0, 0.0, 150.0));
 
-		// Discard (Stop Tuning) forgets the request's changes and never touches the asset.
+		// Discard（Stop Tuning）は要求の変更を忘れ、Asset には触れない。
 		Model.Stop();
 		TestEqual(TEXT("Stop (discard): no change left"), Model.GetChangeSet().GetChanges().Num(), 0);
 		DropAsset(Asset.Get());
@@ -422,8 +422,8 @@ bool FACFTuningApplyRefusalsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// 16: two local players (two directors) and two requests: their changes stay apart; the same parameter tuned differently
-// is a conflict (nothing is merged silently), excluding one side resolves it.
+// 2人のローカルプレイヤー（2つの Director）と2つの要求: 変更は別々に保たれる。同じパラメータを違う値に調整すると
+// 競合になり（黙って混ぜない）、片方を外すと解消する。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFTuningApplyPlayersTest, "ActionCameraFramework.Editor.TuningApply.PlayersDoNotMix", ACFTuningApplyTests::Flags)
 bool FACFTuningApplyPlayersTest::RunTest(const FString& Parameters)
 {
@@ -451,7 +451,7 @@ bool FACFTuningApplyPlayersTest::RunTest(const FString& Parameters)
 	{
 		if (Set.GetChanges()[Index].SourceKey == TEXT("P2") && Set.GetChanges()[Index].Parameter == EParam::FieldOfView)
 		{
-			Set.SetIncluded(Index, false); // leave player 2's FOV out
+			Set.SetIncluded(Index, false); // プレイヤー 2 の FOV を外す
 		}
 	}
 	Report = Set.Apply(false);
@@ -476,8 +476,8 @@ bool FACFTuningApplyPlayersTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// 14, 15: Save writes only the package of the applied changes; reloading it from disk gives the applied values; a
-// read-only file is reported as not saved and the package stays dirty; Undo after a save does not touch the file.
+// Save は適用した変更のパッケージだけを書く。ディスクから読み直すと適用した値になる。読み取り専用のファイルは保存できなかったと
+// 報告され、パッケージは未保存のまま。保存の後の Undo はファイルに触れない。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFTuningApplySaveTest, "ActionCameraFramework.Editor.TuningApply.SaveReloadAndFailure", ACFTuningApplyTests::Flags)
 bool FACFTuningApplySaveTest::RunTest(const FString& Parameters)
 {
@@ -488,7 +488,7 @@ bool FACFTuningApplySaveTest::RunTest(const FString& Parameters)
 	UPackage* Package = Asset->GetPackage();
 	const FSoftObjectPath AssetPath(Asset);
 	UPackage* Bystander = MakeAsset(TEXT("DA_Bystander"))->GetPackage();
-	Bystander->SetDirtyFlag(true); // an unrelated dirty package: Save must leave it alone
+	Bystander->SetDirtyFlag(true); // 関係の無い未保存のパッケージ: Save はそれに触れてはいけない
 	FString Error;
 	if (!TestTrue(TEXT("Initial save of the test asset"), FACFCameraTuningChangeSet::SavePackage(*Package, Error)))
 	{
@@ -510,7 +510,7 @@ bool FACFTuningApplySaveTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("14. Saved: nothing unsaved"), Model.GetChangeSet().HasUnsavedApplied());
 		TestTrue(TEXT("Save did not save the unrelated dirty package"), Bystander->IsDirty());
 
-		// Undo after the save: memory goes back, the file does not; the package is dirty again (unsaved).
+		// 保存の後の Undo: メモリは戻るが、ファイルは戻らない。パッケージはまた未保存になる。
 		const FDateTime Stamp = IFileManager::Get().GetTimeStamp(*Filename);
 		TestTrue(TEXT("Undo after save"), GEditor->UndoTransaction());
 		TestEqual(TEXT("Undo: memory back to the base"), NodeAt<UACFCameraNode_FixedPose>(Asset, 1)->FieldOfView, 90.f);
@@ -519,9 +519,9 @@ bool FACFTuningApplySaveTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Redo"), GEditor->RedoTransaction());
 		Tuned.Director->StopAllTuning();
 	}
-	// 14. Reload from disk (the editor's own reload): the saved value comes back.
+	// ディスクからの再読み込み（Editor 自身の再読み込み）: 保存した値が戻る。
 	GEditor->ResetTransaction(FText::FromString(TEXT("ACF tuning apply test")));
-	Package->SetDirtyFlag(false); // the redo restored the saved value; reload without a prompt
+	Package->SetDirtyFlag(false); // Redo で保存した値に戻ったので、確認なしで再読み込みする
 	FText ReloadError;
 	TestTrue(TEXT("14. Reload the package"), UPackageTools::ReloadPackages({ Package }, ReloadError, EReloadPackagesInteractionMode::AssumePositive));
 	const UACFCameraPreset* Reloaded = Cast<UACFCameraPreset>(AssetPath.TryLoad());
@@ -531,7 +531,7 @@ bool FACFTuningApplySaveTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("14. Reloaded: the other values"), NodeAt<UACFCameraNode_Follow>(Reloaded, 0)->Offset, FVector(-300.0, 0.0, 150.0));
 	}
 
-	// 15. Read-only file: not saved, reported, still dirty, file untouched.
+	// 読み取り専用のファイル: 保存されず、報告され、未保存のまま、ファイルは変わらない。
 	UACFCameraPreset* Current = const_cast<UACFCameraPreset*>(Reloaded);
 	if (Current)
 	{
@@ -550,7 +550,7 @@ bool FACFTuningApplySaveTest::RunTest(const FString& Parameters)
 		Tuned.Director->StopAllTuning();
 		DropAsset(Current);
 	}
-	// Not an asset on disk: refused with a reason.
+	// ディスク上の Asset ではない: 理由とともに拒否される。
 	TStrongObjectPtr<UACFCameraPreset> TransientPreset(NewObject<UACFCameraPreset>(GetTransientPackage(), NAME_None, RF_Transient));
 	TestFalse(TEXT("A transient preset cannot be saved"), FACFCameraTuningChangeSet::SavePackage(*TransientPreset->GetPackage(), Error));
 	Bystander->SetDirtyFlag(false);
@@ -558,8 +558,8 @@ bool FACFTuningApplySaveTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// 18 + the effect of Apply on running requests: capturing never disturbs the camera; Apply does not touch the tuned
-// request (its copy) and acts on an untuned request of the same asset exactly like a plain property edit (no state reset).
+// 実行中の要求への Apply の影響: 記録はカメラを乱さない。Apply は調整中の要求（そのコピー）には触れず、同じ Asset の
+// 調整していない要求には、普通のプロパティの編集とまったく同じように働く（状態はリセットしない）。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFTuningApplyRunningTest, "ActionCameraFramework.Editor.TuningApply.RunningRequestsKeepTheirState", ACFTuningApplyTests::Flags)
 bool FACFTuningApplyRunningTest::RunTest(const FString& Parameters)
 {
@@ -568,13 +568,13 @@ bool FACFTuningApplyRunningTest::RunTest(const FString& Parameters)
 	TestRoot.Test = this;
 	TStrongObjectPtr<UACFCameraPreset> Asset(MakeAsset(TEXT("DA_Running")));
 	NodeAt<UACFCameraNode_Follow>(Asset.Get(), 0)->Damping = FACFCameraPositionDamping::Uniform(0.3f, EACFCameraDampingSpace::World);
-	// A reference asset, identical, edited directly (what Apply should amount to for the untuned request).
+	// 同じ内容の参照用の Asset を直接編集する（調整していない要求にとって Apply がこれと同じになるべきもの）。
 	TStrongObjectPtr<UACFCameraPreset> Reference(DuplicateObject<UACFCameraPreset>(Asset.Get(), GetTransientPackage()));
 
-	FTuned Tuned(Asset.Get());            // tuned, captured every frame
-	FTuned TunedRef(Asset.Get(), false);  // tuned the same way, never captured
+	FTuned Tuned(Asset.Get());            // 調整し、毎フレーム記録する
+	FTuned TunedRef(Asset.Get(), false);  // 同じように調整するが、記録しない
 	TunedRef.Director->StartTuning(TunedRef.Handle);
-	FTuned Untuned(Asset.Get(), false);   // the asset, untuned (another request / player using the shared preset)
+	FTuned Untuned(Asset.Get(), false);   // 調整していない Asset（共有のプリセットを使う別の要求・プレイヤー）
 	FTuned UntunedRef(Reference.Get(), false);
 	for (FTuned* T : { &Tuned, &TunedRef })
 	{
@@ -613,7 +613,7 @@ bool FACFTuningApplyRunningTest::RunTest(const FString& Parameters)
 
 	const FACFCameraTuningChangeSet::FReport Report = Tuned.Model->ApplyChanges(false);
 	TestTrue(FString::Printf(TEXT("Applied (%s)"), *Report.Message), Report.bOk && Report.NumDone == 2);
-	// The same edit on the reference asset, at the same point in time.
+	// 同じ時点で、参照用の Asset に同じ編集をする。
 	ACFCameraTuning::Write(*Reference->Nodes[0], EParam::CameraOffset, FVector(-450.0, 30.0, 180.0));
 	ACFCameraTuning::Write(*Reference->Nodes[0], EParam::FollowDamping, FVector(0.1, 0.1, 0.1));
 	Run(60, 120, true);
@@ -631,8 +631,8 @@ bool FACFTuningApplyRunningTest::RunTest(const FString& Parameters)
 }
 
 // -------------------------------------------------------------------------------------------------------------------
-// 17 + the editor flow on the real PIE: tune in PIE, Apply is refused while PIE runs, PIE ends (the change set keeps the
-// values, no reference to the PIE world remains), Apply / Undo / Redo / Save in the editor, PIE again uses the new asset.
+// 実際の PIE での Editor の流れ: PIE で調整し、PIE の実行中は Apply が拒否され、PIE が終わる（変更の記録は値を保ち、PIE の World
+// への参照は残らない）。Editor で Apply / Undo / Redo / Save し、もう一度 PIE をすると新しい Asset を使う。
 
 namespace ACFTuningApplyTests
 {
@@ -645,7 +645,7 @@ namespace ACFTuningApplyTests
 		FACFCameraRequestHandle Handle;
 		uint64 MarkFrame = 0;
 	};
-	using FFlowStep = TFunction<bool(FPieFlow&)>; // true = done, false = wait a frame
+	using FFlowStep = TFunction<bool(FPieFlow&)>; // true = 終わった、false = 次のフレームまで待つ
 
 	class FFlowCommand : public IAutomationLatentCommand
 	{
@@ -692,7 +692,7 @@ namespace ACFTuningApplyTests
 		ULocalPlayer* Player = nullptr;
 		if (!FirstPiePcm(World, Player))
 		{
-			return false; // PIE still starting
+			return false; // PIE がまだ始まっていない
 		}
 		F.Model->SelectWorld(World);
 		F.Model->SelectPlayer(Player);
@@ -718,7 +718,7 @@ bool FACFTuningApplyPieTest::RunTest(const FString& Parameters)
 	Flow->TestRoot = MakeUnique<FTestRoot>();
 	Flow->TestRoot->Test = this;
 	Flow->Model = MakeUnique<FACFCameraTuningPanelModel>();
-	Flow->Asset.Reset(MakeAsset(TEXT("DA_Pie"), EKind::NoCollision)); // Follow (no target: stays put) + FOV-only Fixed Pose 90
+	Flow->Asset.Reset(MakeAsset(TEXT("DA_Pie"), EKind::NoCollision)); // Follow（対象なしで止まったまま）と FOV だけの Fixed Pose 90
 
 	ADD_LATENT_AUTOMATION_COMMAND(FEditorLoadMap(TEXT("/ActionCameraFramework/Samples/L_ACFCameraTest")));
 	ADD_LATENT_AUTOMATION_COMMAND(FStartPIECommand(false));
@@ -783,8 +783,8 @@ bool FACFTuningApplyPieTest::RunTest(const FString& Parameters)
 		Steps.Add([](FPieFlow& F) { return RequestOnPie(F); });
 		Steps.Add([](FPieFlow& F)
 		{
-			// The camera is ACF's once the PCM has updated with the request (a few frames; more on a fresh editor, where
-			// the PIE viewport may not be updated yet in the first frames). Wait for it, up to 180 frames.
+			// PCM が要求で更新されると、カメラは ACF のものになる（数フレーム。新しく起動した Editor では、最初のフレームで PIE の
+			// Viewport がまだ更新されていないことがあり、もっとかかる）。最大 180 フレーム待つ。
 			UWorld* World = nullptr;
 			ULocalPlayer* Player = nullptr;
 			APlayerCameraManager* PCM = FirstPiePcm(World, Player);
@@ -821,7 +821,7 @@ bool FACFTuningApplyPieTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// The real panel widget (Changes section) driven through its handlers: rows, states, Apply / Save / Clear, the summary.
+// 実際のパネルの Widget（Changes の区分）を、その処理を通して動かす: 行、状態、Apply / Save / Clear、要約。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFTuningApplyWidgetTest, "ActionCameraFramework.Editor.TuningApply.WidgetChangesSection", ACFTuningApplyTests::Flags)
 bool FACFTuningApplyWidgetTest::RunTest(const FString& Parameters)
 {
@@ -879,9 +879,8 @@ bool FACFTuningApplyWidgetTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Phase 7B-2: the Orbital Follow recenter / Movement Assistance values go through the same Change Set: the panel lists them
-// on the node that uses them, Apply writes the asset in one transaction (validated: a warning needs confirmation), Undo /
-// Redo restore it.
+// Orbital Follow の Recenter / Movement Assistance の値も同じ変更の記録を通る: パネルはそれを使うノードに一覧を出し、Apply は
+// 1つのトランザクションで Asset に書き（検証あり: 警告は確認が必要）、Undo / Redo で戻る。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFTuningApplyAssistanceTest, "ActionCameraFramework.Editor.TuningApply.MovementAssistance", ACFTuningApplyTests::Flags)
 bool FACFTuningApplyAssistanceTest::RunTest(const FString& Parameters)
 {
@@ -920,7 +919,7 @@ bool FACFTuningApplyAssistanceTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Panel rows: the assistance values of the selected Orbital Follow"), HasRow(EParam::AssistMaxYawSpeed) && HasRow(EParam::AssistInputThreshold) && HasRow(EParam::RecenterDelay));
 	TestFalse(TEXT("Panel rows: no 'not tunable' row for assistance values"), Rows.ContainsByPredicate([](const FACFCameraTuningPanelModel::FParameterRow& Row) { return !Row.bAvailable && Row.Parameter >= EParam::RecenterDelay; }));
 
-	// Two values, one Apply, one transaction; Undo / Redo.
+	// 2つの値、1回の Apply、1つのトランザクション。Undo / Redo。
 	const TArray<uint8> Before = Snapshot(Orbit);
 	TestEqual(TEXT("Tune max yaw speed"), Tuned.Set(0, OrbitClass, EParam::AssistMaxYawSpeed, FVector(45.0, 0.0, 0.0)), EResult::Ok);
 	TestEqual(TEXT("Tune input threshold"), Tuned.Set(0, OrbitClass, EParam::AssistInputThreshold, FVector(3.0, 0.0, 0.0)), EResult::Ok);
@@ -939,8 +938,8 @@ bool FACFTuningApplyAssistanceTest::RunTest(const FString& Parameters)
 
 	DropAsset(Asset.Get());
 
-	// A value that Preset Validation warns about (threshold above noise level): refused until confirmed (another asset: the
-	// first one's base values are the ones its tuning started from).
+	// Preset Validation が警告する値（ノイズの水準より上のしきい値）: 確認するまで拒否される（別の Asset で行う。
+	// 最初の Asset の元の値は、その調整を始めたときの値のため）。
 	{
 		TStrongObjectPtr<UACFCameraPreset> Warned(MakeOrbitAsset());
 		FTuned WarnedTuned(Warned.Get());
@@ -960,11 +959,11 @@ bool FACFTuningApplyAssistanceTest::RunTest(const FString& Parameters)
 }
 
 // -------------------------------------------------------------------------------------------------------------------
-// Phase 7B: values tuned on the ACF.Sample.Assist camera are saved to its preset asset and come back in the next PIE. The
-// command requests the asset itself (not a runtime copy); the toggles (Off / On) go to the tuning copy only. A copy of
-// DA_ACFSample_Assist in the temporary test root stands in for it (CVar ACF.Sample.AssistPreset), so no sample asset is
-// written. Also: a runtime copy is reported as not savable, Reset values are not offered, Stop Tuning (discard) saves
-// nothing, Undo / Redo of the Apply, the reloaded file has the value, the sample presets stay untouched.
+// ACF.Sample.Assist のカメラで調整した値が、そのプリセットの Asset に保存され、次の PIE で戻る。コマンドは Asset そのものを
+// 要求し（実行時のコピーではない）、切り替え（Off / On）は調整用のコピーにだけ効く。一時的なテストのルートにある
+// DA_ACFSample_Assist のコピーが代わりを務める（CVar ACF.Sample.AssistPreset）ので、サンプルの Asset は書かない。他にも:
+// 実行時のコピーは保存できないと報告される、Reset した値は候補に出ない、Stop Tuning（捨てる）は何も保存しない、Apply の
+// Undo / Redo、読み直したファイルにその値がある、サンプルのプリセットは変わらない。
 
 namespace ACFTuningApplyTests
 {
@@ -976,9 +975,9 @@ namespace ACFTuningApplyTests
 		FAutomationTestBase* Test = nullptr;
 		TUniquePtr<FTestRoot> TestRoot;
 		TUniquePtr<FACFCameraTuningPanelModel> Model;
-		TStrongObjectPtr<UACFCameraPreset> Asset; // the stand-in save target (on disk, in the test root)
+		TStrongObjectPtr<UACFCameraPreset> Asset; // 代わりの保存先（ディスク上の、テストのルートにあるもの）
 		FSoftObjectPath AssetPath;
-		TArray<TArray<uint8>> SamplesBefore;      // DA_ACFSample_Assist / ThirdPerson (preset + nodes)
+		TArray<TArray<uint8>> SamplesBefore;      // DA_ACFSample_Assist / ThirdPerson（プリセットとノード）
 		FString SavedCVar;
 		uint64 MarkFrame = 0;
 	};
@@ -1032,7 +1031,7 @@ namespace ACFTuningApplyTests
 		return FirstPiePcm(OutWorld, OutPlayer) && OutPlayer ? OutPlayer->GetSubsystem<UACFCameraSubsystem>() : nullptr;
 	}
 
-	/** Runs ACF.Sample.Assist <Args> in the PIE world; false while PIE is still starting. */
+	/** PIE の World で ACF.Sample.Assist <Args> を実行する。PIE がまだ始まっていなければ false。 */
 	inline bool AssistExec(FAssistFlow& F, const TCHAR* Args)
 	{
 		UWorld* World = nullptr;
@@ -1046,7 +1045,7 @@ namespace ACFTuningApplyTests
 		return true;
 	}
 
-	/** The ACF.Sample.Assist request (by its debug name: the last evaluation result may predate it). */
+	/** ACF.Sample.Assist の要求（デバッグ名で探す: 最後の評価結果はそれより前のことがあるため）。 */
 	inline FACFCameraRequestHandle AssistHandle(UACFCameraSubsystem* Acf)
 	{
 		TArray<FACFCameraRequestInfo> Infos;
@@ -1092,8 +1091,8 @@ bool FACFTuningApplyAssistSampleTest::RunTest(const FString& Parameters)
 	Flow->Model = MakeUnique<FACFCameraTuningPanelModel>();
 	Flow->SamplesBefore = SnapshotSamples();
 
-	// A runtime copy (what the 7B command used to request): its changes are shown as not savable instead of silently
-	// going to a transient object.
+	// 実行時のコピー（以前のコマンドが要求していたもの）: その変更は、一時的なオブジェクトに黙って書かれるのではなく、
+	// 保存できないものとして表示される。
 	{
 		TStrongObjectPtr<UACFCameraPreset> RuntimeCopy(DuplicateObject<UACFCameraPreset>(Sample, GetTransientPackage()));
 		FTuned Tuned(RuntimeCopy.Get());
@@ -1107,7 +1106,7 @@ bool FACFTuningApplyAssistSampleTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("Runtime copy: Apply refused"), Tuned.Model->ApplyChanges(true).bOk);
 	}
 
-	// The stand-in save target: a copy of DA_ACFSample_Assist in the test root, saved to disk.
+	// 代わりの保存先: テストのルートにある DA_ACFSample_Assist のコピー。ディスクに保存する。
 	{
 		const FString Short = FString::Printf(TEXT("DA_AssistSave_%s"), *FGuid::NewGuid().ToString(EGuidFormats::Short));
 		UPackage* Package = CreatePackage(*(FString(Root) + Short));
@@ -1129,7 +1128,7 @@ bool FACFTuningApplyAssistSampleTest::RunTest(const FString& Parameters)
 	ADD_LATENT_AUTOMATION_COMMAND(FEditorLoadMap(TEXT("/ActionCameraFramework/Samples/L_ACFCameraTest")));
 	ADD_LATENT_AUTOMATION_COMMAND(FStartPIECommand(false));
 	{
-		// 1-4: PIE, ACF.Sample.Assist On, Start Tuning, tune Stop Speed (and a value that is reset again).
+		// PIE、ACF.Sample.Assist On、Start Tuning、Stop Speed を調整する（と、もう一度 Reset する値）。
 		TArray<FAssistStep> Steps;
 		Steps.Add([](FAssistFlow& F) { return AssistExec(F, TEXT("On")); });
 		Steps.Add([](FAssistFlow& F) { return GFrameCounter > F.MarkFrame + 5; });
@@ -1149,7 +1148,7 @@ bool FACFTuningApplyAssistSampleTest::RunTest(const FString& Parameters)
 			F.Test->TestEqual(TEXT("PIE: Max Yaw Speed 45"), F.Model->SetValue(EParam::AssistMaxYawSpeed, FVector(45.0, 0.0, 0.0)), EResult::Ok);
 			F.Test->TestEqual(TEXT("PIE: Reset Max Yaw Speed"), F.Model->ResetParameter(EParam::AssistMaxYawSpeed), EResult::Ok);
 			F.Test->TestEqual(TEXT("PIE: the asset is not written while PIE runs"), FirstOrbit(F.Asset.Get())->StopSpeedThreshold, 75.f);
-			// The panel captures with its refresh; do it here as the panel would.
+			// パネルは更新のときに記録するので、ここでパネルと同じように記録する。
 			F.Model->CaptureAll();
 			return AssistExec(F, TEXT("Off"));
 		});
@@ -1184,7 +1183,7 @@ bool FACFTuningApplyAssistSampleTest::RunTest(const FString& Parameters)
 	}
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
 	{
-		// 5-6: PIE ended; Changes > Check > Apply to Asset (Undo / Redo) > Save Asset; reload from disk.
+		// PIE が終わった。Changes > Check > Apply to Asset（Undo / Redo）> Save Asset。ディスクから読み直す。
 		TArray<FAssistStep> Steps;
 		Steps.Add([](FAssistFlow& F) { return NoPie(F); });
 		Steps.Add([](FAssistFlow& F)
@@ -1211,7 +1210,7 @@ bool FACFTuningApplyAssistSampleTest::RunTest(const FString& Parameters)
 			const FACFCameraTuningChangeSet::FReport Saved = Model.SaveChanges();
 			F.Test->TestTrue(FString::Printf(TEXT("Save Asset (%s)"), *Saved.Message), Saved.bOk && !F.Asset->GetPackage()->IsDirty());
 
-			// The file: reload the package from disk.
+			// ファイル: パッケージをディスクから読み直す。
 			GEditor->ResetTransaction(FText::FromString(TEXT("ACF tuning apply test")));
 			UPackage* Package = F.Asset->GetPackage();
 			F.Asset.Reset();
@@ -1226,7 +1225,7 @@ bool FACFTuningApplyAssistSampleTest::RunTest(const FString& Parameters)
 	}
 	ADD_LATENT_AUTOMATION_COMMAND(FStartPIECommand(false));
 	{
-		// 7: PIE again, ACF.Sample.Assist On: the saved value. Then Stop Tuning (discard) saves nothing.
+		// もう一度 PIE で ACF.Sample.Assist On: 保存した値になる。その後 Stop Tuning（捨てる）は何も保存しない。
 		TArray<FAssistStep> Steps;
 		Steps.Add([](FAssistFlow& F) { return AssistExec(F, TEXT("On")); });
 		Steps.Add([](FAssistFlow& F) { return GFrameCounter > F.MarkFrame + 5; });

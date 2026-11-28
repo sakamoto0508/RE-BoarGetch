@@ -16,18 +16,17 @@
 #include "Slate/WidgetRenderer.h"
 
 /**
- * Phase 7D: the screen capture of the capture-based effects (README 33 章「キャプチャ」).
+ * 画面をキャプチャする演出のキャプチャのテスト（README「キャプチャ」の章）。
  *
- *  - Capture.Profile (rendered: RunTests.sh --context samples): the cost of starting a capture-based Close (04 Cross
- *    Dissolve) with the synchronous read back (bCaptureOnGpu = false, the Phase 7D first version) and with the GPU copy,
- *    under the same conditions (same map, window, effect, 10 rounds each, the first round reported apart). Measured: the
- *    time of the PlayClose call on the game thread, the longest frame of the 12 frames after it minus the median frame
- *    before it, and the frames the Close waited for its capture. The GPU copy is also read back once (test only) and
- *    compared with the read back capture of the same still screen (same colours: the sRGB handling is right).
- *  - Capture.FailureRecovers: with ACF.Transition.Debug.FailCapture 1 every capture fails; a capture-based Close and Open
- *    still play to Finished (procedural look) and nothing stays on screen.
- *  - Capture.CancelWhilePending: Cancel, Interrupt and Skip right after a capture-based Close started (the capture still
- *    pending) leave no pending capture, no capture and no overlay.
+ *  - Capture.Profile（描画あり: RunTests.sh --context samples）: キャプチャを使う Close（04 Cross Dissolve）を、同期の読み戻し
+ *    （bCaptureOnGpu = false。最初の版）と GPU のコピーで始める負荷を、同じ条件（同じマップ、ウィンドウ、演出、それぞれ 10 回、最初の
+ *    回は別に報告）で測る。測るもの: ゲームスレッドでの PlayClose の呼び出しの時間、その後の 12 フレームの一番長いフレームから前の
+ *    中央値のフレームを引いたもの、Close がキャプチャを待ったフレーム数。GPU のコピーも1回読み戻し（テストだけ）、同じ止めた画面の
+ *    読み戻しのキャプチャと比べる（同じ色: sRGB の扱いが正しい）。
+ *  - Capture.FailureRecovers: ACF.Transition.Debug.FailCapture 1 で全てのキャプチャが失敗する。キャプチャを使う Close と Open は
+ *    それでも Finished まで再生し（手続き的な見た目）、画面に何も残らない。
+ *  - Capture.CancelWhilePending: キャプチャを使う Close が始まった直後（キャプチャはまだ待っている）の Cancel、Interrupt、Skip は、
+ *    待っているキャプチャも、キャプチャも、オーバーレイも残さない。
  */
 namespace ACFTransitionCaptureTest
 {
@@ -44,7 +43,7 @@ namespace ACFTransitionCaptureTest
 	struct FCtx
 	{
 		TWeakObjectPtr<UACFTransitionSubsystem> S;
-		int32 Method = 0;           // 0 = read back (before), 1 = GPU copy (after)
+		int32 Method = 0;           // 0 = 読み戻し（以前）、1 = GPU のコピー（今）
 		int32 Round = 0;
 		int32 Frame = 0;
 		double LastTime = 0.0;
@@ -93,7 +92,7 @@ bool FACFTransitionCaptureProfileTest::RunTest(const FString&)
 	Ctx->bOldGpu = GetDefault<UACFTransitionProjectSettings>()->bCaptureOnGpu;
 	TArray<TFunction<bool()>> Steps;
 
-	// Colour check: the GPU copy and the read back of the same still screen.
+	// 色の確認: 同じ止めた画面の GPU のコピーと読み戻し。
 	Steps.Add([this, Ctx]()
 	{
 		UWorld* W = ACFTransitionTest::FindGameWorld();
@@ -114,7 +113,7 @@ bool FACFTransitionCaptureProfileTest::RunTest(const FString&)
 		}
 		if (Ctx->Gpu->GetState() == FACFTransitionGpuCapture::EState::Pending && ++Ctx->Frame < 30)
 		{
-			return false; // the copy happens when the next frame is presented
+			return false; // コピーは次のフレームが表示されるときに起きる
 		}
 		Ctx->Frame = 0;
 		TestEqual(TEXT("GPU copy ready"), (int32)Ctx->Gpu->GetState(), (int32)FACFTransitionGpuCapture::EState::Ready);
@@ -148,8 +147,8 @@ bool FACFTransitionCaptureProfileTest::RunTest(const FString&)
 			AddInfo(FString::Printf(TEXT("GPU copy vs read back of the same screen (%d x %d): mean difference %.2f / 255"), (int32)RT->SizeX, (int32)RT->SizeY, Mean));
 			TestTrue(TEXT("GPU copy has the same colours as the read back (mean difference < 6 / 255)"), Mean < 6.0);
 		}
-		// Through the material: Cross Dissolve at 30 % drawn over each capture (the 10-bit copy is decoded by the material,
-		// the read back texture by the sampler) gives the same picture.
+		// Material を通して: 各キャプチャの上に 30 % で描いた Cross Dissolve（10bit のコピーは Material が、読み戻しのテクスチャは
+		// サンプラーがデコードする）は、同じ絵になる。
 		if (RT)
 		{
 			const FVector2D Size(320.0, 180.0);
@@ -186,7 +185,7 @@ bool FACFTransitionCaptureProfileTest::RunTest(const FString&)
 		return true;
 	});
 
-	// Rounds: method 0 (read back) then method 1 (GPU copy), the same effect, map and window.
+	// 回: 方法 0（読み戻し）、次に方法 1（GPU のコピー）。同じ演出、マップ、ウィンドウ。
 	Steps.Add([this, Ctx]()
 	{
 		UACFTransitionSubsystem* Sub = Ctx->S.Get();
@@ -230,7 +229,7 @@ bool FACFTransitionCaptureProfileTest::RunTest(const FString&)
 		}
 		if (Sub->GetActiveHandle() == Ctx->Handle)
 		{
-			return false; // wait for the Close to finish (covered)
+			return false; // Close が終わる（覆う）のを待つ
 		}
 		Ctx->Current.SpikeMs = Ctx->MaxAfter - Median(Ctx->Before);
 		Ctx->Results[Ctx->Method].Add(Ctx->Current);
@@ -263,7 +262,7 @@ bool FACFTransitionCaptureProfileTest::RunTest(const FString&)
 			}
 			double CallSum = 0.0, CallMax = 0.0, SpikeSum = 0.0, SpikeMax = 0.0, Shot = 0.0, Resize = 0.0, Upload = 0.0;
 			int32 WaitMax = 0, Captured = 0, FellBack = 0;
-			for (int32 i = 1; i < R.Num(); ++i) // round 0 = first use, reported apart
+			for (int32 i = 1; i < R.Num(); ++i) // 0 回目 = 最初の使用。別に報告する
 			{
 				CallSum += R[i].CallMs; CallMax = FMath::Max(CallMax, R[i].CallMs);
 				SpikeSum += R[i].SpikeMs; SpikeMax = FMath::Max(SpikeMax, R[i].SpikeMs);
@@ -371,7 +370,7 @@ bool FACFTransitionCaptureCancelTest::RunTest(const FString&)
 		TestFalse(*FString::Printf(TEXT("%s: no view"), What), S->HasView());
 	};
 
-	// Cancel in the same frame as the start.
+	// 開始と同じフレームで Cancel。
 	FACFTransitionHandle H = S->PlayClose(ACFTransitionTest::Settings(EACFTransitionEffect::CrossDissolve, 0.5f), FACFTransitionOptions());
 	if (bRendered)
 	{
@@ -380,7 +379,7 @@ bool FACFTransitionCaptureCancelTest::RunTest(const FString&)
 	TestTrue(TEXT("Cancel"), S->Cancel(H, true));
 	CheckClean(TEXT("Cancel"));
 
-	// Interrupt by an Open that does not use the capture.
+	// キャプチャを使わない Open による Interrupt。
 	H = S->PlayClose(ACFTransitionTest::Settings(EACFTransitionEffect::MosaicTransition, 0.5f), FACFTransitionOptions());
 	FACFTransitionHandle O = S->PlayOpen(ACFTransitionTest::Settings(EACFTransitionEffect::BlackFade, 0.05f, EACFTransitionPhase::Open), FACFTransitionOptions());
 	TestFalse(TEXT("Interrupt: the capture request is dropped"), S->IsCapturePending());
@@ -390,7 +389,7 @@ bool FACFTransitionCaptureCancelTest::RunTest(const FString&)
 	}
 	CheckClean(TEXT("Interrupt then Open finished"));
 
-	// Skip: the Close jumps to covered; ClearScreen afterwards leaves nothing.
+	// Skip: Close は覆った状態へ飛ぶ。その後の ClearScreen は何も残さない。
 	H = S->PlayClose(ACFTransitionTest::Settings(EACFTransitionEffect::ZoomRush, 0.5f), FACFTransitionOptions());
 	TestTrue(TEXT("Skip"), S->Skip(H));
 	for (int32 i = 0; i < 10 && S->GetActiveHandle() == H; ++i)

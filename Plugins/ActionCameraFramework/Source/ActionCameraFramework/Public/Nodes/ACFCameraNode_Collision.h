@@ -8,34 +8,34 @@
 #include "GameFramework/Actor.h"
 #include "ACFCameraNode_Collision.generated.h"
 
-/** Runtime state of the Collision node. */
+/** Collision ノードの実行時の状態。 */
 USTRUCT()
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraCollisionState
 {
 	GENERATED_BODY()
 
-	/** Current allowed distance from the pivot (smoothed when returning). */
+	/** 今許されている、ピボットからの距離（戻るときはなめらかにする）。 */
 	float CurrentDistance = 0.f;
-	/** Unobstructed distance of the previous evaluation (tells "returning from a hit" from "zooming out"). */
+	/** 前回の評価の遮られていない距離（「当たりから戻っている」のか「ズームアウトしている」のかを見分ける）。 */
 	float LastFullDistance = 0.f;
+	/** 状態が初期化済みか。 */
 	bool bInitialized = false;
 
-	// Constraint solver (plain C++ state, copied with the struct; fixed size).
+	/** Constraint Solver の Deoccluder の状態（ただの C++ の状態で、構造体と一緒にコピーされる。大きさは固定）。 */
 	FACFCameraDeoccluderState Deoccluder;
+	/** Constraint Solver の構図の回復の状態。 */
 	FACFCameraFramingRecoveryState Recovery;
 };
 
 /**
- * PostBlend: keeps the FINAL camera out of walls with a sphere sweep from the rig's pivot (the
- * follow / orbit target) to the camera, like USpringArmComponent's probe.
+ * PostBlend: USpringArmComponent の確認のように、Rig のピボット（追従・軌道の対象）からカメラへの球の Sweep で、最終のカメラを
+ * 壁の外に保つ。
  *
- * It runs once per frame AFTER request blending (whatever its position in the node list), using
- * the pivot of the cameras being blended, so a blend between two cameras never cuts through
- * geometry. It runs BEFORE UE camera shakes (they are applied by the PlayerCameraManager after
- * ACF): keep ProbeRadius larger than the shake translation amplitude to stay clear of walls.
+ * 要求のブレンドの後に1フレーム1回動き（ノードの一覧のどこにあっても）、ブレンドしているカメラのピボットを使うので、2つのカメラの
+ * 間のブレンドがジオメトリを横切ることはない。UE の Camera Shake より前に動く（それは ACF の後に PlayerCameraManager が適用する）:
+ * 壁から離れているには、ProbeRadius を Shake の移動の振幅より大きくする。
  *
- * Pull-in is instant by default (the camera never ends up inside a wall); moving back out once
- * the obstacle is gone is smoothed by ReturnDampingTime.
+ * 引き寄せは既定ですぐに行う（カメラが壁の中に入ることはない）。障害物が無くなった後に戻るのは ReturnDampingTime でなめらかにする。
  */
 UCLASS(meta = (DisplayName = "Collision"))
 class ACTIONCAMERAFRAMEWORK_API UACFCameraNode_Collision : public UACFCameraNode
@@ -63,7 +63,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Damping", meta = (ClampMin = "0.0", UIMax = "2.0", Units = s))
 	float ReturnDampingTime = 0.35f;
 
-	/** Ignore the actor that owns the pivot (the follow target), so the character never blocks its own camera. */
+	/** ピボットの持ち主の Actor（追従の対象）を無視し、キャラクターが自分のカメラを遮らないようにする。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ignored Actors")
 	bool bIgnorePivotActor = true;
 
@@ -71,22 +71,22 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ignored Actors")
 	bool bIgnoreLookAtTargetActor = false;
 
-	/** Ignore the pawn controlled by this player (and its attached actors). */
+	/** このプレイヤーが操作している Pawn（と、それに付いた Actor）を無視する。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ignored Actors")
 	bool bIgnoreControlledPawn = true;
 
-	/** Sweep origin when the rig publishes no pivot (e.g. Fixed Pose only): follow target + this offset. */
+	/** Rig がピボットを公開しないとき（例: Fixed Pose だけ）の Sweep の始点: 追従の対象 + このオフセット。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Probe")
 	FVector FallbackOriginOffset = FVector(0.f, 0.f, 60.f);
 
 	/**
-	 * Constraint solver step 1 (runs before the sweep): keeps the player and important targets visible by orbiting
-	 * / pulling the camera around the pivot. The sweep below still has the last word (no wall clipping).
+	 * Constraint Solver の1段目（Sweep の前に動く）: ピボットの周りでカメラを回したり引き寄せたりして、プレイヤーと重要な対象を
+	 * 見えるように保つ。下の Sweep がやはり最後の決定権を持つ（壁にめり込まない）。
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Constraint Solver")
 	FACFCameraDeoccluderSettings Deoccluder;
 
-	/** Constraint solver step 3 (after the sweep): widen the FOV within limits when the camera was pushed in. */
+	/** Constraint Solver の3段目（Sweep の後）: カメラが押し込まれたとき、上限の中で FOV を広げる。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Constraint Solver")
 	FACFCameraFramingRecoverySettings FramingRecovery;
 
@@ -100,14 +100,13 @@ public:
 namespace ACFCameraCollision
 {
 	/**
-	 * Sphere sweep from Origin to Desired. If the sweep starts inside geometry (pivot pressed into a wall)
-	 * the component it starts in is ignored and the sweep repeated once. True on a blocking hit; OutHit.Location
-	 * is then the sphere centre at contact.
+	 * Origin から Desired への球の Sweep。Sweep がジオメトリの中から始まったら（ピボットが壁に押し付けられている）、始まった場所の
+	 * Component を無視して1回だけやり直す。遮るものに当たれば true。そのとき OutHit.Location は接したときの球の中心。
 	 */
 	ACTIONCAMERAFRAMEWORK_API bool SweepCamera(const UWorld& World, const FVector& Origin, const FVector& Desired, float Radius,
 		ECollisionChannel Channel, FCollisionQueryParams& Params, FHitResult& OutHit);
 
-	/** False while the debug cvar ACF.Debug.Solver is 0 (deoccluder and framing recovery bypassed). */
+	/** デバッグ用の CVar ACF.Debug.Solver が 0 の間は false（見えなくなるのを防ぐ処理と構図の回復を迂回する）。 */
 	ACTIONCAMERAFRAMEWORK_API bool IsSolverEnabled();
 
 	inline const AActor* ActorOf(const UObject* Object)

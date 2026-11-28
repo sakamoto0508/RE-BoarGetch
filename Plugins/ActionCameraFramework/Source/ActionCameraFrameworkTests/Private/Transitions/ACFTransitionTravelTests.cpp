@@ -13,13 +13,13 @@
 #include "UObject/UObjectGlobals.h"
 
 /**
- * Phase 7D: level transitions through real OpenLevel loads (README 33 章「Level Travel」): start map -> L_ACFTransitionA ->
- * L_ACFTransitionB -> L_ACFTransitionA -> start map. At every PreLoadMap the screen must be fully covered and the overlay in
- * the viewport, after every load the overlay must still be there and covered, the events must come in order, the screen
- * must be clear at the end and the old worlds must be garbage collected. Game context (-game; -NullRHI works too).
- * Review fixes: the second leg is skipped right after it starts (a capture effect: the GPU copy may be pending) and must still
- * be covered before the load; the third leg waits for NotifyWorldReady, and while it waits after the real load the new
- * world's controller must be locked and the Open settings' transient curve / texture / material must survive a GC.
+ * 実際の OpenLevel のロードを通したレベル遷移のテスト（README「Level Travel」の章）: 開始のマップ -> L_ACFTransitionA ->
+ * L_ACFTransitionB -> L_ACFTransitionA -> 開始のマップ。どの PreLoadMap でも画面は完全に覆われ、オーバーレイは Viewport になければ
+ * ならない。どのロードの後もオーバーレイはまだあり、覆っていなければならない。イベントは順番どおりに来て、最後に画面は空いていて、
+ * 古い World は GC されていなければならない。Game のコンテキスト（-game。-NullRHI でもよい）。
+ * 2本目は始まった直後に Skip し（キャプチャの演出: GPU のコピーが待っているかもしれない）、それでもロードの前に覆っていなければ
+ * ならない。3本目は NotifyWorldReady を待ち、実際のロードの後で待つ間、新しい World の Controller はロックされ、Open の設定の一時的な
+ * Curve / テクスチャ / Material は GC を生き延びなければならない。
  */
 namespace ACFTransitionTravel
 {
@@ -106,7 +106,7 @@ bool FACFTransitionTravelTest::RunTest(const FString&)
 			if (Leg == ELeg::WaitReady)
 			{
 				O.bWaitForReadySignal = true;
-				// Referenced only by this request: LoadMap's own GC and the GC below must not collect them.
+				// この要求だけが参照する: LoadMap 自身の GC と下の GC は、それを回収してはいけない。
 				UCurveFloat* Curve = NewObject<UCurveFloat>(GetTransientPackage(), NAME_None, RF_Transient);
 				Curve->FloatCurve.AddKey(0.f, 0.f);
 				Curve->FloatCurve.AddKey(1.f, 1.f);
@@ -143,7 +143,7 @@ bool FACFTransitionTravelTest::RunTest(const FString&)
 		return [this, Ctx, Loads]()
 		{
 			if (Ctx->Loads < Loads) { Ctx->Mark = FPlatformTime::Seconds(); return false; }
-			if (FPlatformTime::Seconds() - Ctx->Mark < 0.5) { return false; } // the new world runs while the transition waits
+			if (FPlatformTime::Seconds() - Ctx->Mark < 0.5) { return false; } // 遷移が待つ間、新しい World は動く
 			TestTrue(TEXT("Waiting for NotifyWorldReady after the load"), Ctx->S->GetActiveHandle() == Ctx->Handle && !Ctx->Rec.Has(Ctx->Handle, EACFTransitionEvent::LoadCompleted));
 			if (APlayerController* PC = FindGameWorld()->GetFirstPlayerController())
 			{
@@ -186,7 +186,7 @@ bool FACFTransitionTravelTest::RunTest(const FString&)
 	Steps.Add(Arrive(MapA));
 	Steps.Add([this, Ctx, Go]()
 	{
-		// Back to the start map with the engine game mode of the test environment (not the project's).
+		// テスト環境の Engine の GameMode で（プロジェクトのものではなく）開始のマップへ戻る。
 		return Go(Ctx->StartMap, EACFTransitionEffect::BlackFade, EACFTransitionEffect::BlackFade, TEXT("game=/Script/Engine.GameModeBase"))();
 	});
 	Steps.Add([this, Ctx, Arrive]() { return Arrive(Ctx->StartMap)(); });

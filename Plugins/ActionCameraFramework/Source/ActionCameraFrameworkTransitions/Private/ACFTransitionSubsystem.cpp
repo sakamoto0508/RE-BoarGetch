@@ -60,8 +60,8 @@ void UACFTransitionSubsystem::Deinitialize()
 		GEngine->OnTravelFailure().Remove(TravelFailureHandle);
 		GEngine->OnNetworkFailure().Remove(NetworkFailureHandle);
 	}
-	// No events at shutdown (listeners may be gone); just give the input back and drop the overlay. Sounds that belong to
-	// a transition stop now (the PlayToEnd ones finish on their own).
+	// 終了時はイベントを送らない（受け取る側が既に無いことがある）。入力を戻し、オーバーレイを外すだけ。
+	// Transition に属する音はここで止める（PlayToEnd の音は自分で最後まで鳴る）。
 	for (const FTransitionSound& Tracked : Sounds)
 	{
 		if (UAudioComponent* Component = Tracked.Component.Get())
@@ -86,8 +86,8 @@ void UACFTransitionSubsystem::Deinitialize()
 void UACFTransitionSubsystem::AddReferencedObjects(UObject* InThis, FReferenceCollector& Collector)
 {
 	Super::AddReferencedObjects(InThis, Collector);
-	// GC path: GameInstance -> its subsystem collection -> this subsystem -> here -> the properties of each request's
-	// FACFTransitionSettings (Curve, OverlayTexture, MaterialOverride, Sound). DrawSettings and Capture are UPROPERTYs.
+	// GC の経路: GameInstance → そのサブシステムのコレクション → このサブシステム → ここ → 各要求の
+	// FACFTransitionSettings のプロパティ（Curve、OverlayTexture、MaterialOverride、Sound）。DrawSettings と Capture は UPROPERTY。
 	UACFTransitionSubsystem* This = CastChecked<UACFTransitionSubsystem>(InThis);
 	UScriptStruct* SettingsStruct = FACFTransitionSettings::StaticStruct();
 	auto AddRequest = [&Collector, This, SettingsStruct](FRequest& Request)
@@ -113,7 +113,7 @@ void UACFTransitionSubsystem::AddReferencedObjects(UObject* InThis, FReferenceCo
 	}
 }
 
-// ------------------------------------------------------------------------------------------------ requests
+// ------------------------------------------------------------------------------------------------ 要求
 
 FACFTransitionHandle UACFTransitionSubsystem::PlayClose(const FACFTransitionSettings& Settings, const FACFTransitionOptions& Options)
 {
@@ -196,9 +196,9 @@ FACFTransitionHandle UACFTransitionSubsystem::Submit(FRequest&& Request)
 		if (!Request.Close.IsValid()) { Request.Close.Effect = EACFTransitionEffect::BlackFade; }
 		if (!Request.Open.IsValid()) { Request.Open.Effect = EACFTransitionEffect::BlackFade; }
 	}
-	// Every request goes through Incoming. Outside an event it is applied before Submit returns; inside an event (a
-	// listener calls Play*) it waits until the operation that sends the event has finished its own state change, so that
-	// operation never overwrites a transition a listener started (README 33 章「イベントと再入」).
+	// 全ての要求は Incoming を通る。イベントの外なら Submit が戻る前に適用する。イベントの中（受け取る側が Play* を呼んだ）
+	// なら、そのイベントを送っている処理が自分の状態の変更を終えるまで待つ。こうして、その処理が、受け取る側が始めた
+	// Transition を上書きしないようにする（README「イベントと再入」の章）。
 	Incoming.Add(MoveTemp(Request));
 	Settle(true);
 	return Handle;
@@ -208,10 +208,10 @@ void UACFTransitionSubsystem::Settle(bool bStartQueued)
 {
 	if (DispatchDepth > 0 || bSettling)
 	{
-		return; // the outermost operation settles when its listeners have returned
+		return; // 一番外側の処理が、受け取る側から戻った後で確定させる
 	}
 	TGuardValue<bool> Guard(bSettling, true);
-	// Bounded: listeners that answer every event with a new request cannot hang the game thread (the rest: next tick).
+	// 回数に上限を設ける。全てのイベントに新しい要求で応える受け取り側がいても、ゲームスレッドを止めないため（残りは次の Tick）。
 	for (int32 Step = 0; Step < 256; ++Step)
 	{
 		if (!Incoming.IsEmpty())
@@ -236,7 +236,7 @@ void UACFTransitionSubsystem::Admit(FRequest&& Request)
 	const FACFTransitionHandle Handle = Request.Handle;
 	if (bStill)
 	{
-		bStill = false; // a real request replaces a still frame (it keeps the coverage for continuity)
+		bStill = false; // 実際の要求は静止フレームを置き換える（つながりのため Coverage は引き継ぐ）
 	}
 	if (Active.IsSet() || !Queue.IsEmpty())
 	{
@@ -253,8 +253,8 @@ void UACFTransitionSubsystem::Admit(FRequest&& Request)
 		default:
 			if (Active.IsSet())
 			{
-				// The new request stays visible (Starting) while the old handle sends Interrupted: a listener can Cancel
-				// it or ClearScreen; its own Play* requests wait in Incoming and come after this one.
+				// 古いハンドルが Interrupted を送る間、新しい要求は見える状態（Starting）に置く。受け取る側はそれを Cancel したり
+				// ClearScreen したりできる。受け取る側自身の Play* の要求は Incoming で待ち、この要求の後に来る。
 				Starting.Emplace(MoveTemp(Request));
 				bStartingCancelled = false;
 				EndActive(EACFTransitionEvent::Interrupted);
@@ -302,7 +302,7 @@ void UACFTransitionSubsystem::Start(FRequest&& Request)
 	{
 		DrawSettings = R.Open;
 		DrawPhase = EACFTransitionPhase::Open;
-		// Continue from what is on screen: a clear screen starts fully covered.
+		// 今の画面の状態から続ける。何も覆っていない画面なら、完全に覆った状態から始める。
 		PhaseStartAlpha = (bOverlayAttached || Coverage > 0.f) ? FMath::Clamp(1.f - Coverage, 0.f, 1.f) : 0.f;
 		if (!ACFTransition::GetEffectInfo(R.Open.Effect).bOpenUsesSnapshot)
 		{
@@ -330,7 +330,7 @@ void UACFTransitionSubsystem::Start(FRequest&& Request)
 		{
 			Coverage = 1.f;
 			SetStage(EStage::CoveredWait);
-			CoveredFrame = 0; // already presented covered
+			CoveredFrame = 0; // 覆った状態は既に表示済み
 		}
 		else
 		{
@@ -348,14 +348,14 @@ void UACFTransitionSubsystem::Start(FRequest&& Request)
 	}
 }
 
-// ------------------------------------------------------------------------------------------------ control
+// ------------------------------------------------------------------------------------------------ 制御
 
 bool UACFTransitionSubsystem::Cancel(FACFTransitionHandle Handle, bool bClearScreen)
 {
 	if (Active.IsSet() && Active->Handle == Handle)
 	{
 		EndActive(EACFTransitionEvent::Cancelled);
-		Settle(false); // what the Cancelled listeners requested starts from the screen as it is (e.g. an Open)
+		Settle(false); // Cancelled を受け取った側が要求したもの（例: Open）は、今の画面の状態から始まる
 		if (bClearScreen && !Active.IsSet())
 		{
 			Coverage = 0.f;
@@ -370,7 +370,7 @@ bool UACFTransitionSubsystem::Cancel(FACFTransitionHandle Handle, bool bClearScr
 		{
 			return false;
 		}
-		bStartingCancelled = true; // ends with Cancelled (without Started) once the interrupted handle's event returns
+		bStartingCancelled = true; // 中断されたハンドルのイベントが戻ったら、Cancelled で終わる（Started は送らない）
 		return true;
 	}
 	for (TArray<FRequest>* List : { &Queue, &Incoming })
@@ -398,7 +398,7 @@ bool UACFTransitionSubsystem::Skip(FACFTransitionHandle Handle)
 	{
 		if (PendingCapture.IsValid())
 		{
-			SkipPendingCapture(); // a Close waiting for its GPU capture must not wait any longer
+			SkipPendingCapture(); // GPU キャプチャを待っている Close は、もう待たない
 		}
 		PhaseTime = FMath::Max(PhaseTime, 1.0e6f);
 		return true;
@@ -408,9 +408,8 @@ bool UACFTransitionSubsystem::Skip(FACFTransitionHandle Handle)
 
 void UACFTransitionSubsystem::ClearScreen()
 {
-	// Everything requested before this call ends with Cancelled: the active handle, an Interrupt request being started,
-	// the queue and the requests waiting in Incoming. What the listeners of these events request starts afterwards, from
-	// the clear screen.
+	// この呼び出しより前に要求されたものは全て Cancelled で終わる: 再生中のハンドル、開始中の Interrupt の要求、
+	// キュー、Incoming で待っている要求。これらのイベントの受け取り側が要求したものは、その後、何も覆っていない画面から始まる。
 	TArray<FRequest> Dropped = MoveTemp(Queue);
 	Queue.Reset();
 	Dropped.Append(MoveTemp(Incoming));
@@ -512,7 +511,7 @@ bool UACFTransitionSubsystem::ShowStill(const FACFTransitionSettings& Settings, 
 	return true;
 }
 
-// ------------------------------------------------------------------------------------------------ query
+// ------------------------------------------------------------------------------------------------ 問い合わせ
 
 EACFTransitionScreenState UACFTransitionSubsystem::GetScreenState() const
 {
@@ -553,7 +552,7 @@ FACFTransitionInfo UACFTransitionSubsystem::GetTransitionInfo(FACFTransitionHand
 		Info.LastEvent = Active->LastEvent;
 		return Info;
 	}
-	// Queued, waiting in Incoming or being started: not on screen yet.
+	// キューにある・Incoming で待っている・開始中: まだ画面には出ていない。
 	auto Waiting = [&Info](const FRequest& R)
 	{
 		Info.bQueued = true;
@@ -582,7 +581,7 @@ FACFTransitionInfo UACFTransitionSubsystem::GetTransitionInfo(FACFTransitionHand
 	return Info;
 }
 
-// ------------------------------------------------------------------------------------------------ tick
+// ------------------------------------------------------------------------------------------------ Tick
 
 ETickableTickType UACFTransitionSubsystem::GetTickableTickType() const
 {
@@ -601,7 +600,7 @@ TStatId UACFTransitionSubsystem::GetStatId() const
 
 UWorld* UACFTransitionSubsystem::GetTickableGameObjectWorld() const
 {
-	return nullptr; // ticks across map changes
+	return nullptr; // マップの切り替えをまたいで Tick する
 }
 
 void UACFTransitionSubsystem::Tick(float DeltaTime)
@@ -622,7 +621,7 @@ void UACFTransitionSubsystem::TickTransitions(float DeltaSeconds)
 			Broadcast(Event.Key, Event.Value);
 		}
 	}
-	// Requests of listeners and queued transitions; and once more on every way out of this tick.
+	// 受け取る側の要求とキューの Transition。この Tick から抜けるどの経路でも、もう一度行う。
 	Settle(true);
 	ON_SCOPE_EXIT { Settle(true); };
 	if (!Active.IsSet())
@@ -632,7 +631,7 @@ void UACFTransitionSubsystem::TickTransitions(float DeltaSeconds)
 	const UACFTransitionProjectSettings* Settings = GetDefault<UACFTransitionProjectSettings>();
 	if (Active->Options.bLockInput)
 	{
-		ApplyInputLock(true); // controllers spawned / restarted since the last tick (also while waiting for a load)
+		ApplyInputLock(true); // 前の Tick 以降にスポーン・再起動した PlayerController（ロード待ちの間も）
 	}
 	if (!Active->Options.bPlayWhenPaused)
 	{
@@ -644,7 +643,7 @@ void UACFTransitionSubsystem::TickTransitions(float DeltaSeconds)
 	const float RawDelta = FMath::Max(DeltaSeconds, 0.f);
 	const float Delta = FMath::Min(RawDelta, Settings->MaxDeltaSeconds);
 	EffectTime += Delta;
-	// A capture-based Close starts drawing once its capture is ready (the screen is unchanged until then).
+	// キャプチャを使う Close は、キャプチャの準備ができてから描き始める（それまで画面は変わらない）。
 	const bool bWaitingForCapture = PendingCapture.IsValid() && !ResolvePendingCapture();
 	const FACFTransitionHandle Handle = Active->Handle;
 	auto StillMine = [this, Handle]() { return Active.IsSet() && Active->Handle == Handle; };
@@ -672,7 +671,7 @@ void UACFTransitionSubsystem::TickTransitions(float DeltaSeconds)
 		{
 			if (Active->Kind == EACFTransitionKind::Close)
 			{
-				// The handle ends before its events are sent, so a listener can start the next transition at once.
+				// イベントを送る前にハンドルを終える。受け取る側がすぐに次の Transition を始められるように。
 				FRequest Done = MoveTemp(*Active);
 				Active.Reset();
 				SetStage(EStage::None);
@@ -685,7 +684,7 @@ void UACFTransitionSubsystem::TickTransitions(float DeltaSeconds)
 				}
 				Emit(Done, EACFTransitionEvent::Covered);
 				Emit(Done, EACFTransitionEvent::Finished);
-				return; // then Settle: what the listeners requested, then the queue
+				return; // その後 Settle: 受け取る側が要求したもの、次にキュー
 			}
 			if (Active->Kind == EACFTransitionKind::Preview)
 			{
@@ -709,15 +708,15 @@ void UACFTransitionSubsystem::TickTransitions(float DeltaSeconds)
 				GetMoviePlayer()->SetupLoadingScreen(Attributes);
 			}
 			Emit(*Active, EACFTransitionEvent::Covered);
-			// What the Covered listeners requested is applied before the load starts: an Interrupt / Cancel / ClearScreen
-			// there means this transition does not load (the map must not load under another transition).
+			// Covered を受け取った側の要求は、ロードを始める前に適用する。そこで Interrupt / Cancel / ClearScreen されたら、
+			// この Transition はロードしない（別の Transition の下でマップを読み込んではいけないため）。
 			Settle(false);
 			if (!StillMine())
 			{
 				return;
 			}
-			// Who loads (README 33 章「ロードの担当」): with bManualLoad the game does, also when a LevelName is given (it is
-			// then only information); otherwise ACF opens the LevelName, or the game loads when there is none.
+			// 誰がロードするか（README「ロードの担当」の章）: bManualLoad ならゲームがロードする（LevelName があっても、それは
+			// 情報でしかない）。そうでなければ ACF が LevelName を開く。LevelName が無ければゲームがロードする。
 			if (!Active->Options.bManualLoad && !Active->LevelName.IsNone() && !bLevelOpened)
 			{
 				bLevelOpened = true;
@@ -765,7 +764,7 @@ void UACFTransitionSubsystem::TickTransitions(float DeltaSeconds)
 			}
 			if (Active->Options.bLockInput)
 			{
-				ApplyInputLock(true); // the new world's controllers
+				ApplyInputLock(true); // 新しい World の PlayerController
 			}
 			BeginOpening(false);
 		}
@@ -786,7 +785,7 @@ void UACFTransitionSubsystem::TickTransitions(float DeltaSeconds)
 		{
 			Coverage = 0.f;
 			EndActive(bOpeningAfterFailure ? EACFTransitionEvent::Failed : EACFTransitionEvent::Finished);
-			Settle(false); // a listener's next transition starts on the overlay as it is
+			Settle(false); // 受け取る側の次の Transition は、今のオーバーレイの状態から始まる
 			if (!Active.IsSet() && Coverage <= 0.f)
 			{
 				DetachOverlay();
@@ -874,8 +873,8 @@ void UACFTransitionSubsystem::PlaySound(FACFTransitionHandle Handle, const FACFT
 	{
 		return;
 	}
-	// 2D, survives a map load (the Close sound of a level transition goes on while the new map loads), destroyed by the
-	// audio device when it has finished. Null without an audio device (-nosound, dedicated server).
+	// 2D。マップのロードをまたいで鳴り続け（レベル遷移の Close の音は新しいマップを読み込む間も続く）、鳴り終わると
+	// オーディオデバイスが破棄する。オーディオデバイスが無い（-nosound、専用サーバー）ときは null。
 	UAudioComponent* Component = UGameplayStatics::SpawnSound2D(World, Sound, 1.f, 1.f, 0.f, nullptr, /*bPersistAcrossLevelTransition*/ true, /*bAutoDestroy*/ true);
 	if (Component && Settings.SoundStop != EACFTransitionSoundStop::PlayToEnd)
 	{
@@ -927,7 +926,7 @@ void UACFTransitionSubsystem::Emit(FRequest& Request, EACFTransitionEvent Event)
 	if (!ensureMsgf(!ACFTransition::IsTerminal(Request.LastEvent), TEXT("ACF Transition: %s already ended with %s; %s is not sent."),
 		*Request.Handle.ToString(), ACFTransition::LexEvent(Request.LastEvent), ACFTransition::LexEvent(Event)))
 	{
-		return; // at most one terminal event per handle, nothing after it
+		return; // ハンドル1つにつき終了イベントは最大1回。その後は何も送らない
 	}
 	Request.LastEvent = Event;
 	if (ACFTransition::IsTerminal(Event))
@@ -944,7 +943,7 @@ void UACFTransitionSubsystem::Emit(FRequest& Request, EACFTransitionEvent Event)
 
 void UACFTransitionSubsystem::Broadcast(FACFTransitionHandle Handle, EACFTransitionEvent Event)
 {
-	// While listeners run, Play* requests wait in Incoming (Submit -> Settle returns at once).
+	// 受け取る側の実行中、Play* の要求は Incoming で待つ（Submit → Settle はすぐ戻る）。
 	++DispatchDepth;
 	ON_SCOPE_EXIT { --DispatchDepth; };
 	OnTransitionEventNative.Broadcast(Handle, Event);
@@ -956,7 +955,7 @@ void UACFTransitionSubsystem::EmitDeferred(FACFTransitionHandle Handle, EACFTran
 	PendingEvents.Emplace(Handle, Event);
 }
 
-// ------------------------------------------------------------------------------------------------ view / input
+// ------------------------------------------------------------------------------------------------ 描画・入力
 
 const FACFTransitionSettings& UACFTransitionSubsystem::CurrentSettings() const
 {
@@ -1021,7 +1020,7 @@ void UACFTransitionSubsystem::DetachOverlay()
 	ReleaseCapture();
 	if (!Active.IsSet())
 	{
-		DrawSettings = FACFTransitionSettings(); // nothing is drawn: no curve / texture / material / sound kept
+		DrawSettings = FACFTransitionSettings(); // 何も描かないので、カーブ・テクスチャ・Material・音を持ち続けない
 	}
 }
 
@@ -1061,12 +1060,12 @@ bool UACFTransitionSubsystem::ResolvePendingCapture()
 	{
 		return false;
 	}
-	// Failed (HDR / non-BGRA back buffer), the viewport was resized / moved since the request, or not presented in time:
-	// the synchronous read back, and without it the effect's procedural look. The transition always goes on.
+	// 失敗した（HDR・BGRA 以外のバックバッファ）、要求の後に Viewport の大きさ・位置が変わった、または時間内に表示されなかった。
+	// そのときは同期の読み戻しを使い、それも無ければ演出の手続き的な見た目にする。Transition はどの場合も続ける。
 	UE_LOG(LogACFTransition, Log, TEXT("Screen capture on the GPU %s after %d frames; using the read back."),
 		State == EState::Failed ? TEXT("failed") : (State == EState::Ready ? TEXT("is stale (the viewport changed)") : TEXT("not ready")), LastCaptureWaitFrames);
-	// Dropping the request removes its render thread listener; the render target is left to the GC (it is never
-	// destroyed while a render command that was queued before can still copy into it, see README 33 章「キャプチャ」).
+	// 要求を捨てると、レンダースレッドの受け取り側も外れる。Render Target は GC に任せる（その前にキューに入った
+	// レンダーコマンドがまだコピーする可能性がある間は破棄しない。README「キャプチャ」の章）。
 	PendingCapture.Reset();
 	bLastCaptureFellBack = true;
 	Capture = FACFTransitionView::CaptureViewport(ViewportClient, Settings->MaxCaptureWidth);
@@ -1080,8 +1079,8 @@ int32 UACFTransitionSubsystem::GetPendingCaptureState() const
 
 void UACFTransitionSubsystem::SkipPendingCapture()
 {
-	// Skip never waits for the GPU and never reads the screen back: a copy that is already there is used, otherwise the
-	// effect continues with its procedural look (the Close is covered within a few frames anyway).
+	// Skip は GPU を待たず、画面の読み戻しもしない。既にあるコピーは使い、無ければ演出の手続き的な見た目で続ける
+	// （どのみち Close は数フレームで画面を覆う）。
 	using EState = FACFTransitionGpuCapture::EState;
 	LastCaptureWaitFrames = static_cast<int32>(PendingCapture->GetFramesWaited());
 	UGameInstance* GI = GetGameInstance();
@@ -1099,9 +1098,9 @@ void UACFTransitionSubsystem::SkipPendingCapture()
 
 void UACFTransitionSubsystem::ReleaseCapture()
 {
-	// No MarkAsGarbage: the overlay's material instance may still reference the capture (Snapshot parameter) and draw
-	// with it on the render thread; the GC frees it once nothing references it.
-	PendingCapture.Reset(); // cancels the request
+	// MarkAsGarbage は呼ばない。オーバーレイの Material Instance がまだキャプチャ（Snapshot パラメータ）を参照し、
+	// レンダースレッドでそれを使って描いていることがあるため。何も参照しなくなったら GC が解放する。
+	PendingCapture.Reset(); // 要求を取り消す
 	Capture = nullptr;
 }
 
@@ -1129,8 +1128,8 @@ void UACFTransitionSubsystem::ApplyInputLock(bool bLock)
 				Lock = &LockedControllers.AddDefaulted_GetRef();
 				Lock->Controller = PC;
 			}
-			// One lock per controller. Taken again only when it is gone (ClientRestart / ResetIgnoreInputFlags cleared the
-			// counters, e.g. a respawn): otherwise another system's lock would be given back by ours.
+			// PlayerController ごとにロックは1つ。ロックが外れているときだけ取り直す（ClientRestart / ResetIgnoreInputFlags で
+			// カウンタが消えた場合。例: リスポーン）。そうしないと、別のシステムのロックをこちらが返してしまう。
 			if (!Lock->bMove || !PC->IsMoveInputIgnored())
 			{
 				PC->SetIgnoreMoveInput(true);
@@ -1174,7 +1173,7 @@ UWorld* UACFTransitionSubsystem::GetGameWorld() const
 	return GI ? GI->GetWorld() : nullptr;
 }
 
-// ------------------------------------------------------------------------------------------------ map loads
+// ------------------------------------------------------------------------------------------------ マップのロード
 
 void UACFTransitionSubsystem::HandlePreLoadMap(const FString& MapName)
 {
@@ -1188,7 +1187,7 @@ void UACFTransitionSubsystem::HandlePreLoadMap(const FString& MapName)
 	}
 	if (Stage == EStage::Closing || Stage == EStage::CoveredWait)
 	{
-		// The game loaded without waiting for Covered: draw covered from now on and send the late Covered.
+		// ゲームが Covered を待たずにロードした。ここから覆った状態で描き、遅れた Covered を送る。
 		UE_LOG(LogACFTransition, Warning, TEXT("ACF Transition: %s: the map load started before Covered (call OpenLevel after Covered)."), *Active->Handle.ToString());
 		Coverage = 1.f;
 		UpdateView();
@@ -1225,11 +1224,11 @@ void UACFTransitionSubsystem::HandlePostLoadMap(UWorld* World)
 	}
 	if (Active.IsSet() && Active->Options.bLockInput)
 	{
-		// The new world's local controllers exist now (spawned by the load): locked before they get a tick, also while
-		// the transition waits for the world / NotifyWorldReady.
+		// 新しい World のローカルの PlayerController は、ロードで生成されて今は存在する。最初の Tick より前にロックする
+		// （Transition が World や NotifyWorldReady を待っている間も）。
 		ApplyInputLock(true);
 	}
-	// The viewport keeps its widgets through a map load; re-add the overlay if something removed it.
+	// Viewport はマップのロードをまたいで Widget を保つ。何かがオーバーレイを外していたら、付け直す。
 	if (bOverlayAttached && View.IsValid() && !View->GetWidget()->GetParentWidget().IsValid())
 	{
 		bOverlayAttached = false;

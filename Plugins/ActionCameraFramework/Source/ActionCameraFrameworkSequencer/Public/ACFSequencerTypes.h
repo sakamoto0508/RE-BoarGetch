@@ -71,6 +71,7 @@ struct ACTIONCAMERAFRAMEWORKSEQUENCER_API FACFSequencerCameraOptions
 	FACFCameraBlendSettings ReturnBlend;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sequencer")
+	/** Sequencer から戻るとき、ControlRotation（と Orbital Follow の向き）をどうするか。 */
 	EACFSequencerControlRotationPolicy ControlRotationPolicy = EACFSequencerControlRotationPolicy::Keep;
 
 	/**
@@ -93,9 +94,10 @@ struct ACTIONCAMERAFRAMEWORKSEQUENCER_API FACFSequencerCameraState
 	GENERATED_BODY()
 
 	UPROPERTY(BlueprintReadOnly, Category = "Sequencer")
+	/** Sequencer とこのプレイヤーのカメラの関係の現在の段階。 */
 	EACFSequencerCameraPhase Phase = EACFSequencerCameraPhase::None;
 
-	/** Phase != None。 */
+	/** Sequencer がこのプレイヤーの画面を握っているか（Phase が None 以外）。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequencer")
 	bool bSequencerControlsCamera = false;
 

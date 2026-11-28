@@ -21,26 +21,25 @@
 #include "UObject/UObjectGlobals.h"
 
 /**
- * Phase 7D review fixes (README 33 章「イベントと再入」「GC」「入力ロック」「キャプチャ」): the cases the review found, each written
- * so that it fails on the code before the fix:
- *  - Reentry.*: Play* / Cancel / ClearScreen from event listeners (native and Blueprint delegates). Before the fix an
- *    Interrupt request made by the Interrupted listener was overwritten by the outer request (Started, never ended).
- *  - GC.*: transient curve / texture / material referenced only by active, queued, waiting and held requests survive a GC.
- *  - InputLock.*: controllers spawned or restarted while a locked transition waits are locked; other locks survive.
- *  - Capture.Skip* / Capture.RenderThreadLifetime: Skip while the GPU capture is pending, cancels, leaks.
- * Time is driven with AdvanceForTest (synchronous, -NullRHI works) except where frames must be presented.
+ * 遷移の頑健さのテスト（README「イベントと再入」「GC」「入力ロック」「キャプチャ」の章）。それぞれ、直す前のコードでは失敗するように書いた:
+ *  - Reentry.*: イベントの受け取り側からの Play* / Cancel / ClearScreen（C++ と Blueprint の Delegate）。直す前は、Interrupted の
+ *    受け取り側が出した Interrupt の要求を、外側の要求が上書きしていた（Started のまま終わらない）。
+ *  - GC.*: 再生中・キュー・待機中・保持中の要求だけが参照する一時的な Curve / テクスチャ / Material は GC を生き延びる。
+ *  - InputLock.*: ロックした遷移が待っている間にスポーン・再起動した Controller はロックされる。他のロックは残る。
+ *  - Capture.Skip* / Capture.RenderThreadLifetime: GPU キャプチャを待っている間の Skip、取り消し、漏れ。
+ * 時間は AdvanceForTest で進める（同期的で、-NullRHI でも動く）。フレームを表示しなければならないところは除く。
  */
 namespace ACFTransitionRobust
 {
 	using namespace ACFTransitionTest;
 
-	/** Every event of every handle; checks the terminal-event contract. */
+	/** 全てのハンドルの全てのイベント。終了イベントの約束を確かめる。 */
 	struct FAudit
 	{
 		TWeakObjectPtr<UACFTransitionSubsystem> S;
 		FDelegateHandle Binding;
 		TArray<TPair<FACFTransitionHandle, EACFTransitionEvent>> Events;
-		TFunction<void(FACFTransitionHandle, EACFTransitionEvent)> React; // the listener under test (native delegate)
+		TFunction<void(FACFTransitionHandle, EACFTransitionEvent)> React; // テストする受け取り側（C++ の Delegate）
 
 		explicit FAudit(UACFTransitionSubsystem* Sub) : S(Sub)
 		{
@@ -76,7 +75,7 @@ namespace ACFTransitionRobust
 		{
 			return Events.IndexOfByPredicate([&](const auto& P) { return P.Key == H && P.Value == E; });
 		}
-		/** At most one terminal event per handle and nothing after it; with bAllEnded every started handle has one. */
+		/** ハンドルごとに終了イベントは最大1回で、その後は何も無い。bAllEnded なら、始まった全てのハンドルに1回ある。 */
 		void Check(FAutomationTestBase& Test, const TCHAR* What, bool bAllEnded) const
 		{
 			TMap<int32, int32> Terminals;
@@ -115,7 +114,7 @@ namespace ACFTransitionRobust
 		}
 	};
 
-	/** Synchronous tests: covered frames are presented frames, which do not advance inside one test call. */
+	/** 同期のテスト: 覆ったフレームは表示したフレームで、1回のテストの呼び出しの中では進まない。 */
 	struct FSyncSettings
 	{
 		int32 OldCovered = 0;
@@ -167,7 +166,7 @@ namespace ACFTransitionRobust
 			return nullptr;
 		}
 		S->ClearScreen();
-		S->AdvanceForTest(0.f); // deferred events of earlier tests
+		S->AdvanceForTest(0.f); // 前のテストの遅れたイベント
 		return S;
 	}
 
@@ -181,7 +180,7 @@ namespace ACFTransitionRobust
 	}
 }
 
-// ------------------------------------------------------------------------------------------------ re-entrancy
+// ------------------------------------------------------------------------------------------------ 再入
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFTransitionReentryInterruptTest, "ActionCameraFramework.Transitions.Reentry.InterruptListener", ACFTransitionTest::Flags)
 bool FACFTransitionReentryInterruptTest::RunTest(const FString&)
@@ -192,7 +191,7 @@ bool FACFTransitionReentryInterruptTest::RunTest(const FString&)
 	FSyncSettings Sync;
 	FAudit Audit(S);
 
-	// A plays; B interrupts A; A's Interrupted listener requests C (Interrupt).
+	// A が再生する。B が A を中断する。A の Interrupted の受け取り側が C を要求する（Interrupt）。
 	const FACFTransitionHandle A = S->PlayClose(Settings(EACFTransitionEffect::HorizontalWipe, 1.f), Opt(EACFTransitionConcurrency::Interrupt, true));
 	S->AdvanceForTest(0.2f);
 	FACFTransitionHandle C;
@@ -220,14 +219,14 @@ bool FACFTransitionReentryInterruptTest::RunTest(const FString&)
 	Run(S, [&]() { return Ended(S, C); });
 	TestEqual(TEXT("C ends"), Audit.Of(C), FString(TEXT("Started,Covered,Finished")));
 
-	// Cancel of the request being started, from the Interrupted listener: it ends Cancelled without Started.
+	// Interrupted の受け取り側から、開始中の要求を Cancel する: Started なしで Cancelled で終わる。
 	const FACFTransitionHandle D = S->PlayOpen(Settings(EACFTransitionEffect::BlackFade, 1.f, EACFTransitionPhase::Open), Opt());
 	FACFTransitionHandle E2;
 	Audit.React = [&](FACFTransitionHandle H, EACFTransitionEvent E)
 	{
 		if (H == D && E == EACFTransitionEvent::Interrupted)
 		{
-			// E2 is not returned yet: handles are numbered in request order, so it is the next one.
+			// E2 はまだ返されていない: ハンドルは要求の順に番号が振られるので、それは次のもの。
 			TestTrue(TEXT("Cancel of the starting request returns true"), S->Cancel(FACFTransitionHandle(D.GetId() + 1), true));
 		}
 	};
@@ -255,7 +254,7 @@ bool FACFTransitionReentryBlueprintTest::RunTest(const FString&)
 	Listener->AddToRoot();
 	S->OnTransitionEvent.AddDynamic(Listener, &UACFTransitionTestListener::OnTransitionEvent);
 
-	// The same case through the Blueprint (dynamic) delegate, which is sent after the native one.
+	// 同じものを Blueprint（Dynamic）の Delegate で。それは C++ のものの後に送られる。
 	const FACFTransitionHandle A = S->PlayClose(Settings(EACFTransitionEffect::HorizontalWipe, 1.f), Opt());
 	S->AdvanceForTest(0.2f);
 	FACFTransitionHandle C;
@@ -270,7 +269,7 @@ bool FACFTransitionReentryBlueprintTest::RunTest(const FString&)
 	TestEqual(TEXT("B interrupted by C"), Audit.Of(B), FString(TEXT("Started,Interrupted")));
 	TestTrue(TEXT("C active"), C.IsValid() && S->GetActiveHandle() == C);
 
-	// Finished -> the next transition from the Blueprint listener (Close finished -> Open).
+	// Finished → Blueprint の受け取り側から次の遷移（Close が終わった → Open）。
 	FACFTransitionHandle Open;
 	Listener->Callback = [&](FACFTransitionHandle H, EACFTransitionEvent E)
 	{
@@ -306,7 +305,7 @@ bool FACFTransitionReentryCancelClearTest::RunTest(const FString&)
 	FSyncSettings Sync;
 	FAudit Audit(S);
 
-	// Cancelled -> a new transition: it starts on the screen as it is (an Open continues from the coverage).
+	// Cancelled → 新しい遷移: 今の画面のまま始まる（Open は Coverage から続く）。
 	const FACFTransitionHandle A = S->PlayClose(Settings(EACFTransitionEffect::InkSpread, 1.f), Opt());
 	S->AdvanceForTest(0.4f);
 	const float Before = S->GetCoverage();
@@ -325,7 +324,7 @@ bool FACFTransitionReentryCancelClearTest::RunTest(const FString&)
 	TestTrue(TEXT("Overlay kept for B"), S->IsOverlayAttached() || GUsingNullRHI);
 	Run(S, [&]() { return Ended(S, B); });
 
-	// ClearScreen: the listeners of its Cancelled events start after the screen is cleared, from a clear screen.
+	// ClearScreen: その Cancelled のイベントの受け取り側は、画面を空けた後で、空いた画面から始まる。
 	const FACFTransitionHandle C = S->PlayClose(Settings(EACFTransitionEffect::InkSpread, 1.f), Opt());
 	FACFTransitionOptions Q = Opt(EACFTransitionConcurrency::Queue);
 	const FACFTransitionHandle CQ = S->PlayOpen(Settings(EACFTransitionEffect::BlackFade, 0.2f, EACFTransitionPhase::Open), Q);
@@ -345,7 +344,7 @@ bool FACFTransitionReentryCancelClearTest::RunTest(const FString&)
 	TestEqual(TEXT("D starts from the clear screen"), S->GetCoverage(), 0.f);
 	TestTrue(TEXT("D Started after C Cancelled"), Audit.IndexOf(C, EACFTransitionEvent::Cancelled) < Audit.IndexOf(D, EACFTransitionEvent::Started));
 
-	// ClearScreen from an Interrupted listener cancels the interrupting request too (requested before ClearScreen).
+	// Interrupted の受け取り側からの ClearScreen は、中断した要求も Cancel する（ClearScreen より前に要求されたもの）。
 	FACFTransitionHandle F;
 	Audit.React = [&](FACFTransitionHandle H, EACFTransitionEvent E)
 	{
@@ -361,8 +360,8 @@ bool FACFTransitionReentryCancelClearTest::RunTest(const FString&)
 	TestFalse(TEXT("Nothing active after ClearScreen in the listener"), S->IsTransitionActive());
 	TestEqual(TEXT("Clear"), S->GetCoverage(), 0.f);
 
-	// Cancel from the Started listener of the handle itself.
-	FACFTransitionHandle G; // the handle is not returned yet when Started is sent: cancel the next started handle
+	// ハンドル自身の Started の受け取り側からの Cancel。
+	FACFTransitionHandle G; // Started が送られるとき、ハンドルはまだ返されていない: 次に始まったハンドルを Cancel する
 	Audit.React = [&](FACFTransitionHandle H, EACFTransitionEvent E)
 	{
 		if (E == EACFTransitionEvent::Started && !G.IsValid())
@@ -453,7 +452,7 @@ bool FACFTransitionReentryRandomTest::RunTest(const FString&)
 	{
 		if (--Budget <= 0) { return; }
 		const float P = Rng.FRand();
-		const float Limit = bFromListener ? 0.45f : 1.f; // listeners act on fewer events
+		const float Limit = bFromListener ? 0.45f : 1.f; // 受け取り側は少ないイベントで動く
 		if (P > Limit) { return; }
 		const int32 Kind = Rng.RandRange(0, 9);
 		if (Kind <= 4)
@@ -504,7 +503,7 @@ bool FACFTransitionReentryRandomTest::RunTest(const FString&)
 
 namespace ACFTransitionRobust
 {
-	/** A transient material instance of M_ACFTransition (a valid MaterialOverride: the view makes its own MID of it). */
+	/** M_ACFTransition の一時的な Material Instance（有効な MaterialOverride: View はそれから自分の MID を作る）。 */
 	static UMaterialInterface* MakeTransientMaterial(UMaterialInterface* Base)
 	{
 #if WITH_EDITOR
@@ -519,7 +518,7 @@ namespace ACFTransitionRobust
 		return nullptr;
 	}
 
-	/** Transient objects referenced only by one settings struct. */
+	/** 1つの設定の構造体だけが参照する一時的なオブジェクト。 */
 	struct FTransientRefs
 	{
 		TWeakObjectPtr<UCurveFloat> Curve;
@@ -561,7 +560,7 @@ bool FACFTransitionGCTest::RunTest(const FString&)
 	FAudit Audit(S);
 	auto GC = []() { CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS); };
 
-	// Active Close + a queued Open, each with its own transient objects.
+	// 再生中の Close + キューの Open。それぞれ自分の一時的なオブジェクトを持つ。
 	FTransientRefs ActiveRefs, QueuedRefs;
 	const FACFTransitionHandle A = S->PlayClose(ActiveRefs.Make(EACFTransitionEffect::NetSweep, 0.5f, EACFTransitionPhase::Close), Opt());
 	const FACFTransitionHandle Q = S->PlayOpen(QueuedRefs.Make(EACFTransitionEffect::NetSweep, 0.3f, EACFTransitionPhase::Open), Opt(EACFTransitionConcurrency::Queue));
@@ -578,7 +577,7 @@ bool FACFTransitionGCTest::RunTest(const FString&)
 	TestTrue(TEXT("Ended transitions keep nothing (active)"), ActiveRefs.AllGone());
 	TestTrue(TEXT("Ended transitions keep nothing (queued)"), QueuedRefs.AllGone());
 
-	// A held cover: the drawn settings stay alive while the screen is covered, and are released by the Open.
+	// 保持した覆い: 画面が覆われている間は描く設定が生き続け、Open で解放される。
 	FTransientRefs HeldRefs;
 	const FACFTransitionHandle H = S->PlayClose(HeldRefs.Make(EACFTransitionEffect::BlackFade, 0.1f, EACFTransitionPhase::Close), Opt());
 	Run(S, [&]() { return Ended(S, H); });
@@ -588,7 +587,7 @@ bool FACFTransitionGCTest::RunTest(const FString&)
 	GC();
 	TestTrue(TEXT("Held cover cleared: released"), HeldRefs.AllGone());
 
-	// A level transition waiting for the ready signal (after the load): its Open settings survive.
+	// 準備完了の合図を待っているレベル遷移（ロードの後）: その Open の設定は生き延びる。
 	FTransientRefs OpenRefs;
 	FACFTransitionOptions O;
 	O.bManualLoad = true;
@@ -611,7 +610,7 @@ bool FACFTransitionGCTest::RunTest(const FString&)
 	return true;
 }
 
-// ------------------------------------------------------------------------------------------------ input lock
+// ------------------------------------------------------------------------------------------------ 入力のロック
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFTransitionInputLockTest, "ActionCameraFramework.Transitions.InputLock.Lifetime", ACFTransitionTest::Flags)
 bool FACFTransitionInputLockTest::RunTest(const FString&)
@@ -632,7 +631,7 @@ bool FACFTransitionInputLockTest::RunTest(const FString&)
 	auto Free = [](const APlayerController* P) { return !P->IsMoveInputIgnored() && !P->IsLookInputIgnored(); };
 	TestTrue(TEXT("Start: the player's input is free"), Free(PC));
 
-	// Another system's lock is not given back by the transition.
+	// 別のシステムのロックを、遷移は返さない。
 	PC->SetIgnoreMoveInput(true);
 	const FACFTransitionHandle A = S->PlayClose(Settings(EACFTransitionEffect::BlackFade, 0.1f), Opt(EACFTransitionConcurrency::Interrupt, true));
 	TestTrue(TEXT("Locked"), Locked(PC));
@@ -645,8 +644,8 @@ bool FACFTransitionInputLockTest::RunTest(const FString&)
 	TestTrue(TEXT("Free after the other system's unlock"), Free(PC));
 	S->ClearScreen();
 
-	// A level transition waiting for the ready signal: a controller spawned after the load and a controller whose
-	// counters were reset (ClientRestart on a respawn) are locked while it waits; all are free afterwards.
+	// 準備完了の合図を待っているレベル遷移: ロードの後にスポーンした Controller と、カウンタがリセットされた Controller（リスポーンでの
+	// ClientRestart）は、待っている間ロックされる。その後は全て自由になる。
 	FACFTransitionOptions O = Opt(EACFTransitionConcurrency::Interrupt, true);
 	O.bManualLoad = true;
 	O.bWaitForReadySignal = true;
@@ -655,18 +654,18 @@ bool FACFTransitionInputLockTest::RunTest(const FString&)
 	Run(S, [&]() { return Audit.IndexOf(L, EACFTransitionEvent::Covered) != INDEX_NONE; });
 	S->NotifyLoadCompleted(L);
 	S->AdvanceForTest(0.02f);
-	// A second local player joins (its controller is spawned now, after the transition started).
+	// 2人目のローカルプレイヤーが加わる（その Controller は今、遷移が始まった後にスポーンする）。
 	APlayerController* Added = UGameplayStatics::CreatePlayer(World, -1, true);
 	if (!Added)
 	{
 		AddInfo(TEXT("No second local player here; the added-controller case is not checked."));
 	}
-	for (int32 i = 0; i < 5; ++i) { S->AdvanceForTest(0.5f); } // a long wait for the ready signal
+	for (int32 i = 0; i < 5; ++i) { S->AdvanceForTest(0.5f); } // 準備完了の合図を長く待つ
 	if (Added)
 	{
 		TestTrue(TEXT("Controller added during the wait is locked"), Locked(Added));
 	}
-	PC->ResetIgnoreInputFlags(); // what ClientRestart does
+	PC->ResetIgnoreInputFlags(); // ClientRestart がすること
 	S->AdvanceForTest(0.02f);
 	TestTrue(TEXT("Controller whose lock was reset is locked again"), Locked(PC));
 	TestTrue(TEXT("Still waiting"), S->GetActiveHandle() == L && Audit.IndexOf(L, EACFTransitionEvent::LoadCompleted) == INDEX_NONE);
@@ -679,7 +678,7 @@ bool FACFTransitionInputLockTest::RunTest(const FString&)
 		UGameplayStatics::RemovePlayer(Added, true);
 	}
 
-	// Timeout, Cancel and Interrupt give the lock back.
+	// タイムアウト、Cancel、Interrupt はロックを返す。
 	FACFTransitionOptions T = Opt(EACFTransitionConcurrency::Interrupt, true);
 	T.bManualLoad = true;
 	T.TimeoutSeconds = 0.3f;
@@ -706,7 +705,7 @@ bool FACFTransitionInputLockTest::RunTest(const FString&)
 	return true;
 }
 
-// ------------------------------------------------------------------------------------------------ capture: Skip
+// ------------------------------------------------------------------------------------------------ キャプチャ: Skip
 
 namespace ACFTransitionRobust
 {
@@ -729,7 +728,7 @@ bool FACFTransitionSkipPendingTest::RunTest(const FString&)
 	TSharedPtr<FAudit> Audit = MakeShared<FAudit>(S);
 	TWeakObjectPtr<UACFTransitionSubsystem> Weak = S;
 
-	// Same frame: PlayClose -> Skip -> one tick. The Close must not wait for the GPU copy (nor read the screen back).
+	// 同じフレーム: PlayClose -> Skip -> Tick 1回。Close は GPU のコピーを待ってはいけない（画面を読み戻してもいけない）。
 	FACFTransitionHandle H = S->PlayClose(Settings(EACFTransitionEffect::ZoomRush, 0.5f), Opt());
 	const bool bWasPending = S->IsCapturePending();
 	if (bRendered)
@@ -745,7 +744,7 @@ bool FACFTransitionSkipPendingTest::RunTest(const FString&)
 		TestTrue(TEXT("No read back for Skip"), S->DidLastCaptureFallBack() && !S->HasCapture());
 	}
 
-	// Skip -> Cancel, Skip -> Interrupt, Skip with a failing capture: all clean.
+	// Skip -> Cancel、Skip -> Interrupt、失敗するキャプチャでの Skip: 全てきれいに終わる。
 	S->ClearScreen();
 	H = S->PlayClose(Settings(EACFTransitionEffect::ZoomRush, 0.5f), Opt(EACFTransitionConcurrency::Interrupt, true));
 	S->Skip(H);
@@ -767,7 +766,7 @@ bool FACFTransitionSkipPendingTest::RunTest(const FString&)
 	SetFailCapture(0);
 	S->ClearScreen();
 
-	// Over real frames: the skipped Close goes through the covered frames and Covered, then Finished.
+	// 実際のフレームで: 飛ばした Close は覆ったフレームと Covered を通り、その後 Finished。
 	TSharedPtr<FACFTransitionHandle> Last = MakeShared<FACFTransitionHandle>();
 	TSharedPtr<int32> Tries = MakeShared<int32>(0);
 	TSharedPtr<bool> bSawReady = MakeShared<bool>(false);
@@ -786,7 +785,7 @@ bool FACFTransitionSkipPendingTest::RunTest(const FString&)
 		Weak->ClearScreen();
 		return true;
 	});
-	// Skip when the copy is already on the GPU but not yet taken by the subsystem: the copy is used.
+	// コピーは既に GPU にあるが、まだサブシステムが受け取っていないときの Skip: そのコピーを使う。
 	Steps.Add([=, this]()
 	{
 		if (!bRendered) { return true; }
@@ -803,7 +802,7 @@ bool FACFTransitionSkipPendingTest::RunTest(const FString&)
 			*Last = Weak->PlayClose(Settings(EACFTransitionEffect::CrossDissolve, 0.5f), Opt());
 			return false;
 		}
-		FlushRenderingCommands(); // test only: let the render thread present the frame the copy waits for
+		FlushRenderingCommands(); // テストのみ: コピーが待っているフレームを、レンダースレッドに表示させる
 		if (Weak->GetPendingCaptureState() != static_cast<int32>(FACFTransitionGpuCapture::EState::Ready))
 		{
 			return false;
@@ -832,7 +831,7 @@ bool FACFTransitionSkipPendingTest::RunTest(const FString&)
 	return true;
 }
 
-// ------------------------------------------------------------------------------------------------ capture: render thread
+// ------------------------------------------------------------------------------------------------ キャプチャ: レンダースレッド
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFTransitionCaptureLifetimeTest, "ActionCameraFramework.Transitions.Capture.RenderThreadLifetime", ACFTransitionTest::Flags)
 bool FACFTransitionCaptureLifetimeTest::RunTest(const FString&)
@@ -857,7 +856,7 @@ bool FACFTransitionCaptureLifetimeTest::RunTest(const FString&)
 	TSharedPtr<FAudit> Audit = MakeShared<FAudit>(S);
 	TWeakObjectPtr<UACFTransitionSubsystem> Weak = S;
 
-	// Direct requests: cancel right away, several times in the same frame, and drop.
+	// 直接の要求: すぐに、同じフレームで何回も取り消し、捨てる。
 	TSharedPtr<FACFTransitionGpuCapture> Cap = FACFTransitionView::RequestGpuCapture(VC);
 	if (!Cap.IsValid())
 	{
@@ -873,14 +872,14 @@ bool FACFTransitionCaptureLifetimeTest::RunTest(const FString&)
 	TestEqual(TEXT("Cancel (3x): no listener"), FACFTransitionGpuCapture::GetListenerCount(), 0);
 	TestEqual(TEXT("Cancelled request reports Failed"), Cap->GetState(), FACFTransitionGpuCapture::EState::Failed);
 	Cap.Reset();
-	// A request kept over frames (presented) and one dropped while the render thread may be copying.
+	// フレームをまたいで保つ（表示した）要求と、レンダースレッドがコピーしているかもしれない間に捨てる要求。
 	Ctx->Held = FACFTransitionView::RequestGpuCapture(VC);
 	Ctx->Targets.Add(Ctx->Held->GetTexture());
 	{
 		TSharedPtr<FACFTransitionGpuCapture> Dropped = FACFTransitionView::RequestGpuCapture(VC);
 		Ctx->Targets.Add(Dropped->GetTexture());
 	}
-	// Transitions: start + ClearScreen in the same frame, many times.
+	// 遷移: 同じフレームで開始 + ClearScreen を何回も。
 	for (int32 i = 0; i < 20; ++i)
 	{
 		S->PlayClose(Settings(i % 2 ? EACFTransitionEffect::ZoomRush : EACFTransitionEffect::CrossDissolve, 0.3f), Opt());
@@ -896,7 +895,7 @@ bool FACFTransitionCaptureLifetimeTest::RunTest(const FString&)
 		Ctx->Held.Reset();
 		return true;
 	});
-	// Start / cancel across frames (the request is cancelled one frame later, while its copy may be in flight).
+	// フレームをまたいで開始・取り消し（要求は1フレーム後、そのコピーが動いているかもしれない間に取り消す）。
 	Steps.Add([=, this]()
 	{
 		if (Ctx->Round >= 10) { return true; }
@@ -910,7 +909,7 @@ bool FACFTransitionCaptureLifetimeTest::RunTest(const FString&)
 		Ctx->Handle = Weak->PlayClose(Settings(EACFTransitionEffect::ZoomRush, 0.3f), Opt());
 		return false;
 	});
-	// Consecutive captures: each Close takes the copy of its own frame.
+	// 続くキャプチャ: 各 Close は自分のフレームのコピーを取る。
 	Steps.Add([=, this]()
 	{
 		const FACFTransitionInfo Info = Weak->GetTransitionInfo(Ctx->Handle);
@@ -924,7 +923,7 @@ bool FACFTransitionCaptureLifetimeTest::RunTest(const FString&)
 		Ctx->Handle = Weak->PlayClose(Settings(EACFTransitionEffect::CrossDissolve, 0.1f), Opt());
 		return false;
 	});
-	// Window resize while the copy is pending: the stale copy is not used (read back instead); the Close goes on.
+	// コピーを待っている間のウィンドウの大きさの変更: 古いコピーは使わない（代わりに読み戻す）。Close は続く。
 	Steps.Add([=, this]()
 	{
 		UWorld* W = FindGameWorld();

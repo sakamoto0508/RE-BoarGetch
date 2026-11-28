@@ -16,7 +16,7 @@
 #include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
 
-/** Phase 6B / B-8: preset validation through the editor's Data Validation (the path used on save and by "Validate Assets"). */
+/** Editor の Data Validation（保存時と「Validate Assets」が使う経路）を通したプリセットの検証のテスト。 */
 namespace ACFPresetEditorTests
 {
 	constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
@@ -130,7 +130,7 @@ bool FACFProjectPresetsValidateTest::RunTest(const FString& Parameters)
 	}
 	AddInfo(FString::Printf(TEXT("%d presets: %d errors, %d warnings, %d infos"), Presets.Num(), Counts[2], Counts[1], Counts[0]));
 
-	// Sequences: their own checks plus the transition notes between blended shots.
+	// シーケンス: シーケンス自身の確認と、ブレンドするショットの間のトランジションの注意。
 	TArray<FAssetData> Sequences;
 	Registry.GetAssetsByClass(UACFCameraSequence::StaticClass()->GetClassPathName(), Sequences, true);
 	for (const FAssetData& Asset : Sequences)

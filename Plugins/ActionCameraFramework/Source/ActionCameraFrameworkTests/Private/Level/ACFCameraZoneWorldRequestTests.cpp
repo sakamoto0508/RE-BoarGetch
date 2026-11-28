@@ -14,11 +14,11 @@
 #include "UObject/StrongObjectPtr.h"
 
 /**
- * Phase 7C-1B: zone camera requests in the real game World (README 32 章): the frame driver requests the camera of the
- * pawn's zone through the player's ACF camera subsystem (also when ACF had no request before), the real camera shows it,
- * and the request goes when the zone is disabled, destroyed, streamed out or the zone requests are released (World end);
- * a request released by the game comes back after the retry delay; two local players are independent; leaving to a Control
- * Rotation exploration camera gives the control rotation the zone's view.
+ * 実際のゲームの World でのゾーンのカメラの要求のテスト（README のカメラゾーンの章）: フレーム処理が、プレイヤーの ACF のカメラの
+ * サブシステムを通して Pawn のゾーンのカメラを要求し（それまで ACF に要求が無くても）、実際のカメラがそれを映す。ゾーンが無効化・
+ * 破棄・ストリーミングで除去されたとき、またはゾーンの要求が解放されたとき（World の終了）に要求は消える。ゲームが解放した要求は
+ * やり直しの待ち時間の後に戻る。2人のローカルプレイヤーは別々。Control Rotation の探索用のカメラへ離れると、Control Rotation に
+ * ゾーンの視点が渡される。
  */
 namespace ACFZoneWorldRequestTests
 {
@@ -56,7 +56,7 @@ namespace ACFZoneWorldRequestTests
 		APawn* Pawn() const { return Controller.IsValid() ? Controller->GetPawn() : nullptr; }
 		APlayerCameraManager* PCM() const { return Controller.IsValid() ? Controller->PlayerCameraManager.Get() : nullptr; }
 
-		/** Starts the scenario on the first player. False (with a warning) if this is not a game World with a pawn. */
+		/** 最初のプレイヤーでシナリオを始める。Pawn のあるゲームの World でなければ false（警告つき）。 */
 		bool Start(FAutomationTestBase& InTest)
 		{
 			Test = &InTest;
@@ -104,7 +104,7 @@ namespace ACFZoneWorldRequestTests
 			return Preset;
 		}
 
-		/** A box zone around Center (no rotation) with the preset. */
+		/** プリセットを持つ、Center の周りの箱のゾーン（回転なし）。 */
 		AACFCameraZone* Zone(const FVector& Center, const FVector& Extent, int32 Priority, UACFCameraPreset* Preset)
 		{
 			FActorSpawnParameters Params;
@@ -126,7 +126,7 @@ namespace ACFZoneWorldRequestTests
 			return Spawn;
 		}
 
-		/** Live requests of the player at the zone priority (there must never be more than one). */
+		/** ゾーンの優先度での、プレイヤーの生きている要求（1つより多いことがあってはならない）。 */
 		int32 NumZonePriorityRequests(UACFCameraDirector* InDirector = nullptr) const
 		{
 			UACFCameraDirector* D = InDirector ? InDirector : Director();
@@ -191,7 +191,7 @@ namespace ACFZoneWorldRequestTests
 		}
 	};
 
-	/** A step returns true when it is done (the next one runs on a later frame). */
+	/** 手順は終わったら true を返す（次の手順は後のフレームで動く）。 */
 	using FStep = TFunction<bool(FFlow&)>;
 
 	class FFlowCommand : public IAutomationLatentCommand
@@ -234,8 +234,8 @@ namespace ACFZoneWorldRequestTests
 	inline bool Near(const FVector& A, const FVector& B, double Tolerance = 1.0) { return A.Equals(B, Tolerance); }
 }
 
-// One player: from no ACF request to the zone's camera on screen; priority / overlap; disable, enable, destroy, streaming
-// removal; release by the game and the delayed retry; the World-end release; invalid / valid Look-At targets.
+// プレイヤー1人: ACF の要求が無い状態から、ゾーンのカメラが画面に出るまで。優先度・重なり。無効化、有効化、破棄、ストリーミングでの
+// 除去。ゲームによる解放と遅れたやり直し。World の終了での解放。無効・有効な Look-At の対象。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneWorldRequestLifecycleTest, "ActionCameraFramework.Zone.World.RequestLifecycle", ACFZoneWorldRequestTests::Flags)
 bool FACFZoneWorldRequestLifecycleTest::RunTest(const FString& Parameters)
 {
@@ -254,7 +254,7 @@ bool FACFZoneWorldRequestLifecycleTest::RunTest(const FString& Parameters)
 		}
 		GetMutableDefault<UACFCameraZoneSettings>()->RequestRetryDelay = 0.25f;
 		GetMutableDefault<UACFCameraZoneSettings>()->RequestRetryMaxDelay = 0.5f;
-		// A around the pawn, its Look-At target already destroyed (an invalid target: no Look-At, no failure).
+		// Pawn の周りに A。その Look-At の対象は既に破棄されている（無効な対象: Look-At なしで、失敗はしない）。
 		AActor* Gone = F.Actor(F.Origin + FVector(0.0, 0.0, 1000.0));
 		AACFCameraZone* A = F.Zone(F.Origin, FVector(300.0, 300.0, 300.0), 0, F.Fixed(F.Origin + FVector(-600.0, 0.0, 300.0)));
 		A->GetZone()->LookAtTarget = Gone;
@@ -276,7 +276,7 @@ bool FACFZoneWorldRequestLifecycleTest::RunTest(const FString& Parameters)
 			const FVector Expected = F.Origin + FVector(-600.0, 0.0, 300.0);
 			F.Test->TestTrue(FString::Printf(TEXT("The real camera shows A (%s == %s)"), *F.PCM()->GetCameraLocation().ToString(), *Expected.ToString()), Near(F.PCM()->GetCameraLocation(), Expected));
 		}
-		// B: higher priority, smaller, around the pawn, with a valid Look-At target.
+		// B: より高い優先度で、より小さく、Pawn の周りに。有効な Look-At の対象を持つ。
 		AACFCameraZone* B = F.Zone(F.Origin, FVector(100.0, 100.0, 300.0), 1, F.Fixed(F.Origin + FVector(0.0, -600.0, 300.0)));
 		B->GetZone()->LookAtTarget = F.Actor(F.Origin + FVector(0.0, 0.0, 1000.0));
 		F.B = B;
@@ -294,7 +294,7 @@ bool FACFZoneWorldRequestLifecycleTest::RunTest(const FString& Parameters)
 		{
 			F.Test->TestTrue(TEXT("The real camera shows B"), Near(F.PCM()->GetCameraLocation(), F.Origin + FVector(0.0, -600.0, 300.0)));
 		}
-		// Disable B: A at once (no frame). Enable: B at once. Destroy B: A at once.
+		// B を無効にする: すぐに（フレームなしで）A。有効にする: すぐに B。B を破棄する: すぐに A。
 		F.B->GetZone()->SetZoneEnabled(false);
 		const FACFCameraRequestHandle AfterDisable = F.Zones->GetZoneRequest(F.Player());
 		F.Test->TestTrue(TEXT("B disabled: B's request released at once"), !F.Director()->HasRequest(HandleB));
@@ -311,7 +311,7 @@ bool FACFZoneWorldRequestLifecycleTest::RunTest(const FString& Parameters)
 	Steps.Add([](FFlow& F) { return F.Waited(3); });
 	Steps.Add([](FFlow& F)
 	{
-		// Released by the game through the public API: requested again after the retry delay (0.25 s here), not at once.
+		// 公開の API を通してゲームが解放した: すぐにではなく、やり直しの待ち時間（ここでは 0.25 秒）の後に要求し直す。
 		FACFCameraRequestHandle External = F.Handle;
 		F.Test->TestTrue(TEXT("External release"), F.Acf->ReleaseCamera(External));
 		F.TimeMark = F.World->GetRealTimeSeconds();
@@ -323,7 +323,7 @@ bool FACFZoneWorldRequestLifecycleTest::RunTest(const FString& Parameters)
 		const FACFCameraRequestHandle Now = F.Zones->GetZoneRequest(F.Player());
 		if (!Now.IsValid() || !F.Director()->HasRequest(Now))
 		{
-			return false; // waiting for the retry
+			return false; // やり直しを待っている
 		}
 		const double Elapsed = F.World->GetRealTimeSeconds() - F.TimeMark;
 		F.Test->TestTrue(FString::Printf(TEXT("Requested again after the retry delay (%.3f s >= 0.25 s)"), Elapsed), Elapsed >= 0.24);
@@ -331,7 +331,7 @@ bool FACFZoneWorldRequestLifecycleTest::RunTest(const FString& Parameters)
 		F.Test->TestTrue(TEXT("A new request"), Now != F.Handle);
 		F.Test->TestEqual(TEXT("One zone request"), F.NumZonePriorityRequests(), 1);
 		F.Handle = Now;
-		// A removed with its streamed level: released at once.
+		// ストリーミングしたレベルと一緒に A を外す: すぐに解放される。
 		F.A->RouteEndPlay(EEndPlayReason::RemovedFromWorld);
 		F.Test->TestFalse(TEXT("Streamed out: released at once"), F.Director()->HasRequest(F.Handle));
 		F.Test->TestFalse(TEXT("Streamed out: no zone request"), F.Zones->GetZoneRequest(F.Player()).IsValid());
@@ -343,7 +343,7 @@ bool FACFZoneWorldRequestLifecycleTest::RunTest(const FString& Parameters)
 	Steps.Add([](FFlow& F)
 	{
 		F.Test->TestTrue(TEXT("New zone: requested"), F.Zones->GetZoneRequest(F.Player()).IsValid());
-		// The World-end release: every zone request goes, the selections are cleared.
+		// World の終了での解放: 全てのゾーンの要求が消え、選択が消える。
 		F.Zones->ReleaseAllZoneRequests();
 		F.Test->TestEqual(TEXT("World end: no zone request"), F.NumZonePriorityRequests(), 0);
 		F.Test->TestTrue(TEXT("World end: no selection"), F.Zones->GetSelectedZone(F.Player()) == nullptr);
@@ -361,7 +361,7 @@ bool FACFZoneWorldRequestLifecycleTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// The Control Rotation exploration camera after a zone, and two local players with their own zone requests.
+// ゾーンの後の Control Rotation の探索用のカメラと、自分のゾーンの要求を持つ2人のローカルプレイヤー。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneWorldRequestPlayersTest, "ActionCameraFramework.Zone.World.ControlRotationAndTwoPlayers", ACFZoneWorldRequestTests::Flags)
 bool FACFZoneWorldRequestPlayersTest::RunTest(const FString& Parameters)
 {
@@ -375,7 +375,7 @@ bool FACFZoneWorldRequestPlayersTest::RunTest(const FString& Parameters)
 	TArray<FStep> Steps;
 	Steps.Add([](FFlow& F)
 	{
-		// The game's exploration camera follows the control rotation (yaw 0, pitch -15).
+		// ゲームの探索用のカメラは Control Rotation に従う（Yaw 0、Pitch -15）。
 		F.Controller->SetControlRotation(FRotator(-15.0, 0.0, 0.0));
 		FACFCameraRequestParams Params;
 		Params.Priority = 0;
@@ -388,8 +388,8 @@ bool FACFZoneWorldRequestPlayersTest::RunTest(const FString& Parameters)
 	Steps.Add([](FFlow& F)
 	{
 		F.Test->TestTrue(FString::Printf(TEXT("Exploration camera at the control yaw 0 (%s)"), *F.PCM()->GetCameraRotation().ToString()), FMath::Abs(FRotator::NormalizeAxis(F.PCM()->GetCameraRotation().Yaw)) < 1.0);
-		F.A = F.Zone(F.Origin, FVector(300.0, 300.0, 300.0), 0, F.Fixed(F.Origin + FVector(-600.0, 0.0, 300.0))); // view (-10, 45)
-		F.A->GetZone()->ExitRotation = EACFCameraZoneRotationHandoff::KeepView; // opt-in (7C-2A)
+		F.A = F.Zone(F.Origin, FVector(300.0, 300.0, 300.0), 0, F.Fixed(F.Origin + FVector(-600.0, 0.0, 300.0))); // 視点 (-10, 45)
+		F.A->GetZone()->ExitRotation = EACFCameraZoneRotationHandoff::KeepView; // 必要なときに選ぶもの
 		return true;
 	});
 	Steps.Add([](FFlow& F) { return F.Waited(3); });
@@ -398,7 +398,7 @@ bool FACFZoneWorldRequestPlayersTest::RunTest(const FString& Parameters)
 		F.Test->TestTrue(TEXT("Zone camera on screen"), F.Director()->GetActiveRequest() == F.Zones->GetZoneRequest(F.Player()));
 		const FRotator Control = F.Controller->GetControlRotation().GetNormalized();
 		F.Test->TestTrue(FString::Printf(TEXT("Entering the zone does not change the control rotation (%s)"), *Control.ToString()), FMath::Abs(Control.Yaw) < 0.1 && FMath::IsNearlyEqual(Control.Pitch, -15.0, 0.1));
-		F.A->SetActorLocation(F.Origin + FVector(5000.0, 0.0, 0.0)); // the player leaves the zone
+		F.A->SetActorLocation(F.Origin + FVector(5000.0, 0.0, 0.0)); // プレイヤーがゾーンを離れる
 		return true;
 	});
 	Steps.Add([](FFlow& F) { return F.Waited(3); });
@@ -411,7 +411,7 @@ bool FACFZoneWorldRequestPlayersTest::RunTest(const FString& Parameters)
 		F.Test->TestTrue(FString::Printf(TEXT("The Control Rotation camera keeps the view (%s)"), *Camera.ToString()), FMath::IsNearlyEqual(Camera.Yaw, 45.0, 1.0));
 		F.Acf->ReleaseCamera(F.Explore);
 		F.A->Destroy();
-		// A second local player.
+		// 2人目のローカルプレイヤー。
 		FString Error;
 		F.Second = F.World->GetGameInstance()->CreateLocalPlayer(FPlatformUserId::CreateFromInternalId(1), Error, true);
 		if (!F.Second.IsValid())
@@ -454,13 +454,13 @@ bool FACFZoneWorldRequestPlayersTest::RunTest(const FString& Parameters)
 		F.Test->TestTrue(TEXT("Player 1's request in player 1's camera only"), F.Director()->HasRequest(H1) && !Acf2->GetDirector()->HasRequest(H1));
 		F.Test->TestTrue(TEXT("Player 2's request in player 2's camera only"), Acf2->GetDirector()->HasRequest(H2) && !F.Director()->HasRequest(H2));
 		F.Test->TestEqual(TEXT("Player 2: one zone request"), F.NumZonePriorityRequests(Acf2->GetDirector()), 1);
-		// Disabling player 2's zone leaves player 1 alone.
+		// プレイヤー 2 のゾーンを無効にしても、プレイヤー 1 には影響しない。
 		F.Second2->GetZone()->SetZoneEnabled(false);
 		F.Test->TestFalse(TEXT("Player 2's zone disabled: its request released"), Acf2->GetDirector()->HasRequest(H2));
 		F.Test->TestTrue(TEXT("Player 1 unaffected"), F.Director()->HasRequest(H1));
 		F.Second2->GetZone()->SetZoneEnabled(true);
 		F.Test->TestTrue(TEXT("Player 2's zone enabled: requested again"), Acf2->GetDirector()->HasRequest(F.Zones->GetZoneRequest(P2)));
-		// The second player goes (its pawn with it): its zone state is released on the next frame; player 1 keeps its request.
+		// 2人目のプレイヤーが消える（その Pawn も一緒に）: そのゾーンの状態は次のフレームで解放される。プレイヤー 1 は要求を保つ。
 		ACFTestEnvironment::RemoveLocalPlayer(P2);
 		return true;
 	});

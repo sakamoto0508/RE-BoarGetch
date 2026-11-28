@@ -37,7 +37,7 @@ namespace ACFDiagnosticsImpl
 		}
 	}
 
-	/** The player's camera manager, subsystem and on-screen view target (null in test-director mode). */
+	/** プレイヤーの PlayerCameraManager、サブシステム、画面の ViewTarget（テスト用の Director を使うときは null）。 */
 	struct FPlayerView
 	{
 		APlayerController* PC = nullptr;
@@ -59,7 +59,7 @@ namespace ACFDiagnosticsImpl
 		return View;
 	}
 
-	/** What the screen shows: ACF's pose, a blend with the UE camera, or another camera. */
+	/** 画面に出ているもの: ACF の姿勢、UE のカメラとのブレンド、または別のカメラ。 */
 	void DescribeOutput(const FACFCameraEvaluationResult& Result, const FPlayerView& Player, bool& bOutAcfOnScreen, FString& OutState, FString& OutViewTarget)
 	{
 		const AActor* ViewTarget = Player.PCM ? Player.PCM->GetViewTarget() : nullptr;
@@ -136,7 +136,7 @@ FString FACFCameraDiagnosticsModel::DescribeTarget() const
 
 void FACFCameraDiagnosticsModel::OnPrePIEEnded(bool bIsSimulating)
 {
-	StopProfiling(); // the director goes away with the PIE world; nothing may stay forced or referenced
+	StopProfiling(); // Director は PIE の World と一緒に消えるので、強制も参照も残さない
 	ClearBaseline();
 }
 
@@ -161,7 +161,7 @@ bool FACFCameraDiagnosticsModel::StartProfiling()
 	{
 		StopProfiling();
 	}
-	Director->SetProfilerForced(true); // recording starts with the next evaluation (B-1: allocates the ring buffer once)
+	Director->SetProfilerForced(true); // 記録は次の評価から始まる（リングバッファの確保は1回だけ）
 	ProfiledDirector = Director;
 	Profile = FProfileView();
 	Profile.bForcedByPanel = true;
@@ -174,7 +174,7 @@ void FACFCameraDiagnosticsModel::StopProfiling()
 	{
 		const bool bWasPaused = bPaused;
 		bPaused = false;
-		UpdateProfile(); // keep the last statistics on screen: the director frees its buffer when nothing else wants it
+		UpdateProfile(); // 最後の統計を画面に残す。他に必要とするものが無ければ、Director はバッファを解放する
 		bPaused = bWasPaused;
 		Director->SetProfilerForced(false);
 	}
@@ -214,7 +214,7 @@ const FACFCameraDiagnosticsModel::FProfileView& FACFCameraDiagnosticsModel::Upda
 	const FACFCameraProfiler* Profiler = Director ? &Director->GetProfiler() : nullptr;
 	if (!Profiler || !Profiler->IsRecording())
 	{
-		Profile.bRecording = false; // the last statistics stay as they were
+		Profile.bRecording = false; // 最後の統計はそのまま残す
 		return Profile;
 	}
 	TArray<const FACFCameraProfileFrame*> Frames;
@@ -242,7 +242,7 @@ const FACFCameraDiagnosticsModel::FProfileView& FACFCameraDiagnosticsModel::Upda
 			Row.Share = View.Summary.TotalUs.Mean > 0.0 ? Node.Value.Mean * Node.Value.Samples / (View.Summary.TotalUs.Mean * View.Summary.NumFrames) : 0.0;
 		}
 		View.Nodes.Sort([](const FNodeRow& A, const FNodeRow& B) { return A.Us.Mean > B.Us.Mean; });
-		// Heaviest leaf section (Evaluate / PostBlend contain others) and heaviest node.
+		// 一番重い末端の区間（Evaluate / PostBlend は他の区間を含む）と、一番重いノード。
 		const EACFCameraProfileSection Leaves[] = { EACFCameraProfileSection::SequenceTick, EACFCameraProfileSection::ResolveRequests, EACFCameraProfileSection::RigEvaluate,
 			EACFCameraProfileSection::Effects, EACFCameraProfileSection::Deocclude, EACFCameraProfileSection::FramingRecovery, EACFCameraProfileSection::PreEvaluate,
 			EACFCameraProfileSection::BackgroundUpstream, EACFCameraProfileSection::OutputGuard };
@@ -293,7 +293,7 @@ FACFCameraDiagnosticsModel::FDebugView FACFCameraDiagnosticsModel::ReadDebug() c
 	View.Health = Director->GetHealthDiagnostics();
 	const FACFCameraEvaluationResult& R = View.Result;
 
-	// Output: what is on screen.
+	// 出力: 画面に出ているもの。
 	DescribeOutput(R, Player, View.bAcfOnScreen, View.OutputState, View.ViewTarget);
 	Add(TEXT("Output"), TEXT("Target"), DescribeTarget());
 	Add(TEXT("Output"), TEXT("On screen"), View.OutputState);
@@ -330,8 +330,8 @@ FACFCameraDiagnosticsModel::FDebugView FACFCameraDiagnosticsModel::ReadDebug() c
 		Add(TEXT("Request"), TEXT("  request"), FString::Printf(TEXT("%s pri %d %s%s%s  follow [%s]  look at [%s]"), *Info.Handle.ToString(), Info.Priority, *Info.Preset.ToString(),
 			Info.bActive ? TEXT(" ACTIVE") : TEXT(""), Info.bTuning ? TEXT(" TUNING") : TEXT(""), *Info.FollowTarget, *Info.LookAtTarget));
 	}
-	// Phase 7C-3A: Camera Zone. What the zone subsystem decided for this player (selection, the change waiting for its delay,
-	// the zone request it owns) next to what the director shows (the request in control). README 32 章.
+	// カメラゾーン: ゾーンのサブシステムがこのプレイヤーについて決めたこと（選択、待ち時間を待っている変化、持っているゾーンの
+	// 要求）を、Director が見せているもの（画面を握っている要求）と並べる。README のカメラゾーンの章。
 	{
 		UWorld* ZoneWorld = Target.GetWorld();
 		const UACFCameraZoneSubsystem* Zones = ZoneWorld ? ZoneWorld->GetSubsystem<UACFCameraZoneSubsystem>() : nullptr;
@@ -431,22 +431,22 @@ FACFCameraDiagnosticsModel::FDebugView FACFCameraDiagnosticsModel::ReadDebug() c
 		Add(TEXT("Rig"), TEXT("Composer"), FString::Printf(TEXT("target on screen (%.3f, %.3f), aim (%.3f, %.3f), dead zone (%.2f, %.2f)"), D.TargetOnScreen.X, D.TargetOnScreen.Y,
 			D.ScreenPosition.X, D.ScreenPosition.Y, D.DeadZone.X, D.DeadZone.Y));
 	}
-	// Phase 7B-1: camera assistance of the camera in control (Orbital Follow recenter / Movement Assistance). Formatted here, at
-	// UI rate, from the plain values the node published; the evaluation itself builds no string.
+	// 画面を握っているカメラのカメラ補助（Orbital Follow の Recenter / Movement Assistance）。ノードが公開した素の値を、ここで
+	// UI の頻度で整形する。評価そのものは文字列を作らない。
 	{
 		auto EnumText = [](const UEnum* Enum, int64 Value) { return Enum->GetDisplayNameTextByValue(Value).ToString(); };
 		const int32 NumSources = Director->GetNumAssistanceSuppressions();
 		const FString Suppression = NumSources > 0 ? FString::Printf(TEXT("suppressed by %d source(s)"), NumSources) : FString(TEXT("not suppressed"));
 		if (D.bHasAssistance)
 		{
-			Add(TEXT("Assistance"), TEXT("Assistance mode"), D.bAssistanceEnabled ? TEXT("Movement Assistance") : TEXT("Idle recenter (Recenter When Idle, Phase 2)"));
+			Add(TEXT("Assistance"), TEXT("Assistance mode"), D.bAssistanceEnabled ? TEXT("Movement Assistance") : TEXT("Idle recenter (Recenter When Idle)"));
 			Add(TEXT("Assistance"), TEXT("Assistance state"), EnumText(StaticEnum<EACFCameraAssistanceState>(), static_cast<int64>(D.AssistanceState)));
 			Add(TEXT("Assistance"), TEXT("Heading source"), EnumText(StaticEnum<EACFCameraRecenterHeading>(), static_cast<int64>(D.AssistanceHeading)));
 			Add(TEXT("Assistance"), TEXT("Target yaw"), D.bHasAssistanceTargetYaw ? FString::Printf(TEXT("%.2f deg"), D.AssistanceTargetYaw) : FString(TEXT("- (not moving)")));
 			Add(TEXT("Assistance"), TEXT("Movement speed"), D.bAssistanceEnabled ? FString::Printf(TEXT("%.1f cm/s (moving %.2f / %.2f s)"), D.AssistanceMovementSpeed,
 				D.AssistanceMovementTime, D.AssistanceRequiredMovementTime) : FString(TEXT("- (not measured without Movement Assistance)")));
 			Add(TEXT("Assistance"), TEXT("Waiting time"), FString::Printf(TEXT("%.2f / %.2f s"), D.AssistanceWaitTime, D.AssistanceRecenterDelay));
-			// Phase 7B-2: how strong the camera input is against the threshold that makes it manual input.
+			// カメラの入力が、手動入力とみなすしきい値に対してどれだけ強いか。
 			Add(TEXT("Assistance"), TEXT("Input activity"), D.bHasAssistanceInput ? (D.AssistanceInputThreshold > 0.f
 				? FString::Printf(TEXT("%.1f / %.1f deg/s (%s)"), D.AssistanceInputActivity, D.AssistanceInputThreshold,
 					D.AssistanceInputActivity >= D.AssistanceInputThreshold ? TEXT("manual input") : TEXT("below threshold: ignored"))
@@ -466,7 +466,7 @@ FACFCameraDiagnosticsModel::FDebugView FACFCameraDiagnosticsModel::ReadDebug() c
 	Add(TEXT("Rig"), TEXT("Deoccluder"), FString::Printf(TEXT("%d checked, %d hidden%s%s, correction %.1f cm, FOV recovery %.2f, %d trace(s)"), S.NumCheckedSubjects, S.NumOccluded,
 		S.bPlayerOccluded ? TEXT(", PLAYER HIDDEN") : TEXT(""), S.bSearched ? TEXT(", searched") : TEXT(""), S.Correction.Size(), S.FovRecovery, S.NumTraces));
 
-	// Nodes of the active request and what they did (from the rig debug and, while profiling, their time).
+	// 再生中の要求のノードと、それぞれがしたこと（Rig のデバッグ情報と、計測中ならその時間）。
 	if (Active)
 	{
 		TArray<FACFCameraTuningNodeInfo> Nodes;
@@ -554,7 +554,7 @@ FACFCameraDiagnosticsModel::FCompositionView FACFCameraDiagnosticsModel::ReadCom
 	View.ProjectionFov = Projection.ProjectionMatrix.M[0][0] > 0.0 ? static_cast<float>(FMath::RadiansToDegrees(2.0 * FMath::Atan(1.0 / Projection.ProjectionMatrix.M[0][0]))) : 0.f;
 	View.ViewRotation = Projection.ViewRotationMatrix.Rotator();
 	View.AspectRatio = View.ViewRect.Height() > 0 ? static_cast<float>(View.ViewRect.Width()) / View.ViewRect.Height() : 0.f;
-	// Perspective (MaintainXFOV): M[1][1] / M[0][0] is the aspect the renderer projects with.
+	// 透視投影（MaintainXFOV）: M[1][1] / M[0][0] がレンダラが投影に使う縦横比。
 	View.ProjectionAspect = Projection.ProjectionMatrix.M[0][0] != 0.0 ? static_cast<float>(Projection.ProjectionMatrix.M[1][1] / Projection.ProjectionMatrix.M[0][0]) : 0.f;
 	const FPlayerView PlayerView = ResolvePlayer(Target);
 	View.Fov = PlayerView.PCM ? PlayerView.PCM->GetFOVAngle() : 0.f;
@@ -608,7 +608,7 @@ void FACFCameraDiagnosticsModel::SetGuidesVisible(bool bVisible)
 
 void FACFCameraDiagnosticsModel::DrawGuides(UCanvas* Canvas, APlayerController* PlayerController)
 {
-	// Only the target player's view (split screen: one call per player view, the canvas is that view's rectangle).
+	// 対象のプレイヤーの視点だけ（画面分割: プレイヤーの視点ごとに1回呼ばれ、Canvas はその視点の矩形）。
 	const ULocalPlayer* Player = Target.GetPlayer();
 	UWorld* World = Target.GetWorld();
 	if (!Canvas || !Player || !World || !PlayerController || PlayerController != Player->GetPlayerController(World) || !Canvas->SceneView)
@@ -628,15 +628,15 @@ void FACFCameraDiagnosticsModel::DrawGuides(UCanvas* Canvas, APlayerController* 
 	};
 	for (int32 I = 1; I <= 2; ++I)
 	{
-		Line(W * I / 3.f, 0.f, W * I / 3.f, H, Grid); // rule of thirds
+		Line(W * I / 3.f, 0.f, W * I / 3.f, H, Grid); // 三分割線
 		Line(0.f, H * I / 3.f, W, H * I / 3.f, Grid);
 	}
-	Line(W * 0.5f - 12.f, H * 0.5f, W * 0.5f + 12.f, H * 0.5f, FLinearColor::White); // center
+	Line(W * 0.5f - 12.f, H * 0.5f, W * 0.5f + 12.f, H * 0.5f, FLinearColor::White); // 中心
 	Line(W * 0.5f, H * 0.5f - 12.f, W * 0.5f, H * 0.5f + 12.f, FLinearColor::White);
-	Rect(0.9f, W, H, FLinearColor(1.f, 0.8f, 0.f, 0.6f)); // action safe 90 %
-	Rect(0.8f, W, H, FLinearColor(1.f, 0.4f, 0.f, 0.6f)); // title safe 80 %
+	Rect(0.9f, W, H, FLinearColor(1.f, 0.8f, 0.f, 0.6f)); // アクションセーフ 90 %
+	Rect(0.8f, W, H, FLinearColor(1.f, 0.4f, 0.f, 0.6f)); // タイトルセーフ 80 %
 
-	// Targets projected with the matrices this very view is rendered with.
+	// 対象は、この視点そのものの描画に使う行列で投影する。
 	const FMatrix ViewProjection = Canvas->SceneView->ViewMatrices.GetWorldToClip();
 	const FIntRect CanvasRect(0, 0, FMath::RoundToInt(W), FMath::RoundToInt(H));
 	const FCompositionView Composition = ReadComposition();
@@ -725,7 +725,7 @@ TArray<FString> FACFCameraDiagnosticsModel::DescribeComparison() const
 
 void FACFCameraDiagnosticsModel::NotifyTuningChanged()
 {
-	// In the director's frame numbers (what the profile frames carry): the next evaluation is the first one "after".
+	// Director のフレーム番号（計測のフレームが持つもの）で数える: 次の評価が「後」の最初のもの。
 	const UACFCameraDirector* Director = ResolveDirector();
 	TuningChangeFrame = (Director ? Director->GetLastResult().FrameNumber : GFrameCounter) + 1;
 }

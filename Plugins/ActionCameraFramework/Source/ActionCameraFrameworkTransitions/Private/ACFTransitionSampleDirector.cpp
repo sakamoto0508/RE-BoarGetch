@@ -19,14 +19,14 @@
 
 namespace ACFTransitionDemo
 {
-	// The demo survives map loads (the actors do not), so its state is static.
+	// デモはマップのロードをまたいで続く（Actor は消える）ので、状態は static に持つ。
 	static bool bParsed = false;
 	static FString Mode;
 	static int32 TravelsLeft = 0;
 	static int32 Trip = 0;
 	static int32 Failures = 0;
 	static FACFTransitionHandle Current;
-	static bool bAwaitingStart = false; // Started is sent before PlayLevelTransition / PlayClose return the handle
+	static bool bAwaitingStart = false; // Started は PlayLevelTransition / PlayClose がハンドルを返すより前に送られる
 	static FString TripEvents;
 	static double TripStart = 0.0;
 	static bool bHooks = false;
@@ -121,10 +121,10 @@ namespace ACFTransitionDemo
 
 void AACFTransitionSampleDirector::RegisterCommandLineBootstrap()
 {
-	// Shipping ignores a map on the command line (UE_ALLOW_MAP_OVERRIDE_IN_SHIPPING = 0): the game starts on its default
-	// map (which may itself travel on, e.g. title -> lobby). With -ACFTransitionDemo a core ticker waits until a game
-	// world that is not a sample map has been playing for a moment, opens L_ACFTransitionA, and retries a few times if
-	// the game travels elsewhere first. It stops once a sample map is loaded.
+	// Shipping はコマンドラインのマップを無視する（UE_ALLOW_MAP_OVERRIDE_IN_SHIPPING = 0）。ゲームは既定のマップで始まる
+	// （そこからさらに遷移することもある。例: タイトル → ロビー）。-ACFTransitionDemo があれば、Core の Ticker が、サンプル以外の
+	// ゲームの World がしばらく動くまで待ってから L_ACFTransitionA を開く。先にゲームが別の場所へ遷移したら数回やり直し、
+	// サンプルのマップが読み込まれたら止める。
 	if (!FParse::Param(FCommandLine::Get(), TEXT("ACFTransitionDemo")) && !FCString::Strifind(FCommandLine::Get(), TEXT("ACFTransitionDemo=")))
 	{
 		return;
@@ -153,7 +153,7 @@ void AACFTransitionSampleDirector::RegisterCommandLineBootstrap()
 		}
 		if (Game->GetMapName().Contains(TEXT("L_ACFTransition")))
 		{
-			return false; // done
+			return false; // 完了
 		}
 		const double Now = FPlatformTime::Seconds();
 		FirstSeen = FirstSeen < 0.0 ? Now : FirstSeen;
@@ -279,7 +279,7 @@ void AACFTransitionSampleDirector::HandleEvent(FACFTransitionHandle Handle, EACF
 	}
 	if (!bEffectOpenNext)
 	{
-		// A Close ended: how the screen capture of the capture-based effects was taken (README 33 章「キャプチャ」).
+		// Close が終わった。画面をキャプチャする演出で、キャプチャをどう取ったか（README「キャプチャ」の章）。
 		const UACFTransitionSubsystem* S = UACFTransitionSubsystem::Get(this);
 		const EACFTransitionEffect Effect = ACFTransition::FromId(EffectCursor + 1);
 		if (S && ACFTransition::GetEffectInfo(Effect).bUsesSnapshot)

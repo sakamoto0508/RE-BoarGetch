@@ -5,7 +5,7 @@
 #include "UObject/ObjectKey.h"
 #include "ACFCameraTargetGroup.generated.h"
 
-/** Extra framing subject taken from the request's Follow / Look At target (no group setup needed). */
+/** 要求の Follow / Look At の対象から取る追加の被写体（グループの設定は要らない）。 */
 USTRUCT(BlueprintType)
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraFramingSubjectSettings
 {
@@ -15,7 +15,7 @@ struct ACTIONCAMERAFRAMEWORK_API FACFCameraFramingSubjectSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Subject")
 	bool bInclude = false;
 
-	/** World-space offset from the resolved target. */
+	/** 解決した対象からのワールド空間でのオフセット。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Subject", meta = (EditCondition = "bInclude"))
 	FVector Offset = FVector::ZeroVector;
 
@@ -28,23 +28,26 @@ struct ACTIONCAMERAFRAMEWORK_API FACFCameraFramingSubjectSettings
 	float Radius = 60.f;
 };
 
-/** A resolved sphere to keep on screen. */
+/** 画面に保つ、解決した球1つ。 */
 struct FACFCameraFramingSubject
 {
+	/** 球の中心（ワールド座標）。 */
 	FVector Location = FVector::ZeroVector;
+	/** 球の半径（cm）。 */
 	float Radius = 0.f;
+	/** 重要度。 */
 	float Weight = 0.f;
-	/** Owning actor (ignored by its own line-of-sight trace). May be null. */
+	/** 持ち主の Actor（自分の見通しのトレースでは無視する）。null でもよい。 */
 	const AActor* Actor = nullptr;
 	/**
-	 * Identity of Actor that survives address reuse (object index + serial number; B-3). Set with SetActor where a live
-	 * actor is resolved. The constraint solver matches by it when set, else by the Actor address (identity only).
+	 * アドレスの再利用をまたいで残る Actor の識別情報（オブジェクトのインデックス + シリアル番号）。生きている Actor を解決したところで
+	 * SetActor で設定する。Constraint Solver は、設定されていればこれで、無ければ Actor のアドレス（識別だけ）で照合する。
 	 */
 	FObjectKey ActorKey;
-	/** The player (Follow Target): highest visibility priority in the constraint solver. */
+	/** プレイヤー（Follow Target）: Constraint Solver で見えることの優先度が一番高い。 */
 	bool bIsPlayer = false;
 
-	/** InActor must be a live actor (or null). */
+	/** InActor は生きている Actor（または null）でなければならない。 */
 	void SetActor(const AActor* InActor)
 	{
 		Actor = InActor;
@@ -52,23 +55,23 @@ struct FACFCameraFramingSubject
 	}
 };
 
-/** Stack buffer: up to 16 subjects without touching the heap (more is allowed, it then allocates). */
+/** スタックのバッファ: 16 個までの被写体ならヒープに触れない（それより多くてもよいが、そのときは確保する）。 */
 using FACFCameraFramingSubjects = TArray<FACFCameraFramingSubject, TInlineAllocator<16>>;
 
 namespace ACFTargetGroup
 {
 	/**
-	 * Resolves the live, weighted (Weight > 0) members of Group plus the optional Follow / Look At
-	 * subjects into Out. Destroyed members are skipped (the director also removes them from the group).
-	 * LookAtLocationOverride replaces the Look At target's location (the Lock-On node's smoothed point).
+	 * Group の生きている重み付きの（Weight > 0）メンバーと、任意の Follow / Look At の被写体を Out に解決する。破棄されたメンバーは
+	 * 飛ばす（Director もそれをグループから外す）。LookAtLocationOverride は Look At の対象の位置を置き換える（Lock-On ノードの
+	 * なめらかにした点）。
 	 */
 	ACTIONCAMERAFRAMEWORK_API void GatherSubjects(const FACFCameraRequestParams& Request, bool bIncludeGroup,
 		const FACFCameraFramingSubjectSettings& FollowSubject, const FACFCameraFramingSubjectSettings& LookAtSubject, FACFCameraFramingSubjects& Out,
 		const FVector* LookAtLocationOverride = nullptr);
 
-	/** Weighted average of the subjects' locations. False if there is no subject. */
+	/** 被写体の位置の重み付きの平均。被写体が無ければ false。 */
 	ACTIONCAMERAFRAMEWORK_API bool ComputeCenter(const FACFCameraFramingSubjects& Subjects, FVector& OutCenter, float& OutMaxWeight);
 
-	/** Weighted centre of the request's target group (aim source "Target Group"). False if it has no live member. */
+	/** 要求の対象グループの重み付きの中心（狙いの元「Target Group」）。生きているメンバーが無ければ false。 */
 	ACTIONCAMERAFRAMEWORK_API bool ComputeGroupCenter(const FACFCameraTargetGroup& Group, FVector& OutCenter);
 }

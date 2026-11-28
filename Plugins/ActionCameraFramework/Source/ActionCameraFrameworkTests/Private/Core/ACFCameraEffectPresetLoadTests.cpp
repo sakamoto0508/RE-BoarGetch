@@ -15,10 +15,10 @@
 #include "UObject/UObjectGlobals.h"
 
 /**
- * Phase D-2 (README 6 章「既定の Preset」): Play ACF Camera Impulse / Recoil without a preset use the project's
- * DefaultImpulsePreset / DefaultRecoilPreset (soft references). Before the fix nothing kept the loaded preset: after its
- * effects ended a GC unloaded it and the next impulse (in combat) loaded it again synchronously. The times are measured
- * here (editor build, uncooked package from disk: indicative only; a cooked build loads differently) and logged.
+ * プリセットを渡さない Play ACF Camera Impulse / Recoil は、プロジェクトの DefaultImpulsePreset / DefaultRecoilPreset（ソフト参照）を使う
+ * （README「既定の Preset」の章）。直す前は、読み込んだプリセットを何も保持しなかった: そのエフェクトが終わると GC がそれを解放し、
+ * 次の衝撃（戦闘中）でまた同期的に読み込んでいた。時間はここで測ってログに出す（Editor のビルドで、ディスクからのクックしていない
+ * パッケージ: 目安だけ。クックしたビルドは読み込み方が違う）。
  */
 namespace ACFEffectPresetLoad
 {
@@ -66,11 +66,11 @@ bool FACFEffectPresetLoadTest::RunTest(const FString& Parameters)
 	}
 	Settings->DefaultImpulsePreset = TSoftObjectPtr<UACFCameraEffectPreset>(Hit);
 
-	// First impulse: not loaded yet (loaded synchronously by this call, or earlier by a preload).
+	// 最初の衝撃: まだ読み込まれていない（この呼び出しで同期的に、またはそれより前のプリロードで読み込まれる）。
 	const double FirstMs = TimeImpulseMs(*Acf);
 	TestTrue(TEXT("The configured preset is used"), Hit.ResolveObject() != nullptr);
 	const double SecondMs = TimeImpulseMs(*Acf);
-	// The effects end and a GC runs (a level change, the periodic GC): the preset must stay loaded.
+	// エフェクトが終わり GC が動く（レベルの切り替え、定期的な GC）: プリセットは読み込まれたままでなければならない。
 	EndEffects(*Acf);
 	const bool bKept = Hit.ResolveObject() != nullptr;
 	TestTrue(TEXT("The default preset stays loaded after its effects ended and a GC ran (no reload in combat)"), bKept);
@@ -78,7 +78,7 @@ bool FACFEffectPresetLoadTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("Default impulse preset: first impulse %.3f ms, second %.3f ms, after effects ended + GC %.3f ms (still loaded: %s)."),
 		FirstMs, SecondMs, AfterGcMs, bKept ? TEXT("yes") : TEXT("no, reloaded")));
 
-	// The setting changes at run time: the new preset is used (no stale cache), the old one is released.
+	// 実行中に設定が変わる: 新しいプリセットを使い（古いキャッシュは無い）、古いものは解放する。
 	const FSoftObjectPath Tension(TensionPath);
 	Settings->DefaultImpulsePreset = TSoftObjectPtr<UACFCameraEffectPreset>(Tension);
 	EndEffects(*Acf);
@@ -87,7 +87,7 @@ bool FACFEffectPresetLoadTest::RunTest(const FString& Parameters)
 	EndEffects(*Acf);
 	TestTrue(TEXT("Changed setting: the previous preset is no longer kept"), Hit.ResolveObject() == nullptr);
 
-	// No preset configured: the built-in one, nothing loaded.
+	// プリセットの設定が無い: 組み込みのもので、何も読み込まない。
 	Settings->DefaultImpulsePreset.Reset();
 	EndEffects(*Acf);
 	const FACFCameraEffectHandle Builtin = Acf->PlayCameraImpulse(FVector::ZeroVector, 1.f, nullptr);

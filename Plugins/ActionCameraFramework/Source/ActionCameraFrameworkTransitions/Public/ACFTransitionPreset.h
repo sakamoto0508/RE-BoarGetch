@@ -6,10 +6,9 @@
 #include "ACFTransitionPreset.generated.h"
 
 /**
- * A designer-made transition: the look of its Close and its Open (README 33 章). The plugin ships one standard preset per
- * effect in /ActionCameraFramework/Transitions/Presets (DA_ACFTransition_<ID>_<Name>, made from the catalog defaults by
- * Scripts/Transitions/CreateTransitionAssets.py). Copy one to change it; the transition API takes a preset or plain
- * settings.
+ * デザイナーが作る Transition。Close と Open の見た目を持つ（README の Transition の章）。プラグインは、演出ごとに標準のプリセットを
+ * /ActionCameraFramework/Transitions/Presets に同梱する（DA_ACFTransition_<ID>_<Name>。カタログの既定値から
+ * Scripts/Transitions/CreateTransitionAssets.py で作る）。変えたいときはコピーして使う。遷移の API には、プリセットか設定そのものを渡す。
  */
 UCLASS(BlueprintType, meta = (ToolTip = "画面を覆う Close と、再表示する Open の演出を設定します。各フェーズの種類・秒数・見た目を調整できます。"))
 class ACTIONCAMERAFRAMEWORKTRANSITIONS_API UACFTransitionPreset : public UPrimaryDataAsset

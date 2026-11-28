@@ -4,7 +4,7 @@ namespace ACFHealthImpl
 {
 	static FACFCameraHealth* GActive = nullptr;
 
-	/** Logged at the 1st, 10th, 100th, ... occurrence of an issue: visible without flooding the log every frame. */
+	/** 問題の 1、10、100 … 回目にログを出す: 毎フレームログを埋めずに目に入るように。 */
 	static bool ShouldLog(int32 Count)
 	{
 		while (Count >= 10 && Count % 10 == 0)

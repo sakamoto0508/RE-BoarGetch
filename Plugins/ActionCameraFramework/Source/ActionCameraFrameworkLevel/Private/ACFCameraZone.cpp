@@ -6,8 +6,8 @@ AACFCameraZone::AACFCameraZone()
 {
 	PrimaryActorTick.bCanEverTick = false;
 
-	// The box is only the zone's shape: no collision, no overlap events (the zone subsystem tests the pawn location), not
-	// visible in game. In the editor it is drawn as a wire box.
+	// Box はゾーンの形を表すだけ。Collision も Overlap イベントも使わず（ゾーンのサブシステムが Pawn の位置で判定する）、
+	// ゲーム中は表示しない。Editor ではワイヤーの箱で描く。
 	Box = CreateDefaultSubobject<UBoxComponent>(TEXT("Box"));
 	Box->SetBoxExtent(FVector(500.f, 500.f, 300.f));
 	Box->SetCollisionEnabled(ECollisionEnabled::NoCollision);

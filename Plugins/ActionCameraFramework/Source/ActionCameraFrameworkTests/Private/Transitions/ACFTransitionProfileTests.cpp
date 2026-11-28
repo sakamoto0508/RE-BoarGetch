@@ -9,15 +9,15 @@
 #include "RHIGlobals.h"
 
 /**
- * Phase 7D: measured cost of the transitions (README 33 章「性能」). Rendered game (RunTests.sh --context samples
- * ActionCameraFramework.Transitions.Profile; the window is 1280x720). Skipped with -NullRHI.
+ * 遷移の負荷の計測（README「性能」の章）。描画するゲーム（RunTests.sh --context samples ActionCameraFramework.Transitions.Profile。
+ * ウィンドウは 1280x720）。-NullRHI では飛ばす。
  *
- *  - GPU: the GPU frame time (RHIGetGPUFrameCycles) of 120 frames with the screen clear, then with each representative
- *    effect frozen at coverage 0.5 (ShowStill: the full-screen material is drawn every frame); the difference is the
- *    effect's cost. Numbers are printed (not asserted: they depend on the GPU), with a generous sanity limit.
- *  - CPU: the subsystem's own Tick while a transition plays (UACFTransitionSubsystem::GetLastTickSeconds), and the one-off
- *    screen capture of the capture-based effects.
- *  - Idle: no tick and no overlay when nothing plays.
+ *  - GPU: 画面が空いている 120 フレームの GPU のフレーム時間（RHIGetGPUFrameCycles）、次に代表的な各演出を Coverage 0.5 で止めたもの
+ *    （ShowStill: 全画面の Material を毎フレーム描く）。その差が演出の負荷。数値は表示するだけで（GPU に依存するので判定はしない）、
+ *    余裕のある上限で確かめる。
+ *  - CPU: 遷移の再生中のサブシステム自身の Tick（UACFTransitionSubsystem::GetLastTickSeconds）と、キャプチャを使う演出の1回の
+ *    画面のキャプチャ。
+ *  - Idle: 何も再生していないときは Tick もオーバーレイも無い。
  */
 namespace ACFTransitionProfile
 {
@@ -25,7 +25,7 @@ namespace ACFTransitionProfile
 	{
 		TWeakObjectPtr<UACFTransitionSubsystem> S;
 		TArray<int32> Effects;
-		int32 Index = -1;          // -1 = baseline
+		int32 Index = -1;          // -1 = 基準
 		int32 Frame = 0;
 		double SumGpu = 0.0;
 		int32 Samples = 0;
@@ -56,14 +56,14 @@ bool FACFTransitionProfileTest::RunTest(const FString&)
 	Ctx->S = S;
 	Ctx->Effects = { 1, 4, 12, 15, 18, 19, 22, 25, 30, 37, 41, 42 };
 	TArray<TFunction<bool()>> Steps;
-	// Idle: nothing ticks, nothing is drawn.
+	// Idle: 何も Tick せず、何も描かない。
 	Steps.Add([this, Ctx]()
 	{
 		TestFalse(TEXT("Idle: not tickable"), Ctx->S->IsTickable());
 		TestFalse(TEXT("Idle: no overlay"), Ctx->S->IsOverlayAttached());
 		return true;
 	});
-	// GPU: baseline, then each effect frozen at coverage 0.5.
+	// GPU: 基準、次に各演出を Coverage 0.5 で止めたもの。
 	Steps.Add([this, Ctx]()
 	{
 		const int32 Warm = 30, Measure = 120;
@@ -109,7 +109,7 @@ bool FACFTransitionProfileTest::RunTest(const FString&)
 		}
 		return false;
 	});
-	// CPU: the subsystem tick while a 2 s Spiral Close plays.
+	// CPU: 2 秒の Spiral Close の再生中のサブシステムの Tick。
 	Steps.Add([this, Ctx]()
 	{
 		Ctx->Handle = Ctx->S->PlayClose(ACFTransitionTest::Settings(EACFTransitionEffect::SpiralClose, 2.f), FACFTransitionOptions());

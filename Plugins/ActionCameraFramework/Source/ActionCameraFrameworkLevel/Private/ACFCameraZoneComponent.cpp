@@ -13,7 +13,7 @@
 
 UACFCameraZoneComponent::UACFCameraZoneComponent()
 {
-	PrimaryComponentTick.bCanEverTick = false; // the zone subsystem tests the zones; the component does nothing per frame
+	PrimaryComponentTick.bCanEverTick = false; // ゾーンの判定はサブシステムが行い、Component は毎フレーム何もしない
 }
 
 void UACFCameraZoneComponent::BeginPlay()
@@ -33,7 +33,7 @@ void UACFCameraZoneComponent::BeginPlay()
 
 void UACFCameraZoneComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	// Destroyed, removed with its streamed level, or the end of play: no player keeps this zone selected.
+	// 破棄・ストリーミングでのレベルの除去・プレイの終了: どのプレイヤーもこのゾーンを選んだままにしない。
 	if (bRegistered)
 	{
 		if (UACFCameraZoneSubsystem* Subsystem = GetWorld() ? GetWorld()->GetSubsystem<UACFCameraZoneSubsystem>() : nullptr)
@@ -112,7 +112,7 @@ UShapeComponent* UACFCameraZoneComponent::ResolveShape() const
 	auto IsSupported = [](const UActorComponent* Component) { return Component && (Component->IsA<UBoxComponent>() || Component->IsA<USphereComponent>()); };
 	if (UActorComponent* Picked = Shape.GetComponent(Owner))
 	{
-		return IsSupported(Picked) ? Cast<UShapeComponent>(Picked) : nullptr; // an explicit pick of another kind is not replaced
+		return IsSupported(Picked) ? Cast<UShapeComponent>(Picked) : nullptr; // 別の種類の Component が明示的に選ばれていたら、置き換えない
 	}
 	if (IsSupported(Owner->GetRootComponent()))
 	{

@@ -4,52 +4,56 @@
 #include "ACFCameraNode.h"
 #include "ACFCameraNode_ShotAnchor.generated.h"
 
-/** Point a Shot Anchor frames. */
+/** Shot Anchor が構図の中心にする点。 */
 UENUM(BlueprintType)
 enum class EACFCameraShotAnchorPoint : uint8
 {
 	FollowTarget,
 	LookAtTarget,
-	/** Between follow and look-at target (Between Alpha: 0 = follow, 1 = look-at). Falls back to whichever exists. */
+	/** 追従の対象と注視の対象の間（Between Alpha: 0 = 追従、1 = 注視）。片方しか無ければそれを使う。 */
 	Between,
 };
 
-/** Axes the camera offset is expressed in. */
+/** カメラのオフセットを表す軸。 */
 UENUM(BlueprintType)
 enum class EACFCameraShotAnchorBasis : uint8
 {
 	World,
-	/** Yaw of the follow target (attacker facing). */
+	/** 追従の対象の Yaw（攻撃側の向き）。 */
 	FollowTargetYaw,
 	/**
-	 * Line of action: X = from follow target to look-at target (attacker -> target, on the ground plane), Y = right of
-	 * it, Z = up. A shot authored this way frames the same side of the action wherever it happens in the level.
+	 * 動きの軸: X = 追従の対象から注視の対象へ（攻撃側 → 対象、地面の平面上）、Y = その右、Z = 上。このように作ったショットは、
+	 * レベルのどこで起きても、動きの同じ側を映す。
 	 */
 	LineOfAction,
 };
 
-/** Runtime state of a Shot Anchor (per request). */
+/** Shot Anchor の実行時の状態（要求ごと）。 */
 USTRUCT()
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraShotAnchorState
 {
 	GENERATED_BODY()
 
+	/** アンカーと軸が決まっているか。 */
 	bool bHasFrame = false;
+	/** アンカーの位置（ワールド座標）。 */
 	FVector Anchor = FVector::ZeroVector;
+	/** カメラのオフセットの軸（Basis）。 */
 	FQuat Basis = FQuat::Identity;
+	/** ピボットの持ち主の Actor（Collision で無視するため）。寿命は延ばさない。 */
 	TWeakObjectPtr<const AActor> PivotActor;
 };
 
 /**
- * Body (+ optional aim): places the camera relative to the action of a shot (finisher / cinematic), e.g.
- * "350 cm to the right of the attacker -> target line, slightly behind, looking at the middle".
+ * Body（+ 任意の狙い）: ショット（フィニッシャー・演出）の動きに対してカメラを置く。例: 「攻撃側 → 対象の線の右 350 cm、
+ * 少し後ろで、真ん中を見る」。
  *
- * Dynamic shot: re-computed every frame (optionally damped), follows attacker and target.
- * Fixed shot (Freeze At Shot Start): the anchor and basis are captured once when the shot's request becomes active
- * and never move again, so the camera stays still while the actors move inside the frame.
+ * 動的なショット: 毎フレーム計算し直し（任意で Damping）、攻撃側と対象に追従する。
+ * 固定のショット（Freeze At Shot Start）: アンカーと軸はショットの要求が有効になったときに1回だけ取り、その後は動かないので、
+ * Actor が画面の中で動いてもカメラは止まったまま。
  *
- * Publishes the anchor as the rig pivot: Collision sweeps from the anchor to the camera, so a staged camera behind a
- * wall is pulled towards the action rather than through it. Lost targets: the last frame is held.
+ * アンカーを Rig のピボットとして公開する: Collision はアンカーからカメラへ Sweep するので、壁の後ろに置いたカメラは、壁を抜けずに
+ * 動きの方へ引き寄せられる。対象を失ったら、最後のフレームを保つ。
  */
 UCLASS(meta = (DisplayName = "Shot Anchor"))
 class ACTIONCAMERAFRAMEWORK_API UACFCameraNode_ShotAnchor : public UACFCameraNode
@@ -65,7 +69,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shot Anchor", meta = (ClampMin = "0.0", ClampMax = "1.0", EditCondition = "AnchorPoint == EACFCameraShotAnchorPoint::Between"))
 	float BetweenAlpha = 0.5f;
 
-	/** World offset added to the anchor (e.g. chest height). */
+	/** アンカーに足すワールドのオフセット（例: 胸の高さ）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shot Anchor")
 	FVector AnchorOffset = FVector(0.f, 0.f, 80.f);
 
@@ -73,19 +77,19 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shot Anchor")
 	EACFCameraShotAnchorBasis Basis = EACFCameraShotAnchorBasis::LineOfAction;
 
-	/** Camera position relative to the anchor, in Basis axes (X forward, Y right, Z up). */
+	/** アンカーからのカメラの位置（Basis の軸で。X 前、Y 右、Z 上）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shot Anchor")
 	FVector CameraOffset = FVector(-120.f, 380.f, 40.f);
 
-	/** Fixed shot: capture anchor + basis when the shot starts and keep them. */
+	/** 固定のショット: ショットの開始時にアンカー + 軸を取り、保つ。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shot Anchor")
 	bool bFreezeAtShotStart = false;
 
-	/** Dynamic shot: time constant of the anchor (0 = rigid). */
+	/** 動的なショット: アンカーの時定数（0 = 固い）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shot Anchor", meta = (ClampMin = "0.0", UIMax = "2.0", Units = s, EditCondition = "!bFreezeAtShotStart"))
 	float DampingTime = 0.1f;
 
-	/** Look at the anchor (off: rotation comes from the upstream camera / Aim nodes such as Look At). */
+	/** アンカーを見る（オフなら、回転は上流のカメラや Look At のような Aim のノードから来る）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shot Anchor")
 	bool bAimAtAnchor = true;
 
@@ -103,6 +107,6 @@ public:
 	virtual void ResetInterpolation(FInstancedStruct* RuntimeState) const override;
 	virtual void Evaluate(const FACFCameraNodeContext& Context, FACFCameraPose& InOutPose, FInstancedStruct* RuntimeState) const override;
 
-	/** Anchor + basis from the current targets. False if no target can be resolved. */
+	/** 今の対象からのアンカー + 軸。どの対象も解決できなければ false。 */
 	bool ComputeFrame(const FACFCameraNodeContext& Context, FVector& OutAnchor, FQuat& OutBasis, const AActor*& OutPivotActor) const;
 };

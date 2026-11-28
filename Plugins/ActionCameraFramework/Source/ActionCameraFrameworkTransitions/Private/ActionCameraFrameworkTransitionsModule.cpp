@@ -8,8 +8,8 @@ UACFTransitionProjectSettings::UACFTransitionProjectSettings()
 }
 
 /**
- * Phase 7D: screen / level transitions (README 33 章). Runtime; depends on engine modules only (not on the camera Core).
- * The sample console commands (ACF.Transition.*) are in ACFTransitionCommands.cpp (not in Shipping).
+ * 画面・レベルの遷移（README の Transition の章）の Runtime モジュール。Engine のモジュールにだけ依存する（カメラの Core には依存しない）。
+ * サンプルのコンソールコマンド（ACF.Transition.*）は ACFTransitionCommands.cpp にある（Shipping には入らない）。
  */
 class FActionCameraFrameworkTransitionsModule : public IModuleInterface
 {

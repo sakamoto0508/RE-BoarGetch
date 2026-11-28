@@ -26,7 +26,7 @@ void UACFCameraNode_Follow::Evaluate(const FACFCameraNodeContext& Context, FACFC
 	const FQuat Frame = FACFCameraTargetTrackingState::DampingFrame(Damping, TargetRotation, InOutPose.Rotation);
 	InOutPose.Location = State->UpdateDamped(Goal, Damping.Time, Frame, Context.GetDeltaTime());
 
-	// The camera is attached to the real target position (collision sweeps from there).
+	// カメラは対象の実際の位置に付く（Collision はそこから Sweep する）。
 	Context.Scratch.bHasPivot = true;
 	Context.Scratch.Pivot = Target.Location;
 	Context.Scratch.PivotActor = Target.Actor;
@@ -67,7 +67,7 @@ void UACFCameraNode_LookAt::Evaluate(const FACFCameraNodeContext& Context, FACFC
 	const FVector ToTarget = AimPoint - InOutPose.Location;
 	if (ToTarget.IsNearlyZero(UE_KINDA_SMALL_NUMBER))
 	{
-		// Camera sits on the aim point: direction is undefined, keep the incoming rotation.
+		// カメラが狙いの点の上にある: 方向が決まらないので、入ってくる回転を保つ。
 		return;
 	}
 	InOutPose.Rotation = ToTarget.Rotation();

@@ -10,83 +10,83 @@ class UACFCameraPreset;
 class UACFCameraEffectPreset;
 
 /**
- * Cinematic camera sequences / finisher cameras (Phase 4C).
+ * 演出のカメラのシーケンス・フィニッシャーのカメラ。
  *
- * A sequence is a list of shots. Each shot is played as an ordinary camera request (its own preset, priority,
- * blend-in, targets) owned by the sequence playback, so priorities, blends, Collision, the output guard and effects
- * work exactly as for gameplay cameras. Nothing here plays animations or touches gameplay: the game starts / steers /
- * ends a playback through its handle (Blueprint, C++ or the ACF anim notifies).
+ * シーケンスはショットの一覧。各ショットは、シーケンスの再生が持つ普通のカメラの要求（自分のプリセット、優先度、Blend In、対象）
+ * として再生するので、優先度・ブレンド・Collision・出力のガード・エフェクトは、ゲームプレイのカメラとまったく同じように働く。
+ * ここではアニメーションを再生せず、ゲームプレイにも触れない: 再生の開始・操作・終了は、ゲームがハンドルを通して行う
+ * （Blueprint、C++、ACF の Anim Notify）。
  */
 
-/** Which actor of the playback a shot uses for a camera target. */
+/** ショットがカメラの対象に、再生のどの Actor を使うか。 */
 UENUM(BlueprintType)
 enum class EACFCameraShotRole : uint8
 {
 	None,
-	/** The actor performing the finisher (usually the player's pawn). */
+	/** フィニッシャーを行う Actor（ふつうはプレイヤーの Pawn）。 */
 	Attacker,
-	/** The actor receiving it (enemy / boss). */
+	/** それを受ける Actor（敵・ボス）。 */
 	Target,
 };
 
-/** When a shot ends on its own. Events (Advance / Jump / anim notifies) can always end a shot earlier. */
+/** ショットが自分で終わるのはいつか。イベント（Advance / Jump / Anim Notify）はいつでもショットを早く終えられる。 */
 UENUM(BlueprintType)
 enum class EACFCameraShotAdvanceMode : uint8
 {
-	/** Ends after Duration (sequence time). */
+	/** Duration（シーケンスの時間）がたったら終わる。 */
 	Duration,
 	/**
-	 * Waits for an Advance event (anim notify, gameplay). Duration is a safety timeout (0 = wait forever), so a missing
-	 * notify (montage interrupted, notify filtered by LOD) can never leave the camera stuck.
+	 * Advance のイベント（Anim Notify、ゲームプレイ）を待つ。Duration は安全のためのタイムアウト（0 = ずっと待つ）なので、Notify が
+	 * 来なくても（モンタージュが中断された、LOD で Notify が除かれた）カメラが動かなくなることはない。
 	 */
 	WaitForEvent,
 };
 
-/** What a playback does while a higher priority camera has taken control. */
+/** より優先度の高いカメラが画面を握っている間、再生がどうするか。 */
 UENUM(BlueprintType)
 enum class EACFCameraSequenceInterruptPolicy : uint8
 {
-	/** Shot time keeps running (the animation keeps playing too); the shot shows again once the interruption ends. */
+	/** ショットの時間は進み続ける（アニメーションも再生し続ける）。中断が終わるとショットがまた映る。 */
 	Continue,
-	/** Shot time is frozen while not in control. */
+	/** 画面を握っていない間、ショットの時間を止める。 */
 	Pause,
-	/** The playback ends (reason Interrupted). */
+	/** 再生を終える（理由は Interrupted）。 */
 	Cancel,
 };
 
-/** What a playback does when its attacker or target is destroyed. */
+/** 攻撃側か対象が破棄されたとき、再生がどうするか。 */
 UENUM(BlueprintType)
 enum class EACFCameraSequenceActorLostPolicy : uint8
 {
-	/** End and return to the previous camera with the Return Blend (default, safe). */
+	/** 終えて、Return Blend で前のカメラに戻る（既定で、安全）。 */
 	Finish,
-	/** End and return with the Cancel Blend. */
+	/** 終えて、Cancel Blend で戻る。 */
 	Cancel,
-	/** Keep playing; nodes hold the last known target position (Target Lost Behavior). */
+	/** 再生し続ける。ノードは最後に分かっている対象の位置を保つ（Target Lost Behavior）。 */
 	Continue,
 };
 
-/** Why a shot / playback ended (notifications and state). */
+/** ショット・再生が終わった理由（通知と状態）。 */
 UENUM(BlueprintType)
 enum class EACFCameraSequenceEndReason : uint8
 {
 	None,
-	/** Shot: its time (Duration / timeout) ran out. Playback: the last shot ended. */
+	/** ショット: その時間（Duration / タイムアウト）が切れた。再生: 最後のショットが終わった。 */
 	Completed,
-	/** Shot: Advance event. Playback: Finish was called. */
+	/** ショット: Advance のイベント。再生: Finish が呼ばれた。 */
 	Advanced,
-	/** Shot: a Jump skipped it. */
+	/** ショット: Jump で飛ばされた。 */
 	Skipped,
-	/** Shot: not playable here (fallback probe failed and Skip If Infeasible). */
+	/** ショット: ここでは再生できない（代わりの試しに失敗し、Skip If Infeasible）。 */
 	Infeasible,
 	Cancelled,
-	/** A higher priority camera took over (Interrupt Policy = Cancel). */
+	/** より優先度の高いカメラが引き継いだ（Interrupt Policy = Cancel）。 */
 	Interrupted,
-	/** Attacker or target destroyed. */
+	/** 攻撃側か対象が破棄された。 */
 	ActorLost,
-	/** The shot's camera request disappeared (released by somebody else, instigator destroyed, Release All Cameras). */
+	/** ショットのカメラの要求が消えた（誰か他が解放した、Instigator が破棄された、Release All Cameras）。 */
 	RequestLost,
-	/** Another playback was started with Stop Other Sequences. */
+	/** Stop Other Sequences で別の再生が始まった。 */
 	Replaced,
 };
 
@@ -98,36 +98,36 @@ enum class EACFCameraSequenceEventType : uint8
 	SequenceEnded,
 };
 
-/** Commands the game / anim notifies send to a playback. */
+/** ゲームや Anim Notify が再生に送る命令。 */
 UENUM(BlueprintType)
 enum class EACFCameraSequenceCommand : uint8
 {
-	/** End the current shot and start the next one (the last shot ends the playback). */
+	/** 今のショットを終えて次のショットを始める（最後のショットなら再生を終える）。 */
 	AdvanceShot,
-	/** Jump to the shot named ShotName (skipping the shots in between). */
+	/** ShotName という名前のショットへ飛ぶ（間のショットは飛ばす）。 */
 	JumpToShot,
-	/** Freeze shot time (counted: every Hold needs a Release). */
+	/** ショットの時間を止める（数を数える: Hold ごとに Release が必要）。 */
 	HoldShot,
 	ReleaseShot,
-	/** Normal end: return to the previous camera with the Return Blend. */
+	/** 通常の終了: Return Blend で前のカメラに戻る。 */
 	Finish,
-	/** Abort: return with the Cancel Blend, effects cut immediately. */
+	/** 中断: Cancel Blend で戻り、エフェクトはすぐにカットする。 */
 	Cancel,
 };
 
-/** How long an effect started by a shot lives. It is always stopped when the playback ends. */
+/** ショットが始めたエフェクトがどれだけ生きるか。再生が終わるときは必ず止める。 */
 UENUM(BlueprintType)
 enum class EACFCameraShotEffectLifetime : uint8
 {
-	/** Released when the shot ends. */
+	/** ショットが終わるときに解放する。 */
 	Shot,
-	/** Released when the playback ends. */
+	/** 再生が終わるときに解放する。 */
 	Sequence,
-	/** Plays to its own end (one-shot impulses); still cut if the playback is cancelled. */
+	/** 自分の終わりまで再生する（単発の衝撃）。再生が Cancel されたときはやはりカットする。 */
 	FireAndForget,
 };
 
-/** One camera effect started when a shot starts (owned by the playback). */
+/** ショットの開始時に始めるカメラのエフェクト1つ（再生が持つ）。 */
 USTRUCT(BlueprintType)
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraShotEffect
 {
@@ -146,13 +146,13 @@ struct ACTIONCAMERAFRAMEWORK_API FACFCameraShotEffect
 	EACFCameraShotEffectLifetime Lifetime = EACFCameraShotEffectLifetime::Shot;
 };
 
-/** Which playback actors a shot targets. */
+/** ショットが再生のどの Actor を対象にするか。 */
 USTRUCT(BlueprintType)
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraShotTargets
 {
 	GENERATED_BODY()
 
-	/** Request Follow Target (Follow / Orbital Follow / Shot Anchor pivot). */
+	/** 要求の Follow Target（Follow / Orbital Follow / Shot Anchor のピボット）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Targets")
 	EACFCameraShotRole Follow = EACFCameraShotRole::Attacker;
 
@@ -160,7 +160,7 @@ struct ACTIONCAMERAFRAMEWORK_API FACFCameraShotTargets
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Targets")
 	FName FollowSocket;
 
-	/** Request Look At Target (Look At / Lock-On / Shot Anchor line of action). */
+	/** 要求の Look At Target（Look At / Lock-On / Shot Anchor の動きの軸）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Targets")
 	EACFCameraShotRole LookAt = EACFCameraShotRole::Target;
 
@@ -182,47 +182,47 @@ struct ACTIONCAMERAFRAMEWORK_API FACFCameraShotTargets
 };
 
 /**
- * Narrow-space fallback, checked once when the shot starts (never mid-shot, so it can never cause a jump inside a
- * shot). The shot's camera is evaluated once without time ("probe"): if Collision has to pull it closer than
- * MinDistanceRatio of its intended distance, or (bRequireLineOfSight) the attacker / target is hidden from it, the
- * shot is "infeasible" and the Fallback Preset is used instead (else the shot is skipped, else it plays anyway:
- * Collision still keeps it out of walls). Costs one extra rig evaluation + up to 3 traces per shot start.
+ * 狭い場所での代わりの処理。ショットの開始時に1回だけ確かめる（ショットの途中では確かめないので、ショットの中で画面が飛ぶことは
+ * ない）。ショットのカメラを時間なしで1回評価し（「試し」）、Collision が意図した距離の MinDistanceRatio より近くまで引き寄せなければ
+ * ならないとき、または（bRequireLineOfSight）攻撃側・対象がそこから隠れているとき、そのショットは「収まらない」とし、代わりに
+ * Fallback Preset を使う（それが無ければショットを飛ばし、それも無ければそのまま再生する: Collision はやはり壁の外に保つ）。
+ * 負荷はショットの開始ごとに、Rig の評価1回と最大3回のトレース。
  */
 USTRUCT(BlueprintType)
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraShotFallback
 {
 	GENERATED_BODY()
 
-	/** Used when the shot is infeasible. Null = no probe unless bSkipIfInfeasible. */
+	/** ショットが収まらないときに使う。null なら、bSkipIfInfeasible でない限り試しをしない。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fallback")
 	TObjectPtr<UACFCameraPreset> FallbackPreset = nullptr;
 
-	/** Without a fallback preset: skip an infeasible shot instead of playing it squeezed. */
+	/** 代わりのプリセットが無いとき: 収まらないショットを、詰まった状態で再生する代わりに飛ばす。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fallback")
 	bool bSkipIfInfeasible = false;
 
-	/** Collided distance / intended distance (from the Collision pivot) below which the shot is infeasible. */
+	/** Collision 後の距離 / 意図した距離（Collision のピボットから）がこれより小さいと、ショットは収まらない。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fallback", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float MinDistanceRatio = 0.6f;
 
-	/** Also infeasible if a line trace from the probed camera to the attacker / target hits something else first. */
+	/** 試したカメラから攻撃側・対象へのライントレースが、先に他のものに当たっても収まらないとする。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fallback")
 	bool bRequireLineOfSight = true;
 
 	bool NeedsProbe() const { return FallbackPreset != nullptr || bSkipIfInfeasible; }
 };
 
-/** One shot of a camera sequence (designer data, shared and immutable at runtime). */
+/** カメラのシーケンスのショット1つ（デザイナーのデータ。実行時は共有され、変わらない）。 */
 USTRUCT(BlueprintType)
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraShot
 {
 	GENERATED_BODY()
 
-	/** For Jump To Shot, notifications and debugging. */
+	/** Jump To Shot・通知・デバッグに使う名前。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shot")
 	FName Name;
 
-	/** Camera used by the shot: dynamic (follows attacker / target) or fixed (Shot Anchor with Freeze At Shot Start). */
+	/** ショットが使うカメラ: 動的なもの（攻撃側・対象に追従）か、固定のもの（Freeze At Shot Start の Shot Anchor）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shot")
 	TObjectPtr<UACFCameraPreset> Preset = nullptr;
 
@@ -230,15 +230,15 @@ struct ACTIONCAMERAFRAMEWORK_API FACFCameraShot
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Timing")
 	EACFCameraShotAdvanceMode AdvanceMode = EACFCameraShotAdvanceMode::Duration;
 
-	/** Seconds of sequence time (Duration mode) / safety timeout (Wait For Event, 0 = none). */
+	/** シーケンスの時間の秒数（Duration モード）・安全のためのタイムアウト（Wait For Event。0 = なし）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Timing", meta = (ClampMin = "0.0", Units = s))
 	float Duration = 1.f;
 
-	/** Transition INTO this shot (Cut or blend from the previous shot / the gameplay camera for the first shot). */
+	/** このショットへのトランジション（前のショットから、最初のショットならゲームプレイのカメラから、カットかブレンド）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Timing")
 	FACFCameraBlendSettings BlendIn;
 
-	/** Added to the playback priority (lets one shot sit above / below the others, e.g. under a boss intro). */
+	/** 再生の優先度に足す値（1つのショットを他より上・下に置ける。例: ボスの登場の演出の下）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shot")
 	int32 PriorityOffset = 0;
 
@@ -246,7 +246,7 @@ struct ACTIONCAMERAFRAMEWORK_API FACFCameraShot
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Targets")
 	FACFCameraShotTargets Targets;
 
-	/** Collision node's Deoccluder for this shot (if the preset has one). Off keeps a staged composition untouched. */
+	/** このショットでの Collision ノードの Deoccluder（プリセットにあれば）。オフなら、作り込んだ構図をそのまま保つ。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Collision")
 	bool bEnableDeoccluder = false;
 
@@ -265,8 +265,8 @@ struct ACTIONCAMERAFRAMEWORK_API FACFCameraShot
 };
 
 /**
- * Data asset: an ordered list of shots plus how the playback starts / ends. Shared and immutable at runtime; every
- * playback keeps its own state (FACFCameraSequencePlayback), so several local players can play it at once.
+ * Data Asset: ショットの順番付きの一覧と、再生の始まり方・終わり方。実行時は共有され、変わらない。各再生は自分の状態
+ * （FACFCameraSequencePlayback）を持つので、複数のローカルプレイヤーが同時に再生できる。
  */
 UCLASS(BlueprintType, meta = (ToolTip = "複数のカメラショットを順に再生する演出です。各ショットの構図、再生時間、カメラ効果を設定します。"))
 class ACTIONCAMERAFRAMEWORK_API UACFCameraSequence : public UPrimaryDataAsset
@@ -299,13 +299,13 @@ public:
 	EACFCameraSequenceActorLostPolicy ActorLostPolicy = EACFCameraSequenceActorLostPolicy::Finish;
 
 	/**
-	 * Multiply sequence time by the attacker's Custom Time Dilation (hit-stop on the attacker also freezes the camera
-	 * timing, like its montage).
+	 * シーケンスの時間に攻撃側の Custom Time Dilation を掛ける（攻撃側のヒットストップは、そのモンタージュと同じく、カメラの
+	 * タイミングも止める）。
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Playback (再生制御)")
 	bool bUseAttackerTimeDilation = true;
 
-	/** Attacker / target never push the camera (added to the shots' Collision Ignored Actors). */
+	/** 攻撃側・対象がカメラを押さないようにする（ショットの Collision Ignored Actors に追加する）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Playback (再生制御)")
 	bool bCollisionIgnoresRoleActors = true;
 
@@ -320,7 +320,7 @@ public:
 #endif
 };
 
-/** Opaque id of one sequence playback (process-unique, so a stale handle never controls a newer playback). */
+/** シーケンスの再生1つの、中身を見せない ID（プロセスの中で一意なので、古いハンドルが新しい再生を操作することはない）。 */
 USTRUCT(BlueprintType)
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraSequenceHandle
 {
@@ -338,124 +338,143 @@ struct ACTIONCAMERAFRAMEWORK_API FACFCameraSequenceHandle
 	FString ToString() const { return IsValid() ? FString::Printf(TEXT("ACFSequence#%d"), Id) : TEXT("ACFSequence#None"); }
 
 private:
+	/** 再生の ID（INDEX_NONE なら無効）。 */
 	UPROPERTY()
 	int32 Id = INDEX_NONE;
 };
 
-/** Per-play parameters (the sequence asset stays shared). */
+/** 再生ごとのパラメータ（シーケンスの Asset は共有のまま）。 */
 USTRUCT(BlueprintType)
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraSequenceParams
 {
 	GENERATED_BODY()
 
+	/** フィニッシャーを行う Actor。寿命は延ばさない。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sequence")
 	TWeakObjectPtr<AActor> Attacker;
 
+	/** それを受ける Actor。寿命は延ばさない。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sequence")
 	TWeakObjectPtr<AActor> Target;
 
-	/** Overrides the asset's priority. */
+	/** Asset の優先度を上書きするか。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sequence", meta = (InlineEditConditionToggle))
 	bool bOverridePriority = false;
 
+	/** bOverridePriority のときに使う優先度。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sequence", meta = (EditCondition = "bOverridePriority"))
 	int32 Priority = 1000;
 
 	/**
-	 * Sequence time scale. Match it to the montage play rate when shots are timed by Duration (event-driven shots do
-	 * not need it). Can be changed while playing (Set ACF Camera Sequence Play Rate).
+	 * シーケンスの時間の倍率。ショットの時間を Duration で決めるときは、モンタージュの再生速度に合わせる（イベントで進むショットには
+	 * 要らない）。再生中にも変えられる（Set ACF Camera Sequence Play Rate）。
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sequence", meta = (ClampMin = "0.0"))
 	float PlayRate = 1.f;
 
-	/** Optional owner: destroying it ends the playback (its requests use it as instigator). */
+	/** 任意の持ち主: これを破棄すると再生が終わる（その要求はこれを Instigator にする）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sequence")
 	TWeakObjectPtr<UObject> Instigator;
 
-	/** End (reason Replaced) every other playback of this player first. */
+	/** 先にこのプレイヤーの他の全ての再生を終える（理由は Replaced）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sequence")
 	bool bStopOtherSequences = true;
 
-	/** First shot (Jump straight into the middle of a sequence, e.g. after a skip). */
+	/** 最初のショット（シーケンスの途中へ直接飛ぶ。例: スキップの後）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sequence", meta = (ClampMin = "0"))
 	int32 StartShot = 0;
 };
 
-/** Snapshot of a playback (Blueprint / UI / debugging). */
+/** 再生のスナップショット（Blueprint・UI・デバッグ用）。 */
 USTRUCT(BlueprintType)
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraSequenceState
 {
 	GENERATED_BODY()
 
+	/** 再生中か。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequence")
 	bool bIsPlaying = false;
 
+	/** 今のショットの位置。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequence")
 	int32 ShotIndex = INDEX_NONE;
 
+	/** ショットの数。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequence")
 	int32 NumShots = 0;
 
+	/** 今のショットの名前。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequence")
 	FName ShotName;
 
-	/** Sequence time spent in the current shot (scaled by play rate / dilation, frozen while held). */
+	/** 今のショットで過ぎたシーケンスの時間（再生速度・Time Dilation が掛かり、Hold の間は止まる）。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequence")
 	float ShotTime = 0.f;
 
+	/** 今のショットの長さ（秒）。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequence")
 	float ShotDuration = 0.f;
 
+	/** 再生が始まってからのシーケンスの時間（秒）。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequence")
 	float SequenceTime = 0.f;
 
+	/** シーケンスの時間の倍率。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequence")
 	float PlayRate = 1.f;
 
+	/** Hold で止まっているか。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequence")
 	bool bHeld = false;
 
+	/** Advance のイベントを待っているか。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequence")
 	bool bWaitingForEvent = false;
 
-	/** The current shot's camera is the one in control (false while interrupted or before the first camera update). */
+	/** 今のショットのカメラが画面を握っているか（中断中と、最初のカメラ更新の前は false）。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequence")
 	bool bInControl = false;
 
-	/** The current shot plays its Fallback Preset. */
+	/** 今のショットが Fallback Preset を再生しているか。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequence")
 	bool bUsingFallback = false;
 
+	/** 今のショットのカメラの要求。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequence")
 	FACFCameraRequestHandle ShotRequest;
 
+	/** この再生が持っているエフェクトの数。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequence")
 	int32 NumOwnedEffects = 0;
 };
 
-/** Notification of a playback (shot start / end, playback end). */
+/** 再生の通知（ショットの開始・終了、再生の終了）。 */
 USTRUCT(BlueprintType)
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraSequenceEvent
 {
 	GENERATED_BODY()
 
+	/** 通知した再生。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequence")
 	FACFCameraSequenceHandle Sequence;
 
+	/** 通知の種類。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequence")
 	EACFCameraSequenceEventType Type = EACFCameraSequenceEventType::ShotStarted;
 
+	/** ショットの位置。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequence")
 	int32 ShotIndex = INDEX_NONE;
 
+	/** ショットの名前。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequence")
 	FName ShotName;
 
-	/** ShotEnded / SequenceEnded only. */
+	/** 終わった理由（ShotEnded / SequenceEnded のときだけ）。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequence")
 	EACFCameraSequenceEndReason Reason = EACFCameraSequenceEndReason::None;
 
-	/** ShotStarted: the Fallback Preset is used. */
+	/** ShotStarted で、Fallback Preset を使っているか。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Sequence")
 	bool bFallback = false;
 };

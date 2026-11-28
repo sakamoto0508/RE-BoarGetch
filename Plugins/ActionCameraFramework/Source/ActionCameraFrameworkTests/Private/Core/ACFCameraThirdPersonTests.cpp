@@ -14,7 +14,7 @@
 #include "Misc/DataValidation.h"
 #endif
 
-/** Phase 2 (Third Person) unit tests: orbit / FreeLook, input, axis damping, lookahead, teleport, composers. */
+/** 三人称のカメラのユニットテスト: 軌道・フリールック、入力、軸の Damping、先読み、テレポート、Composer。 */
 namespace ACFTPTests
 {
 	using namespace ACFTests;
@@ -115,7 +115,7 @@ bool FACFOrbitInputTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Rate input is multiplied by DeltaTime"), FMath::IsNearlyEqual(Driver.Step(Director.Get(), 0.5f).Pose.Rotation.Yaw, 40.0, 0.01));
 	TestTrue(TEXT("Rate input must be set every frame"), FMath::IsNearlyEqual(Driver.Step(Director.Get(), 0.5f).Pose.Rotation.Yaw, 40.0, 0.01));
 
-	// Zero-delta evaluation (PCM InitializeFor) keeps the input for the real evaluation of the frame.
+	// 差分 0 の評価（PCM の InitializeFor）は、そのフレームの実際の評価のために入力を保つ。
 	Director->AddCameraInput(FVector2D(10, 0));
 	TestTrue(TEXT("Zero-dt keeps input pending"), FMath::IsNearlyEqual(Driver.Step(Director.Get(), 0.f).Pose.Rotation.Yaw, 40.0, 0.01));
 	TestTrue(TEXT("Real-dt in same frame applies it once"), FMath::IsNearlyEqual(Driver.Repeat(Director.Get(), 1 / 60.f).Pose.Rotation.Yaw, 60.0, 0.01));
@@ -148,7 +148,7 @@ bool FACFOrbitFollowTargetTest::RunTest(const FString& Parameters)
 	Director->AddCameraInput(FVector2D(30, 0));
 	TestTrue(TEXT("Input yaw is relative to the target heading"), FMath::IsNearlyEqual(Driver.Step(Director.Get(), 1 / 60.f).Pose.Rotation.Yaw, 120.0, 0.01));
 
-	// FreeLook rings: distance depends on pitch.
+	// フリールックのリング: 距離は Pitch による。
 	Orbit->bUseRings = true;
 	Orbit->TopDistance = 600.f;
 	Orbit->BottomDistance = 200.f;
@@ -222,7 +222,7 @@ bool FACFOrbitRotationDampingTest::RunTest(const FString& Parameters)
 }
 
 // -------------------------------------------------------------------------------------------------
-// Axis damping, teleport, lookahead
+// 軸の Damping、テレポート、先読み
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFAxisDampingTest, "ActionCameraFramework.ThirdPerson.AxisDampingFrameRateAndHitches", ACFTests::Flags)
 bool FACFAxisDampingTest::RunTest(const FString& Parameters)
@@ -255,7 +255,7 @@ bool FACFAxisDampingTest::RunTest(const FString& Parameters)
 	TArray<float> Uniform;
 	TArray<float> Hitchy;
 	for (int32 I = 0; I < 60; ++I) { Uniform.Add(1 / 60.f); }
-	// Same total time (1s) with irregular frames and a 0.25s hitch.
+	// 不規則なフレームと 0.25 秒の引っかかりで、同じ全体の時間（1 秒）。
 	const float Pattern[] = { 1 / 120.f, 1 / 30.f, 0.25f, 1 / 144.f, 1 / 20.f };
 	double Total = 0.0;
 	for (int32 I = 0; Total < 1.0 - 1e-6; I = (I + 1) % 5)
@@ -292,11 +292,11 @@ bool FACFTeleportTest::RunTest(const FString& Parameters)
 	FFrameDriver Driver;
 	Driver.Step(Director.Get(), 1 / 60.f);
 
-	Target->SetWorldLocation(FVector(5000, 2000, 0)); // > TeleportDistance (1000) in one frame
+	Target->SetWorldLocation(FVector(5000, 2000, 0)); // 1フレームで > TeleportDistance（1000）
 	TestTrue(TEXT("Detected teleport snaps (no fly-through, no lookahead spike)"),
 		Driver.Step(Director.Get(), 1 / 60.f).Pose.Location.Equals(FVector(4700, 2000, 100), 0.01));
 
-	Follow->TargetMotion.TeleportDistance = 0.f; // detection off: only NotifyTeleport helps
+	Follow->TargetMotion.TeleportDistance = 0.f; // 検出はオフ: NotifyTeleport だけが効く
 	Target->SetWorldLocation(FVector(0, 0, 0));
 	TestFalse(TEXT("Without detection the damped camera lags behind"), Driver.Step(Director.Get(), 1 / 60.f).Pose.Location.Equals(FVector(-300, 0, 100), 1.0));
 	Director->NotifyTeleport(true);
@@ -327,7 +327,7 @@ bool FACFLookaheadTest::RunTest(const FString& Parameters)
 	double PrevOffset = 0.0;
 	double MaxOffset = 0.0;
 	double MaxStep = 0.0;
-	for (int32 I = 0; I < 90; ++I) // 1.5s forward
+	for (int32 I = 0; I < 90; ++I) // 1.5 秒前へ
 	{
 		X += Speed / 60.0;
 		Target->SetWorldLocation(FVector(X, 0, 0));
@@ -339,7 +339,7 @@ bool FACFLookaheadTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(TEXT("Steady lead = speed * time (%.2f)"), PrevOffset), FMath::IsNearlyEqual(PrevOffset, Steady, Steady * 0.01));
 
 	int32 FramesToFlip = -1;
-	for (int32 I = 0; I < 90; ++I) // sudden reversal
+	for (int32 I = 0; I < 90; ++I) // 急な反転
 	{
 		X -= Speed / 60.0;
 		Target->SetWorldLocation(FVector(X, 0, 0));
@@ -398,14 +398,14 @@ bool FACFRotationComposerTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Activation frames the target at the screen position"), ScreenOf(Pose, Aspect, Look->GetComponentLocation()).Equals(FVector2D(0.1, 0.05), 1e-3));
 	TestEqual(TEXT("No roll"), Pose.Rotation.Roll, 0.0);
 
-	// Small move inside the dead zone: the camera does not rotate.
+	// Dead Zone の中の小さな動き: カメラは回らない。
 	const FRotator Before = Pose.Rotation;
 	Look->SetWorldLocation(FVector(1000, 260, 0));
 	Pose = Driver.Step(Director.Get(), 1 / 60.f).Pose;
 	TestTrue(TEXT("Inside the dead zone: no correction"), Pose.Rotation.Equals(Before, 1e-3f));
 
-	// Jump far to the side: hard-limited to the soft zone this very frame.
-	Look->SetWorldLocation(FVector(1000, 1100, 250)); // 880cm: below TeleportDistance (a teleport would re-frame exactly)
+	// 横へ遠く飛ぶ: このフレームで Soft Zone の中に強く制限される。
+	Look->SetWorldLocation(FVector(1000, 1100, 250)); // 880cm: TeleportDistance より下（テレポートならちょうど構図を作り直す）
 	bool bAlwaysInSoftZone = true;
 	for (int32 I = 0; I < 120; ++I)
 	{
@@ -418,7 +418,7 @@ bool FACFRotationComposerTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Target never leaves the soft zone"), bAlwaysInSoftZone);
 	TestTrue(TEXT("Settles at the dead zone edge"), FMath::IsNearlyEqual(Settled.X, 0.15, 2e-3) && FMath::IsNearlyEqual(Settled.Y, 0.1, 2e-3));
 
-	// Exact framing (no dead zone, no damping) survives FOV and aspect changes.
+	// 正確な構図（Dead Zone も Damping も無い）は、FOV と縦横比の変化に耐える。
 	Composer->Composition.DeadZoneSize = FVector2D::ZeroVector;
 	Composer->Damping = FVector2D::ZeroVector;
 	Fixed->FieldOfView = 60.f;
@@ -442,8 +442,8 @@ bool FACFOrbitWithComposerTest::RunTest(const FString& Parameters)
 	UACFCameraNode_RotationComposer* Composer = AddNode<UACFCameraNode_RotationComposer>(Preset.Get());
 	Composer->TargetSource = EACFCameraLookAtSource::FollowTarget;
 	Composer->TargetOffset = FVector(0, 0, 60);
-	Composer->Composition.ScreenPosition = FVector2D(-0.15, 0.0); // character a bit left of centre
-	Composer->Damping = FVector2D(1.0, 1.0);                     // deliberately slow framing
+	Composer->Composition.ScreenPosition = FVector2D(-0.15, 0.0); // キャラクターを中央より少し左に
+	Composer->Damping = FVector2D(1.0, 1.0);                     // あえてゆっくりした構図
 	Director->AddRequest(Preset.Get(), FollowParams(Player.Get()));
 	FFrameDriver Driver;
 	const FRotator Start = Driver.Step(Director.Get(), 1 / 60.f).Pose.Rotation;

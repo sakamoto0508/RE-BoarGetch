@@ -93,17 +93,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Action Camera|Sequencer")
 	void RefreshNow();
 
-	/** Phase 6B / B-6: notifications detected but not delivered yet (delivered outside the camera update). */
+	/** 検出したが、まだ配信していない通知の数（カメラ更新の外で配信する）。 */
 	int32 GetNumPendingEvents() const { return PendingEvents.Num(); }
 
-	/** Testing only (B-6): queues a notification exactly as a detected change would (delivered at the next delivery point). */
+	/** テスト専用。変化を検出したときと同じように通知をキューへ入れる（次の配信点で配信される）。 */
 	void QueueNotificationForTesting(bool bStarted, ULocalPlayer* LocalPlayer, APlayerController* Controller, ALevelSequenceActor* Sequence, EACFSequencerReturnKind ReturnKind)
 	{
 		QueueEvent(bStarted, LocalPlayer, Controller, Sequence, ReturnKind);
 	}
 
 	/**
-	 * 配信のタイミング（Phase 6B / B-6）: 開始・終了は状態の変化を検出した時点でキューに入り、カメラ更新の外で配信される。
+	 * 配信のタイミング: 開始・終了は状態の変化を検出した時点でキューに入り、カメラ更新の外で配信される。
 	 *   - World の Tick で検出した変化: このサブシステムの Tick の終わり（同じフレーム、カメラ更新より前）。
 	 *   - カメラ更新の直前（ACF の評価前フック）で検出した変化: 同じフレームのカメラ更新の後（OnWorldPostActorTick）。
 	 * ハンドラは PCM の更新中には呼ばれないので、SetViewTarget などを安全に呼べる。ACF の内部処理（出力の抑制・外部 ViewTarget・
@@ -125,14 +125,21 @@ private:
 	/** ローカルプレイヤー 1 人分の状態。プレイヤー間で共有するものは無い。 */
 	struct FPlayerState
 	{
+		/** この状態の持ち主のローカルプレイヤー。寿命は延ばさない。 */
 		TWeakObjectPtr<ULocalPlayer> LocalPlayer;
+		/** そのローカルプレイヤーの PlayerController。 */
 		TWeakObjectPtr<APlayerController> Controller;
+		/** その PlayerController の PlayerCameraManager。 */
 		TWeakObjectPtr<APlayerCameraManager> CameraManager;
 		/** Sequencer が握っていない間の ViewTarget（= 戻り先）。 */
 		TWeakObjectPtr<AActor> GameplayViewTarget;
+		/** いま Sequencer が画面に出している ViewTarget（Camera Cut のカメラ）。 */
 		TWeakObjectPtr<AActor> SequencerViewTarget;
+		/** いま画面を握っている Level Sequence Actor（どの Sequence からの復帰かを伝えるため）。 */
 		TWeakObjectPtr<ALevelSequenceActor> ControllingSequence;
+		/** Sequencer とこのプレイヤーのカメラの関係の現在の段階。 */
 		EACFSequencerCameraPhase Phase = EACFSequencerCameraPhase::None;
+		/** このプレイヤーを対象に再生中の Level Sequence の数。 */
 		int32 NumActiveSequences = 0;
 		/** このサブシステムが Source となって ACF の出力を抑制中か（解除は必ず同じ Source で行う）。 */
 		bool bSuppressing = false;
@@ -140,7 +147,9 @@ private:
 		bool bSuppressingForCameraCut = false;
 		/** bSuppressOutputWhilePlaying で抑制に入ったときのフェード秒数（戻るときも同じ時間を使う）。 */
 		float WholeSequenceBlendTime = 0.f;
+		/** SetPlayerOptions による、プレイヤー単位の設定の上書きがあるか。 */
 		bool bHasOptionsOverride = false;
+		/** プレイヤー単位の設定の上書き（bHasOptionsOverride のときだけ使う）。 */
 		FACFSequencerCameraOptions OptionsOverride;
 	};
 
@@ -161,27 +170,41 @@ private:
 	void HandlePreEvaluate(UACFCameraSubsystem& Subsystem, float DeltaTime);
 	void LogStateChange(const FString& Message) const;
 
-	/** B-6: a start / end waiting for a safe point (outside the camera update). */
+	/** カメラ更新の外の安全な配信点を待っている、開始・終了の通知。 */
 	struct FPendingEvent
 	{
+		/** 開始の通知か（false なら終了の通知）。 */
 		bool bStarted = false;
+		/** 通知の対象のローカルプレイヤー。配信時に削除されていたら配信しない。 */
 		TWeakObjectPtr<ULocalPlayer> LocalPlayer;
+		/** 通知に渡す PlayerController。 */
 		TWeakObjectPtr<APlayerController> Controller;
+		/** 通知に渡す Level Sequence Actor。 */
 		TWeakObjectPtr<ALevelSequenceActor> Sequence;
+		/** 終了の通知での、ゲームプレイカメラへの戻り方。 */
 		EACFSequencerReturnKind ReturnKind = EACFSequencerReturnKind::Cut;
 	};
 	void QueueEvent(bool bStarted, ULocalPlayer* LocalPlayer, APlayerController* Controller, ALevelSequenceActor* Sequence, EACFSequencerReturnKind ReturnKind);
 	void DispatchPendingEvents();
 	void HandleWorldPostActorTick(UWorld* World, ELevelTick TickType, float DeltaSeconds);
 
+	/** ローカルプレイヤーごとの状態。 */
 	TArray<FPlayerState> PlayerStates;
+	/** 追跡している Level Sequence Actor。破棄されたものは自然に外れる。 */
 	TArray<TWeakObjectPtr<ALevelSequenceActor>> SequenceActors;
+	/** SetSequenceOptions による、Level Sequence Actor 単位の設定の上書き。Actor が破棄されると無効になる。 */
 	TMap<TWeakObjectPtr<const ALevelSequenceActor>, FACFSequencerCameraOptions> SequenceOptions;
 
+	/** スポーンされた Level Sequence Actor を追跡するための登録。Deinitialize で外す。 */
 	FDelegateHandle ActorSpawnedHandle;
+	/** ストリーミングで追加されたレベルの Level Sequence Actor を追跡するための登録。Deinitialize で外す。 */
 	FDelegateHandle LevelAddedHandle;
+	/** ACF の評価直前に状態を確定し直すための登録。Deinitialize で外す。 */
 	FDelegateHandle PreEvaluateHandle;
+	/** カメラ更新の後に通知を配信するための登録。Deinitialize で外す。 */
 	FDelegateHandle PostActorTickHandle;
+	/** 配信を待っている通知（検出順）。 */
 	TArray<FPendingEvent, TInlineAllocator<4>> PendingEvents;
+	/** 通知を配信している最中か（ハンドラから再び呼ばれても再帰して配信しないため）。 */
 	bool bDispatchingEvents = false;
 };

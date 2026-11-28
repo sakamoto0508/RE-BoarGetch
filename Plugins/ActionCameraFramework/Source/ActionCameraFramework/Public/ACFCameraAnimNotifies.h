@@ -7,12 +7,12 @@
 #include "ACFCameraAnimNotifies.generated.h"
 
 /**
- * Anim notify that steers the finisher / cinematic camera of the montage owner: it sends Command to every camera
- * sequence playback (all local players) whose attacker or target is the mesh owner. ACF never plays or stops the
- * montage; the notify only reports "the animation reached this point".
+ * モンタージュの持ち主のフィニッシャー・演出のカメラを操作する Anim Notify: 攻撃側か対象がメッシュの持ち主である全てのカメラの
+ * シーケンスの再生（全てのローカルプレイヤー）に Command を送る。ACF はモンタージュを再生も停止もしない。Notify は
+ * 「アニメーションがここに来た」と伝えるだけ。
  *
- * Typical use: Advance Shot on each camera cut of the attack, Finish at the end of the finisher.
- * Does nothing in animation editor previews.
+ * よくある使い方: 攻撃のカメラのカットごとに Advance Shot、フィニッシャーの終わりに Finish。
+ * アニメーションエディタのプレビューでは何もしない。
  */
 UCLASS(meta = (DisplayName = "ACF Camera Sequence Command"))
 class ACTIONCAMERAFRAMEWORK_API UAnimNotify_ACFCameraSequence : public UAnimNotify
@@ -20,10 +20,11 @@ class ACTIONCAMERAFRAMEWORK_API UAnimNotify_ACFCameraSequence : public UAnimNoti
 	GENERATED_BODY()
 
 public:
+	/** 再生に送る命令。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action Camera")
 	EACFCameraSequenceCommand Command = EACFCameraSequenceCommand::AdvanceShot;
 
-	/** Jump To Shot only. */
+	/** Jump To Shot のときだけ使う。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action Camera", meta = (EditCondition = "Command == EACFCameraSequenceCommand::JumpToShot"))
 	FName ShotName;
 
@@ -32,8 +33,8 @@ public:
 };
 
 /**
- * Holds the current camera shot (its time does not advance) for the length of the notify state, e.g. while an attack
- * is charged for a variable time. Released at the end of the state, also when the montage is interrupted.
+ * Notify State の長さの間、今のカメラのショットを止める（その時間が進まない）。例: 攻撃を可変の時間ためている間。
+ * State の終わりに解除する（モンタージュが中断されたときも）。
  */
 UCLASS(meta = (DisplayName = "ACF Camera Hold Shot"))
 class ACTIONCAMERAFRAMEWORK_API UAnimNotifyState_ACFCameraHoldShot : public UAnimNotifyState

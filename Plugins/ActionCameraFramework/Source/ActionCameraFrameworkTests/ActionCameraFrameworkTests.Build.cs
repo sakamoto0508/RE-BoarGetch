@@ -1,10 +1,10 @@
 using UnrealBuildTool;
 
-// Phase 6B / B-10: the automation tests of the Core and Sequencer modules and their test-only classes (test camera
-// shake, sequencer listener / probe modifier / test PlayerCameraManagers, test environment).
-// Type DeveloperTool in the .uplugin: built for the editor and for Debug / Development game targets (tests also run with
-// -game), never for Test / Shipping. Nothing in ActionCameraFramework / ActionCameraFrameworkSequencer depends on this
-// module; it only uses their exported API.
+// Core と Sequencer のモジュールの自動テストと、そのテスト専用のクラス（テスト用の Camera Shake、Sequencer の受け取り側・確認用の
+// Modifier・テスト用の PlayerCameraManager、テスト環境）。
+// .uplugin では Type DeveloperTool: Editor と Debug / Development のゲームのターゲットでビルドし（テストは -game でも動く）、
+// Test / Shipping ではビルドしない。ActionCameraFramework / ActionCameraFrameworkSequencer はこのモジュールに依存しない。
+// このモジュールはそれらの公開した API だけを使う。
 public class ActionCameraFrameworkTests : ModuleRules
 {
 	public ActionCameraFrameworkTests(ReadOnlyTargetRules Target) : base(Target)

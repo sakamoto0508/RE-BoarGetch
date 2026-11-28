@@ -11,7 +11,7 @@
 #include "Nodes/ACFCameraNode_OrbitalFollow.h"
 #include "UObject/StrongObjectPtr.h"
 
-/** Phase 4A unit tests: Lock-On node, Target Group, Group Framing (no world needed). */
+/** Lock-On ノード、Target Group、Group Framing のユニットテスト（World は要らない）。 */
 namespace ACFActionTests
 {
 	using namespace ACFTests;
@@ -41,7 +41,7 @@ namespace ACFActionTests
 		return Preset;
 	}
 
-	/** Lock-On (+ Group Framing of the player and the locked target). */
+	/** Lock-On（+ プレイヤーとロックした対象の Group Framing）。 */
 	inline UACFCameraPreset* MakeLockOnPreset(bool bFraming, UACFCameraNode_LockOn** OutLockOn = nullptr, UACFCameraNode_GroupFraming** OutFraming = nullptr,
 		const FACFCameraBlendSettings& Blend = FACFCameraBlendSettings::MakeCut())
 	{
@@ -69,7 +69,7 @@ namespace ACFActionTests
 		return Preset;
 	}
 
-	/** Third-person camera the lock-on blends from / back to. */
+	/** Lock-On がブレンドする元・戻る先の三人称のカメラ。 */
 	inline UACFCameraPreset* MakeOrbitPreset(float Distance = 400.f, const FACFCameraBlendSettings& Blend = FACFCameraBlendSettings::MakeCut())
 	{
 		UACFCameraPreset* Preset = NewPreset(Blend);
@@ -83,7 +83,7 @@ namespace ACFActionTests
 		return Preset;
 	}
 
-	/** Fixed camera + Look At (Target Group centre) + Group Framing. */
+	/** 固定のカメラ + Look At（Target Group の中心）+ Group Framing。 */
 	inline UACFCameraPreset* MakeGroupPreset(UACFCameraNode_GroupFraming** OutFraming, const FVector& CameraLocation = FVector(-1000, 0, 200))
 	{
 		UACFCameraPreset* Preset = MakeFixedPreset(CameraLocation, 90.f);
@@ -109,8 +109,8 @@ namespace ACFActionTests
 	}
 
 	/**
-	 * Signed clearance (cm) of a sphere inside the centred framing rectangle Size (1 = full screen):
-	 * >= 0 means the whole sphere is inside. Uses the same plane test as Group Framing.
+	 * 中央の構図の矩形 Size（1 = 全画面）の中での、球の符号付きの余裕（cm）。>= 0 なら球全体が中にある。Group Framing と同じ平面の
+	 * 判定を使う。
 	 */
 	inline double FramingClearance(const FACFCameraPose& Pose, const FVector& Center, float Radius, const FVector2D& Size = FVector2D(1.0, 1.0))
 	{
@@ -128,7 +128,7 @@ namespace ACFActionTests
 		return !Pose.Location.ContainsNaN() && !Pose.Rotation.ContainsNaN() && FMath::IsFinite(Pose.FieldOfView);
 	}
 
-	/** Horizontal angle (deg) of the camera's position around Pivot, as seen from the pivot towards the camera + 180 = looking direction. */
+	/** Pivot の周りでのカメラの位置の水平の角度（degree）。ピボットからカメラへ見た角度 + 180 = 見ている方向。 */
 	inline float OrbitYawOf(const FACFCameraPose& Pose, const FVector& Pivot)
 	{
 		const FVector ToPivot = Pivot - Pose.Location;
@@ -163,7 +163,7 @@ bool FACFLockOnStartReleaseTest::RunTest(const FString& Parameters)
 	TStrongObjectPtr<UACFCameraDirector> Director(NewObject<UACFCameraDirector>());
 	TStrongObjectPtr<USceneComponent> Player(MakeTarget(FVector::ZeroVector));
 	TStrongObjectPtr<USceneComponent> Enemy(MakeTarget(FVector(1000, 500, 0)));
-	// Releasing hands control back to the exploration camera with ITS Blend In (camera-to-camera rule).
+	// 解放すると、画面は探索用のカメラへ、そのカメラの Blend In で戻る（カメラからカメラへの規則）。
 	TStrongObjectPtr<UACFCameraPreset> Orbit(MakeOrbitPreset(400.f, Linear(0.5f)));
 	TStrongObjectPtr<UACFCameraPreset> LockPreset(MakeLockOnPreset(true, nullptr, nullptr, Linear(0.5f)));
 
@@ -179,7 +179,7 @@ bool FACFLockOnStartReleaseTest::RunTest(const FString& Parameters)
 	LockParams.Priority = 10;
 	FACFCameraRequestHandle Lock = Director->AddRequest(LockPreset.Get(), LockParams);
 
-	// Start: a smooth blend (no per-frame pop), then the lock-on framing.
+	// 開始: なめらかなブレンド（フレームごとの飛びなし）、その後 Lock-On の構図。
 	double MaxStep = 0.0;
 	FACFCameraPose Previous = OrbitPose;
 	bool bSawMidBlend = false;
@@ -206,7 +206,7 @@ bool FACFLockOnStartReleaseTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Player fully on screen"), FramingClearance(LockPose, FVector::ZeroVector, 50.f) >= -0.5);
 	TestTrue(TEXT("Enemy fully on screen"), FramingClearance(LockPose, Enemy->GetComponentLocation(), 80.f) >= -0.5);
 
-	// Release: blends back to the exploration camera.
+	// 解放: 探索用のカメラへブレンドで戻る。
 	TestTrue(TEXT("Release lock-on"), Director->RemoveRequest(Lock));
 	MaxStep = 0.0;
 	Previous = LockPose;
@@ -236,7 +236,7 @@ bool FACFLockOnRelativeMotionTest::RunTest(const FString& Parameters)
 	Director->AddRequest(Preset.Get(), Params);
 	FFrameDriver Driver = MakeDriver();
 
-	// The enemy circles the player (90 deg/s) while the player walks forward (300 cm/s) for 4 s.
+	// プレイヤーが 4 秒間前へ歩く（300 cm/s）間、敵がプレイヤーの周りを回る（90 deg/s）。
 	double WorstPlayer = UE_BIG_NUMBER;
 	double WorstEnemy = UE_BIG_NUMBER;
 	for (int32 Frame = 0; Frame < 240; ++Frame)
@@ -254,7 +254,7 @@ bool FACFLockOnRelativeMotionTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Player never leaves the screen while the enemy circles"), WorstPlayer >= 0.0);
 	TestTrue(TEXT("Enemy never leaves the screen while it circles"), WorstEnemy >= 0.0);
 
-	// Stop: the camera settles on the player -> enemy direction.
+	// 止まる: カメラはプレイヤー → 敵の方向に落ち着く。
 	Run(Director.Get(), Driver, 2.f);
 	const FVector ToEnemy = Enemy->GetComponentLocation() - Player->GetComponentLocation();
 	const float Expected = FMath::RadiansToDegrees(FMath::Atan2(ToEnemy.Y, ToEnemy.X));
@@ -293,12 +293,12 @@ bool FACFLockOnRangeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Far: Far Arm Length"), FMath::IsNearlyEqual(FarArm, LockOn->FarArmLength, 1.f));
 	TestTrue(TEXT("Far: Far FOV"), FMath::IsNearlyEqual(FarFov, LockOn->FarFieldOfView, 0.1f));
 
-	// Range change is damped (no jump in one frame).
+	// 距離の変化は Damping される（1フレームで飛ばない）。
 	Enemy->SetWorldLocation(FVector(150, 0, 0));
 	Driver.Step(Director.Get(), Dt);
 	TestTrue(TEXT("Arm length change is damped"), FMath::Abs(Director->GetLastDebug().OrbitDistance - FarArm) < 10.f);
 
-	// Overlap: target right on top of the player (direction undefined) -> yaw held, no NaN.
+	// 重なり: 対象がプレイヤーの真上（方向が決まらない）→ Yaw を保ち、NaN にならない。
 	Run(Director.Get(), Driver, 2.f);
 	const float YawBefore = Director->GetLastDebug().OrbitYaw;
 	bool bFinite = true;
@@ -332,7 +332,7 @@ bool FACFLockOnJumpTeleportTest::RunTest(const FString& Parameters)
 	FFrameDriver Driver = MakeDriver();
 	Run(Director.Get(), Driver, 2.f);
 
-	// Enemy teleports 90 degrees around: the camera turns smoothly (no cut), then settles.
+	// 敵が 90 度回り込むようにテレポートする: カメラはなめらかに回り（カットしない）、その後落ち着く。
 	Enemy->SetWorldLocation(FVector(0, 3000, 0));
 	const float YawBefore = Director->GetLastDebug().OrbitYaw;
 	Driver.Step(Director.Get(), Dt);
@@ -343,7 +343,7 @@ bool FACFLockOnJumpTeleportTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Enemy jump glides (first frame < 5 deg)"), FirstStep < 5.f);
 	TestTrue(TEXT("Enemy jump: settles towards the new target"), FMath::Abs(FRotator::NormalizeAxis(Settled - 90.f)) < 0.5f);
 
-	// Player AND enemy teleport 50 m: the camera cuts with them (same relative pose next frame).
+	// プレイヤーと敵の両方が 50 m テレポートする: カメラも一緒にカットする（次のフレームで同じ相対的な姿勢）。
 	const FACFCameraPose Before = Director->GetLastResult().Pose;
 	const FVector Jump(5000, -2000, 300);
 	Player->SetWorldLocation(Player->GetComponentLocation() + Jump);
@@ -374,7 +374,7 @@ bool FACFLockOnSwitchDestroyTest::RunTest(const FString& Parameters)
 	FFrameDriver Driver = MakeDriver();
 	Run(Director.Get(), Driver, 2.f);
 
-	// Switch targets (gameplay decides; the camera glides).
+	// 対象を切り替える（ゲームプレイが決め、カメラはなめらかに移る）。
 	TestTrue(TEXT("Switch lock-on target"), Director->SetRequestLookAtTarget(Lock, TargetOf(EnemyB)));
 	const FVector LocationBefore = Director->GetLastResult().Pose.Location;
 	Driver.Step(Director.Get(), Dt);
@@ -384,7 +384,7 @@ bool FACFLockOnSwitchDestroyTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Target switch glides (first frame < 10 cm)"), SwitchStep < 10.0);
 	TestTrue(TEXT("Target switch settles on the new target"), FMath::Abs(FRotator::NormalizeAxis(Director->GetLastDebug().OrbitYaw - 90.f)) < 0.5f);
 
-	// Target destroyed without auto release: hold the last lock point (no jump, no crash).
+	// 自動の解放なしで対象が破棄された: 最後のロックの点を保つ（飛ばず、クラッシュしない）。
 	const FACFCameraPose Held = Director->GetLastResult().Pose;
 	EnemyB->MarkAsGarbage();
 	Driver.Step(Director.Get(), Dt);
@@ -392,7 +392,7 @@ bool FACFLockOnSwitchDestroyTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Destroyed target: flagged as lost"), Director->GetLastDebug().bLockOnTargetLost);
 	TestTrue(TEXT("Request still alive (no auto release requested)"), Director->HasRequest(Lock));
 
-	// With bReleaseWhenLookAtTargetLost, destroying the (switched) target releases the request with its blend-out.
+	// bReleaseWhenLookAtTargetLost なら、（切り替えた）対象を破棄すると、要求はその Blend Out で解放される。
 	Director->RemoveRequest(Lock);
 	Run(Director.Get(), Driver, 0.5f);
 	USceneComponent* EnemyC = MakeTarget(FVector(-800, 300, 0));
@@ -402,7 +402,7 @@ bool FACFLockOnSwitchDestroyTest::RunTest(const FString& Parameters)
 	const FACFCameraRequestHandle Lock2 = Director->AddRequest(Preset.Get(), Params);
 	Run(Director.Get(), Driver, 1.f);
 	Director->SetRequestLookAtTarget(Lock2, TargetOf(EnemyD));
-	EnemyC->MarkAsGarbage(); // the previous target dying must not matter
+	EnemyC->MarkAsGarbage(); // 前の対象が倒れても関係ないこと
 	Run(Director.Get(), Driver, 0.2f);
 	TestTrue(TEXT("Old target dying after a switch does not release"), Director->HasRequest(Lock2));
 	EnemyD->MarkAsGarbage();
@@ -440,21 +440,21 @@ bool FACFLockOnSwitchingSuppressionTest::RunTest(const FString& Parameters)
 	const FACFCameraRequestHandle Lock = Director->AddRequest(LockPreset.Get(), Params);
 	Reference->AddRequest(LockPreset.Get(), Params);
 
-	// Frame guard: a second evaluation in the same frame (PCM view-target blend) never double-steps.
+	// フレームのガード: 同じフレームの2回目の評価（PCM の ViewTarget のブレンド）でも、2回進めない。
 	bool bSame = true;
 	bool bOneRigPerCall = true;
 	for (int32 Frame = 0; Frame < 30; ++Frame)
 	{
 		const FACFCameraPose First = Driver.Step(Director.Get(), Dt).Pose;
 		const FACFCameraPose Second = Driver.Repeat(Director.Get(), Dt).Pose;
-		bOneRigPerCall &= Director->GetLastRigEvaluationCount() <= 2; // target + live source during the blend
+		bOneRigPerCall &= Director->GetLastRigEvaluationCount() <= 2; // ブレンド中は目的の要求と生きている元
 		const FACFCameraPose Ref = RefDriver.Step(Reference.Get(), Dt).Pose;
 		bSame &= First.Location.Equals(Second.Location, 1e-4) && First.Location.Equals(Ref.Location, 1e-3);
 	}
 	TestTrue(TEXT("Repeated evaluation in one frame changes nothing (matches a single-evaluation director)"), bSame);
 	TestTrue(TEXT("At most the two blended rigs are evaluated"), bOneRigPerCall);
 
-	// Switching the target in the middle of the lock-on blend-in: no pop.
+	// Lock-On のブレンドインの途中で対象を切り替える: 飛ばない。
 	Director->RemoveRequest(Lock);
 	Run(Director.Get(), Driver, 1.f);
 	const FACFCameraRequestHandle Lock2 = Director->AddRequest(LockPreset.Get(), Params);
@@ -472,7 +472,7 @@ bool FACFLockOnSwitchingSuppressionTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("Target switch during the blend-in: max move per frame %.1f cm"), MaxStep));
 	TestTrue(TEXT("Target switch during the blend-in has no pop"), MaxStep < 40.0);
 
-	// A higher-priority camera (cut-scene) takes over; the enemy moves meanwhile; lock-on resumes on it.
+	// より優先度の高いカメラ（カットシーン）が引き継ぎ、その間に敵が動く。Lock-On はその敵で再開する。
 	FACFCameraRequestParams CutParams;
 	CutParams.Priority = 20;
 	FACFCameraRequestHandle Cut = Director->AddRequest(Cutscene.Get(), CutParams);
@@ -486,7 +486,7 @@ bool FACFLockOnSwitchingSuppressionTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Resumed lock-on frames the moved enemy"), FramingClearance(Resumed, Enemy2->GetComponentLocation(), 80.f) >= -0.5);
 	TestTrue(TEXT("Resumed lock-on frames the player"), FramingClearance(Resumed, FVector::ZeroVector, 50.f) >= -0.5);
 
-	// Output suppression: weight 0, the lock-on keeps evaluating, and resumes up to date.
+	// 出力の抑制: Weight 0、Lock-On は評価を続け、最新の状態で再開する。
 	Director->SuppressOutput(SuppressionSource.Get(), 0.f);
 	Enemy2->SetWorldLocation(FVector(900, 900, 0));
 	bool bEvaluated = true;
@@ -510,26 +510,26 @@ bool FACFLockOnSwitchingSuppressionTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFGroupFramingMathTest, "ActionCameraFramework.Action.GroupFramingMath", ACFTests::Flags)
 bool FACFGroupFramingMathTest::RunTest(const FString& Parameters)
 {
-	// Sphere r = 100 straight ahead at 500 cm, 90 deg horizontal FOV, aspect 1, full screen:
-	// it touches the frustum planes when x = r * sqrt(2) (tan 45 = 1), so the required move is 141.42 - 500.
+	// 500 cm 真正面の r = 100 の球、水平の FOV 90 度、縦横比 1、全画面:
+	// x = r * sqrt(2)（tan 45 = 1）のときに視錐台の面に接するので、必要な移動は 141.42 - 500。
 	FACFCameraFramingSubjects Subjects;
 	Subjects.Add({ FVector(500, 0, 0), 100.f, 1.f });
 	const double Dolly = UACFCameraNode_GroupFraming::ComputeRequiredDolly(Subjects, FVector::ZeroVector, FRotator::ZeroRotator, 90.f, 1.f, FVector2D(1, 1), 30.f);
 	TestTrue(FString::Printf(TEXT("Required dolly %.3f == %.3f"), Dolly, 100.0 * UE_SQRT_2 - 500.0), FMath::IsNearlyEqual(Dolly, 100.0 * UE_SQRT_2 - 500.0, 1e-3));
 
-	// Same sphere at 1000 cm: half angle asin(0.1) -> FOV 2 * asin(0.1) = 11.478 deg.
+	// 同じ球が 1000 cm: 半角 asin(0.1) → FOV 2 * asin(0.1) = 11.478 度。
 	Subjects[0].Location = FVector(1000, 0, 0);
 	const double Fov = UACFCameraNode_GroupFraming::ComputeRequiredFov(Subjects, FVector::ZeroVector, FRotator::ZeroRotator, 1.f, FVector2D(1, 1), 30.f, 170.f);
 	TestTrue(FString::Printf(TEXT("Required FOV %.4f == 11.4783"), Fov), FMath::IsNearlyEqual(Fov, 2.0 * FMath::RadiansToDegrees(FMath::Asin(0.1)), 1e-3));
 
-	// Behind the camera: dolly requires moving back past it; FOV clamps to the maximum.
+	// カメラの後ろ: Dolly はそれを越えて後ろへ動く必要があり、FOV は最大に収まる。
 	Subjects[0].Location = FVector(-200, 0, 0);
 	TestTrue(TEXT("Subject behind the camera: dolly moves back past it"),
 		UACFCameraNode_GroupFraming::ComputeRequiredDolly(Subjects, FVector::ZeroVector, FRotator::ZeroRotator, 90.f, 1.f, FVector2D(1, 1), 30.f) > 200.0);
 	TestTrue(TEXT("Subject behind the camera: FOV clamps to the maximum"),
 		FMath::IsNearlyEqual(UACFCameraNode_GroupFraming::ComputeRequiredFov(Subjects, FVector::ZeroVector, FRotator::ZeroRotator, 1.f, FVector2D(1, 1), 30.f, 120.f), 120.0, 1e-3));
 
-	// Weights: a weight-0.5 member is pulled half way to the weighted centre and its radius halved.
+	// 重み: 重み 0.5 のメンバーは重み付きの中心へ半分引き寄せられ、その半径は半分になる。
 	FACFCameraFramingSubjects Weighted;
 	Weighted.Add({ FVector(0, 0, 0), 100.f, 1.f });
 	Weighted.Add({ FVector(0, 300, 0), 100.f, 0.5f });
@@ -563,7 +563,7 @@ bool FACFGroupAddRemoveTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("One member: camera unchanged (already inside, Keep Inside)"), Single.Location.Equals(FVector(-400, 0, 200), 0.01));
 	TestTrue(TEXT("One member: aimed at it"), FramingClearance(Single, A->GetComponentLocation(), 60.f) > 0.0);
 
-	// Add a far member: the camera pulls back until both spheres fit inside 80% of the screen.
+	// 遠いメンバーを足す: 両方の球が画面の 80% の中に収まるまで、カメラが引く。
 	TestTrue(TEXT("Add member"), Director->AddGroupMember(Handle, Member(B.Get())));
 	Driver.Step(Director.Get(), Dt);
 	const FACFCameraPose Two = Director->GetLastResult().Pose;
@@ -575,7 +575,7 @@ bool FACFGroupAddRemoveTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Two members: tight (one touches the framing edge)"), FMath::Min(ClearA, ClearB) < 0.5);
 	TestEqual(TEXT("Adding the same target again only updates it"), (Director->AddGroupMember(Handle, Member(B.Get(), 1.f, 60.f)), Director->GetGroup(Handle)->Members.Num()), 2);
 
-	// Three members, then the third is destroyed: removed automatically, framing follows.
+	// 3人のメンバーで、3人目が破棄される: 自動で外れ、構図が追う。
 	Director->AddGroupMember(Handle, Member(C));
 	Driver.Step(Director.Get(), Dt);
 	const float ThreeDolly = Director->GetLastDebug().GroupDolly;
@@ -589,7 +589,7 @@ bool FACFGroupAddRemoveTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Destroyed member removed from the group"), Director->GetGroup(Handle)->Members.Num(), 2);
 	TestTrue(TEXT("Framing without the destroyed member"), Director->GetLastDebug().GroupDolly < ThreeDolly);
 
-	// Remove: back to the single-member camera; remove the last: 0 members (no adjustment).
+	// 外す: メンバー1人のカメラに戻る。最後の1人を外す: メンバー 0（調整なし）。
 	TestTrue(TEXT("Remove member"), Director->RemoveGroupMember(Handle, TargetOf(B.Get())));
 	TestFalse(TEXT("Removing twice reports false"), Director->RemoveGroupMember(Handle, TargetOf(B.Get())));
 	Driver.Step(Director.Get(), Dt);
@@ -599,7 +599,7 @@ bool FACFGroupAddRemoveTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Zero members: no adjustment, finite"), Director->GetLastResult().Pose.Location.Equals(FVector(-400, 0, 200), 0.01) && IsFinitePose(Director->GetLastResult().Pose));
 	TestEqual(TEXT("Zero members: no subject"), Director->GetLastDebug().NumGroupSubjects, 0);
 
-	// Damped: widening is fast but not instantaneous, narrowing slower.
+	// Damping される: 広げるのは速いがすぐではなく、狭めるのはもっとゆっくり。
 	Framing->WidenDampingTime = 0.15f;
 	Framing->NarrowDampingTime = 0.8f;
 	Director->SetGroupMembers(Handle, { Member(A.Get()), Member(B.Get()) });
@@ -671,7 +671,7 @@ bool FACFGroupFovFillTest::RunTest(const FString& Parameters)
 		return Driver.Step(Director.Get(), Dt).Pose;
 	};
 
-	// FOV mode, Keep Inside: widen, never move.
+	// FOV モード、Keep Inside: 広げるが、動かない。
 	Framing->Mode = EACFCameraGroupFramingMode::FieldOfView;
 	Framing->MaxFieldOfView = 140.f;
 	const FACFCameraPose Wide = Evaluate({ Member(A.Get()), Member(B.Get()) });
@@ -683,7 +683,7 @@ bool FACFGroupFovFillTest::RunTest(const FString& Parameters)
 	const FACFCameraPose KeepFar = Evaluate({ Member(Far.Get()) });
 	TestEqual(TEXT("Keep Inside never narrows"), KeepFar.FieldOfView, 90.f);
 
-	// Fill: a single far member is zoomed in until its sphere fills the framing area (within Min FOV).
+	// Fill: 遠いメンバー1人を、その球が構図の範囲を満たすまでズームインする（Min FOV の中で）。
 	Framing->Policy = EACFCameraGroupFramingPolicy::Fill;
 	Framing->MinFieldOfView = 5.f;
 	const FACFCameraPose Filled = Evaluate({ Member(Far.Get(), 1.f, 150.f) });
@@ -694,14 +694,14 @@ bool FACFGroupFovFillTest::RunTest(const FString& Parameters)
 	Framing->MinFieldOfView = 30.f;
 	TestEqual(TEXT("Fill: clamped by Min FOV"), Evaluate({ Member(Far.Get(), 1.f, 150.f) }).FieldOfView, 30.f);
 
-	// Distance + Fill: one member framed by moving in (within Max Dolly In).
+	// Distance + Fill: メンバー1人を寄って収める（Max Dolly In の中で）。
 	Framing->Mode = EACFCameraGroupFramingMode::Distance;
 	Framing->MaxDollyIn = 5000.f;
 	const FACFCameraPose Dolly = Evaluate({ Member(Far.Get(), 1.f, 150.f) });
 	TestTrue(TEXT("Distance Fill: moved towards the member"), Dolly.Location.X > -1000.0 + 100.0);
 	TestTrue(TEXT("Distance Fill: sphere touches the framing edge"), FMath::Abs(FramingClearance(Dolly, Far->GetComponentLocation(), 150.f, Framing->FramingSize)) < 0.5);
 
-	// Distance then FOV: Max Dolly Out too small -> FOV covers the rest.
+	// Distance then FOV: Max Dolly Out が小さすぎる → 残りを FOV が補う。
 	Framing->Mode = EACFCameraGroupFramingMode::DistanceThenFieldOfView;
 	Framing->Policy = EACFCameraGroupFramingPolicy::KeepInside;
 	Framing->MaxDollyOut = 100.f;

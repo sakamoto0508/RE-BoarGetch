@@ -25,9 +25,8 @@
 #include "ACFCameraTestEnvironment.h"
 
 /**
- * Phase 6B / B-1: the profiler must never change what ACF outputs, must count ACF's own queries exactly once per
- * frame and player, and must leave nothing behind. Recording is forced per director (not via the cvar) so the tests
- * do not depend on the console state, except where the cvar path itself is under test.
+ * Profiler は ACF の出力を決して変えてはならず、ACF 自身の問い合わせをフレームとプレイヤーごとにちょうど1回数え、何も残してはならない。
+ * テストがコンソールの状態に依存しないよう、記録は（CVar ではなく）Director ごとに強制する。CVar の経路そのものを試すところは除く。
  */
 namespace ACFProfilerTests
 {
@@ -57,7 +56,7 @@ namespace ACFProfilerTests
 	{
 		auto SamePose = [](const FACFCameraPose& X, const FACFCameraPose& Y)
 		{
-			return X.Location == Y.Location && X.Rotation == Y.Rotation && X.FieldOfView == Y.FieldOfView; // bit-exact
+			return X.Location == Y.Location && X.Rotation == Y.Rotation && X.FieldOfView == Y.FieldOfView; // ビット単位で一致
 		};
 		return SamePose(A.Pose, B.Pose) && SamePose(A.AimPose, B.AimPose) && A.Weight == B.Weight && A.RequestWeight == B.RequestWeight
 			&& A.BlendAlpha == B.BlendAlpha && A.bIsBlending == B.bIsBlending && A.NumRequests == B.NumRequests
@@ -84,14 +83,14 @@ namespace ACFProfilerTests
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFProfilerLifecycleTest, "ActionCameraFramework.Profiler.RecordingLifecycle", ACFTests::Flags)
 bool FACFProfilerLifecycleTest::RunTest(const FString& Parameters)
 {
-	using namespace ACFProfilerTests; // not at file scope: it would leak ACFTests::Flags into unity builds
+	using namespace ACFProfilerTests; // ファイルのスコープには置かない: Unity ビルドで ACFTests::Flags が漏れてしまうため
 	FCVarGuard Off(TEXT("ACF.Profile"), 0);
 	TStrongObjectPtr<UACFCameraDirector> Director(NewObject<UACFCameraDirector>());
 	TStrongObjectPtr<UACFCameraPreset> Preset(MakeFixedPreset(FVector(100.f, 0.f, 50.f), 80.f));
 	Director->AddRequest(Preset.Get(), FACFCameraRequestParams());
 	FFrameDriver Driver;
 
-	// Disabled (cvar 0, not forced): nothing is allocated or recorded, no profiler is ever active.
+	// 無効（CVar 0、強制なし）: 何も確保も記録もせず、Profiler が有効になることはない。
 	for (int32 I = 0; I < 60; ++I)
 	{
 		Driver.Step(Director.Get(), 1.f / 60.f);
@@ -101,9 +100,9 @@ bool FACFProfilerLifecycleTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Disabled: no frames"), Director->GetProfiler().Num(), 0);
 	TestNull(TEXT("Disabled: no active profiler after evaluating"), FACFCameraProfiler::GetActive());
 
-	// Forced on: one record per evaluated frame; cached repeats of a frame add nothing.
+	// 強制してオン: 評価したフレームごとに記録1つ。フレームのキャッシュした繰り返しは何も足さない。
 	Director->SetProfilerForced(true);
-	Director->GetProfiler().Start(16); // small ring to check wrapping (SyncProfiler keeps an existing buffer)
+	Director->GetProfiler().Start(16); // 一周を確かめるための小さなリング（SyncProfiler は既にあるバッファを保つ）
 	for (int32 I = 0; I < 40; ++I)
 	{
 		Driver.Step(Director.Get(), 1.f / 60.f);
@@ -124,7 +123,7 @@ bool FACFProfilerLifecycleTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Fixed Pose node sampled once per frame"), Profiler.GetLatestFrame()->NumNodeSamples, 1);
 	TestNull(TEXT("Forced: no active profiler outside the evaluation"), FACFCameraProfiler::GetActive());
 
-	// A zero-delta evaluation upgraded by a real one in the same frame (InitializeFor) shares the frame's record.
+	// 同じフレームで実際の評価にやり直された差分 0 の評価（InitializeFor）は、そのフレームの記録を共有する。
 	FACFCameraEvaluationContext Context;
 	Context.FrameNumber = ++Driver.Frame;
 	Context.DeltaTime = 0.f;
@@ -133,12 +132,12 @@ bool FACFProfilerLifecycleTest::RunTest(const FString& Parameters)
 	Director->Evaluate(Context);
 	TestEqual(TEXT("Upgraded zero-delta frame: two evaluations in one record"), static_cast<int32>(Profiler.GetLatestFrame()->NumEvaluations), 2);
 
-	// Back to disabled: the next evaluation frees the buffer.
+	// 無効に戻す: 次の評価がバッファを解放する。
 	Director->SetProfilerForced(false);
 	Driver.Step(Director.Get(), 1.f / 60.f);
 	TestEqual(TEXT("Stopped: buffer freed"), Director->GetProfiler().Capacity(), 0);
 
-	// The console variable drives every director that is not forced.
+	// コンソール変数が、強制していない全ての Director を動かす。
 	{
 		FCVarGuard On(TEXT("ACF.Profile"), 1);
 		Driver.Step(Director.Get(), 1.f / 60.f);
@@ -152,9 +151,9 @@ bool FACFProfilerLifecycleTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFProfilerOutputUnchangedTest, "ActionCameraFramework.Profiler.OutputUnchangedWithoutWorld", ACFTests::Flags)
 bool FACFProfilerOutputUnchangedTest::RunTest(const FString& Parameters)
 {
-	using namespace ACFProfilerTests; // not at file scope: it would leak ACFTests::Flags into unity builds
-	// Two directors fed identically; only one records. Requests, blends (interrupted too), effects and a camera
-	// sequence must give bit-identical results every frame.
+	using namespace ACFProfilerTests; // ファイルのスコープには置かない: Unity ビルドで ACFTests::Flags が漏れてしまうため
+	// 同じように入力した2つの Director で、片方だけが記録する。要求、ブレンド（中断も）、エフェクト、カメラのシーケンスは、毎フレーム
+	// ビット単位で同じ結果にならなければならない。
 	FCVarGuard Off(TEXT("ACF.Profile"), 0);
 	TStrongObjectPtr<UACFCameraDirector> Plain(NewObject<UACFCameraDirector>());
 	TStrongObjectPtr<UACFCameraDirector> Profiled(NewObject<UACFCameraDirector>());
@@ -188,7 +187,7 @@ bool FACFProfilerOutputUnchangedTest::RunTest(const FString& Parameters)
 	FACFCameraRequestHandle HandlesB[3];
 	for (int32 Frame = 0; Frame < 240; ++Frame)
 	{
-		// Identical commands on both directors.
+		// 両方の Director に同じ命令。
 		auto Both = [&](TFunctionRef<void(UACFCameraDirector&, FACFCameraRequestHandle*)> Command)
 		{
 			Command(*Plain, HandlesA);
@@ -204,7 +203,7 @@ bool FACFProfilerOutputUnchangedTest::RunTest(const FString& Parameters)
 			High.Priority = 5;
 			Both([&](UACFCameraDirector& D, FACFCameraRequestHandle* H) { H[1] = D.AddRequest(Fixed(FVector(500, 0, 300), 70.f, 0.5f), High); });
 		}
-		if (Frame == 35) // interrupts the running blend
+		if (Frame == 35) // 進行中のブレンドを中断する
 		{
 			FACFCameraRequestParams Higher;
 			Higher.Priority = 9;
@@ -240,9 +239,9 @@ bool FACFProfilerOutputUnchangedTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFProfilerAllocationCounterTest, "ActionCameraFramework.Profiler.AllocationCounter", ACFTests::Flags)
 bool FACFProfilerAllocationCounterTest::RunTest(const FString& Parameters)
 {
-	using namespace ACFProfilerTests; // not at file scope: it would leak ACFTests::Flags into unity builds
-	// Validates the measuring instrument itself: it counts game-thread allocations made inside an active ACF scope
-	// (size and call stack) and nothing outside one.
+	using namespace ACFProfilerTests; // ファイルのスコープには置かない: Unity ビルドで ACFTests::Flags が漏れてしまうため
+	// 計測の道具そのものを確かめる: 有効な ACF のスコープの中で起きたゲームスレッドの確保（大きさと呼び出し履歴）を数え、
+	// その外のものは数えない。
 	if (!FACFCameraAllocationCounter::Install())
 	{
 		AddWarning(TEXT("Allocation counter not available on this platform."));
@@ -258,12 +257,12 @@ bool FACFProfilerAllocationCounterTest::RunTest(const FString& Parameters)
 		FACFCameraProfiler::FActiveScope Active(&Profiler, 1, 1.f / 60.f, true, false);
 		ACF_PROFILE_SCOPE(Effects);
 		TArray<int32> Values;
-		Values.SetNum(1000); // 4000 bytes
+		Values.SetNum(1000); // 4000 バイト
 	}
 	const FACFCameraProfileFrame Inside = *Profiler.GetLatestFrame();
 	{
 		TArray<int32> Outside;
-		Outside.SetNum(1000); // no active scope: not counted
+		Outside.SetNum(1000); // 有効なスコープが無い: 数えない
 	}
 	FACFCameraAllocationCounter::SetCounting(false);
 	TArray<FACFCameraAllocationCounter::FSite> Sites;
@@ -287,7 +286,7 @@ bool FACFProfilerAllocationCounterTest::RunTest(const FString& Parameters)
 }
 
 // -------------------------------------------------------------------------------------------------
-// Tests in a game world (ClientContext): real collision queries, the real PlayerCameraManager path.
+// ゲームの World でのテスト（ClientContext）: 実際の Collision の問い合わせ、実際の PlayerCameraManager の経路。
 
 namespace ACFProfilerTests
 {
@@ -303,9 +302,9 @@ namespace ACFProfilerTests
 		return nullptr;
 	}
 
-	using FStep = TFunction<bool(FAutomationTestBase&)>; // true = step done, false = run again next frame
+	using FStep = TFunction<bool(FAutomationTestBase&)>; // true = 手順が終わった、false = 次のフレームにもう一度
 
-	/** Runs one step per engine frame; a step may repeat (return false) up to a time limit. */
+	/** Engine のフレームごとに手順を1つ動かす。手順は時間の上限まで繰り返せる（false を返す）。 */
 	class FStepsCommand : public IAutomationLatentCommand
 	{
 	public:
@@ -319,8 +318,8 @@ namespace ACFProfilerTests
 			LastFrame = GFrameCounter;
 			if (!bCaptured)
 			{
-				// Phase 7A-2: the same restore as the scenario runners (B-9). These steps add a local player; a pawn or
-				// player left behind used to break the camera of later tests on the same map.
+				// シナリオの実行と同じ戻し方。これらの手順はローカルプレイヤーを足す。Pawn やプレイヤーが残ると、同じマップの後のテストの
+				// カメラが壊れていた。
 				Guard.Capture(ACFTestEnvironment::FindGameWorld());
 				bCaptured = true;
 			}
@@ -357,7 +356,7 @@ namespace ACFProfilerTests
 		uint64 LastFrame = 0;
 	};
 
-	/** Orbit (fixed, no input) + Look At + Collision with the deoccluder checking the look-at target. */
+	/** Orbit（固定、入力なし）+ Look At + 注視の対象を確かめる Deoccluder つきの Collision。 */
 	static UACFCameraPreset* MakeOccludedPreset()
 	{
 		UACFCameraPreset* Preset = NewObject<UACFCameraPreset>(GetTransientPackage(), NAME_None, RF_Transient);
@@ -411,14 +410,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFProfilerWorldQueriesTest, "ActionCameraFram
 bool FACFProfilerWorldQueriesTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFProfilerTests;
-	// Standalone directors evaluated with the game world (not attached to a camera manager), so the inputs are
-	// identical for the profiled and the plain one. A pillar hides the look-at target: the deoccluder checks every
-	// frame and searches once the occlusion is confirmed.
+	// ゲームの World で評価する単独の Director（PlayerCameraManager には付けない）なので、計測するものとしないもので入力は同じ。
+	// 柱が注視の対象を隠す: Deoccluder は毎フレーム確かめ、遮られていると確かめたら探す。
 	struct FState
 	{
 		TStrongObjectPtr<UACFCameraDirector> Plain;
 		TStrongObjectPtr<UACFCameraDirector> Profiled;
-		TStrongObjectPtr<UACFCameraDirector> Other; // profiled, no collision node: must stay at zero queries
+		TStrongObjectPtr<UACFCameraDirector> Other; // 計測するが Collision ノードは無い: 問い合わせは 0 のままでなければならない
 		TStrongObjectPtr<UACFCameraPreset> Preset;
 		TStrongObjectPtr<UACFCameraPreset> Fixed;
 		TArray<TWeakObjectPtr<AActor>> Spawned;
@@ -470,14 +468,14 @@ bool FACFProfilerWorldQueriesTest::RunTest(const FString& Parameters)
 			Context.FrameNumber = 50000000ull + Frame;
 			const FACFCameraEvaluationResult A = S->Plain->Evaluate(Context);
 			const FACFCameraEvaluationResult B = S->Profiled->Evaluate(Context);
-			S->Profiled->Evaluate(Context); // same-frame repeat: cached, must not count again
+			S->Profiled->Evaluate(Context); // 同じフレームの繰り返し: キャッシュを使い、もう一度数えてはいけない
 			S->Other->Evaluate(Context);
 			Mismatches += SameResult(A, B) ? 0 : 1;
 
 			const FACFCameraProfileFrame& Rec = *S->Profiled->GetProfiler().GetLatestFrame();
 			const FACFCameraSolverReport& Report = S->Profiled->GetLastSolverReport();
 			const int32 Deocc = Rec.GetQueries(EACFCameraQueryPurpose::DeoccluderCheck) + Rec.GetQueries(EACFCameraQueryPurpose::DeoccluderSearch);
-			// The solver's own report counts one query per visibility test and per collided candidate (no start-inside retry here).
+			// Solver 自身の報告は、見えるかの確認1回と Collision 後の候補1つごとに問い合わせを1回数える（ここでは中から始まったときのやり直しは無い）。
 			CountMismatches += (Rec.FrameNumber == Context.FrameNumber && Deocc == Report.NumTraces) ? 0 : 1;
 			WrongCollisionCount += Rec.Queries[static_cast<int32>(EACFCameraQueryPurpose::Collision)][static_cast<int32>(EACFCameraQueryShape::Sweep)] == 1 ? 0 : 1;
 			if (Report.bSearched)
@@ -487,7 +485,7 @@ bool FACFProfilerWorldQueriesTest::RunTest(const FString& Parameters)
 			}
 			else
 			{
-				SearchQueries += Rec.GetQueries(EACFCameraQueryPurpose::DeoccluderSearch) * 1000; // must be 0 when not searching
+				SearchQueries += Rec.GetQueries(EACFCameraQueryPurpose::DeoccluderSearch) * 1000; // 探していないときは 0 でなければならない
 			}
 			OtherQueries += S->Other->GetProfiler().GetLatestFrame()->GetFrameQueries();
 		}
@@ -518,9 +516,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFProfilerPauseAndPlayersTest, "ActionCameraF
 bool FACFProfilerPauseAndPlayersTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFProfilerTests;
-	// Real camera path (PlayerCameraManager -> output modifier). The second local player's controller is created by
-	// the host project's GameMode; its BeginPlay may log a UMG error unrelated to ACF (see the Sequencer tests).
-	ACFTestEnvironment::ExpectHostWidgetErrorForExtraLocalPlayers(*this); // B-9: only for a host Blueprint PlayerController
+	// 実際のカメラの経路（PlayerCameraManager -> 出力の Modifier）。2人目のローカルプレイヤーの Controller はホストのプロジェクトの
+	// GameMode が作る。その BeginPlay は ACF とは関係の無い UMG のエラーをログに出すことがある（Sequencer のテストを参照）。
+	ACFTestEnvironment::ExpectHostWidgetErrorForExtraLocalPlayers(*this); // ホストの Blueprint の PlayerController のときだけ
 	struct FState
 	{
 		TSharedPtr<FCVarGuard> On;
@@ -567,7 +565,7 @@ bool FACFProfilerPauseAndPlayersTest::RunTest(const FString& Parameters)
 	{
 		if (S->bPaused)
 		{
-			// No camera update while paused (UE skips it): nothing may be recorded or accumulated.
+			// Pause 中はカメラ更新が無い（UE が飛ばす）: 何も記録もためもしてはいけない。
 			Test.TestEqual(TEXT("Paused: no new frames recorded"), Director()->GetProfiler().Num(), S->Mark);
 			UGameplayStatics::SetGamePaused(FindGameWorld(), false);
 		}
@@ -575,7 +573,7 @@ bool FACFProfilerPauseAndPlayersTest::RunTest(const FString& Parameters)
 		{
 			Test.AddWarning(TEXT("The game mode refused to pause: pause check skipped."));
 		}
-		// Second local player with its own camera.
+		// 自分のカメラを持つ2人目のローカルプレイヤー。
 		FString Error;
 		S->Second = FindGameWorld()->GetGameInstance()->CreateLocalPlayer(FPlatformUserId::CreateFromInternalId(1), Error, true);
 		if (!S->Second.IsValid())
@@ -609,13 +607,13 @@ bool FACFProfilerPauseAndPlayersTest::RunTest(const FString& Parameters)
 		const FACFCameraProfiler& P1 = Director()->GetProfiler();
 		const FACFCameraProfiler& P2 = Acf2->GetDirector()->GetProfiler();
 		Test.TestTrue(TEXT("Player 2 records on its own profiler"), P2.Num() > 0 && &P1 != &P2);
-		// Same engine frames, separate records: one evaluation each, never two (no double counting across players).
+		// 同じ Engine のフレームで、記録は別々: それぞれ評価1回で、2回ではない（プレイヤーをまたいで二重に数えない）。
 		const FACFCameraProfileFrame* L1 = P1.GetLatestFrame();
 		const FACFCameraProfileFrame* L2 = P2.GetLatestFrame();
 		Test.TestTrue(TEXT("Both players recorded the same engine frame"), L1 && L2 && L1->FrameNumber == L2->FrameNumber);
 		Test.TestTrue(TEXT("One evaluation per player per frame"), L1 && L2 && L1->NumEvaluations == 1 && L2->NumEvaluations == 1);
-		// Removing the player destroys its subsystem and director: nothing may stay active.
-		ACFTestEnvironment::RemoveLocalPlayer(S->Second.Get()); // also its pawn (Phase 7A-2)
+		// プレイヤーを削除すると、そのサブシステムと Director が破棄される: 何も有効なまま残ってはいけない。
+		ACFTestEnvironment::RemoveLocalPlayer(S->Second.Get()); // その Pawn も
 		S->MarkFrame = GFrameCounter;
 		return true;
 	});
@@ -625,7 +623,7 @@ bool FACFProfilerPauseAndPlayersTest::RunTest(const FString& Parameters)
 		Test.TestNull(TEXT("No profiler left active after the player was removed"), FACFCameraProfiler::GetActive());
 		Test.TestTrue(TEXT("Player 1 keeps recording"), Director()->GetProfiler().GetLatestFrame()->FrameNumber >= S->MarkFrame);
 		S->Acf->ReleaseCamera(S->Handle);
-		S->On.Reset(); // cvar back to its previous value
+		S->On.Reset(); // CVar を前の値に戻す
 		return true;
 	});
 	ADD_LATENT_AUTOMATION_COMMAND(FStepsCommand(this, MoveTemp(Steps)));

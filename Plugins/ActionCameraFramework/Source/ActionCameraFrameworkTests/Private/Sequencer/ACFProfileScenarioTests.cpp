@@ -34,13 +34,13 @@
 #include "ACFCameraTestEnvironment.h"
 
 /**
- * Phase 6B / B-1 performance baseline. NOT a regression test: it only runs when the command line has -ACFProfile and
- * the map is /ActionCameraFramework/Samples/L_ACFCameraTest, and writes its results to Saved/ACFProfile/:
+ * 性能の基準の計測。回帰テストではない: コマンドラインに -ACFProfile があり、マップが /ActionCameraFramework/Samples/L_ACFCameraTest の
+ * ときだけ動き、結果を Saved/ACFProfile/ に書く:
  *   UnrealEditor-Cmd <project> /ActionCameraFramework/Samples/L_ACFCameraTest -game -NullRHI -ACFProfile
  *     "-ExecCmds=Automation RunTests ActionCameraFramework.Profile.Scenarios" "-TestExit=Automation Test Queue Empty"
- * Each scenario: set up with the README sample commands, 120 warm-up frames, 3 timing runs of 600 recorded frames,
- * then 1 run of 600 frames with the allocation counter on (kept apart so its overhead never enters the timings).
- * Time advances with a fixed step of 1/60 s (deterministic motion); frames are not rate limited.
+ * 各シナリオ: README のサンプルのコマンドで準備し、120 フレームの暖機、600 フレームを記録する時間の計測を3回、
+ * その後で確保の数え方をオンにして 600 フレームを1回（その負荷が時間の計測に入らないよう分ける）。
+ * 時間は 1/60 秒の固定の歩幅で進め（決定的な動き）、フレームの速さは制限しない。
  */
 namespace ACFProfileScenarios
 {
@@ -94,7 +94,7 @@ namespace ACFProfileScenarios
 	public:
 		explicit FRunner(FAutomationTestBase* InTest) : Test(InTest) {}
 
-		// --- helpers used by the scenarios ------------------------------------------------------------------
+		// --- シナリオが使う補助関数 ------------------------------------------------------------------
 		UWorld* World() const { return PC.IsValid() ? PC->GetWorld() : nullptr; }
 		void Exec(const FString& Command) const { GEngine->Exec(World(), *Command); }
 		AActor* Enemy(const TCHAR* Label, int32* OutIndex = nullptr) const
@@ -142,9 +142,9 @@ namespace ACFProfileScenarios
 
 		FAutomationTestBase* Test;
 		TArray<FScenarioDef> Scenarios;
-		TArray<TArray<FRunData>> Results; // [scenario][run]; last run = allocation run
+		TArray<TArray<FRunData>> Results; // [シナリオ][実行]。最後の実行は確保の計測の実行
 		TArray<TArray<FString>> AllocationSites;
-		TArray<FString> PoseLines; // Phase 7B-1: poses of the first run of the current scenario
+		TArray<FString> PoseLines; // 今のシナリオの最初の実行の姿勢
 		FString OverheadText;
 		EPhase Phase = EPhase::Init;
 		int32 ScenarioIndex = 0;
@@ -154,7 +154,7 @@ namespace ACFProfileScenarios
 		int32 SavedProfileCVar = 0;
 		bool bSavedFixedStep = false;
 		double SavedFixedDt = 0.0;
-		// Overhead benchmark
+		// 負荷の計測
 		TStrongObjectPtr<UACFCameraPreset> BenchPreset;
 		TArray<TWeakObjectPtr<AActor>> BenchActors;
 	};
@@ -228,9 +228,9 @@ namespace ACFProfileScenarios
 		Results[ScenarioIndex].Add(MoveTemp(Data));
 		if (RunIndex == 0)
 		{
-			FFileHelper::SaveStringToFile(ACFCameraProfiling::BuildCsv(P1), *(FPaths::ProjectSavedDir() / TEXT("ACFProfile") / FString::Printf(TEXT("B1_%s_run1.csv"), *Scenarios[ScenarioIndex].Name)));
+			FFileHelper::SaveStringToFile(ACFCameraProfiling::BuildCsv(P1), *(FPaths::ProjectSavedDir() / TEXT("ACFProfile") / FString::Printf(TEXT("Scenario_%s_run1.csv"), *Scenarios[ScenarioIndex].Name)));
 			PoseLines.Insert(TEXT("Frame,AcfX,AcfY,AcfZ,AcfPitch,AcfYaw,AcfRoll,AcfFov,Weight,ViewX,ViewY,ViewZ,ViewPitch,ViewYaw,ViewRoll,ViewFov"), 0);
-			FFileHelper::SaveStringArrayToFile(PoseLines, *(FPaths::ProjectSavedDir() / TEXT("ACFProfile") / FString::Printf(TEXT("B1_%s_pose.csv"), *Scenarios[ScenarioIndex].Name)));
+			FFileHelper::SaveStringArrayToFile(PoseLines, *(FPaths::ProjectSavedDir() / TEXT("ACFProfile") / FString::Printf(TEXT("Scenario_%s_pose.csv"), *Scenarios[ScenarioIndex].Name)));
 			PoseLines.Reset();
 		}
 	}
@@ -257,7 +257,7 @@ namespace ACFProfileScenarios
 			{
 				Acf2->ReleaseAllCameras(true);
 			}
-			ACFTestEnvironment::RemoveLocalPlayer(Player); // also its pawn (Phase 7A-2)
+			ACFTestEnvironment::RemoveLocalPlayer(Player); // その Pawn も
 		}
 		Second.Reset();
 	}
@@ -308,7 +308,7 @@ namespace ACFProfileScenarios
 			[](FRunner& R) { R.Exec(TEXT("ACF.Sample.Goto Start")); R.Exec(TEXT("ACF.Sample.Use ThirdPerson 0")); },
 			[](FRunner& R, int32 F)
 			{
-				// (Re)start the sequence at the beginning of every run and keep it playing.
+				// 毎回の実行の初めにシーケンスを最初から（再び）始め、再生し続ける。
 				const UACFSequencerCameraSubsystem* SeqSubsystem = UACFSequencerCameraSubsystem::Get(R.World());
 				if (SeqSubsystem && SeqSubsystem->GetCameraState(R.PC.Get()).NumActiveSequences == 0)
 				{
@@ -344,7 +344,7 @@ namespace ACFProfileScenarios
 		AllocationSites.SetNum(Scenarios.Num());
 	}
 
-	/** Standalone director benchmark: the same evaluation with the recorder off, on, and on + allocation counter. */
+	/** 単独の Director の計測: 記録の仕組みをオフ、オン、オン + 確保の数え方にした同じ評価。 */
 	void FRunner::RunOverhead()
 	{
 		UWorld* W = World();
@@ -360,7 +360,7 @@ namespace ACFProfileScenarios
 			FACFCameraEvaluationContext Context;
 			Context.World = W;
 			Context.DeltaTime = 1.f / 60.f;
-			// Warm up (activation, first search), then time.
+			// 暖機（有効化、最初の探索）し、その後計る。
 			for (int32 I = 0; I < 120; ++I)
 			{
 				Context.FrameNumber = 90000000ull + I;
@@ -377,7 +377,7 @@ namespace ACFProfileScenarios
 			return Us;
 		};
 		TArray<double> Off, On, OnAlloc;
-		for (int32 Round = 0; Round < 7; ++Round) // interleaved to spread drift / turbo effects over all variants
+		for (int32 Round = 0; Round < 7; ++Round) // ずれ・ターボの影響を全ての種類に散らすため、交互に行う
 		{
 			Off.Add(Bench(false, false, 3000));
 			On.Add(Bench(true, false, 3000));
@@ -392,8 +392,8 @@ namespace ACFProfileScenarios
 			SOff.Median, Off[0], Off.Last(), SOn.Median, On[0], On.Last(), SAlloc.Median, OnAlloc[0], OnAlloc.Last(),
 			SOn.Median - SOff.Median, SOff.Median > 0.0 ? 100.0 * (SOn.Median - SOff.Median) / SOff.Median : 0.0);
 
-		// Phase 6B / B-3: the same evaluation with N actors in the collision ignore list (weak references resolved every
-		// frame; 1/3 of them destroyed, so the invalid-entry path is measured too).
+		// Collision の無視する一覧に N 個の Actor がある同じ評価（弱参照を毎フレーム解決する。その 1/3 は破棄するので、無効な要素の経路も
+		// 計る）。
 		{
 			TArray<AActor*> Extra;
 			for (int32 I = 0; I < 32; ++I)
@@ -437,7 +437,7 @@ namespace ACFProfileScenarios
 			}
 			for (int32 I = 0; I < Extra.Num(); I += 3)
 			{
-				Extra[I]->Destroy(); // invalid entries for the last row
+				Extra[I]->Destroy(); // 最後の行のための無効な要素
 			}
 			{
 				TArray<double> Us;
@@ -472,7 +472,7 @@ namespace ACFProfileScenarios
 					Actor->Destroy();
 				}
 			}
-			OverheadText += FString::Printf(TEXT("\nCollision ignore list (B-3), same evaluation, us per evaluation (median of 7 x 2000):\n| Ignored actors | us |\n|---|---|\n%s"), *Rows);
+			OverheadText += FString::Printf(TEXT("\nCollision ignore list, same evaluation, us per evaluation (median of 7 x 2000):\n| Ignored actors | us |\n|---|---|\n%s"), *Rows);
 		}
 
 		for (const TWeakObjectPtr<AActor>& A : BenchActors)
@@ -483,8 +483,8 @@ namespace ACFProfileScenarios
 			}
 		}
 
-		// Phase 6B / B-2: output gate of one modifier pass on the standard PCM, before (POV address + BeginOutputForViewTarget,
-		// the Phase 5A code path) vs after (BeginOutputForModifierPass). Same process, interleaved rounds.
+		// 標準の PCM での Modifier の1回の呼び出しの出力のゲート: 以前（POV のアドレス + BeginOutputForViewTarget）と、今
+		// （BeginOutputForModifierPass）を比べる。同じプロセスで、交互に回す。
 		APlayerCameraManager* CameraManager = PC.IsValid() ? PC->PlayerCameraManager.Get() : nullptr;
 		if (CameraManager && Acf.IsValid())
 		{
@@ -501,7 +501,7 @@ namespace ACFProfileScenarios
 						: (&POV == &CameraManager->ViewTarget.POV ? CameraManager->ViewTarget.Target.Get() : nullptr);
 					Sink += Subsystem->BeginOutputForViewTarget(Target, 1.f / 60.f) ? 1 : 0;
 				}
-				return FPlatformTime::ToMilliseconds64(FPlatformTime::Cycles64() - T0) * 1.0e6 / Calls; // ns per pass
+				return FPlatformTime::ToMilliseconds64(FPlatformTime::Cycles64() - T0) * 1.0e6 / Calls; // 1回の呼び出しあたりの ns
 			};
 			auto NewGate = [&]() -> double
 			{
@@ -521,13 +521,13 @@ namespace ACFProfileScenarios
 			const FACFCameraProfileStats SOld = FACFCameraProfileStats::Compute(OldNs);
 			const FACFCameraProfileStats SNew = FACFCameraProfileStats::Compute(NewNs);
 			OverheadText += FString::Printf(TEXT("\nOutput gate per modifier pass on the standard PCM (%s), 9 rounds x %d calls, ns per pass (median / min / max):\n")
-				TEXT("| Gate | median | min | max |\n|---|---|---|---|\n| before B-2 (POV address + BeginOutputForViewTarget) | %.1f | %.1f | %.1f |\n| after B-2 (BeginOutputForModifierPass) | %.1f | %.1f | %.1f |\n")
+				TEXT("| Gate | median | min | max |\n|---|---|---|---|\n| POV address (POV address + BeginOutputForViewTarget) | %.1f | %.1f | %.1f |\n| modifier pass (BeginOutputForModifierPass) | %.1f | %.1f | %.1f |\n")
 				TEXT("Difference (median): %+.1f ns per pass (%d passes accepted).\n"),
 				*GetNameSafe(CameraManager->GetClass()), Calls, SOld.Median, OldNs[0], OldNs.Last(), SNew.Median, NewNs[0], NewNs.Last(), SNew.Median - SOld.Median, Sink);
 		}
 
-		// Phase 6B / B-4: cost of the health checks. (a) one check = what RunNodes adds per node (pose copy + validity);
-		// (b) a director with N nodes, to see how the evaluation scales with the node count.
+		// 健全性の確認の負荷。(a) 確認1回 = RunNodes がノードごとに足すもの（姿勢のコピー + 有効か）。
+		// (b) N 個のノードを持つ Director で、評価がノードの数でどう増えるかを見る。
 		{
 			constexpr int32 Checks = 2000000;
 			TArray<double> CheckNs;
@@ -539,7 +539,7 @@ namespace ACFProfileScenarios
 				const uint64 T0 = FPlatformTime::Cycles64();
 				for (int32 I = 0; I < Checks; ++I)
 				{
-					Pose.Location.X += 1.0e-3; // keep the work in the loop
+					Pose.Location.X += 1.0e-3; // ループの中の仕事を残す
 					const FACFCameraPose Before = Pose;
 					Valid += ACFCameraValidation::IsValidPose(Pose) && Before.FieldOfView > 0.f ? 1 : 0;
 				}
@@ -573,13 +573,13 @@ namespace ACFProfileScenarios
 				}
 				Scaling += FString::Printf(TEXT("| %d | %.3f |\n"), NumNodes, FACFCameraProfileStats::Compute(EvalUs).Median);
 			}
-			OverheadText += FString::Printf(TEXT("\nHealth checks (B-4): one per-node check (pose copy + validity) %.2f ns median (min %.2f, max %.2f; %d valid).\n")
+			OverheadText += FString::Printf(TEXT("\nHealth checks: one per-node check (pose copy + validity) %.2f ns median (min %.2f, max %.2f; %d valid).\n")
 				TEXT("Standalone director evaluation by node count (Fixed Pose nodes, includes the node work and every check), us per evaluation (median of 7 x 20000):\n| Nodes | us |\n|---|---|\n%s"),
 				SCheck.Median, CheckNs[0], CheckNs.Last(), Valid, *Scaling);
 		}
 		{
-			// Phase 7A-1: runtime tuning, same evaluation as above. Off / on (values unchanged) / on with a Set every evaluation.
-			// The copy is made once by Start (not timed); allocations are counted over the timed evaluations.
+			// 実行時の調整を、上と同じ評価で。オフ・オン（値は変えない）・評価ごとに Set するオン。
+			// コピーは Start で1回だけ作り（計らない）、確保は計った評価の間で数える。
 			auto TuningBench = [&](int32 Mode, int32 Evaluations, uint64& OutAllocations) -> double
 			{
 				TStrongObjectPtr<UACFCameraDirector> D(NewObject<UACFCameraDirector>());
@@ -640,7 +640,7 @@ namespace ACFProfileScenarios
 				const FACFCameraProfileStats S = FACFCameraProfileStats::Compute(Times[Mode]);
 				Rows += FString::Printf(TEXT("| %s | %.3f | %.3f | %.3f | %llu |\n"), Labels[Mode], S.Median, Times[Mode][0], Times[Mode].Last(), Allocations[Mode]);
 			}
-			OverheadText += FString::Printf(TEXT("\nRuntime tuning (7A-1), same evaluation, us per evaluation (7 rounds x 600, median / min / max) and allocations in 600 evaluations (max of the rounds):\n")
+			OverheadText += FString::Printf(TEXT("\nRuntime tuning, same evaluation, us per evaluation (7 rounds x 600, median / min / max) and allocations in 600 evaluations (max of the rounds):\n")
 				TEXT("| Mode | median | min | max | allocations |\n|---|---|---|---|---|\n%s"), *Rows);
 		}
 	}
@@ -679,7 +679,7 @@ namespace ACFProfileScenarios
 			FApp::SetUseFixedTimeStep(true);
 			FACFCameraAllocationCounter::Install();
 			BuildScenarios();
-			// Overhead benchmark fixture far away from the map: player, occluded target, pillar.
+			// マップから遠く離れた負荷の計測の準備: プレイヤー、遮られた対象、柱。
 			const FVector Base(-90000.f, -90000.f, 20000.f);
 			auto Spawn = [&](const FVector& At, const FVector* Extent) -> AActor*
 			{
@@ -752,14 +752,14 @@ namespace ACFProfileScenarios
 			Scenarios[ScenarioIndex].Tick(*this, FrameIndex++);
 			if (const UACFCameraDirector* D = Director(0))
 			{
-				if (D->GetLastDebug().bCollisionHit) // collision frequency of the recorded frames (debug data of the last evaluation)
+				if (D->GetLastDebug().bCollisionHit) // 記録したフレームの Collision の頻度（最後の評価のデバッグのデータ）
 				{
 					++CollisionHits;
 				}
 				if (RunIndex == 0 && PC.IsValid() && PC->PlayerCameraManager)
 				{
-					// Phase 7B-1: the poses of the first run (ACF result and rendered camera of the previous frame), full precision,
-					// so two builds can be compared value by value (B1_<scenario>_pose.csv).
+					// 最初の実行の姿勢（ACF の結果と、前のフレームの描画されたカメラ）を全ての精度で記録し、2つのビルドを値ごとに比べられるようにする
+					// （Scenario_<scenario>_pose.csv）。
 					const FACFCameraPose& P = D->GetLastResult().Pose;
 					const FMinimalViewInfo& V = PC->PlayerCameraManager->GetCameraCacheView();
 					PoseLines.Add(FString::Printf(TEXT("%d,%.17g,%.17g,%.17g,%.9g,%.9g,%.9g,%.9g,%.9g,%.17g,%.17g,%.17g,%.9g,%.9g,%.9g,%.9g"), FrameIndex - WarmupFrames,
@@ -799,7 +799,7 @@ namespace ACFProfileScenarios
 				++RunIndex;
 				if (Scenarios[ScenarioIndex].bBackgroundOnly)
 				{
-					Exec(TEXT("ACF.Sample.Sequencer Stop")); // next run starts a fresh playback (re-played by Tick)
+					Exec(TEXT("ACF.Sample.Sequencer Stop")); // 次の実行は新しい再生を始める（Tick で再び再生する）
 				}
 				if (RunIndex == TimingRuns)
 				{
@@ -839,7 +839,7 @@ namespace ACFProfileScenarios
 	void FRunner::WriteResults()
 	{
 		FString Out;
-		Out += TEXT("# ACF Phase 6B / B-1 measurement results (generated)\n\n");
+		Out += TEXT("# ACF measurement results (generated)\n\n");
 		Out += FString::Printf(TEXT("- Engine %s, build %s, %s, CPU: %s (%d cores / %d logical)\n"), *FEngineVersion::Current().ToString(),
 			LexToString(FApp::GetBuildConfiguration()), FApp::CanEverRender() ? TEXT("rendering") : TEXT("-NullRHI"), *FPlatformMisc::GetCPUBrand().TrimStartAndEnd(),
 			FPlatformMisc::NumberOfCores(), FPlatformMisc::NumberOfCoresIncludingHyperthreads());
@@ -946,7 +946,7 @@ namespace ACFProfileScenarios
 				}
 			}
 		}
-		const FString Path = FPaths::ProjectSavedDir() / TEXT("ACFProfile") / TEXT("B1_Results.md");
+		const FString Path = FPaths::ProjectSavedDir() / TEXT("ACFProfile") / TEXT("Scenario_Results.md");
 		FFileHelper::SaveStringToFile(Out, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
 		Test->AddInfo(FString::Printf(TEXT("Results written to %s"), *Path));
 	}
@@ -971,8 +971,8 @@ bool FACFProfileScenariosTest::RunTest(const FString& Parameters)
 		AddWarning(TEXT("Skipped: run on /ActionCameraFramework/Samples/L_ACFCameraTest."));
 		return true;
 	}
-	// The second local player's controller comes from the host project's GameMode (may log an unrelated UMG error).
-	ACFTestEnvironment::ExpectHostWidgetErrorForExtraLocalPlayers(*this); // B-9: only for a host Blueprint PlayerController
+	// 2人目のローカルプレイヤーの Controller はホストのプロジェクトの GameMode から来る（関係の無い UMG のエラーをログに出すことがある）。
+	ACFTestEnvironment::ExpectHostWidgetErrorForExtraLocalPlayers(*this); // ホストの Blueprint の PlayerController のときだけ
 	ADD_LATENT_AUTOMATION_COMMAND(ACFProfileScenarios::FRunner(this));
 	return true;
 }

@@ -21,17 +21,16 @@
 #endif
 
 /**
- * Phase 7D: the real frames of all effects (README 33 章「検証」). Needs a renderer (skipped with -NullRHI); run with
- * Scripts/RunTests.sh --context samples ActionCameraFramework.Transitions.Render.
+ * 全ての演出の実際のフレームのテスト（README「検証」の章）。レンダラが要る（-NullRHI では飛ばす）。
+ * Scripts/RunTests.sh --context samples ActionCameraFramework.Transitions.Render で実行する。
  *
- *  - AllEffects: the transition widget (the same widget + M_ACFTransition as in the game) is rendered off-screen by Slate
- *    (FWidgetRenderer) for every effect at several coverages, Close and Open, over a known test picture that is also the
- *    screen capture. Checked: coverage 0 draws nothing, coverage 1 covers every pixel; every pair of effects differs (the
- *    mean difference of their frame sequences is above a threshold: no effect is another one under a second name),
- *    except 41 / 42, which share one spiral mask by design (42 is checked to be the exact reverse of 41).
- *    Contact sheets go to Saved/ACFTransitions/ (one cell per effect, ID order, 7 per row).
- *  - ViewportFullCover: in the real game viewport, each effect frozen at coverage 1 hides the world completely (the
- *    frame does not change when world rendering is switched off) and at coverage 0 shows it.
+ *  - AllEffects: 遷移の Widget（ゲームと同じ Widget + M_ACFTransition）を、Slate（FWidgetRenderer）で画面外に、全ての演出について
+ *    いくつかの Coverage・Close と Open で、分かっているテスト用の画像（画面のキャプチャも兼ねる）の上に描く。確かめること:
+ *    Coverage 0 は何も描かず、Coverage 1 は全てのピクセルを覆う。全ての演出の組が違う（フレームの並びの平均の差がしきい値より上:
+ *    別の名前の同じ演出は無い）。ただし 41 / 42 は意図して1つの渦のマスクを共有する（42 は 41 のちょうど逆であることを確かめる）。
+ *    一覧の画像は Saved/ACFTransitions/ に出す（演出ごとに1マス、ID の順、1行に7つ）。
+ *  - ViewportFullCover: 実際のゲームの Viewport で、Coverage 1 で止めた各演出がワールドを完全に隠し（ワールドの描画を切っても
+ *    フレームが変わらない）、Coverage 0 でそれを見せる。
  */
 namespace ACFTransitionRender
 {
@@ -40,7 +39,7 @@ namespace ACFTransitionRender
 	constexpr int32 SigW = 48;
 	constexpr int32 SigH = 27;
 
-	/** A synthetic "game frame": sky gradient, ground, coloured blocks and a sun (the capture of the snapshot effects). */
+	/** 作り物の「ゲームのフレーム」: 空のグラデーション、地面、色の付いたブロック、太陽（スナップショットの演出のキャプチャ）。 */
 	static TArray<FColor> MakeScene(int32 W, int32 H)
 	{
 		TArray<FColor> P;
@@ -94,7 +93,7 @@ namespace ACFTransitionRender
 		FlushRenderingCommands();
 	}
 
-	/** Renders the view's widget into RT and reads it back (premultiplied RGBA). */
+	/** View の Widget を RT に描き、読み戻す（乗算済みの RGBA）。 */
 	struct FOffscreen
 	{
 		FWidgetRenderer Renderer{ false, true };
@@ -129,8 +128,8 @@ namespace ACFTransitionRender
 	}
 
 	/**
-	 * 4-connected regions of covered pixels (alpha > 127), ignoring specks under 6 pixels (anti-aliasing). The regions that
-	 * touch the frame border count as one (a ribbon that leaves the screen and comes back is still one ribbon).
+	 * 覆ったピクセル（アルファ > 127）の4近傍の領域。6ピクセル未満の点（アンチエイリアス）は無視する。フレームの縁に触れる領域は
+	 * 1つと数える（画面を出て戻ってくる帯も1本の帯）。
 	 */
 	static int32 CountRegions(const TArray<FColor>& P, int32 W, int32 H)
 	{
@@ -198,7 +197,7 @@ namespace ACFTransitionRender
 		return Out;
 	}
 
-	/** Composites a premultiplied cell over the scene (what the player sees) into a sheet. */
+	/** 乗算済みのマスをシーンの上に合成し（プレイヤーが見るもの）、一覧の画像に入れる。 */
 	static void Blit(TArray<FColor>& Sheet, int32 SheetW, int32 Col, int32 Row, const TArray<FColor>& Cell, const TArray<FColor>& Scene)
 	{
 		for (int32 y = 0; y < CellH; ++y)
@@ -251,11 +250,11 @@ bool FACFTransitionRenderAllTest::RunTest(const FString&)
 	TArray<TArray<FColor>> Sheets;
 	Sheets.SetNum(NumShots);
 	for (TArray<FColor>& S : Sheets) { S.Init(FColor(40, 40, 40, 255), SheetW * SheetH); }
-	TArray<TArray<FColor>> Signatures; // per effect: the middle shots, downsampled
+	TArray<TArray<FColor>> Signatures; // 演出ごと: 真ん中のショットを縮小したもの
 	Signatures.SetNum(ACFTransition::NumEffects);
 
 	{
-		// Warm-up draw: compiles the material for this RHI before anything is measured.
+		// 暖機の描画: 何かを計る前に、この RHI のための Material をコンパイルする。
 		FACFTransitionView View;
 		View.SetFallbackSize(FVector2D(CellW, CellH));
 		View.Apply(ACFTransition::MakeDefaultSettings(EACFTransitionEffect::BlackFade), EACFTransitionPhase::Close, 0.5f, 0.f, nullptr);
@@ -276,7 +275,7 @@ bool FACFTransitionRenderAllTest::RunTest(const FString&)
 			const FShot& Shot = Shots[s];
 			FACFTransitionSettings Settings = ACFTransition::MakeDefaultSettings(Effect, Shot.Phase);
 			const bool bCapture = Shot.Phase == EACFTransitionPhase::Close ? Info.bUsesSnapshot : Info.bOpenUsesSnapshot;
-			// Open coverage runs 1 -> 0: Open035 = 35 % of the open played.
+			// Open の Coverage は 1 -> 0 へ進む: Open035 = Open を 35 % 再生したところ。
 			const float Coverage = Shot.Phase == EACFTransitionPhase::Open ? 1.f - Shot.Coverage : Shot.Coverage;
 			View.Apply(Settings, Shot.Phase, Coverage, 0.5f, bCapture ? SceneTex : nullptr);
 			TArray<FColor> Pixels = Off.Draw(View);
@@ -310,8 +309,8 @@ bool FACFTransitionRenderAllTest::RunTest(const FString&)
 		SaveSheet(FString::Printf(TEXT("Sheet_%s"), Shots[s].Name), Sheets[s], SheetW, SheetH);
 	}
 
-	// Every pair of effects must look different.
-	const float Threshold = 3.0f; // mean |difference| per channel (0..255) over the 5 mid-transition frames
+	// 全ての演出の組は違って見えなければならない。
+	const float Threshold = 3.0f; // 遷移の途中の5フレームでの、チャンネルごとの |差| の平均（0..255）
 	float MinDiff = TNumericLimits<float>::Max();
 	int32 MinA = 0, MinB = 0;
 	TArray<FString> Close;
@@ -321,12 +320,12 @@ bool FACFTransitionRenderAllTest::RunTest(const FString&)
 		{
 			if (a + 1 == 41 && b + 1 == 42)
 			{
-				continue; // one shared spiral mask by design (Close and its exact reverse); checked below
+				continue; // 意図して1つの渦のマスクを共有する（Close とそのちょうど逆）。下で確かめる
 			}
 			const float D = MeanDiff(Signatures[a], Signatures[b]);
 			if (D < MinDiff) { MinDiff = D; MinA = a + 1; MinB = b + 1; }
-			// Crisp Wipe intentionally shares the direction and silhouette of Horizontal Wipe.
-			// Its accent-free edge changes only a narrow strip, so check that pair at a smaller threshold.
+			// Crisp Wipe は意図して Horizontal Wipe と方向と形を共有する。
+			// アクセントの無い縁は狭い帯しか変えないので、その組は小さいしきい値で確かめる。
 			const bool bCrispVariant = ACFTransition::FromId(a + 1) == EACFTransitionEffect::HorizontalWipe
 				&& ACFTransition::FromId(b + 1) == EACFTransitionEffect::CrispWipe;
 			const float PairThreshold = bCrispVariant ? 1.0f : Threshold;
@@ -344,10 +343,10 @@ bool FACFTransitionRenderAllTest::RunTest(const FString&)
 		ACFTransition::NumEffects, NumShots, FPlatformTime::Seconds() - T0, MinA, MinB, MinDiff, Close.IsEmpty() ? TEXT("none") : *FString::Join(Close, TEXT(", "))));
 	AddInfo(FString::Printf(TEXT("Contact sheets: %s"), *FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("ACFTransitions")))));
 
-	// Spiral strips: 41 and 42 at 12 points each (shape review), plus the checks of the shared spiral mask:
-	//  - 42 Spiral Open is the exact time reverse of 41 Spiral Close: Open with p played == Close at coverage 1 - p.
-	//  - The black is one connected region (one ribbon, not petals or several shutters) from 30 % to 95 % coverage.
-	//  - The start point setting (bFromCenter) changes the motion.
+	// 渦の一覧: 41 と 42 をそれぞれ 12 点（形の確認用）、それに共有の渦のマスクの確認:
+	//  - 42 Spiral Open は 41 Spiral Close のちょうど時間の逆: p 再生した Open == Coverage 1 - p の Close。
+	//  - 黒は 30 % から 95 % の Coverage で1つのつながった領域（花びらや複数のシャッターではなく、1本の帯）。
+	//  - 開始点の設定（bFromCenter）で動きが変わる。
 	int32 SpiralFailures = 0;
 	TArray<TArray<FColor>> CloseFrames;
 	for (const EACFTransitionEffect Effect : { EACFTransitionEffect::SpiralClose, EACFTransitionEffect::SpiralOpen })
@@ -368,7 +367,7 @@ bool FACFTransitionRenderAllTest::RunTest(const FString&)
 			{
 				CloseFrames.Add(Pixels);
 				const int32 Regions = CountRegions(Pixels, CellW, CellH);
-				if (Coverage > 0.3f && Coverage < 0.95f && Regions != 1) // earlier the ribbon leaves and re-enters the frame
+				if (Coverage > 0.3f && Coverage < 0.95f && Regions != 1) // それより前は、帯がフレームを出て入り直す
 				{
 					AddError(FString::Printf(TEXT("41 at coverage %.2f: the black is %d separate regions (expected one ribbon)."), Coverage, Regions));
 					++SpiralFailures;
@@ -376,7 +375,7 @@ bool FACFTransitionRenderAllTest::RunTest(const FString&)
 			}
 			else
 			{
-				const int32 Mirror = 11 - k; // the Close frame with the same coverage
+				const int32 Mirror = 11 - k; // 同じ Coverage の Close のフレーム
 				const int32 Diff = MaxAlphaDiff(Pixels, CloseFrames[Mirror]);
 				if (Diff > 2)
 				{
@@ -452,7 +451,7 @@ bool FACFTransitionViewportCoverTest::RunTest(const FString&)
 		UGameViewportClient* VC = Ctx->Viewport.Get();
 		UACFTransitionSubsystem* Sub = Ctx->S.Get();
 		if (!VC || !Sub) { AddError(TEXT("Viewport lost.")); return true; }
-		// Phase 0: show the still (coverage 1) with the world; 1: wait; 2: grab; 3: world off, wait; 4: grab + compare.
+		// 段階 0: ワールドと一緒に止めた絵（Coverage 1）を出す。1: 待つ。2: 取る。3: ワールドを切って待つ。4: 取って比べる。
 		switch (Ctx->Phase)
 		{
 		case 0:
@@ -484,7 +483,7 @@ bool FACFTransitionViewportCoverTest::RunTest(const FString&)
 		default: return true;
 		}
 	});
-	// Sanity: with the screen clear, switching the world off does change the frame.
+	// 確認: 画面が空いているとき、ワールドを切るとフレームは変わる。
 	Steps.Add([this, Ctx]()
 	{
 		UGameViewportClient* VC = Ctx->Viewport.Get();

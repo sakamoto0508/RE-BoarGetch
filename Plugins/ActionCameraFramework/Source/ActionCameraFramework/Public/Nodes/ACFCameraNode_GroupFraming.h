@@ -5,55 +5,55 @@
 #include "Nodes/ACFCameraTargetGroup.h"
 #include "ACFCameraNode_GroupFraming.generated.h"
 
-/** How Group Framing makes the subjects fit. */
+/** Group Framing が被写体をどう収めるか。 */
 UENUM(BlueprintType)
 enum class EACFCameraGroupFramingMode : uint8
 {
-	/** Move the camera along its view axis (keeps perspective, may be shortened by Collision afterwards). */
+	/** カメラを視線の軸に沿って動かす（遠近感を保つ。後で Collision で縮められることがある）。 */
 	Distance,
-	/** Change the field of view only (camera position unchanged, works in tight spaces). */
+	/** 視野角だけを変える（カメラの位置は変えない。狭い場所でも働く）。 */
 	FieldOfView,
-	/** Move first (within Max Dolly In / Out); if that is not enough, change the FOV as well. */
+	/** まず動かし（Max Dolly In / Out の中で）、それで足りなければ FOV も変える。 */
 	DistanceThenFieldOfView,
 };
 
-/** Whether Group Framing only prevents subjects from leaving the frame or actively fills it. */
+/** Group Framing が被写体を画面から出さないだけか、画面を積極的に満たすか。 */
 UENUM(BlueprintType)
 enum class EACFCameraGroupFramingPolicy : uint8
 {
-	/** Only pull back / widen when a subject would leave the framing area; never tighten the incoming camera. */
+	/** 被写体が構図の範囲から出そうなときだけ引く・広げる。入ってくるカメラを寄せることはしない。 */
 	KeepInside,
-	/** Move in or out (zoom in or out) so the subjects fill the framing area. */
+	/** 被写体が構図の範囲を満たすよう、寄る・引く（ズームイン・ズームアウト）。 */
 	Fill,
 };
 
-/** Runtime state of Group Framing: the adjustment relative to the incoming camera. */
+/** Group Framing の実行時の状態: 入ってくるカメラに対する調整。 */
 USTRUCT()
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraGroupFramingState
 {
 	GENERATED_BODY()
 
-	/** Distance moved back along the view axis (negative = moved in). */
+	/** 視線の軸に沿って後ろへ動いた距離（負 = 寄った）。 */
 	float Dolly = 0.f;
-	/** Degrees added to the incoming FOV. */
+	/** 入ってくる FOV に足した角度（degree）。 */
 	float FovDelta = 0.f;
+	/** 状態が初期化済みか。 */
 	bool bInitialized = false;
 };
 
 /**
- * Framing: keeps several subjects (the request's Target Group, plus optionally its Follow / Look At targets)
- * inside FramingSize of the screen, as spheres of their Radius.
+ * Framing: 複数の被写体（要求の Target Group と、任意でその Follow / Look At の対象）を、それぞれの Radius の球として、画面の
+ * FramingSize の中に保つ。
  *
- * It runs after Body (position) and Aim (rotation): the rotation is final, so it computes, for every subject
- * sphere, the exact distance along the view axis or the field of view at which the sphere touches the
- * framing rectangle, and uses the most demanding one. It never rotates the camera: aim at the group with
- * Look At / Rotation Composer (Target Source = Target Group) or with the Lock-On node.
+ * Body（位置）と Aim（回転）の後に動く: 回転は確定しているので、被写体の球ごとに、その球が構図の矩形に触れる視線の軸に沿った
+ * 正確な距離、または視野角を計算し、一番厳しいものを使う。カメラは回さない: グループを狙うには、Look At / Rotation Composer
+ * （Target Source = Target Group）か Lock-On ノードを使う。
  *
- * Weight: members are pulled towards the weighted centre by (1 - Weight / max Weight) for this test, so a
- * light member may leave the frame slightly and a member fading in (Weight 0 -> 1) moves the camera smoothly.
- * 0 subjects: the adjustment eases back to none. 1 subject: its sphere alone is framed (Radius matters).
- * The adjustment is damped (widen fast, narrow slowly) and is relative to the incoming camera, so it never
- * accumulates and the Body / Aim nodes keep their own damping.
+ * Weight: この判定では、メンバーを重み付きの中心へ (1 - Weight / 最大の Weight) だけ引き寄せるので、軽いメンバーは少し画面から
+ * 出ることがあり、フェードインするメンバー（Weight 0 -> 1）はカメラをなめらかに動かす。
+ * 被写体 0: 調整はゆっくり無くなる。被写体 1: その球だけを収める（Radius が効く）。
+ * 調整は Damping され（広げるのは速く、狭めるのはゆっくり）、入ってくるカメラに対する相対値なので、たまることはなく、Body / Aim の
+ * ノードは自分の Damping を保つ。
  */
 UCLASS(meta = (DisplayName = "Group Framing"))
 class ACTIONCAMERAFRAMEWORK_API UACFCameraNode_GroupFraming : public UACFCameraNode
@@ -61,15 +61,15 @@ class ACTIONCAMERAFRAMEWORK_API UACFCameraNode_GroupFraming : public UACFCameraN
 	GENERATED_BODY()
 
 public:
-	/** Frame the request's Target Group members. */
+	/** 要求の Target Group のメンバーを収める。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Subjects")
 	bool bFrameTargetGroup = true;
 
-	/** Also frame the request's Follow Target (e.g. the player in a lock-on camera). */
+	/** 要求の Follow Target も収める（例: Lock-On のカメラのプレイヤー）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Subjects")
 	FACFCameraFramingSubjectSettings FollowTargetSubject;
 
-	/** Also frame the request's Look At Target (e.g. the lock-on enemy). */
+	/** 要求の Look At Target も収める（例: Lock-On の敵）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Subjects")
 	FACFCameraFramingSubjectSettings LookAtTargetSubject;
 
@@ -81,19 +81,19 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Framing")
 	EACFCameraGroupFramingPolicy Policy = EACFCameraGroupFramingPolicy::KeepInside;
 
-	/** Part of the screen (1 = full width / height, centred) the subject spheres must stay inside. */
+	/** 被写体の球が中に収まらなければならない画面の範囲（1 = 幅・高さ全体、中央）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Framing", meta = (ClampMin = "0.05", ClampMax = "1.0"))
 	FVector2D FramingSize = FVector2D(0.8f, 0.8f);
 
-	/** How far the camera may move towards the subjects (Fill only). */
+	/** カメラが被写体へ寄ってよい距離（Fill のときだけ）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Framing", meta = (ClampMin = "0.0", Units = cm))
 	float MaxDollyIn = 300.f;
 
-	/** How far the camera may move back. */
+	/** カメラが後ろへ引いてよい距離。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Framing", meta = (ClampMin = "0.0", Units = cm))
 	float MaxDollyOut = 1200.f;
 
-	/** Subjects must stay at least this far in front of the camera (their sphere included). */
+	/** 被写体（その球を含む）はカメラの前に少なくともこの距離離れていなければならない。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Framing", meta = (ClampMin = "0.0", Units = cm))
 	float NearClearance = 30.f;
 
@@ -105,26 +105,26 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Framing", meta = (ClampMin = "5.0", ClampMax = "170.0", Units = deg))
 	float MaxFieldOfView = 100.f;
 
-	/** Time constant when pulling back / widening (a subject is about to leave: react fast). */
+	/** 引く・広げるときの時定数（被写体が出そう: 速く反応する）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Damping", meta = (ClampMin = "0.0", UIMax = "2.0", Units = s))
 	float WidenDampingTime = 0.15f;
 
-	/** Time constant when moving in / narrowing (calm). */
+	/** 寄る・狭めるときの時定数（落ち着いて）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Damping", meta = (ClampMin = "0.0", UIMax = "3.0", Units = s))
 	float NarrowDampingTime = 0.8f;
 
-	/** Required camera move along the view axis (positive = back) so every subject fits. Pure function (tests). */
+	/** 全ての被写体が収まるのに必要な、視線の軸に沿ったカメラの移動（正 = 後ろ）。純粋な関数（テスト用）。 */
 	static double ComputeRequiredDolly(const FACFCameraFramingSubjects& Subjects, const FVector& CameraLocation, const FRotator& CameraRotation,
 		float FieldOfView, float AspectRatio, const FVector2D& FramingSize, float NearClearance, float HorizontalFovScale = 1.f);
 
 	/**
-	 * Pose field of view at which every subject fits from CameraLocation (MaxFov if a subject is behind the camera).
-	 * HorizontalFovScale: the rendered / pose tangent ratio of the view (FACFCameraEvaluationContext, 1 = MaintainXFOV).
+	 * CameraLocation から全ての被写体が収まる姿勢の視野角（被写体がカメラの後ろにあれば MaxFov）。
+	 * HorizontalFovScale: 視点の、描画される FOV と姿勢の FOV の tan の比（FACFCameraEvaluationContext。1 = MaintainXFOV）。
 	 */
 	static double ComputeRequiredFov(const FACFCameraFramingSubjects& Subjects, const FVector& CameraLocation, const FRotator& CameraRotation,
 		float AspectRatio, const FVector2D& FramingSize, float NearClearance, float MaxFov, float HorizontalFovScale = 1.f);
 
-	/** Applies the Weight rule: members are pulled towards the weighted centre (in place). False if empty. */
+	/** Weight の規則を適用する: メンバーを重み付きの中心へ引き寄せる（その場で）。空なら false。 */
 	static bool ApplyWeights(FACFCameraFramingSubjects& InOutSubjects, FVector& OutCenter);
 
 	virtual EACFCameraNodeStage GetStage() const override { return EACFCameraNodeStage::Framing; }

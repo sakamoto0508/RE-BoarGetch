@@ -5,79 +5,91 @@
 #include "Nodes/ACFCameraTargetTracking.h"
 #include "ACFCameraNode_OrbitalFollow.generated.h"
 
-/** Where an Orbital Follow node takes its yaw / pitch from. */
+/** Orbital Follow ノードが Yaw / Pitch をどこから取るか。 */
 UENUM(BlueprintType)
 enum class EACFCameraOrbitInputSource : uint8
 {
-	/** ACF's own camera input (UACFCameraSubsystem::AddCameraInput / SetCameraInputRate). Engine-input agnostic. */
+	/** ACF 自身のカメラの入力（UACFCameraSubsystem::AddCameraInput / SetCameraInputRate）。Engine の入力に依存しない。 */
 	CameraInput,
-	/** The PlayerController's control rotation (behaves like a SpringArm with bUsePawnControlRotation). */
+	/** PlayerController の Control Rotation（bUsePawnControlRotation の SpringArm と同じ動き）。 */
 	ControlRotation,
-	/** No input: the orbit stays at its initial rotation (plus recentering / target yaw following). */
+	/** 入力なし: 軌道は最初の回転のまま（Recenter・対象の Yaw への追従は足される）。 */
 	None,
 };
 
-/** Starting orbit rotation when the camera is activated. */
+/** カメラが有効になったときの、軌道の最初の回転。 */
 UENUM(BlueprintType)
 enum class EACFCameraOrbitInitialRotation : uint8
 {
-	/** Behind the follow target: target yaw + InitialYaw, InitialPitch. */
+	/** 追従の対象の後ろ: 対象の Yaw + InitialYaw、InitialPitch。 */
 	BehindTarget,
-	/** The PlayerController's control rotation. */
+	/** PlayerController の Control Rotation。 */
 	ControlRotation,
-	/** Continue from the camera that was on screen (no visible rotation jump on activation). */
+	/** 画面に出ていたカメラから続ける（有効になったときに回転が目に見えて飛ばない）。 */
 	UpstreamCamera,
-	/** World yaw InitialYaw, pitch InitialPitch. */
+	/** ワールドの Yaw が InitialYaw、Pitch が InitialPitch。 */
 	Fixed,
 };
 
-/** Per-request runtime state of an Orbital Follow node. */
+/** Orbital Follow ノードの、要求ごとの実行時の状態。 */
 USTRUCT()
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraOrbitState
 {
 	GENERATED_BODY()
 
+	/** 追従の対象の追跡の状態（Damping・先読み）。 */
 	FACFCameraTargetTrackingState Tracking;
 
-	/** Goal orbit angles. Yaw is relative to the target heading when bFollowTargetYaw. */
+	/** 目標の軌道の Yaw（degree）。bFollowTargetYaw のときは対象の向きからの相対値。 */
 	float GoalYaw = 0.f;
+	/** 目標の軌道の Pitch（degree）。 */
 	float GoalPitch = 0.f;
-	/** Damped absolute orbit angles actually used. */
+	/** 実際に使う、Damping 後の絶対的な軌道の Yaw（degree）。 */
 	float Yaw = 0.f;
+	/** 実際に使う、Damping 後の絶対的な軌道の Pitch（degree）。 */
 	float Pitch = 0.f;
+	/** 前回の評価での対象の Yaw（degree）。 */
 	float LastTargetYaw = 0.f;
+	/** 最後のカメラの入力からの秒数（Recenter の待ちに使う）。 */
 	float TimeSinceInput = 0.f;
+	/** 状態が初期化済みか。 */
 	bool bInitialized = false;
-	/** Next evaluation snaps the damped angles to the goal (activation, teleport). */
+	/** 次の評価で、Damping 後の角度を一気に目標に合わせるか（有効化、テレポート）。 */
 	bool bSnapRotation = true;
 
-	/** Pending SetOrbitRotation request (applied on the next evaluation, when the target yaw is known). */
+	/** 予約された SetOrbitRotation の要求があるか（対象の Yaw が分かる次の評価で適用する）。 */
 	bool bHasPendingRotation = false;
+	/** 予約された回転を、Damping なしで一気に適用するか。 */
 	bool bPendingInstant = false;
+	/** 予約された回転（ワールド）。 */
 	FRotator PendingRotation = FRotator::ZeroRotator;
 
-	// --- Phase 7B-1: movement assistance (only used with Enable Movement Assistance) ------------------------------
-	/** Seconds without any blocker (input, explicit rotation, suppression, view not shown, not in control, activation). */
+	// --- 移動の補助（Enable Movement Assistance のときだけ使う） ------------------------------
+	/** 止めるもの（入力、明示的な回転、抑制、視点が表示されていない、画面を握っていない、有効化）が無い秒数。 */
 	float AssistIdleTime = 0.f;
-	/** Seconds the target has been moving (speed hysteresis below). Runs at the same time as AssistIdleTime. */
+	/** 対象が移動し続けている秒数（下の速さのヒステリシスによる）。AssistIdleTime と同時に進む。 */
 	float MovementTime = 0.f;
-	/** Speed hysteresis: true from Start Speed Threshold until the speed drops below Stop Speed Threshold. */
+	/** 速さのヒステリシス: Start Speed Threshold から、速さが Stop Speed Threshold より下がるまで true。 */
 	bool bMoving = false;
-	/** Last evaluation's horizontal speed (cm/s, from the tracked target's smoothed velocity) and heading. */
+	/** 最後の評価の水平の速さ（cm/s。追跡している対象のなめらかにした速度から）。 */
 	float MovementSpeed = 0.f;
+	/** 移動の向きがあるか。 */
 	bool bHasHeading = false;
+	/** 移動の向きの Yaw（degree）。 */
 	float HeadingYaw = 0.f;
+	/** 補助の状態。 */
 	EACFCameraAssistanceState AssistanceState = EACFCameraAssistanceState::Disabled;
+	/** 補助が回さない理由。 */
 	EACFCameraAssistanceReason AssistanceReason = EACFCameraAssistanceReason::NotEnabled;
 	/**
-	 * Phase 7B-2: manual input activity. Accumulated mouse turning (degrees, decays over InputActivityWindow) and the last
-	 * activity (degrees per second: max of the stick rate and the mouse accumulation / window). Input is not movement:
-	 * ResetAssistance keeps them (a teleport while the player turns is still manual input).
+	 * 手動の入力の強さ。ためたマウスの回転量（degree。InputActivityWindow で減衰する）。入力は移動ではないので、ResetAssistance は
+	 * これを保つ（プレイヤーが回している最中のテレポートも、やはり手動の入力）。
 	 */
 	float InputActivityAccum = 0.f;
+	/** 最後の入力の強さ（degree/s。スティックの速さと、ためたマウスの量 / 窓の大きいほう）。 */
 	float InputActivity = 0.f;
 
-	/** Forgets the movement history and restarts the waits (activation, teleport, interpolation reset). */
+	/** 移動の履歴を忘れ、待ちをやり直す（有効化、テレポート、補間のリセット）。 */
 	void ResetAssistance()
 	{
 		AssistIdleTime = 0.f;
@@ -89,15 +101,14 @@ struct ACTIONCAMERAFRAMEWORK_API FACFCameraOrbitState
 };
 
 /**
- * Body (+ rotation): Third-person / FreeLook orbit around the follow target.
+ * Body（+ 回転）: 追従の対象の周りを回る三人称・フリールックの軌道。
  *
- *   pivot  = target + PivotOffset                 (damped per axis, lookahead applied)
+ *   pivot  = target + PivotOffset                 （軸ごとに Damping し、先読みを掛ける）
  *   camera = pivot - Rotation.Vector() * Distance + Rotation.RotateVector(ShoulderOffset)
  *
- * Same geometry as USpringArmComponent (TargetOffset = PivotOffset in World space,
- * TargetArmLength = Distance, SocketOffset = ShoulderOffset). Use the Collision node for the
- * equivalent of the spring arm probe. With rings enabled the distance depends on pitch
- * (Cinemachine FreeLook's top / middle / bottom rigs).
+ * USpringArmComponent と同じ形（TargetOffset = World 空間の PivotOffset、TargetArmLength = Distance、SocketOffset = ShoulderOffset）。
+ * Spring Arm の確認にあたるものは Collision ノードを使う。リングを有効にすると、距離が Pitch によって変わる
+ * （Cinemachine の FreeLook の上・中・下の Rig）。
  */
 UCLASS(meta = (DisplayName = "Orbital Follow"))
 class ACTIONCAMERAFRAMEWORK_API UACFCameraNode_OrbitalFollow : public UACFCameraNode
@@ -114,7 +125,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pivot")
 	EACFCameraOffsetSpace PivotOffsetSpace = EACFCameraOffsetSpace::World;
 
-	/** Per-axis pivot damping (CameraYaw space: X = towards the view, Y = sideways, Z = vertical). */
+	/** 軸ごとのピボットの Damping（CameraYaw の空間: X = 視線の方向、Y = 横、Z = 縦）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pivot")
 	FACFCameraPositionDamping PivotDamping = FACFCameraPositionDamping::Uniform(0.f, EACFCameraDampingSpace::CameraYaw);
 
@@ -139,7 +150,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Orbit", meta = (ClampMin = "-89.0", ClampMax = "89.0", Units = deg))
 	float PitchMax = 60.f;
 
-	/** FreeLook rings: Distance applies at pitch 0, TopDistance at PitchMin, BottomDistance at PitchMax. */
+	/** フリールックのリング: Distance は Pitch 0、TopDistance は PitchMin、BottomDistance は PitchMax で使う。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Orbit", meta = (InlineEditConditionToggle))
 	bool bUseRings = false;
 
@@ -151,15 +162,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Orbit", meta = (EditCondition = "bUseRings", ClampMin = "0.0", Units = cm))
 	float BottomDistance = 250.f;
 
-	/** If true the orbit yaw is relative to the target heading: turning the actor turns the camera. */
+	/** true なら軌道の Yaw は対象の向きからの相対値: Actor の向きを変えるとカメラも回る。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Orbit")
 	bool bFollowTargetYaw = false;
 
-	/** Write the orbit rotation to the camera (disable when an Aim node fully owns rotation). */
+	/** 軌道の回転をカメラに書くか（Aim のノードが回転を全て持つときはオフにする）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Orbit")
 	bool bControlRotation = true;
 
-	/** Rotation damping time constants (X = yaw, Y = pitch). Applied to every rotation change. */
+	/** 回転の Damping の時定数（X = Yaw、Y = Pitch）。全ての回転の変化に掛かる。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Orbit", meta = (ClampMin = "0.0", UIMax = "1.0"))
 	FVector2D RotationDamping = FVector2D::ZeroVector;
 
@@ -168,7 +179,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	EACFCameraOrbitInputSource InputSource = EACFCameraOrbitInputSource::CameraInput;
 
-	/** Degrees per input unit (X = yaw, Y = pitch). */
+	/** 入力の単位あたりの角度（degree。X = Yaw、Y = Pitch）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input", meta = (EditCondition = "InputSource == EACFCameraOrbitInputSource::CameraInput"))
 	FVector2D Sensitivity = FVector2D(1.f, 1.f);
 
@@ -176,19 +187,19 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input", meta = (EditCondition = "InputSource == EACFCameraOrbitInputSource::CameraInput"))
 	bool bInvertYaw = false;
 
-	/** Positive input pitches the camera up (looks up) unless inverted. */
+	/** 反転していなければ、正の入力でカメラが上を向く。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input", meta = (EditCondition = "InputSource == EACFCameraOrbitInputSource::CameraInput"))
 	bool bInvertPitch = false;
 
 	/**
-	 * Phase 7B-2: the per-second input of Set Camera Input Rate (stick) turns the camera in real time, so a slow motion
-	 * (Set Global Time Dilation) does not slow the player's camera control. Off = game time (the camera turns slower in
-	 * slow motion, like every other camera motion). Add Camera Input deltas (mouse) are displacements: never scaled by time.
+	 * Set Camera Input Rate（スティック）の1秒あたりの入力で、カメラを実時間で回す。スローモーション（Set Global Time Dilation）でも
+	 * プレイヤーのカメラ操作が遅くならない。オフならゲーム時間（他の全てのカメラの動きと同じく、スローモーションではゆっくり回る）。
+	 * Add Camera Input の差分（マウス）は移動量なので、時間で拡大縮小しない。
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input", meta = (EditCondition = "InputSource == EACFCameraOrbitInputSource::CameraInput"))
 	bool bInputRateIgnoresTimeDilation = false;
 
-	// --- Initial / idle ------------------------------------------------------------------------
+	// --- 最初の回転・入力の無いとき ------------------------------------------------------------------------
 	/** 有効化時のカメラ角を、対象の背後、コントローラー、直前のカメラ、固定角のどれから決めるかを選びます。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Initial")
 	EACFCameraOrbitInitialRotation InitialRotation = EACFCameraOrbitInitialRotation::BehindTarget;
@@ -201,15 +212,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Initial", meta = (Units = deg))
 	float InitialPitch = -15.f;
 
-	/** Without input for RecenterDelay seconds, ease back behind the target (yaw + InitialYaw). */
+	/** RecenterDelay 秒入力が無いと、対象の後ろ（Yaw + InitialYaw）へゆっくり戻る。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Idle")
 	bool bRecenterWhenIdle = false;
 
-	/** Seconds without input before recentering starts. With Movement Assistance: without any blocker (README 29 章). */
+	/** Recenter を始めるまでの、入力の無い秒数。Movement Assistance があるときは、止めるものが何も無い秒数（README のカメラ補助の章）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Idle", meta = (EditCondition = "bRecenterWhenIdle || bEnableMovementAssistance", ClampMin = "0.0", Units = s))
 	float RecenterDelay = 2.f;
 
-	/** Time constant of the recentering motion. */
+	/** Recenter の動きの時定数。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Idle", meta = (EditCondition = "bRecenterWhenIdle || bEnableMovementAssistance", ClampMin = "0.01", Units = s))
 	float RecenterTime = 0.5f;
 
@@ -217,62 +228,61 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Idle", meta = (EditCondition = "bRecenterWhenIdle || bEnableMovementAssistance"))
 	bool bRecenterPitch = true;
 
-	// --- Movement assistance (Phase 7B-1, README 29 章) ---------------------------------------------------------------
+	// --- 移動の補助（README のカメラ補助の章） ---------------------------------------------------------------
 	/**
-	 * Recenter only while the follow target moves, towards Recenter Heading, at most Max Assistance Yaw Speed, and only for
-	 * the request in control while ACF is on screen. Manual input stops it at once. Works with or without Recenter When
-	 * Idle (with assistance on, standing still never recenters). Off = the recenter of Phase 2, unchanged.
+	 * 追従の対象が移動している間だけ、Recenter Heading の方へ、最大 Max Assistance Yaw Speed で、ACF が画面に出ているときの画面を
+	 * 握っている要求だけを Recenter する。手動の入力ですぐに止まる。Recenter When Idle があってもなくても動く（補助がオンなら、
+	 * 立ち止まっていても Recenter しない）。オフなら従来の Recenter のまま。
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Idle|Movement Assistance")
 	bool bEnableMovementAssistance = false;
 
-	/** What the recenter turns towards. Movement Direction needs Enable Movement Assistance (without it: Target Facing). */
+	/** Recenter がどちらへ向けるか。Movement Direction には Enable Movement Assistance が必要（無ければ Target Facing）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Idle|Movement Assistance", meta = (EditCondition = "bRecenterWhenIdle || bEnableMovementAssistance"))
 	EACFCameraRecenterHeading RecenterHeading = EACFCameraRecenterHeading::TargetFacing;
 
-	/** Horizontal speed (perpendicular to world up) at which the target counts as moving. */
+	/** 対象が移動しているとみなす水平の速さ（ワールドの上方向に垂直な成分）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Idle|Movement Assistance", meta = (EditCondition = "bEnableMovementAssistance", ClampMin = "0.0", Units = CentimetersPerSecond))
 	float StartSpeedThreshold = 150.f;
 
-	/** Once moving, the target stops counting as moving below this speed (hysteresis: at most Start Speed Threshold). */
+	/** 移動し始めた後、この速さより下になると移動していないとみなす（ヒステリシス: 最大で Start Speed Threshold）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Idle|Movement Assistance", meta = (EditCondition = "bEnableMovementAssistance", ClampMin = "0.0", Units = CentimetersPerSecond))
 	float StopSpeedThreshold = 75.f;
 
-	/** The target must keep moving this long before assistance starts (counted at the same time as Recenter Delay). */
+	/** 補助が始まる前に、対象がこの時間移動し続けていなければならない（Recenter Delay と同時に数える）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Idle|Movement Assistance", meta = (EditCondition = "bEnableMovementAssistance", ClampMin = "0.0", Units = s))
 	float RequiredMovementDuration = 0.3f;
 
 	/**
-	 * No assistance while the heading points towards the camera within this angle of straight back (running at the camera
-	 * never swings it 180 degrees). 45 = headings more than 135 degrees away from the camera direction are ignored.
+	 * 移動の向きが真後ろからこの角度の中でカメラの方を向いている間は補助しない（カメラに向かって走っても 180 度回さない）。
+	 * 45 = カメラの方向から 135 度より離れた向きは無視する。
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Idle|Movement Assistance", meta = (EditCondition = "bEnableMovementAssistance", ClampMin = "0.0", ClampMax = "180.0", Units = deg))
 	float BackwardExclusionAngle = 45.f;
 
-	/** The camera only turns by the part of the yaw difference beyond this angle (no creeping for small differences). */
+	/** カメラは、Yaw の差のうちこの角度を超えた分だけ回す（小さな差でじわじわ動かない）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Idle|Movement Assistance", meta = (EditCondition = "bEnableMovementAssistance", ClampMin = "0.0", ClampMax = "180.0", Units = deg))
 	float AngularDeadZone = 5.f;
 
-	/** Upper bound of the yaw the assistance adds per second (before Rotation Damping, which only slows it further). */
+	/** 補助が1秒に足す Yaw の上限（Rotation Damping の前。Damping はさらに遅くするだけ）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Idle|Movement Assistance", meta = (EditCondition = "bEnableMovementAssistance", ClampMin = "0.01", Units = DegreesPerSecond))
 	float MaxAssistanceYawSpeed = 90.f;
 
 	/**
-	 * Phase 7B-2: camera input counts as manual input (stops the assistance and restarts its wait) only from this turning
-	 * speed (degrees per second after Sensitivity). Smaller input (stick drift, mouse jitter) still turns the camera but
-	 * does not block the assistance. One unit for both devices: the stick rate is compared directly, mouse deltas over a
-	 * short window (0.1 s), so a single jitter count weighs the same at every frame rate. 0 = any input (Phase 7B-1).
+	 * この回転の速さ（Sensitivity を掛けた後の degree/s）から、カメラの入力を手動の入力とみなす（補助を止め、その待ちをやり直す）。
+	 * それより小さい入力（スティックのドリフト、マウスの揺れ）もカメラは回すが、補助は止めない。両方のデバイスで同じ単位: スティックは
+	 * 速さをそのまま比べ、マウスの差分は短い窓（0.1 秒）で比べるので、1回の揺れの重みはどのフレームレートでも同じ。0 = どんな入力でも。
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Idle|Movement Assistance", meta = (EditCondition = "bEnableMovementAssistance && InputSource == EACFCameraOrbitInputSource::CameraInput", ClampMin = "0.0", Units = DegreesPerSecond))
 	float InputActivityThreshold = 5.f;
 
-	/** Window of the mouse (Add Camera Input) activity measure, seconds. */
+	/** マウス（Add Camera Input）の入力の強さを計る窓（秒）。 */
 	static constexpr float InputActivityWindow = 0.1f;
 
-	/** Distance for a given absolute pitch (rings or constant). */
+	/** 指定した絶対的な Pitch での距離（リング、または一定）。 */
 	float GetDistanceForPitch(float Pitch) const;
 
-	/** Requests a new orbit rotation (absolute, world space) for the next evaluation. */
+	/** 次の評価のための新しい軌道の回転（絶対値、ワールド空間）を要求する。 */
 	void SetOrbitRotation(FInstancedStruct* RuntimeState, const FRotator& Rotation, bool bInstant) const;
 
 	virtual EACFCameraNodeStage GetStage() const override { return EACFCameraNodeStage::Body; }
@@ -283,12 +293,11 @@ public:
 
 private:
 	/**
-	 * Phase 7B-1: the recenter with Movement Assistance (one evaluation with DeltaTime > 0). Same recenter step as without it
-	 * (exponential with Recenter Time towards the home yaw); the assistance decides when it runs, the heading, the dead zone
-	 * and the yaw speed limit.
+	 * Movement Assistance つきの Recenter（DeltaTime > 0 の評価1回分）。補助が無いときと同じ Recenter の1歩（Recenter Time で
+	 * ホームの Yaw へ指数的に近づく）で、補助は、いつ動くか・向き・Dead Zone・Yaw の速さの上限を決める。
 	 */
 	void UpdateMovementAssistance(const FACFCameraNodeContext& Context, FACFCameraOrbitState& State, float TargetYaw, bool bManualInput, bool bExplicitRotation) const;
 
-	/** Phase 7B-2: measures this evaluation's camera input (DeltaTime > 0); true if it is manual input for the assistance. */
+	/** この評価のカメラの入力を計る（DeltaTime > 0）。補助にとって手動の入力なら true。 */
 	bool UpdateInputActivity(const FACFCameraNodeContext& Context, FACFCameraOrbitState& State, bool bAnyInput) const;
 };

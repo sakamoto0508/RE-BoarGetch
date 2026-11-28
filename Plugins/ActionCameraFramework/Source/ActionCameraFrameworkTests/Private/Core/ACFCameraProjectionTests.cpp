@@ -14,9 +14,9 @@
 #include "UObject/StrongObjectPtr.h"
 
 /**
- * Phase 7A (stabilization): ACF's screen-space math (composers, Lock-On, Group Framing, framing recovery) against the
- * projection the renderer really uses. UE 5.8 projects with AspectRatio_MaintainYFOV by default: a view wider than the
- * camera's aspect renders a wider horizontal FOV than the pose's (1503 x 837 at FOV 90 renders 90.575 degrees). README 27 章.
+ * ACF の画面空間の計算（Composer、Lock-On、Group Framing、構図の回復）を、レンダラが実際に使う投影と比べる。UE 5.8 は既定で
+ * AspectRatio_MaintainYFOV で投影する: カメラの縦横比より横長の視点は、姿勢より広い水平の FOV で描画される（FOV 90 の 1503 x 837 は
+ * 90.575 度で描画される）。README の診断の章。
  */
 namespace ACFProjectionTests
 {
@@ -41,7 +41,7 @@ namespace ACFProjectionTests
 		{ FIntPoint(960, 1080), AspectRatio_MaintainYFOV, TEXT("split screen half, MaintainYFOV") },
 	};
 
-	/** The engine's world -> NDC for a camera at Location / Rotation with the pose FOV (what the renderer builds). */
+	/** Location / Rotation で姿勢の FOV のカメラの、Engine のワールド → NDC（レンダラが作るもの）。 */
 	inline FMatrix EngineViewProjection(const FVector& Location, const FRotator& Rotation, float Fov, float CameraAspect, bool bConstrain,
 		const FIntPoint& Size, EAspectRatioAxisConstraint Constraint)
 	{
@@ -76,8 +76,8 @@ namespace ACFProjectionTests
 	}
 }
 
-// 1-6 (pure math): the lens ACF derives from the engine's projection code reproduces the engine's projection of any point,
-// for every viewport shape and axis constraint, at pose FOVs other than the 90 degree reference.
+// 純粋な計算: Engine の投影のコードから ACF が求めるレンズは、どの Viewport の形と軸の制限でも、90 度の基準以外の姿勢の FOV で、
+// どの点についても Engine の投影を再現する。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFProjectionLensTest, "ActionCameraFramework.Projection.RenderedLensMatchesTheEngine", ACFTests::Flags)
 bool FACFProjectionLensTest::RunTest(const FString& Parameters)
 {
@@ -127,12 +127,12 @@ bool FACFProjectionLensTest::RunTest(const FString& Parameters)
 		Legacy->Set(LegacyBefore, ECVF_SetByCode);
 	}
 
-	// 1. 16:9 is the classic lens (the subsystem then keeps exactly the historical values); 2. the reported case.
+	// 16:9 は従来のレンズ（そのときサブシステムは従来の値をそのまま保つ）。報告された場合も確かめる。
 	float Scale = 0.f, Aspect = 0.f;
 	RenderedLens(FIntPoint(1920, 1080), AspectRatio_MaintainYFOV, 16.f / 9.f, false, Scale, Aspect);
 	TestTrue(FString::Printf(TEXT("1. 16:9 MaintainYFOV: scale %.7f = 1"), Scale), FMath::IsNearlyEqual(Scale, 1.f, 1e-5f));
 	RenderedLens(FIntPoint(1503, 837), AspectRatio_MaintainYFOV, 16.f / 9.f, false, Scale, Aspect);
-	const float Rendered = FMath::RadiansToDegrees(2.f * FMath::Atan(Scale)); // pose FOV 90: tan(45) = 1
+	const float Rendered = FMath::RadiansToDegrees(2.f * FMath::Atan(Scale)); // 姿勢の FOV 90: tan(45) = 1
 	TestTrue(FString::Printf(TEXT("2. 1503x837 MaintainYFOV at FOV 90 renders %.3f degrees (reported 90.575)"), Rendered), FMath::IsNearlyEqual(Rendered, 90.575f, 0.002f));
 	TestTrue(FString::Printf(TEXT("2. 1503x837 projects with the view aspect %.4f"), Aspect), FMath::IsNearlyEqual(Aspect, 1503.f / 837.f, 1e-4f));
 	RenderedLens(FIntPoint(1503, 837), AspectRatio_MaintainXFOV, 16.f / 9.f, false, Scale, Aspect);
@@ -140,8 +140,8 @@ bool FACFProjectionLensTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// 2, 8, 9 (director level): with the rendered lens of a 1503 x 837 MaintainYFOV view, the Rotation Composer and Group
-// Framing frame exactly what the engine renders; with the classic lens (scale 1) they are off by about 1 %.
+// Director の階層: 1503 x 837 の MaintainYFOV の視点の描画されるレンズで、Rotation Composer と Group Framing は Engine が描画する
+// ものをちょうど構図に入れる。従来のレンズ（倍率 1）では約 1 % ずれる。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFProjectionCompositionTest, "ActionCameraFramework.Projection.ComposerAndGroupFramingOnAWideView", ACFTests::Flags)
 bool FACFProjectionCompositionTest::RunTest(const FString& Parameters)
 {
@@ -189,7 +189,7 @@ bool FACFProjectionCompositionTest::RunTest(const FString& Parameters)
 		Classic.X, Classic.Y, (Classic.X - 0.6) * 0.5 * Size.X, (Classic.Y - 0.4) * 0.5 * Size.Y));
 	TestFalse(TEXT("The classic lens is measurably off on this view (what was fixed)"), Classic.Equals(FVector2D(0.6, 0.4), 2e-3));
 
-	// 9. Group Framing (FOV mode, Fill): the subject that limits the framing touches the framing edge in the rendered view.
+	// Group Framing（FOV モード、Fill）: 構図を制限する被写体は、描画される視点で構図の縁に触れる。
 	FACFCameraFramingSubjects Subjects;
 	{ FACFCameraFramingSubject& S = Subjects.AddDefaulted_GetRef(); S.Location = FVector(600.0, -350.0, 40.0); S.Radius = 30.f; S.Weight = 1.f; }
 	{ FACFCameraFramingSubject& S = Subjects.AddDefaulted_GetRef(); S.Location = FVector(500.0, 280.0, 120.0); S.Radius = 20.f; S.Weight = 1.f; }
@@ -202,12 +202,12 @@ bool FACFProjectionCompositionTest::RunTest(const FString& Parameters)
 	FSceneViewProjectionData Projection;
 	Projection.SetViewRectangle(FIntRect(0, 0, Size.X, Size.Y));
 	FMinimalViewInfo::CalculateProjectionMatrixGivenViewRectangle(View, AspectRatio_MaintainYFOV, FIntRect(0, 0, Size.X, Size.Y), Projection);
-	// The rendered half tangents of this projection, and the half tangents each sphere needs.
+	// この投影の描画される半分の tan と、各球が必要とする半分の tan。
 	const double TanH = 1.0 / Projection.ProjectionMatrix.M[0][0], TanV = 1.0 / Projection.ProjectionMatrix.M[1][1];
 	double Fill = 0.0;
 	for (const FACFCameraFramingSubject& Subject : Subjects)
 	{
-		const FVector& L = Subject.Location; // the cone tangent to the sphere's cross-section in each camera plane
+		const FVector& L = Subject.Location; // 各カメラの平面で、球の断面に接する円錐
 		const double AngH = FMath::Atan2(FMath::Abs(L.Y), L.X) + FMath::Asin(Subject.Radius / FMath::Sqrt(L.X * L.X + L.Y * L.Y));
 		const double AngV = FMath::Atan2(FMath::Abs(L.Z), L.X) + FMath::Asin(Subject.Radius / FMath::Sqrt(L.X * L.X + L.Z * L.Z));
 		Fill = FMath::Max(Fill, FMath::Max(FMath::Tan(AngH) / (TanH * FramingSize.X), FMath::Tan(AngV) / (TanV * FramingSize.Y)));

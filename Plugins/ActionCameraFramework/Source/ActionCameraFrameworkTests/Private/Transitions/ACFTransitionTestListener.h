@@ -5,7 +5,7 @@
 #include "ACFTransitionTypes.h"
 #include "ACFTransitionTestListener.generated.h"
 
-/** Phase 7D (tests only): receives UACFTransitionSubsystem::OnTransitionEvent like a Blueprint binding does (dynamic delegate). */
+/** テスト専用: Blueprint の結び付けと同じように UACFTransitionSubsystem::OnTransitionEvent を受け取る（Dynamic Delegate）。 */
 UCLASS(NotBlueprintable, HideDropdown, Transient)
 class UACFTransitionTestListener : public UObject
 {

@@ -34,7 +34,7 @@ void UACFCameraNode_LockOn::Evaluate(const FACFCameraNodeContext& Context, FACFC
 	const float Dt = Context.GetDeltaTime();
 	if (!State || !State->Tracking.Track(Context.Request.FollowTarget, TargetMotion, Dt, Player))
 	{
-		return; // no player: leave the pose to the previous node / UE camera
+		return; // プレイヤーがいない: 姿勢は前のノード・UE のカメラに任せる
 	}
 	if (Player.bTeleported)
 	{
@@ -42,7 +42,7 @@ void UACFCameraNode_LockOn::Evaluate(const FACFCameraNodeContext& Context, FACFC
 		State->bLockPointInitialized = false;
 	}
 
-	// 1. Lock point: live target, else the last known point while a (destroyed) target is still assigned.
+	// ロックの点: 生きている対象。無ければ、（破棄された）対象がまだ割り当てられている間は最後に分かっている点。
 	const FACFCameraTarget& LockTarget = Context.Request.LookAtTarget;
 	FTransform LockTransform;
 	const UObject* LockObject = nullptr;
@@ -55,7 +55,7 @@ void UACFCameraNode_LockOn::Evaluate(const FACFCameraNodeContext& Context, FACFC
 	const bool bHasLock = State->bHasLockGoal && LockTarget.IsSet();
 	if (!bHasLock)
 	{
-		State->bLockPointInitialized = false; // next acquisition starts on the target, not from a stale point
+		State->bLockPointInitialized = false; // 次に捕まえるときは、古い点からではなく対象から始める
 	}
 	else if (!State->bLockPointInitialized)
 	{
@@ -64,19 +64,19 @@ void UACFCameraNode_LockOn::Evaluate(const FACFCameraNodeContext& Context, FACFC
 	}
 	else if (Dt > 0.f)
 	{
-		// Same exact first-order lag as all ACF damping: a target switch or jump glides, frame-rate independent.
+		// ACF の全ての Damping と同じ正確な一次遅れ: 対象の切り替えや飛びはなめらかに移り、フレームレートに依存しない。
 		State->LockPoint = ACFCameraMath::DampTowardsMovingGoal(State->LockPoint, State->PreviousLockGoal, State->LastKnownLockGoal, LockTargetDampingTime, Dt);
 		State->PreviousLockGoal = State->LastKnownLockGoal;
 	}
 
-	// 2. Player pivot (lookahead + per-axis damping in the camera's yaw frame).
+	// プレイヤーのピボット（先読み + カメラの Yaw の座標系での軸ごとの Damping）。
 	const FQuat PlayerRotation = Player.Transform.GetRotation();
 	const float PlayerYaw = Player.Transform.Rotator().Yaw;
 	const FVector PivotGoal = Player.Predicted + PivotOffset;
 	const FQuat Frame = FACFCameraTargetTrackingState::DampingFrame(PivotDamping, PlayerRotation, FRotator(0.f, State->Yaw, 0.f));
 	const FVector Pivot = State->Tracking.UpdateDamped(PivotGoal, PivotDamping.Time, Frame, Dt);
 
-	// 3. Orbit goals from the player -> target direction.
+	// プレイヤー → 対象の方向からの軌道の目標。
 	float GoalPitch = BasePitch;
 	float Range = NearRange;
 	if (bHasLock)
@@ -89,7 +89,7 @@ void UACFCameraNode_LockOn::Evaluate(const FACFCameraNodeContext& Context, FACFC
 		}
 		else if (!State->bInitialized)
 		{
-			State->GoalYaw = PlayerYaw; // target on top of the player: start behind the player, then hold
+			State->GoalYaw = PlayerYaw; // 対象がプレイヤーと重なっている: プレイヤーの後ろから始め、その後は保つ
 		}
 		const double Elevation = FMath::RadiansToDegrees(FMath::Atan2(ToLock.Z, FMath::Max(Horizontal, static_cast<double>(MinHorizontalDistance))));
 		GoalPitch = BasePitch + static_cast<float>(Elevation) * ElevationPitchScale;
@@ -97,14 +97,14 @@ void UACFCameraNode_LockOn::Evaluate(const FACFCameraNodeContext& Context, FACFC
 	}
 	else
 	{
-		State->GoalYaw = PlayerYaw; // nothing locked: stay behind the player
+		State->GoalYaw = PlayerYaw; // 何もロックしていない: プレイヤーの後ろにいる
 	}
 	GoalPitch = FMath::Clamp(GoalPitch, FMath::Min(PitchMin, PitchMax), FMath::Max(PitchMin, PitchMax));
 	float GoalArm = 0.f;
 	float GoalFov = 0.f;
 	GetRangeValues(Range, InOutPose.FieldOfView, GoalArm, GoalFov);
 
-	// 4. Damping (shortest yaw path). Activation / teleport snaps; the request blend smooths activation.
+	// Damping（最短の Yaw の道）。有効化・テレポートでは一気に合わせる。要求のブレンドが有効化をなめらかにする。
 	if (State->bSnap || !State->bInitialized)
 	{
 		State->Yaw = State->GoalYaw;
@@ -147,7 +147,7 @@ void UACFCameraNode_LockOn::Evaluate(const FACFCameraNodeContext& Context, FACFC
 		Context.Scratch.bHasLockOnTarget = true;
 		Context.Scratch.LockOnTargetLocation = State->LockPoint - LockTargetOffset;
 	}
-	// Collision sweeps from the real (undamped) player pivot.
+	// Collision は、実際の（Damping しない）プレイヤーのピボットから Sweep する。
 	Context.Scratch.bHasPivot = true;
 	Context.Scratch.Pivot = Player.Location + PivotOffset;
 	Context.Scratch.PivotActor = Player.Actor;
