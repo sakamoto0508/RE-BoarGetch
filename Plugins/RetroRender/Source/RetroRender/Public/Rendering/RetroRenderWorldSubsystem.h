@@ -4,17 +4,18 @@
 #include "RetroRenderWorldSubsystem.generated.h"
 class ARetroRenderActor;
 
-// Applies URetroRenderSettings to game worlds that have no Retro Render actor of their own.
+/** 自前のRetro Render Actorを持たないゲームのWorldに、Project Settings（URetroRenderSettings）の既定プリセットを適用する。 */
 UCLASS()
 class RETRORENDER_API URetroRenderWorldSubsystem : public UWorldSubsystem
 {
 	GENERATED_BODY()
 public:
 	virtual void OnWorldBeginPlay(UWorld& World) override;
-	// The actor spawned by this subsystem (null when the level provides its own or auto apply is off).
+	/** このSubsystemが生成したActor。Levelが自前のActorを持つとき・自動適用がオフのとき・除外Mapではnull。 */
 	UFUNCTION(BlueprintPure, Category="Retro") ARetroRenderActor* GetAutoActor() const { return AutoActor; }
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 private:
+	/** 既定プリセットを適用するために生成したActor（Transient。Worldと一緒に破棄される）。 */
 	UPROPERTY(Transient) TObjectPtr<ARetroRenderActor> AutoActor;
 };

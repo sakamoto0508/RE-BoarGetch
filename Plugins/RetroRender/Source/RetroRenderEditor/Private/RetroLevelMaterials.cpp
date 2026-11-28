@@ -41,7 +41,7 @@ namespace RetroLevelMaterials
 					const FString BasePath = Base->GetOutermost()->GetName();
 					if (BasePath == FbxPhong)
 					{
-						// Imported instance not yet reparented to M_RetroFBXPhong.
+						// Importしたまま、まだ親をM_RetroFBXPhongに付け替えていないInstance。
 						if (Interface->GetOutermost()->GetName().StartsWith(TEXT("/Game/"))) Result.Add(Interface->GetOutermost()->GetName());
 						continue;
 					}

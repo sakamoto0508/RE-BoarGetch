@@ -86,7 +86,7 @@ void SRetroRenderPanel::TestPreviewTextures(const TArray<UTexture2D*>& Textures)
 	TextureReport = RetroTextureUtility::Describe(RetroTextureUtility::Plan(Textures, *TextureOptions, false), false);
 }
 
-// ------------------------------------------------------------------ Look
+// ------------------------------------------------------------------ Lookタブ
 TArray<URetroRenderComponent*> SRetroRenderPanel::LiveComponents() const
 {
 	TArray<URetroRenderComponent*> Result;
@@ -96,7 +96,7 @@ TArray<URetroRenderComponent*> SRetroRenderPanel::LiveComponents() const
 		if (!It->IsRegistered() || !World || It->HasAnyFlags(RF_ClassDefaultObject | RF_ArchetypeObject)) continue;
 		if (World->WorldType == EWorldType::Editor || World->WorldType == EWorldType::PIE) Result.Add(*It);
 	}
-	// PIE first: while playing, the panel follows what the player sees.
+	// PIEを先にする。プレイ中は、Playerが見ている画面にパネルを合わせるため。
 	Result.Sort([](const URetroRenderComponent& A, const URetroRenderComponent& B) { return A.GetWorld()->WorldType == EWorldType::PIE && B.GetWorld()->WorldType != EWorldType::PIE; });
 	return Result;
 }
@@ -137,7 +137,7 @@ void SRetroRenderPanel::SelectPreset(ERetroRenderPreset NewPreset)
 	Preset = NewPreset;
 	for (URetroRenderComponent* C : LiveComponents())
 	{
-		// Editor-world value is serialized with the level; PIE changes are runtime only.
+		// EditorのWorldの値はLevelと一緒に保存される（Undoできるように記録する）。PIEでの変更は実行中だけ。
 		if (C->GetWorld()->WorldType == EWorldType::Editor) C->Modify();
 		C->SetPreset(Preset);
 	}
@@ -236,7 +236,7 @@ TSharedRef<SWidget> SRetroRenderPanel::BuildLook()
 		+ SVerticalBox::Slot().FillHeight(1.f)[LookDetails.ToSharedRef()];
 }
 
-// ------------------------------------------------------------------ Textures
+// ------------------------------------------------------------------ Texturesタブ
 TArray<UTexture2D*> SRetroRenderPanel::SelectedTextures() const
 {
 	TArray<FAssetData> Assets;
@@ -275,7 +275,7 @@ TSharedRef<SWidget> SRetroRenderPanel::BuildTextures()
 		];
 }
 
-// ------------------------------------------------------------------ Meshes
+// ------------------------------------------------------------------ Meshesタブ
 TArray<UStaticMesh*> SRetroRenderPanel::SelectedMeshes() const
 {
 	TArray<FAssetData> Assets;

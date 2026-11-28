@@ -13,13 +13,12 @@
 
 #define LOCTEXT_NAMESPACE "RetroMeshBaker"
 
-// Offline, editor-only: the reduction runs inside the static mesh build of a duplicated asset.
-// The source mesh (and its source data) is never modified; the copy keeps sections, UVs, sockets
-// and simple collision because it is a full duplicate.
+// Editor専用のオフライン処理。ポリゴン削減は、複製したAssetのStatic Meshのビルドの中で行う。
+// 元のMesh（とその元データ）は変更しない。丸ごと複製するので、Section・UV・Socket・Simple Collisionはそのまま残る。
 namespace RetroMeshBaker
 {
 	static const FString TagPrefix = TEXT("RetroOriginalMesh=");
-	// Package metadata written on every bake: identifies assets this tool owns and may re-bake.
+	// 毎回のベイクでPackageのメタデータに書く値。このツールが作り、作り直してよいAssetかの目印にする。
 	static const TCHAR* BakedFromKey = TEXT("RetroRender.BakedFrom");
 
 	static FString BakedFrom(UStaticMesh* Mesh)
@@ -72,7 +71,7 @@ namespace RetroMeshBaker
 		if (!Baked) { R.Note = TEXT("duplicate failed"); return R; }
 
 		Baked->Modify();
-		Baked->SetNumSourceModels(1); // a PS1-era mesh has one LOD
+		Baked->SetNumSourceModels(1); // PS1時代のMeshはLODが1つだけ
 		FStaticMeshSourceModel& Model = Baked->GetSourceModel(0);
 		FMeshReductionSettings& Reduction = Model.ReductionSettings;
 		Reduction.TerminationCriterion = EStaticMeshReductionTerimationCriterion::Triangles;
@@ -103,7 +102,7 @@ namespace RetroMeshBaker
 		R.Note = Percent >= 1.f ? TEXT("below minimum, copied without reduction") : FString::Printf(TEXT("%.0f%% target"), Reduction.PercentTriangles * 100.f);
 		if (R.BakedTriangles >= R.SourceTriangles && Percent < 1.f)
 		{
-			// Normal recalculation can split vertices; if the reducer found nothing to remove, say so instead of hiding it.
+			// 法線の再計算で頂点が分かれることがある。削減できなかったときは、隠さずにそう伝える。
 			R.Note += TEXT(" - WARNING: not reduced (check hard-angle / mesh topology)");
 		}
 		return R;
@@ -149,7 +148,7 @@ namespace RetroMeshBaker
 			const FResult& Result = Cache[Mesh];
 			UStaticMesh* Retro = Result.Baked.Get();
 			if (!Retro || Retro == Mesh) return;
-			// A Nanite source can bake to more triangles than its fallback; never swap in a heavier mesh.
+			// NaniteのMeshは、Fallbackより三角形が多くベイクされることがある。重いMeshには差し替えない。
 			if (Result.BakedTriangles >= Result.SourceTriangles && Result.SourceTriangles > Options.MinimumTriangles) return;
 			C->Modify();
 			C->ComponentTags.RemoveAll([](const FName& Tag) { return Tag.ToString().StartsWith(TagPrefix); });

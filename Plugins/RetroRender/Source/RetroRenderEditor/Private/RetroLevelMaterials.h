@@ -5,9 +5,11 @@ class UWorld;
 
 namespace RetroLevelMaterials
 {
-	// Project (/Game) surface materials and FBX-imported instances used in World that still lack the RetroRender
-	// geometry patch. Skies and Material Attributes graphs are not counted (they are never patched).
+	/**
+	 * Worldで使われているプロジェクト（/Game）の表面Materialと、FBXから作られたInstanceのうち、
+	 * RetroRenderのジオメトリ処理をまだ組み込んでいないもの。空とMaterial Attributesのグラフは数えない（組み込み対象外のため）。
+	 */
 	TArray<FString> FindUnpatched(UWorld* World);
-	// Runs Scripts/PatchRetroMaterials.py -RetroLevelScan in this editor and returns a readable summary.
+	/** このEditorで Scripts/PatchRetroMaterials.py -RetroLevelScan を実行し、読みやすい結果の要約を返す。Python Editor Script Pluginが必要。 */
 	FString RunLevelScan(bool bDryRun);
 }

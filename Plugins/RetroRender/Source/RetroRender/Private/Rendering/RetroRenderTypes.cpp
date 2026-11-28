@@ -68,8 +68,8 @@ void ApplyRetroCRTLayer(FRetroRenderParameters& Target, const FRetroRenderParame
 	}
 }
 
-// Resolution / colour levels / on-off columns follow the public RetroRender preset table.
-// Strengths, fog, colour grading and texture values are estimates tuned on RE-BoarGetch Stage1.
+// 解像度・階調数・オンオフの項目は、公開されているRetroRenderのプリセット表に合わせている。
+// 強さ・フォグ・色調・テクスチャの値は、RE-BoarGetchのStage1で調整した推定値。
 FRetroRenderParameters MakeDefaultRetroPreset(ERetroRenderPreset Preset)
 {
 	FRetroRenderParameters P;
@@ -77,7 +77,7 @@ FRetroRenderParameters MakeDefaultRetroPreset(ERetroRenderPreset Preset)
 	{
 	case ERetroRenderPreset::PS1:
 		P.Pixelation = 1; P.PixelResolutionY = 240; P.ColorLevels = 32; P.ColorQuantization = 1;
-		// Box filter: with AA off, 1px seams/grass cards otherwise turn into black dashes on the ground.
+		// 4点平均にする。AAを切った状態で1点だけだと、1pxの継ぎ目や草のカードが地面に黒い破線として出るため。
 		P.PixelFilter = 1;
 		P.DitheringStrength = .85f; P.DitherMatrixSize = 4; P.Saturation = 1.2f; P.Contrast = 1.06f; P.Brightness = 1.04f;
 		P.VertexSnapStrength = 1; P.SnapResolutionX = 160; P.SnapResolutionY = 120;

@@ -27,7 +27,7 @@ bool URetroRenderEditorLibrary::RenderRetroPanelToPng(const FString& Path, int32
 	if (!PreviewTextures.IsEmpty()) Panel->TestPreviewTextures(PreviewTextures);
 	FWidgetRenderer Renderer(true);
 	const FVector2D Size(Width, Height);
-	// Two passes: the first lays out the details views, the second draws the settled layout.
+	// 2回描く。1回目でDetails Viewのレイアウトを決め、2回目で確定したレイアウトを描く。
 	UTextureRenderTarget2D* Target = Renderer.DrawWidget(Panel, Size);
 	for (int32 Pass = 0; Pass < 4; ++Pass) { FSlateApplication::Get().Tick(); Renderer.DrawWidget(Target, Panel, Size, 0.016f); }
 	FlushRenderingCommands();
