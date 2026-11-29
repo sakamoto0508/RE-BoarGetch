@@ -5,7 +5,7 @@
 #include "ACFCameraSequence.h"
 #include "ACFCameraSequenceTestListener.generated.h"
 
-/** Tests only: receives UACFCameraSubsystem::OnCameraSequenceEvent like a Blueprint binding does (dynamic delegate). */
+/** テスト専用: Blueprint の結び付けと同じように UACFCameraSubsystem::OnCameraSequenceEvent を受け取る（Dynamic Delegate）。 */
 UCLASS(NotBlueprintable, HideDropdown, Transient)
 class UACFCameraSequenceTestListener : public UObject
 {

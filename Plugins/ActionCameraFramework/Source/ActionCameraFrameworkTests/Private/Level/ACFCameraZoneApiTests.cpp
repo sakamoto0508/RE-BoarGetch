@@ -12,8 +12,8 @@
 #include "UObject/StrongObjectPtr.h"
 
 /**
- * Phase 7C-3B: the Blueprint API of the zone subsystem (Get ACF Camera Zone, On ACF Camera Zone Changed) and the zone request
- * suppression (README 32 章). Synchronous: UpdatePlayer with chosen locations in the real game World, far from the map.
+ * ゾーンのサブシステムの Blueprint の API（Get ACF Camera Zone、On ACF Camera Zone Changed）と、ゾーンの要求の抑制のテスト
+ * （README のカメラゾーンの章）。同期的: マップから遠い実際のゲームの World で、選んだ位置で UpdatePlayer を呼ぶ。
  */
 namespace ACFZoneApiTests
 {
@@ -45,7 +45,7 @@ bool FACFZoneApiTest::RunTest(const FString& Parameters)
 	TStrongObjectPtr<UACFCameraZoneTestListener> Listener(NewObject<UACFCameraZoneTestListener>());
 	Zones->OnZoneChanged.AddDynamic(Listener.Get(), &UACFCameraZoneTestListener::OnZoneChanged);
 
-	// Blueprint: the event and the getter.
+	// Blueprint: イベントと取得の関数。
 	const FVector Outside = Far + FVector(3000.0, 0.0, 0.0);
 	const FVector Inside = Far;
 	Zones->UpdatePlayer(Player, &Outside);
@@ -58,7 +58,7 @@ bool FACFZoneApiTest::RunTest(const FString& Parameters)
 	Zones->UpdatePlayer(Player, &Inside);
 	TestEqual(TEXT("No event without a change"), Listener->Calls.Num(), 1);
 
-	// Suppression: the request goes at once, the selection stays, nothing is requested again while suppressed.
+	// 抑制: 要求はすぐに消え、選択は残り、抑制している間は何も要求し直さない。
 	const FACFCameraRequestHandle Request = Zones->GetZoneRequest(Player);
 	TestTrue(TEXT("A requested"), Request.IsValid() && Acf->GetDirector()->HasRequest(Request));
 	TStrongObjectPtr<UObject> Menu(NewObject<UACFCameraZoneTestListener>());
@@ -70,7 +70,7 @@ bool FACFZoneApiTest::RunTest(const FString& Parameters)
 	FACFCameraZonePlayerUpdate Update;
 	Update.Location = &Inside;
 	Update.DeltaTime = 0.5f;
-	for (int32 I = 0; I < 40; ++I) // 20 s: longer than any retry delay
+	for (int32 I = 0; I < 40; ++I) // 20 秒: どのやり直しの待ち時間よりも長い
 	{
 		Zones->UpdatePlayer(Player, Update);
 	}
@@ -78,14 +78,14 @@ bool FACFZoneApiTest::RunTest(const FString& Parameters)
 	FACFCameraZonePlayerDebug Debug;
 	TestTrue(TEXT("Debug view says suppressed"), Zones->GetPlayerDebug(Player, Debug) && Debug.bRequestsSuppressed && Debug.Selected.Get() == A->GetZone());
 	Zones->SuppressZoneRequests(Cutscene.Get());
-	Zones->SuppressZoneRequests(Cutscene.Get()); // counts once
+	Zones->SuppressZoneRequests(Cutscene.Get()); // 1回と数える
 	TestTrue(TEXT("Releasing one of two sources: still suppressed"), Zones->ReleaseZoneRequestSuppression(Menu.Get()) && Zones->AreZoneRequestsSuppressed());
 	TestFalse(TEXT("... no request"), Zones->GetZoneRequest(Player).IsValid());
 	TestFalse(TEXT("Releasing a source twice does nothing"), Zones->ReleaseZoneRequestSuppression(Menu.Get()));
 	TestTrue(TEXT("Releasing the last source"), Zones->ReleaseZoneRequestSuppression(Cutscene.Get()) && !Zones->AreZoneRequestsSuppressed());
 	TestTrue(TEXT("... the zone camera is requested again at once"), Zones->GetZoneRequest(Player).IsValid() && Acf->GetDirector()->HasRequest(Zones->GetZoneRequest(Player)));
 
-	// A destroyed source no longer suppresses (the next update requests again).
+	// 破棄された止め元はもう抑制しない（次の更新で要求し直す）。
 	{
 		UACFCameraZoneTestListener* Gone = NewObject<UACFCameraZoneTestListener>();
 		Zones->SuppressZoneRequests(Gone);

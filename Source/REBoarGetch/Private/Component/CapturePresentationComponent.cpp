@@ -1,4 +1,5 @@
 #include "Component/CapturePresentationComponent.h"
+#include "REBoarGetch.h"
 
 #include "ACFCameraBlueprintLibrary.h"
 #include "ACFCameraSubsystem.h"
@@ -125,11 +126,6 @@ namespace CapturePresentation
 	constexpr float ShakeFrequency = 24.f;
 }
 
-static TAutoConsoleVariable<int32> CVarCaptureAudioLegacy(
-	TEXT("Boar.Capture.AudioLegacy"),
-	0,
-	TEXT("捕獲音のA/B比較: 0 = V2の音が設定されていればV2を使う、1 = 従来の音を使う。次の捕獲から反映されます。"));
-
 UCaptureSuccessCameraShake::UCaptureSuccessCameraShake(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
@@ -211,7 +207,7 @@ void UCapturePresentationComponent::ReportMissingVisualAssets() const
 
 	if (!Missing.IsEmpty())
 	{
-		UE_LOG(LogTemp, Error, TEXT("[Capture] %s.%s: %s が未設定です。該当する演出だけを省きます（捕獲処理は継続します）。"),
+		UE_LOG(LogREBoarGetch, Error, TEXT("[Capture] %s.%s: %s が未設定です。該当する演出だけを省きます（捕獲処理は継続します）。"),
 			*GetNameSafe(GetOwner()), *GetName(), *FString::Join(Missing, TEXT("、")));
 	}
 }
@@ -312,8 +308,6 @@ bool UCapturePresentationComponent::PresentCapturedBoar(ABoarBase* Boar, bool bS
 		// ---- 共有演出の開始（Net 1回につき1回） ----
 		bSharedActive = true;
 		SharedAge = 0.f;
-		bConfirmed = false;
-		bTransferSoundPlayed = false;
 
 		// 捕獲Orbitカメラ（ACF Sequence + Spiral Orbit）。ACFの通常カメラが出ているときだけ、Net 1回につき1回。
 		// 注視点は命中時のBoundsから決めてFocus Proxyに保持し、Boarが消えてもOrbitの中心は動かない。
@@ -357,11 +351,6 @@ bool UCapturePresentationComponent::PresentCapturedBoar(ABoarBase* Boar, bool bS
 		{
 			ActiveShake = PC->PlayerCameraManager->StartCameraShake(CameraShake);
 		}
-
-		if (!bCaptureAudioV2)
-		{
-			PlaySound(ImpactSound);
-		}
 	}
 	else if (bSharedActive && SharedAge < HitStopDuration + SlowDuration)
 	{
@@ -394,17 +383,6 @@ bool UCapturePresentationComponent::PresentCapturedBoar(ABoarBase* Boar, bool bS
 	return true;
 }
 
-void UCapturePresentationComponent::PlaySound(USoundBase* Sound, float Pitch)
-{
-	if (!Sound || !GetWorld() || !GetWorld()->GetGameInstance())
-		return;
-
-	if (auto* Audio = GetWorld()->GetGameInstance()->GetSubsystem<UBoarAudioManagerSubsystem>())
-	{
-		Audio->PlaySoundEffect2D(this, Sound, 1.f, Pitch);
-	}
-}
-
 UAudioComponent* UCapturePresentationComponent::SpawnCaptureAudio(USoundBase* Sound, float Volume, float Pitch)
 {
 	if (UGameInstance* Instance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
@@ -423,13 +401,6 @@ void UCapturePresentationComponent::BeginCaptureAudio(ABoarBase* Boar)
 	using namespace CapturePresentation;
 
 	StopCaptureAudio();
-
-	// V2の4音がすべて設定されていて、CVarで従来音に切り替えていないときだけV2を使う。
-	bCaptureAudioV2 = !CVarCaptureAudioLegacy.GetValueOnGameThread()
-		&& CaptureImpactV2 && CaptureSpiralV2 && CaptureConfirmV2 && CaptureMultiV2;
-
-	if (!bCaptureAudioV2)
-		return;
 
 	CaptureAudioTargets.Add(Boar);
 	CaptureAudioAge = 0.f;
@@ -597,11 +568,6 @@ void UCapturePresentationComponent::PlayMultiCaptureFeedback(const FVector& Sour
 {
 	bMultiFeedbackPlayed = true;
 
-	if (!bCaptureAudioV2)
-	{
-		PlaySound(MultiCaptureSound);
-	}
-
 	// 通常のEffectと重ねず入れ替える。同じフレームの複数Hitなら通常分は即座に消す。
 	// Orbitカメラは入れ替えない（途中で入れ替えると視点が跳ぶ）。複数体は注視点をBoar群の中心へ移す（PresentCapturedBoar）。
 	if (bUsingACFEffect && MultiCaptureCameraEffect && !IsValid(FocusProxy))
@@ -732,7 +698,7 @@ bool UCapturePresentationComponent::IsOrbitFeasible(const UACFCameraSequence* Se
 	const float Fraction = static_cast<float>(Blocked) / Samples;
 	const bool bFeasible = Fraction <= OrbitMaxBlockedFraction;
 
-	UE_LOG(LogTemp, Log, TEXT("[CaptureOrbit] 事前確認: %d/%d 点が塞がり（%.0f%%、上限 %.0f%%）-> %s"),
+	UE_LOG(LogREBoarGetch, Log, TEXT("[CaptureOrbit] 事前確認: %d/%d 点が塞がり（%.0f%%、上限 %.0f%%）-> %s"),
 		Blocked, Samples, Fraction * 100.f, OrbitMaxBlockedFraction * 100.f,
 		bFeasible ? TEXT("Orbitを再生") : TEXT("省略（通常カメラ）"));
 
@@ -798,7 +764,60 @@ bool UCapturePresentationComponent::PlayFocusCamera(UACFCameraSequence* Sequence
 	bOrbitHasPrevYaw = false;
 	OrbitTrail.Reset();
 
+	StartOrbitSound(Orbit);
+
 	return true;
+}
+
+void UCapturePresentationComponent::StartOrbitSound(const UACFCameraNode_SpiralOrbit* Orbit)
+{
+	StopOrbitSound(false);
+
+	if (!OrbitSound)
+		return;
+
+	CaptureOrbitVoice = SpawnCaptureAudio(OrbitSound, OrbitSoundVolume);
+
+	// フェードアウトはOrbitの終わりで無音になるように始める。OrbitのPresetが読めないときはフェードせず、Orbitの終了で止める。
+	const float OrbitDuration = Orbit ? Orbit->Duration : 0.f;
+	OrbitSoundFadeStart = OrbitDuration > 0.f ? FMath::Max(0.f, OrbitDuration - OrbitSoundFadeOutTime) : TNumericLimits<float>::Max();
+	bOrbitSoundFading = false;
+}
+
+void UCapturePresentationComponent::UpdateOrbitSound()
+{
+	UAudioComponent* Voice = CaptureOrbitVoice.Get();
+	if (!Voice || bOrbitSoundFading || OrbitRealAge < OrbitSoundFadeStart)
+		return;
+
+	bOrbitSoundFading = true;
+	if (OrbitSoundFadeOutTime > 0.f)
+	{
+		Voice->FadeOut(OrbitSoundFadeOutTime, 0.f);
+	}
+	else
+	{
+		Voice->Stop();
+	}
+}
+
+void UCapturePresentationComponent::StopOrbitSound(bool bFade)
+{
+	if (UAudioComponent* Voice = CaptureOrbitVoice.Get())
+	{
+		// 自然終了ではフェード中ならそのまま消えるのを待つ。中断はすぐに止める。
+		if (!bFade)
+		{
+			Voice->Stop();
+		}
+		else if (!bOrbitSoundFading)
+		{
+			Voice->FadeOut(FMath::Max(KINDA_SMALL_NUMBER, OrbitSoundFadeOutTime), 0.f);
+		}
+	}
+
+	CaptureOrbitVoice.Reset();
+	bOrbitSoundFading = false;
 }
 
 void UCapturePresentationComponent::ReleaseFocusCamera(bool bCancel)
@@ -819,6 +838,8 @@ void UCapturePresentationComponent::ReleaseFocusCamera(bool bCancel)
 
 		ActiveFocus.Invalidate();
 	}
+
+	StopOrbitSound(!bCancel);
 
 	// Return Blend中もACFはRequestの最後の注視点を保持するので、Proxyは再生の終了と同時に破棄してよい。
 	if (IsValid(FocusProxy))
@@ -852,7 +873,7 @@ void UCapturePresentationComponent::UpdateFocusCamera(float RealDelta)
 		// Shotが終わりReturn BlendでTPSへ戻り始めた（またはACF側で終了した）。実カメラの計測結果を1行残す。
 		const float MinHeight = OrbitMinHeight == TNumericLimits<float>::Max() ? 0.f : OrbitMinHeight;
 		const float MaxHeight = OrbitMaxHeight == TNumericLimits<float>::Lowest() ? 0.f : OrbitMaxHeight;
-		UE_LOG(LogTemp, Log, TEXT("[CaptureOrbit] 終了: カメラは注視点の周りを %.0f 度移動、高さ %.0f -> %.0f cm、%.2f 秒（実時間）"),
+		UE_LOG(LogREBoarGetch, Log, TEXT("[CaptureOrbit] 終了: カメラは注視点の周りを %.0f 度移動、高さ %.0f -> %.0f cm、%.2f 秒（実時間）"),
 			OrbitActualDegrees, MinHeight, MaxHeight, OrbitRealAge);
 
 		ReleaseFocusCamera(false);
@@ -860,6 +881,7 @@ void UCapturePresentationComponent::UpdateFocusCamera(float RealDelta)
 	}
 
 	OrbitRealAge += RealDelta;
+	UpdateOrbitSound();
 	const FVector Focus = IsValid(FocusProxy) ? FocusProxy->GetActorLocation() : OrbitFocusAtStart;
 
 	// 実際に描画されたカメラ位置を注視点基準の円柱座標で測る（Yawは巻き戻して累積する）。
@@ -1555,27 +1577,6 @@ void UCapturePresentationComponent::UpdateSharedFeedback(float RealDelta)
 		// Sinカーブで一度狭めてから元の視野角へ戻す。
 		const float P = FMath::Clamp(SharedAge / FMath::Max(MinDuration, CameraDuration), 0.f, 1.f);
 		ApplyFieldOfView(FMath::Clamp(OriginalFOV - CameraZoomAmount * FMath::Sin(P * PI), MinFieldOfView, MaxFieldOfView));
-	}
-
-	const float DataStart = HitStopDuration + SlowDuration;
-	if (!bTransferSoundPlayed && SharedAge >= DataStart)
-	{
-		if (!bCaptureAudioV2)
-		{
-			PlaySound(TransferStartSound);
-		}
-
-		bTransferSoundPlayed = true;
-	}
-
-	if (!bConfirmed && SharedAge >= GetTotalDuration())
-	{
-		if (!bCaptureAudioV2)
-		{
-			PlaySound(CaptureSuccessSound, bMultiFeedbackPlayed ? MultiCaptureSuccessPitch : 1.f);
-		}
-
-		bConfirmed = true;
 	}
 
 	if (SharedAge >= FMath::Max(GetTotalDuration(), CameraDuration))

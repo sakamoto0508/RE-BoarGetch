@@ -71,4 +71,27 @@ bool FLevelTransitionStyleTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("WBP_Title has one transition call"), TransitionCalls, 1);
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLevelTravelGuardTest, "REBoarGetch.Spec.LevelTravelGuard",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLevelTravelGuardTest::RunTest(const FString& Parameters)
+{
+	// 実際には遷移せず、Worldごとに1回だけ受け付ける判定だけを確かめる。
+	UWorld* First = UWorld::CreateWorld(EWorldType::Game, false, TEXT("LevelTravelGuard_First"));
+	UWorld* Second = UWorld::CreateWorld(EWorldType::Game, false, TEXT("LevelTravelGuard_Second"));
+
+	TestTrue(TEXT("最初の要求は受け付ける"), UBoarLevelTransitionLibrary::TryClaimLevelTravel(First));
+	TestFalse(TEXT("同じLevelからの2回目は無視する"), UBoarLevelTransitionLibrary::TryClaimLevelTravel(First));
+	TestTrue(TEXT("新しいLevelでは再び受け付ける"), UBoarLevelTransitionLibrary::TryClaimLevelTravel(Second));
+	TestFalse(TEXT("新しいLevelでも2回目は無視する"), UBoarLevelTransitionLibrary::TryClaimLevelTravel(Second));
+	TestTrue(TEXT("Worldが分からないときは止めない"), UBoarLevelTransitionLibrary::TryClaimLevelTravel(nullptr));
+
+	for (UWorld* World : {First, Second})
+	{
+		World->DestroyWorld(false);
+	}
+
+	return true;
+}
 #endif

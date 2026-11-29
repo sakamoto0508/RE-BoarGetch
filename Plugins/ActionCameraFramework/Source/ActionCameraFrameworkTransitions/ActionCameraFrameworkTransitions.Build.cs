@@ -1,9 +1,9 @@
 using UnrealBuildTool;
 
-// Phase 7D: screen / level transitions (README 33 章). A runtime module of its own that depends on engine modules only:
-// it does not use the camera Core (ActionCameraFramework), so a game can use transitions without camera requests, and
-// the Core does not know this module. MoviePlayer is optional at run time (the loading screen during a blocking
-// OpenLevel in a standalone / packaged game, UACFTransitionSettings::bUseMoviePlayerDuringLoad).
+// 画面・レベルの遷移（README の Transition の章）。Engine のモジュールにだけ依存する独立した Runtime のモジュール:
+// カメラの Core（ActionCameraFramework）を使わないので、ゲームはカメラの要求なしで遷移を使え、Core もこのモジュールを知らない。
+// MoviePlayer は実行時には任意（スタンドアロン・パッケージ版のブロッキングの OpenLevel の間のロード画面。
+// UACFTransitionSettings::bUseMoviePlayerDuringLoad）。
 public class ActionCameraFrameworkTransitions : ModuleRules
 {
 	public ActionCameraFrameworkTransitions(ReadOnlyTargetRules Target) : base(Target)

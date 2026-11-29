@@ -47,7 +47,7 @@
 #include "Nodes/ACFCameraNode_OrbitalFollow.h"
 
 /**
- * Phase 5A: 実際の Level Sequence（Camera Cut Track）・PlayerCameraManager との結合テスト。ClientContext のみ:
+ * 実際の Level Sequence（Camera Cut Track）・PlayerCameraManager との結合テスト。ClientContext のみ:
  *   UnrealEditor-Cmd <project> <map> -game -NullRHI -ExecCmds="Automation RunTests ActionCameraFramework.Sequencer"
  * Level Sequence はテスト内で作る（Transient）。時間は固定ステップ（1/60 秒）にして、1 フレームあたりの移動量を判定できるようにする。
  */
@@ -110,7 +110,7 @@ namespace ACFSeqTest
 		TWeakObjectPtr<UACFSequencerTestProbeModifier> Probe;
 		TWeakObjectPtr<AActor> GameplayViewTarget;
 		TWeakObjectPtr<APlayerCameraManager> OldCameraManager;
-		TSubclassOf<APlayerCameraManager> SavedCameraManagerClass; // B-2: テストが PCM のクラスを差し替えた場合の元のクラス
+		TSubclassOf<APlayerCameraManager> SavedCameraManagerClass; // テストが PCM のクラスを差し替えた場合の元のクラス
 		bool bSwappedCameraManager = false;
 		FVector SavedLocation = FVector::ZeroVector;
 		double Value = 0.0;
@@ -133,7 +133,7 @@ namespace ACFSeqTest
 		double MaxStepChange = 0.0; // 1 フレームの移動量の変化の最大値（滑らかさ。カットや段差で大きくなる）
 		int32 BigJumps = 0; // 1 フレームで 200cm を超えた回数（カット）
 		TArray<EACFSequencerCameraPhase> Phases;
-		// Phase 7B-1 (assistance): the moved follow target and the debugger-vs-camera check of player 1.
+		// 補助: 動かす追従の対象と、プレイヤー 1 の Debugger とカメラの比較。
 		TWeakObjectPtr<AActor> Mover;
 		FACFCameraRequestHandle AssistHandle;
 		bool bAssistHasLast = false;
@@ -263,7 +263,7 @@ namespace ACFSeqTest
 				State->Listener.Reset(NewObject<UACFSequencerTestListener>());
 				State->Sequencer->OnSequencerCameraStarted.AddDynamic(State->Listener.Get(), &UACFSequencerTestListener::HandleStarted);
 				State->Sequencer->OnSequencerCameraEnded.AddDynamic(State->Listener.Get(), &UACFSequencerTestListener::HandleEnded);
-				// B-9: process-wide state is restored at the end (also on abort); diagnostics count from zero.
+				// プロセス全体の状態は最後に戻す（中止したときも）。診断は 0 から数える。
 				Guard.Capture(PC->GetWorld(), { GetMutableDefault<UACFSequencerSettings>() });
 				ACFTestEnvironment::BeginScenario(*State->Acf);
 				bSavedFixedStep = FApp::UseFixedTimeStep();
@@ -308,7 +308,7 @@ namespace ACFSeqTest
 		}
 
 	private:
-		/** B-9: cleanup, then let notifications queued by the cleanup (the listener is already unbound) drain before the next test. */
+		/** 後片付けをし、その後片付けがキューに入れた通知（受け取り側は既に外してある）を、次のテストの前に流し切る。 */
 		bool Finish()
 		{
 			Cleanup();
@@ -340,7 +340,7 @@ namespace ACFSeqTest
 			FScenario& S = *State;
 			if (S.bSwappedCameraManager && S.Controller.IsValid())
 			{
-				// B-2: 差し替えた PCM を元のクラスで作り直す（後続のテストは標準 PCM で動く）。
+				// 差し替えた PCM を元のクラスで作り直す（後続のテストは標準 PCM で動く）。
 				APlayerCameraManager* Swapped = S.PCM();
 				S.Controller->PlayerCameraManagerClass = S.SavedCameraManagerClass;
 				S.Controller->SpawnPlayerCameraManager();
@@ -390,7 +390,7 @@ namespace ACFSeqTest
 				}
 				if (UGameInstance* GameInstance = S.World() ? S.World()->GetGameInstance() : nullptr)
 				{
-					ACFTestEnvironment::RemoveLocalPlayer(Second); // also its pawn (Phase 7A-2)
+					ACFTestEnvironment::RemoveLocalPlayer(Second); // その Pawn も
 				}
 			}
 			if (S.Acf.IsValid())
@@ -398,7 +398,7 @@ namespace ACFSeqTest
 				S.Test->TestEqual(TEXT("Cleanup: no output suppression left behind by the sequencer bridge"), S.Acf->GetNumOutputSuppressions(), 0);
 				S.Acf->GetDirector()->StopAllSequences(true);
 				S.Acf->ReleaseAllCameras(true);
-				S.Acf->StopAllCameraEffects(true); // B-9: effects used to survive into the next test
+				S.Acf->StopAllCameraEffects(true); // エフェクトが次のテストまで残っていたため
 			}
 			S.Spawned.Add(S.ActorA);
 			S.Spawned.Add(S.ActorB);
@@ -567,10 +567,10 @@ namespace ACFSeqTest
 		UACFSequencerBlueprintLibrary::SetSequencerOptionsForPlayer(S.Controller.Get(), Options);
 	}
 
-	// "No jump" threshold used below: a frame may move less than 20 % of GameplayToCine. A cut moves 100 %. The fastest
-	// smooth transition in these tests is a Linear 0.25 s return at the fixed 1/60 s step = 1/15 (6.7 %) per frame
-	// (0.5 s: 3.3 %), and PCM Ease blends of the same length stay in that range, so 20 % keeps a 3x margin over any
-	// tested blend while catching a cut or a half-way pop (B-11 / audit T-7: the rationale of the threshold).
+	// 下で使う「飛ばない」のしきい値: 1フレームの移動は GameplayToCine の 20 % 未満でよい。カットは 100 % 動く。これらのテストで一番速い
+	// なめらかなトランジションは、固定の 1/60 秒の歩幅での Linear 0.25 秒の戻りで、1フレームあたり 1/15（6.7 %）（0.5 秒なら 3.3 %）。
+	// 同じ長さの PCM の Ease のブレンドもその範囲に収まるので、20 % なら、カットや途中の飛びを捕まえつつ、試したどのブレンドにも
+	// 3倍の余裕がある（しきい値の根拠）。
 	static const double GameplayToCine = FVector::Dist(GameplayLoc, CineLoc);
 }
 
@@ -1314,9 +1314,9 @@ bool FACFSequencerLocalPlayersTest::RunTest(const FString& Parameters)
 	using namespace ACFSeqTest;
 	// 2 人目の PlayerController は BeginPlay の時点ではまだ LocalPlayer が付いていない。ホストプロジェクトの Blueprint の
 	// PlayerController（REBoarGetch の BP_PC_Lobby）は BeginPlay で HUD を CreateWidget し、UMG がエラーを出す（ACF とは無関係）。
-	// B-9: そのエラーを予期するのは、PlayerController が Blueprint のときだけ。ACF のテスト環境（エンジン標準の
-	// GameModeBase / PlayerController、README 22 章）では何も無視せず、エラーが出ればテストは失敗する。
-	ACFTestEnvironment::ExpectHostWidgetErrorForExtraLocalPlayers(*this); // B-9: only for a host Blueprint PlayerController
+	// そのエラーを予期するのは、PlayerController が Blueprint のときだけ。ACF のテスト環境（エンジン標準の
+	// GameModeBase / PlayerController、README のテスト環境の章）では何も無視せず、エラーが出ればテストは失敗する。
+	ACFTestEnvironment::ExpectHostWidgetErrorForExtraLocalPlayers(*this); // ホストの Blueprint の PlayerController のときだけ
 	static const FVector SecondLoc = Base + FVector(0.f, 8000.f, 0.f);
 	auto SecondController = [](FScenario& S) { return S.SecondPlayer.IsValid() ? S.SecondPlayer->GetPlayerController(S.World()) : nullptr; };
 	TArray<FStep> Steps;
@@ -1415,7 +1415,7 @@ bool FACFSequencerLocalPlayersTest::RunTest(const FString& Parameters)
 
 
 // =================================================================================================
-// Phase 5A 検証で追加したケース。
+// Sequencer の検証で追加したケース。
 
 namespace ACFSeqTest
 {
@@ -1975,7 +1975,7 @@ bool FACFSampleSequencerTest::RunTest(const FString& Parameters)
 	WaitFrames(Steps, 60);
 	Steps.Add([](FScenario& S)
 	{
-		S.HandleB = S.Acf->GetLastEvaluationResult().ActiveRequest; // lock-on
+		S.HandleB = S.Acf->GetLastEvaluationResult().ActiveRequest; // Lock-On
 		S.SavedLocation = S.Camera();
 		return true;
 	});
@@ -1997,7 +1997,7 @@ bool FACFSampleSequencerTest::RunTest(const FString& Parameters)
 }
 
 // =================================================================================================
-// Phase 6B / B-2: PlayerCameraManager の互換性。POV をコピーして Modifier に渡す派生 PCM（GameplayCameras など）では、
+// PlayerCameraManager の互換性。POV をコピーして Modifier に渡す派生 PCM（GameplayCameras など）では、
 // ACF は POV のアドレスで ViewTarget を判定できない。最終的な画面の姿勢と、ACF が書き込んだかどうかを確認する。
 
 namespace ACFSeqTest
@@ -2317,7 +2317,7 @@ bool FACFPcmCompatLocalPlayersTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFSeqTest;
 	// 2 人目の PlayerController の BeginPlay でホストプロジェクトの HUD が出すエラー（LocalPlayersAreIndependent と同じ。ACF とは無関係）。
-	ACFTestEnvironment::ExpectHostWidgetErrorForExtraLocalPlayers(*this); // B-9: only for a host Blueprint PlayerController
+	ACFTestEnvironment::ExpectHostWidgetErrorForExtraLocalPlayers(*this); // ホストの Blueprint の PlayerController のときだけ
 	static const FVector SecondLoc = Base + FVector(0.f, 8000.f, 0.f);
 	TArray<FStep> Steps;
 	Steps.Add([](FScenario& S)
@@ -2375,7 +2375,7 @@ bool FACFPcmCompatLocalPlayersTest::RunTest(const FString& Parameters)
 }
 
 // =================================================================================================
-// Phase 6B / B-4: 不正値に対する出力の健全性を実際の PCM 上で確認する（PCM の最終出力、ローカルプレイヤー間、外部 ViewTarget）。
+// 不正値に対する出力の健全性を実際の PCM 上で確認する（PCM の最終出力、ローカルプレイヤー間、外部 ViewTarget）。
 
 namespace ACFSeqTest
 {
@@ -2385,8 +2385,8 @@ namespace ACFSeqTest
 		return ACFCameraValidation::IsFinite(View.Location) && ACFCameraValidation::IsFinite(View.Rotation) && ACFCameraValidation::IsValidFov(View.FOV);
 	}
 
-	// The target is a bare (unregistered) scene component: writing NaN into a registered component trips the engine's own
-	// ensure (SceneComponent.cpp, NewTransform.IsValid()), which is the engine's diagnostic, not ACF's.
+	// 対象は素の（登録していない）Scene Component: 登録した Component に NaN を書くと、Engine 自身の ensure（SceneComponent.cpp、
+	// NewTransform.IsValid()）に引っかかる。それは Engine の診断で、ACF のものではない。
 	static void ForceTargetTransform(USceneComponent* Component, const FVector& Location)
 	{
 		FTransform Transform;
@@ -2401,7 +2401,7 @@ namespace ACFSeqTest
 
 	static USceneComponent* HealthTarget(FScenario& S)
 	{
-		return Cast<USceneComponent>(S.Keep[0].Get()); // the target is the first object the scenario keeps
+		return Cast<USceneComponent>(S.Keep[0].Get()); // 対象はシナリオが持つ最初のオブジェクト
 	}
 
 	static UACFCameraPreset* MakeTrackingPreset(FScenario& S)
@@ -2424,7 +2424,7 @@ bool FACFHealthPcmOutputTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFSeqTest;
 	// 2 人目の PlayerController の BeginPlay でホストプロジェクトの HUD が出すエラー（ACF とは無関係。LocalPlayersAreIndependent と同じ）。
-	ACFTestEnvironment::ExpectHostWidgetErrorForExtraLocalPlayers(*this); // B-9: only for a host Blueprint PlayerController
+	ACFTestEnvironment::ExpectHostWidgetErrorForExtraLocalPlayers(*this); // ホストの Blueprint の PlayerController のときだけ
 	static const FVector SecondLoc = Base + FVector(0.f, 8000.f, 0.f);
 	static const FVector TargetLoc = Base + FVector(500.f, 0.f, 0.f);
 	static const FVector NewTargetLoc = Base + FVector(900.f, 300.f, 0.f);
@@ -2458,13 +2458,13 @@ bool FACFHealthPcmOutputTest::RunTest(const FString& Parameters)
 	{
 		S.CameraNear(TargetLoc + FVector(-300.0, 0.0, 100.0), 1.0, TEXT("Before: following the target"));
 		S.Counter = 0;
-		S.Value = 0.0; // frames with a non-finite camera
+		S.Value = 0.0; // カメラが有限でなかったフレームの数
 		ForceNaNTransform(HealthTarget(S));
 		return true;
 	});
 	Steps.Add([](FScenario& S)
 	{
-		// The previous frame's camera update read the NaN target.
+		// 前のフレームのカメラ更新が NaN の対象を読んだ。
 		S.Value += IsFiniteCamera(S.PCM()) ? 0.0 : 1.0;
 		const APlayerController* PC2 = S.SecondPlayer->GetPlayerController(S.World());
 		S.Value += (PC2 && PC2->PlayerCameraManager && IsFiniteCamera(PC2->PlayerCameraManager)) ? 0.0 : 1.0;
@@ -2485,7 +2485,7 @@ bool FACFHealthPcmOutputTest::RunTest(const FString& Parameters)
 		S.Test->TestEqual(TEXT("Player 2: nothing reported (diagnostics are per local player)"), D2.TotalIssues, 0);
 		const APlayerController* PC2 = S.SecondPlayer->GetPlayerController(S.World());
 		S.Test->TestTrue(TEXT("Player 2: its own camera unaffected"), PC2 && PC2->PlayerCameraManager->GetCameraLocation().Equals(SecondLoc, 0.1));
-		ForceTargetTransform(HealthTarget(S), NewTargetLoc); // valid again
+		ForceTargetTransform(HealthTarget(S), NewTargetLoc); // また有効になった
 		return true;
 	});
 	WaitFrames(Steps, 120);
@@ -2506,11 +2506,11 @@ bool FACFHealthExternalViewTargetTest::RunTest(const FString& Parameters)
 	TArray<FStep> Steps;
 	Steps.Add([](FScenario& S)
 	{
-		// ACF in a broken state: its camera has a NaN FOV and a NaN location (both dropped by ACF).
+		// 壊れた状態の ACF: そのカメラは NaN の FOV と NaN の位置を持つ（どちらも ACF が捨てる）。
 		const double NaN = std::numeric_limits<double>::quiet_NaN();
 		S.Handle = S.Acf->RequestCamera(MakeFixedPreset(S, FVector(NaN, 0.0, 0.0), GameplayRot, static_cast<float>(NaN)), FACFCameraRequestParams());
 		S.GameplayViewTarget = S.PCM()->GetViewTarget();
-		// External camera with an extreme but valid FOV: ACF must not "correct" it.
+		// 極端だが有効な FOV の外部のカメラ: ACF はそれを「直して」はいけない。
 		S.ActorA = SpawnCineCamera(S, CineLoc, CineRot, 175.f);
 		S.Acf->AddExternalViewTarget(S.ActorA.Get(), S.Listener.Get());
 		S.Controller->SetViewTarget(S.ActorA.Get());
@@ -2532,7 +2532,7 @@ bool FACFHealthExternalViewTargetTest::RunTest(const FString& Parameters)
 }
 
 // =================================================================================================
-// Phase 6B / B-5: 有効な要求が無いときの演出。過去の演出が後から再生されないこと、Handle の状態、実際の画面の姿勢。
+// 有効な要求が無いときの演出。過去の演出が後から再生されないこと、Handle の状態、実際の画面の姿勢。
 // 演出は Punch（カメラ空間で上に 100 cm、Attack 0 / Sustain / Release 0）: 画面の Z の差で効いているかが分かる。
 
 namespace ACFSeqTest
@@ -2569,14 +2569,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFEffectsNoRequestTest, "ActionCameraFramewor
 bool FACFEffectsNoRequestTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFSeqTest;
-	ACFTestEnvironment::ExpectHostWidgetErrorForExtraLocalPlayers(*this); // B-9: only for a host Blueprint PlayerController
+	ACFTestEnvironment::ExpectHostWidgetErrorForExtraLocalPlayers(*this); // ホストの Blueprint の PlayerController のときだけ
 	static const FVector SecondLoc = Base + FVector(0.f, 8000.f, 0.f);
 	TArray<FStep> Steps;
 	Steps.Add([](FScenario& S)
 	{
 		S.Handle = RequestGameplay(S);
 		FString Error;
-		// A fresh local player: its ACF has never had a camera request (nothing attached to its PCM).
+		// 新しいローカルプレイヤー: その ACF はカメラの要求を一度も持ったことが無い（PCM に何も付いていない）。
 		S.SecondPlayer = S.World()->GetGameInstance()->CreateLocalPlayer(FPlatformUserId::CreateFromInternalId(1), Error, true);
 		return S.Test->TestTrue(FString::Printf(TEXT("second local player %s"), *Error), S.SecondPlayer.IsValid());
 	});
@@ -2595,7 +2595,7 @@ bool FACFEffectsNoRequestTest::RunTest(const FString& Parameters)
 		S.Test->TestEqual(TEXT("Player 1 has no effect"), NumEffects(S.Acf.Get()), 0);
 		return true;
 	});
-	WaitFrames(Steps, 180); // three seconds later the game requests a camera for player 2
+	WaitFrames(Steps, 180); // 3 秒後に、ゲームがプレイヤー 2 のカメラを要求する
 	Steps.Add([](FScenario& S)
 	{
 		UACFCameraSubsystem* Acf2 = S.SecondPlayer->GetSubsystem<UACFCameraSubsystem>();
@@ -2611,7 +2611,7 @@ bool FACFEffectsNoRequestTest::RunTest(const FString& Parameters)
 		S.Test->TestEqual(TEXT("After the request: the old effect is not played"), NumEffects(Acf2), 0);
 		S.Test->TestTrue(FString::Printf(TEXT("After the request: camera exactly on the preset (%s)"), *PC2->PlayerCameraManager->GetCameraLocation().ToString()),
 			PC2->PlayerCameraManager->GetCameraLocation().Equals(SecondLoc, 0.01));
-		// A new effect on the new request plays normally.
+		// 新しい要求での新しいエフェクトは、普通に再生される。
 		const FACFCameraEffectHandle Effect = Acf2->PlayCameraEffect(MakeLiftEffect(S, 0.5f), FACFCameraEffectParams());
 		S.Test->TestTrue(TEXT("With a request: a new effect is accepted"), Effect.IsValid());
 		return true;
@@ -2645,7 +2645,7 @@ bool FACFEffectsReleaseSwitchTest::RunTest(const FString& Parameters)
 	WaitFrames(Steps, 5);
 	Steps.Add([](FScenario& S)
 	{
-		S.Acf->ReleaseCamera(S.Handle); // the preset blends out with a cut // cut back to the UE camera
+		S.Acf->ReleaseCamera(S.Handle); // プリセットはカットでブレンドアウトし、UE のカメラにカットで戻る
 		const FACFCameraEffectHandle Effect = S.Acf->PlayCameraEffect(MakeLiftEffect(S, 2.f), FACFCameraEffectParams());
 		S.Test->TestFalse(TEXT("Right after the last request was released (cut): rejected"), Effect.IsValid());
 		S.Test->TestEqual(TEXT("Nothing queued"), NumEffects(S.Acf.Get()), 0);
@@ -2661,8 +2661,8 @@ bool FACFEffectsReleaseSwitchTest::RunTest(const FString& Parameters)
 	Steps.Add([](FScenario& S)
 	{
 		S.CameraNear(GameplayLoc, 0.01, TEXT("New request: no old effect"));
-		// Switch to another camera with a 1 s blend and play an effect in the middle of it.
-		UACFCameraPreset* Other = MakeFixedPreset(S, FVector(CineLoc.X, CineLoc.Y, GameplayLoc.Z), GameplayRot, GameplayFov); // same height: blended Z stays GameplayLoc.Z
+		// 1 秒のブレンドで別のカメラへ切り替え、その途中でエフェクトを再生する。
+		UACFCameraPreset* Other = MakeFixedPreset(S, FVector(CineLoc.X, CineLoc.Y, GameplayLoc.Z), GameplayRot, GameplayFov); // 同じ高さ: ブレンドした Z は GameplayLoc.Z のまま
 		Other->DefaultBlendIn.Curve = EACFCameraBlendCurve::Linear;
 		Other->DefaultBlendIn.Duration = 1.f;
 		FACFCameraRequestParams Params;
@@ -2753,8 +2753,8 @@ bool FACFEffectsPcmRecreatedTest::RunTest(const FString& Parameters)
 	WaitFrames(Steps, 10);
 	Steps.Add([](FScenario& S)
 	{
-		S.Acf->ReleaseCamera(S.Handle); // the preset blends out with a cut
-		// The PCM is recreated while the effect (2 s) still runs and no request exists.
+		S.Acf->ReleaseCamera(S.Handle); // プリセットはカットでブレンドアウトする
+		// エフェクト（2 秒）がまだ動いていて要求が無い間に、PCM を作り直す。
 		APlayerCameraManager* Old = S.PCM();
 		S.Controller->SpawnPlayerCameraManager();
 		if (S.PCM() != Old)
@@ -2829,7 +2829,7 @@ bool FACFEffectsPauseTest::RunTest(const FString& Parameters)
 }
 
 // =================================================================================================
-// Phase 6B / B-6: Sequencer の開始・終了通知（Blueprint の Dynamic Delegate）の配信タイミングと再入。
+// Sequencer の開始・終了通知（Blueprint の Dynamic Delegate）の配信タイミングと再入。
 // テスト用 PCM（標準の流れ）で、カメラ更新の最初に任意の処理を差し込む（「ACF の Tick の後に、別のシステムが Sequence を止めた」）。
 
 namespace ACFSeqTest
@@ -2846,7 +2846,7 @@ namespace ACFSeqTest
 		return Out;
 	}
 
-	/** Standard test PCM, gameplay request, a 30 s Camera Cut sequence playing and in control. */
+	/** 標準のテスト用 PCM、ゲームプレイの要求、画面を握って再生中の 30 秒の Camera Cut のシーケンス。 */
 	static void AddPlayingSequence(TArray<FStep>& Steps, float ReturnBlend)
 	{
 		Steps.Add([ReturnBlend](FScenario& S)
@@ -2878,7 +2878,7 @@ bool FACFEventsStoppedBeforeCameraUpdateTest::RunTest(const FString& Parameters)
 	Steps.Add([](FScenario& S)
 	{
 		S.Test->TestEqual(TEXT("Started once"), S.Listener->NumStarted, 1);
-		// Stopped inside the camera update of this frame, after the ACF sequencer tick: only the camera-update path sees it.
+		// このフレームのカメラ更新の中で、ACF の Sequencer の Tick の後に止めた: カメラ更新の経路だけがそれを見る。
 		TestPCM(S)->PreUpdate = [&S]() { S.MarkFrame = GFrameCounter; Player(S.SequenceA)->Stop(); };
 		S.ResetSamples();
 		return true;
@@ -2914,7 +2914,7 @@ bool FACFEventsHandlerViewTargetTest::RunTest(const FString& Parameters)
 	Steps.Add([](FScenario& S)
 	{
 		S.ActorB = SpawnPoint(S, CineLocB);
-		// Blueprint-like handler: when the sequencer camera ends, the game blends to another view target.
+		// Blueprint のようなハンドラ: Sequencer のカメラが終わったら、ゲームが別の ViewTarget へブレンドする。
 		S.Listener->OnEnded = [&S](APlayerController* PC, ALevelSequenceActor*)
 		{
 			++S.Counter;
@@ -2961,7 +2961,7 @@ bool FACFEventsHandlerStopsAndReleasesTest::RunTest(const FString& Parameters)
 		S.ActorA = SpawnCineCamera(S, CineLoc, CineRot);
 		S.SequenceA = MakeSequence(S, S.ActorA.Get(), 30.0);
 		SetReturnBlend(S, 0.f);
-		// The start handler stops the sequence at once; the end handler releases the ACF request.
+		// 開始のハンドラがすぐにシーケンスを止め、終了のハンドラが ACF の要求を解放する。
 		S.Listener->OnStarted = [&S](APlayerController*, ALevelSequenceActor*) { Player(S.SequenceA)->Stop(); };
 		S.Listener->OnEnded = [&S](APlayerController*, ALevelSequenceActor*) { S.Acf->ReleaseCamera(S.Handle); };
 		return true;
@@ -3008,7 +3008,7 @@ bool FACFEventsQueueOverflowTest::RunTest(const FString& Parameters)
 	WaitFrames(Steps, 2);
 	Steps.Add([](FScenario& S)
 	{
-		// No new sequencer activity at all: the remainder after a 64-event pass is delivered by the next delivery points.
+		// Sequencer の新しい動きは全く無い: 64 件の配信の後の残りは、次の配信点で配信される。
 		S.Test->TestEqual(TEXT("All 150 delivered without any new event"), S.Listener->Events.Num(), 150);
 		S.Test->TestEqual(TEXT("Nothing left pending"), S.Sequencer->GetNumPendingEvents(), 0);
 		bool bOrder = S.Listener->Events.Num() == 150;
@@ -3034,7 +3034,7 @@ bool FACFEventsQueueOverflowTest::RunTest(const FString& Parameters)
 		S.Test->TestTrue(FString::Printf(TEXT("Bounded per frame (max %d; 64 per delivery pass, 3 points per frame)"), MaxFrame), MaxFrame <= 64 * 3);
 		S.Test->TestEqual(TEXT("None delivered during a camera update"), S.Listener->DeliveriesDuringCameraUpdate, 0);
 
-		// A handler that keeps queueing new notifications while it is being notified: no recursion, all eventually delivered.
+		// 通知を受けている最中に新しい通知をキューに入れ続けるハンドラ: 再帰せず、いずれ全て配信される。
 		S.Listener->Events.Reset();
 		S.Counter = 0;
 		ULocalPlayer* LocalPlayer = S.Controller->GetLocalPlayer();
@@ -3071,7 +3071,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFEventsPendingLifetimeTest, "ActionCameraFra
 bool FACFEventsPendingLifetimeTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFSeqTest;
-	ACFTestEnvironment::ExpectHostWidgetErrorForExtraLocalPlayers(*this); // B-9: only for a host Blueprint PlayerController
+	ACFTestEnvironment::ExpectHostWidgetErrorForExtraLocalPlayers(*this); // ホストの Blueprint の PlayerController のときだけ
 	TArray<FStep> Steps;
 	Steps.Add([](FScenario& S)
 	{
@@ -3084,19 +3084,19 @@ bool FACFEventsPendingLifetimeTest::RunTest(const FString& Parameters)
 	{
 		ULocalPlayer* Second = S.SecondPlayer.Get();
 		APlayerController* PC2 = Second->GetPlayerController(S.World());
-		// A listener that is garbage collected while a notification is pending.
+		// 通知が待っている間に GC される受け取り側。
 		UACFSequencerTestListener* Temp = NewObject<UACFSequencerTestListener>();
 		S.Sequencer->OnSequencerCameraStarted.AddDynamic(Temp, &UACFSequencerTestListener::HandleStarted);
 		S.Sequencer->QueueNotificationForTesting(true, S.Controller->GetLocalPlayer(), S.Controller.Get(), nullptr, EACFSequencerReturnKind::Cut);
 		S.Sequencer->QueueNotificationForTesting(true, Second, PC2, nullptr, EACFSequencerReturnKind::Cut);
 		S.Sequencer->QueueNotificationForTesting(false, Second, PC2, nullptr, EACFSequencerReturnKind::Cut);
-		// Before any delivery point: player 2 is removed and the temporary listener collected.
-		ACFTestEnvironment::RemoveLocalPlayer(Second); // also its pawn (Phase 7A-2)
+		// どの配信点より前に: プレイヤー 2 を削除し、一時的な受け取り側を回収する。
+		ACFTestEnvironment::RemoveLocalPlayer(Second); // その Pawn も
 		Temp->MarkAsGarbage();
 		CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
 		S.Test->TestEqual(TEXT("Three pending before the delivery point"), S.Sequencer->GetNumPendingEvents(), 3);
 
-		// A pending notification in a world that is destroyed is never delivered.
+		// 破棄される World の待っている通知は、決して配信されない。
 		FTestWorldWrapper Wrapper;
 		if (S.Test->TestTrue(TEXT("test world created"), Wrapper.CreateTestWorld(EWorldType::Game)))
 		{
@@ -3151,11 +3151,11 @@ bool FACFEventsRefreshNowPauseTest::RunTest(const FString& Parameters)
 	{
 		S.Test->TestEqual(TEXT("Delivered once (no duplicate from repeated refreshes)"), S.Listener->NumEnded, 1);
 		S.Test->TestEqual(TEXT("Order: start, end"), EventOrder(S.Listener.Get()), FString(TEXT("SE")));
-		// Paused: notifications are still delivered (the subsystem ticks while paused only to deliver).
+		// Pause 中: 通知はやはり配信される（サブシステムは配信のためだけに Pause 中も Tick する）。
 		UGameplayStatics::SetGamePaused(S.World(), true);
 		S.Listener->Events.Reset();
 		ULocalPlayer* LocalPlayer = S.Controller->GetLocalPlayer();
-		// Start and end detected in the same frame: each carries what it was detected with.
+		// 同じフレームに開始と終了を検出した: それぞれが、検出したときのものを持つ。
 		S.Sequencer->QueueNotificationForTesting(true, LocalPlayer, S.Controller.Get(), S.SequenceA.Get(), EACFSequencerReturnKind::Cut);
 		S.Sequencer->QueueNotificationForTesting(false, LocalPlayer, S.Controller.Get(), S.SequenceA.Get(), EACFSequencerReturnKind::AcfReturnBlend);
 		return true;
@@ -3176,7 +3176,7 @@ bool FACFEventsRefreshNowPauseTest::RunTest(const FString& Parameters)
 }
 
 // =================================================================================================
-// Phase 6B / B-7: 戻りのブレンドの Blueprint 入口（Blend ACF Camera From Pose / Current View For Player、Release Camera With
+// 戻りのブレンドの Blueprint 入口（Blend ACF Camera From Pose / Current View For Player、Release Camera With
 // Return Blend For Player）。実際の PCM の画面で確認する。
 
 namespace ACFSeqTest
@@ -3261,7 +3261,7 @@ bool FACFReturnBlendConditionsTest::RunTest(const FString& Parameters)
 		S.Test->TestTrue(FString::Printf(TEXT("No request: NoCameraRequest (%s)"), *ResultName(Result)), Result == EACFCameraReturnBlendResult::NoCameraRequest);
 		S.Test->TestFalse(TEXT("No player: refused"), UACFCameraBlueprintLibrary::BlendCameraFromPoseForPlayer(nullptr, CinePose(), 0.5f, EACFCameraBlendCurve::Linear, Result));
 		S.Test->TestTrue(TEXT("No player: NoPlayer"), Result == EACFCameraReturnBlendResult::NoPlayer);
-		// A local player without a PlayerController (and so without a PlayerCameraManager).
+		// PlayerController が無い（つまり PlayerCameraManager も無い）ローカルプレイヤー。
 		FString Error;
 		ULocalPlayer* Bare = S.World()->GetGameInstance()->CreateLocalPlayer(FPlatformUserId::CreateFromInternalId(2), Error, /*bSpawnPlayerController*/ false);
 		if (S.Test->TestNotNull(TEXT("local player without a controller"), Bare))
@@ -3293,7 +3293,7 @@ bool FACFReturnBlendConditionsTest::RunTest(const FString& Parameters)
 		BadPose.FieldOfView = 0.f;
 		S.Test->TestTrue(TEXT("FOV 0 pose: InvalidPose"), !UACFCameraBlueprintLibrary::BlendCameraFromPoseForPlayer(S.Controller.Get(), BadPose, 0.5f, EACFCameraBlendCurve::Linear, Result)
 			&& Result == EACFCameraReturnBlendResult::InvalidPose);
-		S.Test->TestEqual(TEXT("Health (B-4): the invalid pose and non-finite times were reported"), S.Acf->GetHealthDiagnostics().RejectedInputs - RejectedBefore, 5);
+		S.Test->TestEqual(TEXT("Health: the invalid pose and non-finite times were reported"), S.Acf->GetHealthDiagnostics().RejectedInputs - RejectedBefore, 5);
 		S.Test->TestTrue(TEXT("Blend time 0: success, nothing to blend (Cut)"), UACFCameraBlueprintLibrary::BlendCameraFromPoseForPlayer(S.Controller.Get(), CinePose(), 0.f, EACFCameraBlendCurve::Linear, Result)
 			&& Result == EACFCameraReturnBlendResult::Cut);
 		return true;
@@ -3303,7 +3303,7 @@ bool FACFReturnBlendConditionsTest::RunTest(const FString& Parameters)
 	{
 		S.CameraNear(GameplayLoc, 0.01, TEXT("After the refused calls and the 0 s call: the ACF camera, untouched"));
 		S.Test->TestFalse(TEXT("No ACF blend was started"), S.Acf->GetLastEvaluationResult().bIsBlending);
-		// The PCM blends view targets: no second blend from ACF.
+		// PCM が ViewTarget をブレンドしている: ACF は2つ目のブレンドをしない。
 		S.GameplayViewTarget = S.PCM()->GetViewTarget();
 		S.ActorB = SpawnPoint(S, CineLocB);
 		S.Controller->SetViewTargetWithBlend(S.ActorB.Get(), 1.f, VTBlend_Linear);
@@ -3321,7 +3321,7 @@ bool FACFReturnBlendConditionsTest::RunTest(const FString& Parameters)
 	Steps.Add([](FScenario& S)
 	{
 		S.Test->TestFalse(TEXT("PCM blend: ACF never blended on its own"), S.Acf->GetLastEvaluationResult().bIsBlending);
-		// External view target on screen (B-2): refused.
+		// 外部の ViewTarget が画面に出ている: 拒否する。
 		S.ActorA = SpawnCineCamera(S, CineLoc, CineRot);
 		S.Acf->AddExternalViewTarget(S.ActorA.Get(), S.Listener.Get());
 		S.Controller->SetViewTarget(S.ActorA.Get());
@@ -3339,7 +3339,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFReturnBlendRecallPlayersTest, "ActionCamera
 bool FACFReturnBlendRecallPlayersTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFSeqTest;
-	ACFTestEnvironment::ExpectHostWidgetErrorForExtraLocalPlayers(*this); // B-9: only for a host Blueprint PlayerController
+	ACFTestEnvironment::ExpectHostWidgetErrorForExtraLocalPlayers(*this); // ホストの Blueprint の PlayerController のときだけ
 	static const FVector SecondLoc = Base + FVector(0.f, 8000.f, 0.f);
 	TArray<FStep> Steps;
 	Steps.Add([](FScenario& S)
@@ -3370,7 +3370,7 @@ bool FACFReturnBlendRecallPlayersTest::RunTest(const FString& Parameters)
 		S.CameraNear(GameplayLoc, 0.01, TEXT("Player 1 untouched by player 2's return blend"));
 		S.Test->TestFalse(TEXT("Player 1 not blending"), S.Acf->GetLastEvaluationResult().bIsBlending);
 		S.Test->TestTrue(TEXT("Player 2 blending"), S.SecondPlayer->GetSubsystem<UACFCameraSubsystem>()->GetLastEvaluationResult().bIsBlending);
-		// Called again during its blend: restarts from the new pose (no jump from the old one).
+		// ブレンドの途中でもう一度呼ぶ: 新しい姿勢からやり直す（古い姿勢から飛ばない）。
 		FACFCameraPose Again = CinePose();
 		Again.Location = SecondLoc + FVector(0.0, 0.0, 600.0);
 		EACFCameraReturnBlendResult Result;
@@ -3401,7 +3401,7 @@ bool FACFReturnBlendCustomCameraTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFSeqTest;
 	TArray<FStep> Steps;
-	// README example: the game's own camera actor, shown with a cut, then a smooth return to the ACF camera.
+	// README の例: ゲーム自身のカメラの Actor をカットで見せ、その後 ACF のカメラへなめらかに戻る。
 	Steps.Add([](FScenario& S)
 	{
 		S.Handle = RequestGameplay(S);
@@ -3412,19 +3412,19 @@ bool FACFReturnBlendCustomCameraTest::RunTest(const FString& Parameters)
 	WaitFrames(Steps, 3);
 	Steps.Add([](FScenario& S)
 	{
-		S.Acf->AddExternalViewTarget(S.ActorA.Get(), S.Listener.Get()); // 1. ACF stays off the custom camera
-		S.Controller->SetViewTarget(S.ActorA.Get());                     // 2. cut to it
+		S.Acf->AddExternalViewTarget(S.ActorA.Get(), S.Listener.Get()); // 1. ACF を独自のカメラに乗せない
+		S.Controller->SetViewTarget(S.ActorA.Get());                     // 2. それにカットで切り替える
 		return true;
 	});
 	WaitFrames(Steps, 10);
 	Steps.Add([](FScenario& S)
 	{
 		S.CameraNear(CineLoc, 0.001, TEXT("Custom camera on screen, untouched by ACF"));
-		S.Controller->SetViewTarget(S.GameplayViewTarget.Get());          // 3. cut back (same frame as 4)
+		S.Controller->SetViewTarget(S.GameplayViewTarget.Get());          // 3. カットで戻す（4 と同じフレーム）
 		EACFCameraReturnBlendResult Result;
 		const bool bOk = UACFCameraBlueprintLibrary::BlendCameraFromCurrentViewForPlayer(S.Controller.Get(), 0.5f, EACFCameraBlendCurve::Linear, Result); // 4.
 		S.Test->TestTrue(FString::Printf(TEXT("Return blend from the current view started (%s)"), *ResultName(Result)), bOk && Result == EACFCameraReturnBlendResult::Started);
-		S.Acf->RemoveExternalViewTarget(S.ActorA.Get(), S.Listener.Get()); // 5. registration no longer needed
+		S.Acf->RemoveExternalViewTarget(S.ActorA.Get(), S.Listener.Get()); // 5. 登録はもう要らない
 		S.ResetSamples();
 		S.SavedLocation = S.Camera();
 		return true;
@@ -3440,7 +3440,7 @@ bool FACFReturnBlendCustomCameraTest::RunTest(const FString& Parameters)
 	{
 		S.CameraNear(GameplayLoc, 0.01, TEXT("Back on the ACF camera"));
 		S.Test->TestTrue(FString::Printf(TEXT("Smooth (max %.1f cm / frame)"), S.MaxFrameJump), S.MaxFrameJump < GameplayToCine / 30.0 * 1.5);
-		// Sequencer: a cut return (Return Blend 0) and the game's own return blend from the Ended notification (B-6).
+		// Sequencer: カットでの戻り（Return Blend 0）と、Ended の通知からのゲーム自身の戻りブレンド。
 		S.SequenceA = MakeSequence(S, S.ActorA.Get(), 0.5);
 		SetReturnBlend(S, 0.f);
 		S.Listener->OnEnded = [&S](APlayerController* PC, ALevelSequenceActor*)
@@ -3481,7 +3481,7 @@ bool FACFReturnBlendReleaseTest::RunTest(const FString& Parameters)
 	TArray<FStep> Steps;
 	Steps.Add([](FScenario& S)
 	{
-		S.Handle = RequestGameplay(S); // the lower camera (its blend in is a cut)
+		S.Handle = RequestGameplay(S); // 下のカメラ（その Blend In はカット）
 		FACFCameraRequestParams High;
 		High.Priority = 10;
 		S.HandleB = S.Acf->RequestCamera(MakeFixedPreset(S, CineLoc, CineRot, CineFov), High);
@@ -3492,7 +3492,7 @@ bool FACFReturnBlendReleaseTest::RunTest(const FString& Parameters)
 	{
 		S.CameraNear(CineLoc, 0.01, TEXT("Higher request on screen"));
 		S.ResetSamples();
-		// Without a return blend the lower request's own blend in (a cut) is used.
+		// 戻りブレンドが無ければ、下の要求自身の Blend In（カット）を使う。
 		S.Test->TestTrue(TEXT("Plain release"), S.Acf->ReleaseCamera(S.HandleB));
 		return true;
 	});
@@ -3532,7 +3532,7 @@ bool FACFReturnBlendReleaseTest::RunTest(const FString& Parameters)
 
 
 // -------------------------------------------------------------------------------------------------
-// Phase 7A-1: 調整中のリクエストに Sequencer の Camera Cut が入っても、出力制御（外部 ViewTarget、抑制なし）は従来どおり。
+// 調整中のリクエストに Sequencer の Camera Cut が入っても、出力制御（外部 ViewTarget、抑制なし）は従来どおり。
 // 戻った後は調整した値が映り、調整を止めると Preset の値に戻る。
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFSequencerTuningTest, "ActionCameraFramework.Sequencer.TuningKeepsTheSequencerOutputControl", ACFSeqTest::Flags)
@@ -3545,7 +3545,7 @@ bool FACFSequencerTuningTest::RunTest(const FString& Parameters)
 		S.Handle = RequestGameplay(S);
 		S.ActorA = SpawnCineCamera(S, CineLoc, CineRot);
 		S.SequenceA = MakeSequence(S, S.ActorA.Get(), 1.0);
-		SetReturnBlend(S, 0.f); // cut back: the first frame after the sequence is the tuned gameplay camera
+		SetReturnBlend(S, 0.f); // カットで戻る: シーケンスの後の最初のフレームは、調整したゲームプレイのカメラ
 		return S.Test->TestNotNull(TEXT("sequence actor created"), S.SequenceA.Get());
 	});
 	WaitFrames(Steps, 3);
@@ -3612,12 +3612,12 @@ bool FACFSequencerTuningTest::RunTest(const FString& Parameters)
 }
 
 // =================================================================================================
-// Phase 7B-1: Orbital Follow の移動方向アシスト（README 29 章）を実際の PCM・World・Level Sequence で確認する。
+// Orbital Follow の移動方向アシスト（README のカメラ補助の章）を実際の PCM・World・Level Sequence で確認する。
 
 #if !UE_BUILD_SHIPPING
 namespace ACFSeqTest
 {
-	/** Orbit (+ Combat) with Movement Assistance towards the movement direction; yaw 0 at the start. */
+	/** 移動方向への Movement Assistance つきの Orbit（+ Combat）。開始時の Yaw は 0。 */
 	static UACFCameraPreset* MakeAssistPreset(FScenario& S, bool bWithCombat = false)
 	{
 		UACFCameraPreset* Preset = NewObject<UACFCameraPreset>(GetTransientPackage(), NAME_None, RF_Transient);
@@ -3656,9 +3656,9 @@ namespace ACFSeqTest
 	}
 
 	/**
-	 * Moves player 1's follow target for Frames frames at Velocity (cm/s, fixed 1/60 s step) and checks every frame that the
-	 * debugger tells the truth: a frame reported Assisting (reason None) turned the ACF camera, a frame reported Waiting /
-	 * Suppressed / Disabled (without input) did not.
+	 * プレイヤー 1 の追従の対象を Velocity（cm/s、固定の 1/60 秒の歩幅）で Frames フレームの間動かし、毎フレーム Debugger が本当のことを
+	 * 言っているかを確かめる: Assisting（理由 None）と報告したフレームは ACF のカメラを回し、Waiting / Suppressed / Disabled と報告した
+	 * フレーム（入力なし）は回さなかった。
 	 */
 	static void MoveFor(TArray<FStep>& Steps, int32 Frames, const FVector& Velocity)
 	{
@@ -3681,7 +3681,7 @@ namespace ACFSeqTest
 				}
 			}
 			S.bAssistInputThisFrame = false;
-			S.bAssistHasLast = S.Acf->IsActiveCamera(S.AssistHandle); // a yaw of another camera is no reference
+			S.bAssistHasLast = S.Acf->IsActiveCamera(S.AssistHandle); // 別のカメラの Yaw は基準にならない
 			S.AssistLastYaw = Yaw;
 			S.AssistLastFrame = Evaluated;
 			if (AActor* Mover = S.Mover.Get())
@@ -3728,7 +3728,7 @@ bool FACFAssistPlayersSuppressionTest::RunTest(const FString& Parameters)
 		{
 			return false;
 		}
-		S.ActorB = SpawnPoint(S, SecondLoc); // player 2 follows a target that does not move
+		S.ActorB = SpawnPoint(S, SecondLoc); // プレイヤー 2 は動かない対象を追う
 		FACFCameraRequestParams Params;
 		Params.FollowTarget.Actor = S.ActorB.Get();
 		S.HandleB = Acf2->RequestCamera(MakeAssistPreset(S), Params);
@@ -3745,7 +3745,7 @@ bool FACFAssistPlayersSuppressionTest::RunTest(const FString& Parameters)
 			FMath::Abs(FRotator::NormalizeAxis(S.PCM()->GetCameraRotation().Yaw - AcfYaw(S.Acf.Get()))) < 1.f);
 		S.Test->TestTrue(FString::Printf(TEXT("Player 2 independent: its target stands, it waits (%s)"), *DescribeAssist(Acf2)),
 			AssistDebug(Acf2).AssistanceReason == EACFCameraAssistanceReason::BelowSpeed && FMath::IsNearlyEqual(AcfYaw(Acf2), 0.f, 1e-3f));
-		// Suppression by a source of player 1 only; manual input still works.
+		// プレイヤー 1 の止め元だけによる抑制。手動の入力はやはり効く。
 		S.ActorC = SpawnPoint(S, Base + FVector(0.f, 0.f, 500.f));
 		S.Acf->SuppressCameraAssistance(S.ActorC.Get());
 		S.Acf->SuppressCameraAssistance(S.ActorC.Get());
@@ -3768,7 +3768,7 @@ bool FACFAssistPlayersSuppressionTest::RunTest(const FString& Parameters)
 	{
 		S.Test->TestTrue(FString::Printf(TEXT("Manual input works while assistance is suppressed (%.3f -> %.3f)"), S.Value, AcfYaw(S.Acf.Get())),
 			FMath::IsNearlyEqual(FRotator::NormalizeAxis(AcfYaw(S.Acf.Get()) - static_cast<float>(S.Value)), 5.f, 1e-2f));
-		S.ActorC->Destroy(); // the source goes away without releasing
+		S.ActorC->Destroy(); // 止め元が解除せずに消える
 		return true;
 	});
 	MoveFor(Steps, 2, Along(90.f, 400.f));
@@ -3776,7 +3776,7 @@ bool FACFAssistPlayersSuppressionTest::RunTest(const FString& Parameters)
 	{
 		S.Test->TestFalse(TEXT("Destroyed source: suppression released"), S.Acf->IsCameraAssistanceSuppressed());
 		S.Test->TestTrue(FString::Printf(TEXT("Released: waits again (%s)"), *DescribeAssist(S.Acf.Get())), AssistDebug(S.Acf.Get()).AssistanceReason == EACFCameraAssistanceReason::RecenterDelay);
-		// PCM recreated while a source suppresses: the suppression belongs to the source, not to the PCM.
+		// 止め元が抑制している間に PCM を作り直す: 抑制は PCM ではなく止め元のもの。
 		S.ActorC = SpawnPoint(S, Base + FVector(0.f, 0.f, 600.f));
 		S.Acf->SuppressCameraAssistance(S.ActorC.Get());
 		APlayerCameraManager* Old = S.PCM();
@@ -3798,12 +3798,12 @@ bool FACFAssistPlayersSuppressionTest::RunTest(const FString& Parameters)
 		S.Value = AcfYaw(S.Acf.Get());
 		return true;
 	});
-	MoveFor(Steps, 60, Along(150.f, 400.f)); // a 60 degree turn from about 90
+	MoveFor(Steps, 60, Along(150.f, 400.f)); // 約 90 から 60 度曲がる
 	Steps.Add([SecondAcf](FScenario& S)
 	{
 		S.Test->TestTrue(FString::Printf(TEXT("New PCM: assistance continues after the release (%.2f -> %s)"), S.Value, *DescribeAssist(S.Acf.Get())),
 			AcfYaw(S.Acf.Get()) > S.Value + 5.f && S.PCM()->GetCameraRotation().Yaw > static_cast<float>(S.Value) + 5.f);
-		// Player 2 holds a suppression and is removed: nothing of it reaches player 1.
+		// プレイヤー 2 が抑制を持ったまま削除される: その何もプレイヤー 1 に届かない。
 		SecondAcf(S)->SuppressCameraAssistance(S.ActorB.Get());
 		ACFTestEnvironment::RemoveLocalPlayer(S.SecondPlayer.Get());
 		return true;
@@ -3831,7 +3831,7 @@ bool FACFAssistLockOnSequencerTest::RunTest(const FString& Parameters)
 	Steps.Add([](FScenario& S)
 	{
 		S.Mover = SpawnPoint(S, Base);
-		S.ActorB = SpawnPoint(S, Base + FVector(1500.f, 300.f, 0.f)); // enemy
+		S.ActorB = SpawnPoint(S, Base + FVector(1500.f, 300.f, 0.f)); // 敵
 		FACFCameraRequestParams Params;
 		Params.FollowTarget.Actor = S.Mover.Get();
 		S.AssistHandle = S.Acf->RequestCamera(MakeAssistPreset(S, /*bWithCombat*/ true), Params);
@@ -3842,7 +3842,7 @@ bool FACFAssistLockOnSequencerTest::RunTest(const FString& Parameters)
 	Steps.Add([](FScenario& S)
 	{
 		S.Test->TestTrue(FString::Printf(TEXT("Assisting before the lock-on (%s)"), *DescribeAssist(S.Acf.Get())), AssistDebug(S.Acf.Get()).AssistanceState == EACFCameraAssistanceState::Assisting);
-		// Lock-On: a higher request with the Lock-On node (the orbit request stays, hidden).
+		// Lock-On: Lock-On ノードを持つより上の要求（軌道の要求は隠れて残る）。
 		UACFCameraPreset* LockOn = NewObject<UACFCameraPreset>(GetTransientPackage(), NAME_None, RF_Transient);
 		LockOn->Nodes.Add(NewObject<UACFCameraNode_LockOn>(LockOn));
 		LockOn->DefaultBlendIn = FACFCameraBlendSettings::MakeCut();
@@ -3870,7 +3870,7 @@ bool FACFAssistLockOnSequencerTest::RunTest(const FString& Parameters)
 		S.Test->TestTrue(FString::Printf(TEXT("No rotation jump on return (%.3f -> %.3f)"), S.Value, AcfYaw(S.Acf.Get())), FMath::IsNearlyEqual(AcfYaw(S.Acf.Get()), static_cast<float>(S.Value), 1e-3f));
 		S.Test->TestTrue(FString::Printf(TEXT("Waits from the start after the lock-on (%s)"), *DescribeAssist(S.Acf.Get())),
 			AssistDebug(S.Acf.Get()).AssistanceReason == EACFCameraAssistanceReason::RecenterDelay);
-		// Finisher (camera sequence, 0.5 s).
+		// フィニッシャー（カメラのシーケンス、0.5 秒）。
 		S.Value = AcfYaw(S.Acf.Get());
 		S.Finisher = S.Acf->GetDirector()->PlayFinisherPreset(MakeFixedPreset(S, CineLoc, CineRot, CineFov), S.Mover.Get(), S.ActorB.Get(), 0.5f,
 			FACFCameraBlendSettings::MakeCut(), FACFCameraBlendSettings::MakeCut(), 100);
@@ -3887,7 +3887,7 @@ bool FACFAssistLockOnSequencerTest::RunTest(const FString& Parameters)
 	{
 		S.Test->TestTrue(FString::Printf(TEXT("After the finisher: no jump, waiting (%.3f -> %s)"), S.Value, *DescribeAssist(S.Acf.Get())),
 			FMath::IsNearlyEqual(AcfYaw(S.Acf.Get()), static_cast<float>(S.Value), 1e-3f) && AssistDebug(S.Acf.Get()).AssistanceState != EACFCameraAssistanceState::Assisting);
-		// Combat: the assistance keeps working (suppress it from game code if a combat should stop it).
+		// 戦闘: 補助は働き続ける（戦闘で止めるべきなら、ゲームのコードから止める）。
 		FACFCameraCombatState Combat;
 		Combat.bInCombat = true;
 		S.Acf->GetDirector()->SetCombatState(Combat);
@@ -3900,7 +3900,7 @@ bool FACFAssistLockOnSequencerTest::RunTest(const FString& Parameters)
 		S.Test->TestTrue(FString::Printf(TEXT("In combat: still assisting (%.2f -> %s)"), S.Value, *DescribeAssist(S.Acf.Get())),
 			AssistDebug(S.Acf.Get()).bHasCombat && AssistDebug(S.Acf.Get()).AssistanceState == EACFCameraAssistanceState::Assisting && AcfYaw(S.Acf.Get()) > S.Value + 5.f);
 		S.Acf->GetDirector()->SetCombatState(FACFCameraCombatState());
-		// Sequencer camera cut: ACF evaluates in the background (bypassed), the assistance stops.
+		// Sequencer の Camera Cut: ACF は裏で評価し（バイパス）、補助は止まる。
 		S.ActorA = SpawnCineCamera(S, CineLoc, CineRot);
 		S.SequenceA = MakeSequence(S, S.ActorA.Get(), 1.0);
 		SetReturnBlend(S, 0.f);
@@ -3909,7 +3909,7 @@ bool FACFAssistLockOnSequencerTest::RunTest(const FString& Parameters)
 	});
 	WaitFrames(Steps, 3);
 	Steps.Add([](FScenario& S) { S.Value = AcfYaw(S.Acf.Get()); return S.Test->TestTrue(TEXT("Sequencer camera on screen"), S.Acf->IsOutputBypassed()); });
-	MoveFor(Steps, 30, Along(-120.f, 400.f)); // a direction the camera would turn to (90 degrees off)
+	MoveFor(Steps, 30, Along(-120.f, 400.f)); // カメラが回るはずの方向（90 度ずれている）
 	Steps.Add([](FScenario& S)
 	{
 		S.Test->TestTrue(FString::Printf(TEXT("Sequencer: not assisted while bypassed (%.3f -> %s)"), S.Value, *DescribeAssist(S.Acf.Get())),
@@ -3935,8 +3935,8 @@ bool FACFAssistLockOnSequencerTest::RunTest(const FString& Parameters)
 	ADD_LATENT_AUTOMATION_COMMAND(FCommand(this, MoveTemp(Steps)));
 	return true;
 }
-// Phase 7B-2: camera input through the subsystem with the real PCM and World: stick drift never blocks the assistance,
-// clear input does (for that player only), and Set Global Time Dilation reaches the input rate (real time on player 1).
+// 実際の PCM と World での、サブシステムを通したカメラの入力: スティックのドリフトは補助を止めず、はっきりした入力は（そのプレイヤー
+// だけ）止め、Set Global Time Dilation が入力の速さに届く（プレイヤー 1 は実時間）。
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFAssistInputWorldTest, "ActionCameraFramework.Sequencer.Assistance.InputNoiseDilationAndPlayers", ACFSeqTest::Flags)
 bool FACFAssistInputWorldTest::RunTest(const FString& Parameters)
@@ -3967,13 +3967,13 @@ bool FACFAssistInputWorldTest::RunTest(const FString& Parameters)
 			return false;
 		}
 		FACFCameraRequestParams Params;
-		Params.FollowTarget.Actor = S.Mover.Get(); // both players follow the same moving target
+		Params.FollowTarget.Actor = S.Mover.Get(); // 両方のプレイヤーが同じ動く対象を追う
 		S.HandleB = Acf2->RequestCamera(MakeAssistPreset(S), Params);
 		return true;
 	});
 	WaitFrames(Steps, 3);
 	MoveFor(Steps, 90, Along(90.f, 400.f));
-	// Stick drift (2 deg/s) on player 1 every frame for 1 s while moving: noise.
+	// 動きながら、プレイヤー 1 で毎フレーム 1 秒間スティックのドリフト（2 deg/s）: ノイズ。
 	Steps.Add([](FScenario& S) { S.Counter = 0; S.Value = 0.0; return true; });
 	Steps.Add([](FScenario& S)
 	{
@@ -3995,18 +3995,18 @@ bool FACFAssistInputWorldTest::RunTest(const FString& Parameters)
 		S.Test->TestEqual(TEXT("Drift through the subsystem: never manual input"), S.Value, 0.0);
 		S.Test->TestTrue(FString::Printf(TEXT("Player 1 still assisting under drift (%s)"), *DescribeAssist(S.Acf.Get())),
 			AssistDebug(S.Acf.Get()).AssistanceState == EACFCameraAssistanceState::Assisting);
-		S.Acf->SetCameraInputRate(FVector2D(20.0, 0.0)); // one clear stick frame, player 1 only
+		S.Acf->SetCameraInputRate(FVector2D(20.0, 0.0)); // はっきりしたスティックの1フレーム。プレイヤー 1 だけ
 		return true;
 	});
 	WaitFrames(Steps, 1);
 	Steps.Add([SecondAcf](FScenario& S)
 	{
-		// The check runs a frame or two after the input frame: the clear input restarted player 1's wait (drift never did).
+		// 確認は入力のフレームの1〜2フレーム後に行う: はっきりした入力がプレイヤー 1 の待ちをやり直した（ドリフトはしなかった）。
 		S.Test->TestTrue(FString::Printf(TEXT("Player 1: clear input restarted the wait (%s)"), *DescribeAssist(S.Acf.Get())),
 			AssistDebug(S.Acf.Get()).AssistanceReason == EACFCameraAssistanceReason::RecenterDelay && AssistDebug(S.Acf.Get()).AssistanceWaitTime < 0.06f);
 		S.Test->TestTrue(FString::Printf(TEXT("Player 2: not affected, still assisting (%s)"), *DescribeAssist(SecondAcf(S))),
 			AssistDebug(SecondAcf(S)).AssistanceState == EACFCameraAssistanceState::Assisting);
-		UGameplayStatics::SetGlobalTimeDilation(S.World(), 0.25f); // slow motion
+		UGameplayStatics::SetGlobalTimeDilation(S.World(), 0.25f); // スローモーション
 		return true;
 	});
 	WaitFrames(Steps, 2);
@@ -4023,7 +4023,7 @@ bool FACFAssistInputWorldTest::RunTest(const FString& Parameters)
 	{
 		const float Step1 = FRotator::NormalizeAxis(AcfYaw(S.Acf.Get()) - static_cast<float>(S.Value));
 		const float Step2 = FRotator::NormalizeAxis(AcfYaw(SecondAcf(S)) - static_cast<float>(*YawB));
-		UGameplayStatics::SetGlobalTimeDilation(S.World(), 1.f); // restore before anything can fail
+		UGameplayStatics::SetGlobalTimeDilation(S.World(), 1.f); // 何かが失敗しうる前に戻す
 		S.Test->TestTrue(FString::Printf(TEXT("Slow motion 0.25, real-time input rate: 60 deg/s x real 1/60 s = 1 (%.4f)"), Step1), FMath::IsNearlyEqual(Step1, 1.f, 1e-3f));
 		S.Test->TestTrue(FString::Printf(TEXT("Slow motion 0.25, game-time input rate: 60 deg/s x game 1/240 s = 0.25 (%.4f)"), Step2), FMath::IsNearlyEqual(Step2, 0.25f, 1e-3f));
 		ACFTestEnvironment::RemoveLocalPlayer(S.SecondPlayer.Get());

@@ -1,7 +1,7 @@
 using UnrealBuildTool;
 
-// Phase 7C: level design actors (Camera Zone). They use the Core request API; the Core module (ActionCameraFramework)
-// never references this module (README 32 章).
+// レベルデザインの Actor（カメラゾーン）。Core の要求の API を使う。Core のモジュール（ActionCameraFramework）は
+// このモジュールを参照しない（README のカメラゾーンの章）。
 public class ActionCameraFrameworkLevel : ModuleRules
 {
 	public ActionCameraFrameworkLevel(ReadOnlyTargetRules Target) : base(Target)

@@ -15,7 +15,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 
-// AKI-146で見つかった「Stunで中断した後も地上アミのMontageが続き、Notify ONで捕獲窓が開き直る」不具合の回帰テスト。
+// 「Stunで中断した後も地上アミのMontageが続き、Notify ONで捕獲窓が開き直る」不具合の回帰テスト。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarNetStunInterruptTest, "REBoarGetch.Spec.NetStunInterrupt",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -70,11 +70,24 @@ bool FBoarNetStunInterruptTest::RunTest(const FString& Parameters)
 	const FAnimNotifyEventReference NoEvent;
 	auto FireNotify = [&](UAnimNotify_NetCaptureWindow* N) { N->Notify(Player->GetMesh(), nullptr, NoEvent); };
 
-	// Cooldownはこの検証Worldでは進まないため、使用ごとに新しい網へ持ち替える（装備解除経路の検証も兼ねる）。
+	// 使用ごとに新しい網へ持ち替える（装備解除経路の検証も兼ねる）。CooldownはGadgetId単位でComponentに残るため、
+	// 持ち替えだけでは消えない。残りを極短く置き換え、Timerを0.01秒だけ進めて使用可能に戻す（他のTimerはほぼ進めない）。
 	auto FreshNet = [&]() -> ANetGadget*
 	{
 		Gadgets->SwitchGadget(NetClass);
-		return Cast<ANetGadget>(Gadgets->GetCurrentGadget());
+		auto* NewNet = Cast<ANetGadget>(Gadgets->GetCurrentGadget());
+		if (NewNet && !NewNet->CanUse())
+		{
+			Gadgets->StartGadgetCooldown(NewNet, KINDA_SMALL_NUMBER);
+			// まだTickしていないフレームで設定したTimerは保留扱いで、次のTickの終わりに有効になる。
+			// そのため1回目のTickで有効化し、2回目で発火させる。
+			for (const float DeltaSeconds : {0.f, .01f})
+			{
+				++GFrameCounter;
+				World->GetTimerManager().Tick(DeltaSeconds);
+			}
+		}
+		return NewNet;
 	};
 	auto StartGroundUse = [&](ANetGadget* Net) -> bool
 	{
@@ -130,6 +143,7 @@ bool FBoarNetStunInterruptTest::RunTest(const FString& Parameters)
 
 	// 2) Notify ON前にStun: Montageを止め、後から届くNotify ONでも判定窓を開かない。
 	Net = FreshNet();
+	Net = FreshNet();
 	if (!TestTrue(TEXT("Stun検証の使用開始"), StartGroundUse(Net)))
 		return false;
 
@@ -172,7 +186,7 @@ bool FBoarNetStunInterruptTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Stun前は判定窓が開く"), Net->IsCaptureWindowActive());
 	const float HealthBefore = Player->GetHealthComponent()->GetCurrentHealth();
 
-	// AKI-163: Stun解除（起き上がり）直後は短い無敵が続く。ここでは解除直後の再被弾ではなく接触経路の中断を検証する。
+	// Stun解除（起き上がり）直後は短い無敵が続く。ここでは解除直後の再被弾ではなく接触経路の中断を検証する。
 	Player->bIsInvincible = false;
 	Boar->BeginChargeHitTracking();	// 被弾は突進中の接触だけ
 	Player->HandleBoarContact(Boar);

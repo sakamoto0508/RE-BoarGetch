@@ -24,8 +24,8 @@
 #include "UObject/StrongObjectPtr.h"
 
 /**
- * Phase 7C-3A: Camera Zone in the editor (README 32 章). Data Validation / Map Check of zones in a temporary editor World, and
- * the sample of L_ACFCameraTest in real PIE with the Debugger's Zone rows.
+ * Editor でのカメラゾーンのテスト（README のカメラゾーンの章）。一時的な Editor の World でのゾーンの Data Validation / Map Check と、
+ * 実際の PIE での L_ACFCameraTest のサンプルと Debugger のゾーンの行。
  */
 namespace ACFZoneEditorTests
 {
@@ -46,7 +46,7 @@ namespace ACFZoneEditorTests
 		return Lines.IsEmpty() ? FString(TEXT("(none)")) : FString::Join(Lines, TEXT(" | "));
 	}
 
-	/** A temporary editor World (not the level open in the editor). */
+	/** 一時的な Editor の World（Editor で開いているレベルではない）。 */
 	struct FTempWorld
 	{
 		UWorld* World = nullptr;
@@ -92,7 +92,7 @@ namespace ACFZoneEditorTests
 	};
 }
 
-// Each finding with its severity; overlaps the resolver decides are not errors; Data Validation / Map Check report them.
+// 見つかった問題とその重大度。Resolver が決める重なりはエラーではない。Data Validation / Map Check がそれを報告する。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneValidationTest, "ActionCameraFramework.Editor.Zone.Validation", ACFZoneEditorTests::Flags)
 bool FACFZoneValidationTest::RunTest(const FString& Parameters)
 {
@@ -108,7 +108,7 @@ bool FACFZoneValidationTest::RunTest(const FString& Parameters)
 	TArray<FACFCameraZoneIssue> Issues = W.Validate(Good->GetZone());
 	TestEqual(FString::Printf(TEXT("A plain zone with a preset: no finding (%s)"), *Describe(Issues)), Issues.Num(), 0);
 
-	// The zone alone.
+	// ゾーン単体。
 	AACFCameraZone* NoPreset = W.Box(FVector(5000.0, 0.0, 0.0), FVector(300.0, 300.0, 300.0), 0);
 	NoPreset->GetZone()->Preset = nullptr;
 	TestTrue(TEXT("No preset: warning"), Has(W.Validate(NoPreset->GetZone()), TEXT("ACF.Zone.NoPreset"), ESeverity::Warning));
@@ -161,7 +161,7 @@ bool FACFZoneValidationTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Starts disabled: info"), Has(Issues, TEXT("ACF.Zone.Disabled"), ESeverity::Info));
 	TestTrue(TEXT("Only infos: the zone is fine"), ACFCameraZoneValidation::MaxSeverity(Issues) == ESeverity::Info);
 
-	// Overlaps: decided by priority or volume = no warning; an exact tie = warning on both; different priorities = nothing.
+	// 重なり: 優先度か体積で決まるなら警告なし。完全な同点なら両方に警告。優先度が違えば何もなし。
 	AACFCameraZone* TieA = W.Box(FVector(0.0, 5000.0, 0.0), FVector(300.0, 300.0, 300.0), 2);
 	AACFCameraZone* TieB = W.Box(FVector(100.0, 5000.0, 0.0), FVector(300.0, 300.0, 300.0), 2);
 	AACFCameraZone* Inner = W.Box(FVector(0.0, 5000.0, 0.0), FVector(100.0, 100.0, 100.0), 2);
@@ -174,7 +174,7 @@ bool FACFZoneValidationTest::RunTest(const FString& Parameters)
 	TestEqual(FString::Printf(TEXT("Higher priority inside: nothing (%s)"), *Describe(W.Validate(Higher->GetZone()))), W.Validate(Higher->GetZone()).Num(), 0);
 	TestFalse(TEXT("A zone far away overlaps nothing"), Has(W.Validate(Good->GetZone()), TEXT("ACF.Zone.Tie"), ESeverity::Warning));
 
-	// Data Validation through the component (and so through the actor) and Map Check.
+	// Component を通した（つまり Actor を通した）Data Validation と、Map Check。
 	{
 		FDataValidationContext Context;
 		TestEqual(TEXT("Data Validation: an error makes the zone invalid"), Empty->GetZone()->IsDataValid(Context), EDataValidationResult::Invalid);
@@ -185,16 +185,15 @@ bool FACFZoneValidationTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Data Validation: warnings only are valid"), NoPreset->IsDataValid(Context), EDataValidationResult::Valid);
 		TestTrue(TEXT("... the actor reports its zone's warning"), Context.GetNumWarnings() > 0);
 	}
-	// Map Check: the error reaches the MapCheck log (expected here; at least once).
+	// Map Check: エラーが MapCheck のログに届く（ここでは想定どおり。少なくとも1回）。
 	AddExpectedMessagePlain(TEXT("[ACF.Zone.EmptyShape]"), EAutomationExpectedMessageFlags::Contains, 0);
 	Empty->CheckForErrors();
 	return true;
 }
 
 // -------------------------------------------------------------------------------------------------
-// The sample of L_ACFCameraTest in real PIE: the sample zones pass validation in the editor World; in PIE, ACF.Sample.Zone
-// puts the pawn into a zone and the Debugger's Zone rows show the selection, the pending change with its time left, the zone
-// request and the camera in control.
+// 実際の PIE での L_ACFCameraTest のサンプル: サンプルのゾーンは Editor の World での検証に通る。PIE では ACF.Sample.Zone が
+// Pawn をゾーンに入れ、Debugger のゾーンの行が、選択、残り時間つきの待っている変化、ゾーンの要求、画面を握っているカメラを表示する。
 
 namespace ACFZoneEditorTests
 {
@@ -271,7 +270,7 @@ bool FACFZoneSamplePieTest::RunTest(const FString& Parameters)
 	TArray<FPieStep> Before;
 	Before.Add([](FPieState& S)
 	{
-		// The sample zones in the editor World: no error / warning (overlap infos are expected: the resolver decides them).
+		// Editor の World のサンプルのゾーン: エラー・警告なし（重なりの情報は想定どおり。Resolver が決める）。
 		UWorld* EditorWorld = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
 		int32 Zones = 0;
 		for (TActorIterator<AActor> It(EditorWorld); It; ++It)
@@ -304,7 +303,7 @@ bool FACFZoneSamplePieTest::RunTest(const FString& Parameters)
 		FACFCameraTuningPanelModel::GetPlayers(Worlds.Num() > 0 ? Worlds[0].World.Get() : nullptr, Players);
 		if (Players.IsEmpty())
 		{
-			return false; // PIE starting
+			return false; // PIE が始まっている途中
 		}
 		S.Model.SelectWorld(Worlds[0].World.Get());
 		S.Model.SelectPlayer(Players[0].Player.Get());
@@ -325,7 +324,7 @@ bool FACFZoneSamplePieTest::RunTest(const FString& Parameters)
 		S.Test->TestTrue(FString::Printf(TEXT("Zone request row: %s"), *Row(View, TEXT("Zone request"))), Row(View, TEXT("Zone request")).Contains(TEXT("in control")));
 		S.Test->TestTrue(FString::Printf(TEXT("Camera in control row: %s"), *Row(View, TEXT("Camera in control"))), Row(View, TEXT("Camera in control")).Contains(TEXT("= the zone request")));
 		S.Test->TestEqual(TEXT("No pending change"), Row(View, TEXT("Pending candidate")), FString(TEXT("none")));
-		// Long delays, then a walk of 400 cm out of the corridor into the plaza (not a teleport): the change waits.
+		// 長い待ち時間の後、通路から広場へ 400 cm 歩いて出る（テレポートではない）: 変化は待つ。
 		GEngine->Exec(S.Model.GetWorld(), TEXT("ACF.Sample.Zone Delay 5 5"));
 		PiePawn(S)->SetActorLocation(PiePawn(S)->GetActorLocation() + FVector(0.0, 400.0, 0.0));
 		return true;
@@ -337,7 +336,7 @@ bool FACFZoneSamplePieTest::RunTest(const FString& Parameters)
 		const FString Pending = Row(View, TEXT("Pending candidate"));
 		S.Test->TestTrue(FString::Printf(TEXT("Pending candidate row: %s"), *Pending), Pending.Contains(TEXT("Zone_Plaza")) && Pending.Contains(TEXT("/ 5.00 s")) && Pending.Contains(TEXT("left")));
 		S.Test->TestTrue(TEXT("Still the corridor while waiting"), Row(View, TEXT("Selected zone")).Contains(TEXT("Zone_Corridor")));
-		// A Lock-On above the zone: the zone request is below it, the camera in control is not the zone request.
+		// ゾーンの上の Lock-On: ゾーンの要求はその下にあり、画面を握っているカメラはゾーンの要求ではない。
 		GEngine->Exec(S.Model.GetWorld(), TEXT("ACF.Sample.LockOn 7"));
 		return true;
 	});

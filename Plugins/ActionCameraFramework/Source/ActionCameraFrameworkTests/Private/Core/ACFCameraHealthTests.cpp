@@ -13,7 +13,7 @@
 #include "UObject/StrongObjectPtr.h"
 
 /**
- * Phase 6B / B-4: 不正値（NaN / Inf / 不正な FOV / 不正な DeltaTime など）に対する出力と内部状態の健全性。
+ * 不正値（NaN / Inf / 不正な FOV / 不正な DeltaTime など）に対する出力と内部状態の健全性。
  * World なしで Director を直接評価する（PCM を通す確認は .Sequencer.Health.*）。
  */
 namespace ACFHealthTests
@@ -38,7 +38,7 @@ namespace ACFHealthTests
 		return Component;
 	}
 
-	/** Writes the transform without the engine's own NaN handling (what a broken animation / physics result would leave). */
+	/** Engine 自身の NaN の扱いを通さずに Transform を書く（壊れたアニメーション・物理の結果が残すもの）。 */
 	inline void ForceTransform(USceneComponent* Component, const FVector& Location, const FQuat& Rotation = FQuat::Identity)
 	{
 		FTransform Transform;
@@ -70,7 +70,7 @@ namespace ACFHealthTests
 		return Preset;
 	}
 
-	/** Counts frames whose pose is invalid; returns the first invalid frame description. */
+	/** 姿勢が無効なフレームを数える。最初の無効なフレームの説明を返す。 */
 	struct FValidity
 	{
 		int32 Invalid = 0;
@@ -161,7 +161,7 @@ bool FACFHealthFallbackContextTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	// Look At only: the location comes from the UE camera (upstream), so an invalid UE camera reaches the final pose.
+	// Look At だけ: 位置は UE のカメラ（上流）から来るので、無効な UE のカメラは最終の姿勢に届く。
 	TStrongObjectPtr<UACFCameraDirector> Director(NewObject<UACFCameraDirector>());
 	TStrongObjectPtr<USceneComponent> Target(MakeTarget(FVector(500.0, 0.0, 0.0)));
 	TStrongObjectPtr<UACFCameraPreset> Preset(NewObject<UACFCameraPreset>(GetTransientPackage(), NAME_None, RF_Transient));
@@ -186,10 +186,10 @@ bool FACFHealthFallbackContextTest::RunTest(const FString& Parameters)
 	{
 		Step(WorldA, UpstreamA);
 	}
-	// Same world: an invalid UE camera falls back to the last valid one of this world.
+	// 同じ World: 無効な UE のカメラは、この World の最後の有効なものに戻る。
 	const FACFCameraEvaluationResult& Same = Step(WorldA, FVector(NaN, NaN, NaN));
 	TestTrue(TEXT("Same world: invalid UE camera -> last valid UE camera of this world"), IsValidPose(Same.Pose) && Same.Pose.Location.Equals(UpstreamA, 0.01) && Same.Weight == 1.f);
-	// Another world (map travel): nothing from world A may be reused.
+	// 別の World（マップの移動）: World A のものは何も再利用してはいけない。
 	const FACFCameraEvaluationResult& Other = Step(nullptr, FVector(NaN, NaN, NaN));
 	TestEqual(TEXT("Other world, no valid pose yet: ACF does not output (weight 0) instead of reusing world A's pose"), Other.Weight, 0.f);
 	TestFalse(TEXT("Other world: world A's pose is not output"), Other.Pose.Location.Equals(UpstreamA, 0.01));
@@ -198,7 +198,7 @@ bool FACFHealthFallbackContextTest::RunTest(const FString& Parameters)
 	const FACFCameraEvaluationResult& Valid = Step(nullptr, UpstreamB);
 	TestTrue(TEXT("Other world, valid UE camera: ACF outputs again"), Valid.Weight == 1.f && Valid.Pose.Location.Equals(UpstreamB, 0.01));
 	TestTrue(TEXT("Other world: a new fallback pose of this world"), Director->HasLastGoodPose());
-	Director->InvalidateLastGoodPose(); // what the subsystem does when the view target changes
+	Director->InvalidateLastGoodPose(); // ViewTarget が変わったときにサブシステムがすること
 	TestFalse(TEXT("View target changed: fallback forgotten"), Director->HasLastGoodPose());
 	return true;
 }
@@ -342,7 +342,7 @@ bool FACFHealthDegenerateGeometryTest::RunTest(const FString& Parameters)
 	using namespace ACFHealthTests;
 	TStrongObjectPtr<UACFCameraDirector> Director(NewObject<UACFCameraDirector>());
 	TStrongObjectPtr<USceneComponent> Target(MakeTarget(FVector(100.0, 0.0, 0.0)));
-	TStrongObjectPtr<UACFCameraPreset> Preset(MakeTrackingPreset(FVector::ZeroVector, 0.f, 0.f)); // camera exactly at the look-at target
+	TStrongObjectPtr<UACFCameraPreset> Preset(MakeTrackingPreset(FVector::ZeroVector, 0.f, 0.f)); // カメラは注視の対象のちょうど上
 	FACFCameraRequestParams Params;
 	Params.FollowTarget = TargetOf(Target.Get());
 	Params.LookAtTarget = TargetOf(Target.Get());
@@ -457,7 +457,7 @@ bool FACFHealthRuntimeInputsTest::RunTest(const FString& Parameters)
 	{
 		Validity.Check(Driver.Step(Director.Get(), 1.f / 60.f), TEXT("blend from NaN pose"), Frame);
 	}
-	// Blend duration NaN: the transition must still end.
+	// ブレンドの長さが NaN: それでもトランジションは終わらなければならない。
 	TStrongObjectPtr<UACFCameraPreset> Fixed(MakeFixedPreset(FVector(0.0, 0.0, 300.0), 80.f, Linear(static_cast<float>(NaN))));
 	FACFCameraRequestParams High;
 	High.Priority = 10;
@@ -467,7 +467,7 @@ bool FACFHealthRuntimeInputsTest::RunTest(const FString& Parameters)
 		Validity.Check(Driver.Step(Director.Get(), 1.f / 60.f), TEXT("blend duration NaN"), Frame);
 	}
 	TestFalse(TEXT("A NaN blend duration does not leave the transition running forever"), Director->GetLastResult().bIsBlending);
-	// UE camera (upstream) NaN while ACF is in control.
+	// ACF が画面を握っている間の UE のカメラ（上流）の NaN。
 	Driver.Upstream.Location = FVector(NaN, NaN, NaN);
 	Driver.Upstream.FieldOfView = static_cast<float>(NaN);
 	for (int32 Frame = 0; Frame < 5; ++Frame)
@@ -580,7 +580,7 @@ bool FACFHealthNormalUnchangedTest::RunTest(const FString& Parameters)
 		}
 		if (Frame == 310)
 		{
-			Director->RemoveRequest(FixedHandle, nullptr, false); // interrupt the blend
+			Director->RemoveRequest(FixedHandle, nullptr, false); // ブレンドを中断する
 		}
 		if (Frame == 450)
 		{
@@ -593,10 +593,10 @@ bool FACFHealthNormalUnchangedTest::RunTest(const FString& Parameters)
 		Hash = FCrc::MemCrc32(&Result.Pose.FieldOfView, sizeof(float), Hash);
 		Hash = FCrc::MemCrc32(&Result.Weight, sizeof(float), Hash);
 	}
-	// Recorded with the Phase 6B / B-2 build (before B-4), same scenario, Development Win64.
+	// 健全性の確認を入れる前のビルドで記録した値（同じシナリオ、Development Win64）。
 	constexpr uint32 Expected = 0xe714f4cdu;
 	AddInfo(FString::Printf(TEXT("Normal input pose checksum: 0x%08x"), Hash));
-	TestEqual(TEXT("Normal input: every pose identical to the build before B-4 (bit-exact checksum)"), Hash, Expected);
+	TestEqual(TEXT("Normal input: every pose identical to the build before the health checks (bit-exact checksum)"), Hash, Expected);
 	TestEqual(TEXT("Normal input: no health issue reported"), Director->GetHealthDiagnostics().TotalIssues, 0);
 	return true;
 }

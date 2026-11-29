@@ -9,48 +9,56 @@ class UMaterial;
 class UMaterialFunction;
 class UMaterialExpression;
 
-// Script/Blueprint access to the Retro Render editor tools (same code paths as the Retro Render panel).
+/** Retro RenderのEditorツールを、ScriptとBlueprintから使う入口（Retro Renderパネルと同じ処理を通る）。 */
 UCLASS()
 class URetroRenderEditorLibrary : public UBlueprintFunctionLibrary
 {
 	GENERATED_BODY()
 public:
-	// MaxSize: 64/128/256/512. Returns the per-texture plan/report. bApply=false only previews.
+	/** TextureにPS1風の設定を適用する。MaxSizeは64／128／256／512。Textureごとの予定・結果の報告を返す。bApply=falseなら予定を出すだけ。 */
 	UFUNCTION(BlueprintCallable, Category="Retro Render|Textures")
 	static FString RetroTextures(const TArray<UTexture2D*>& Textures, int32 MaxSize = 256, bool bPointFiltering = true, bool bDisableMipmaps = true,
 		bool bSkipNormalMaps = true, bool bApply = false, bool bSave = true);
+	/** RetroTexturesで変えた設定を、メタデータに残した元の値へ戻す。bApply=falseなら予定を出すだけ。 */
 	UFUNCTION(BlueprintCallable, Category="Retro Render|Textures")
 	static FString RevertRetroTextures(const TArray<UTexture2D*>& Textures, bool bApply = false, bool bSave = true);
-	// Unlinks and removes expressions from a material or material function (all of them when Expressions is empty).
-	// Unlike MaterialEditingLibrary.DeleteMaterialExpression it does not force-mark the node as garbage, which asserts
-	// for nodes that are referenced from the root set in UE 5.8; detached nodes are moved to the transient package.
+	/**
+	 * MaterialまたはMaterial Functionから、ノードの接続を外して取り除く（Expressionsが空なら全て）。
+	 * MaterialEditingLibrary.DeleteMaterialExpressionと違い、ノードを強制的にGarbageにしない。UE 5.8ではRoot Setから
+	 * 参照されているノードでassertが起きるため。外したノードはTransient Packageへ移す。
+	 */
 	UFUNCTION(BlueprintCallable, Category="Retro Render|Materials")
 	static int32 RemoveRetroExpressions(UObject* MaterialOrFunction, const TArray<UMaterialExpression*>& Expressions);
-	// Current value of a collection scalar in the given world (NaN when the collection/parameter is missing).
+	/** 指定したWorldでのMPCのスカラーの今の値（MPCまたはパラメータが無ければNaN）。 */
 	UFUNCTION(BlueprintCallable, Category="Retro Render|Verification", meta=(WorldContext="WorldContext"))
 	static float GetCollectionScalar(UObject* WorldContext, class UMaterialParameterCollection* Collection, FName Name);
-	// Registers an extra URetroRenderComponent on Host at runtime (ownership test); pass it to RemoveTestComponent.
+	/** 実行中のHostに、URetroRenderComponentをもう1つ登録する（Worldの担当の検証用）。後でRemoveTestComponentに渡す。 */
 	UFUNCTION(BlueprintCallable, Category="Retro Render|Verification")
 	static class URetroRenderComponent* AddTestRetroComponent(AActor* Host);
 	UFUNCTION(BlueprintCallable, Category="Retro Render|Verification")
 	static void RemoveTestComponent(UActorComponent* Component);
-	// Same as the panel's "Scan / Patch Level Materials" buttons (runs PatchRetroMaterials.py -RetroLevelScan).
+	/** パネルの「Scan / Patch Level Materials」ボタンと同じ処理（PatchRetroMaterials.py -RetroLevelScan を実行する）。 */
 	UFUNCTION(BlueprintCallable, Category="Retro Render|Materials")
 	static FString RunLevelMaterialScan(bool bDryRun = true);
-	// Same check as the map-open notification: unpatched project materials / FBX instances in the editor level.
+	/** Mapを開いたときの通知と同じ判定。EditorのLevelで、処理を組み込んでいないプロジェクトのMaterial・FBXのInstanceを返す。 */
 	UFUNCTION(BlueprintCallable, Category="Retro Render|Materials")
 	static TArray<FString> FindUnpatchedLevelMaterials();
-	// Pending shader jobs (0 = every material on screen uses its real shaders, not the default fallback).
+	/** 残っているシェーダーのコンパイル数（0なら、画面上の全てのMaterialが既定の代用ではなく本来のシェーダーで描かれている）。 */
 	UFUNCTION(BlueprintCallable, Category="Retro Render|Verification")
 	static int32 GetRemainingShaderJobs();
-	// Blocks until all queued shader compilation is finished.
+	/** 待っているシェーダーのコンパイルが全て終わるまで待つ。 */
 	UFUNCTION(BlueprintCallable, Category="Retro Render|Verification")
 	static void FinishShaderCompilation();
-	// Builds the Retro Render panel off-screen, optionally selects a preset (drives live components like the
-	// button does) and fills the texture preview, then saves the drawn tab as PNG. Verification only.
+	/**
+	 * Retro Renderパネルを画面外で組み立て、描いたタブをPNGに保存する（検証専用）。
+	 * 必要ならプリセットを選び（ボタンと同じく、実行中のComponentも動かす）、Textureのプレビューも埋める。
+	 */
 	UFUNCTION(BlueprintCallable, Category="Retro Render|Verification")
 	static bool RenderRetroPanelToPng(const FString& Path, int32 Tab, int32 SelectPreset, const TArray<UTexture2D*>& PreviewTextures, int32 Width = 900, int32 Height = 1100);
-	// TargetTriangles > 0 switches to target-count mode. Returns the baked meshes (index-aligned with Meshes, null on failure).
+	/**
+	 * Meshのポリゴンを減らしたコピーをベイクする。TargetTrianglesが0より大きいと、割合ではなく三角形の数で指定する。
+	 * ベイクしたMeshを返す（Meshesと同じ順。失敗したものはnull）。
+	 */
 	UFUNCTION(BlueprintCallable, Category="Retro Render|Meshes")
 	static TArray<UStaticMesh*> BakeRetroMeshes(const TArray<UStaticMesh*>& Meshes, FString& Report, float PercentTriangles = 0.15f,
 		int32 TargetTriangles = 0, int32 MinimumTriangles = 64, float HardAngleThreshold = 30.f, bool bRecalculateNormals = true,

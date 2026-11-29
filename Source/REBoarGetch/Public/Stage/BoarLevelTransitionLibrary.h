@@ -48,25 +48,27 @@ public:
 
 	virtual FName GetCategoryName() const override { return TEXT("Game"); }
 
+	/** 施設ポータルを通るときの遷移演出。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Transitions")
 	FBoarLevelTransitionEntry Portal;
 
+	/** メニュー操作による遷移演出。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Transitions")
 	FBoarLevelTransitionEntry Menu;
 
+	/** 挑戦ステージへ出発するときの遷移演出。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Transitions")
 	FBoarLevelTransitionEntry StageDeparture;
 
+	/** ロビーへ戻るときの遷移演出。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Transitions")
 	FBoarLevelTransitionEntry ReturnToLobby;
 
 	const FBoarLevelTransitionEntry& GetEntry(EBoarLevelTransitionStyle Style) const;
 };
 
-/**
- * OpenLevelの代わりに、ACFのLevel Transition（Close → OpenLevel → Open）で遷移します。
- * ACFのSubsystemが無い・要求が通らないときは、演出なしのOpenLevelで必ず遷移します。
- */
+// ACFのSubsystemが無い・要求が通らないときは、演出なしのOpenLevelで必ず遷移します。
+/** OpenLevelの代わりに、ACFのLevel Transition（Close → OpenLevel → Open）で遷移します。 */
 UCLASS()
 class REBOARGETCH_API UBoarLevelTransitionLibrary : public UBlueprintFunctionLibrary
 {
@@ -83,6 +85,14 @@ public:
 	static void OpenLevelBySoftObjectPtrWithTransition(const UObject* WorldContextObject, const TSoftObjectPtr<UWorld> Level,
 		EBoarLevelTransitionStyle Style = EBoarLevelTransitionStyle::Menu,
 		bool bAbsolute = true, FString Options = FString(TEXT("")));
+
+	/**
+	 * Level遷移の要求を、Worldごとに最初の1回だけ受け付けます。同じWorldからの2回目以降はfalseです。
+	 * ACF Transitionsは要求が重なると後の要求を優先する（Interrupt）ため、入口に続けて触れたときに行き先が変わったり、
+	 * 読み込み中の要求で2回遷移したりしないよう、遷移を始める前にここで止めます。新しいLevelのWorldでは再び1回受け付けます。
+	 * Worldが分からないときは止めません（true）。
+	 */
+	static bool TryClaimLevelTravel(const UWorld* World);
 
 	/** 演出を直接指定して遷移します（ポータルなど、配置したActorごとに演出を変えるとき）。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Level", meta = (WorldContext = "WorldContextObject", AdvancedDisplay = "bAbsolute,Options"))

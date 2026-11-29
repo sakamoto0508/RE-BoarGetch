@@ -25,7 +25,7 @@ namespace ACFCameraDebug
 		{
 			return;
 		}
-		// Lifetime -1 / not persistent: one frame, redrawn every camera update.
+		// Lifetime -1・Persistent でない: 1フレームだけで、カメラ更新のたびに描き直す。
 		if (Debug.bHasFollowTarget)
 		{
 			DrawDebugSphere(World, Debug.FollowTarget, 18.f, 12, FColor::Green);
@@ -71,7 +71,7 @@ namespace ACFCameraDebug
 				DrawDebugSphere(World, Debug.CollisionHit, 10.f, 8, FColor::Red);
 			}
 		}
-		// Camera itself (visible with a detached debug camera / from another view).
+		// カメラそのもの（切り離したデバッグ用のカメラ・別の視点から見える）。
 		DrawDebugCamera(World, Result.Pose.Location, Result.Pose.Rotation, Result.Pose.FieldOfView, 0.4f, FColor::Orange);
 #endif
 	}

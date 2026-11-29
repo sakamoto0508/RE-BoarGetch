@@ -19,7 +19,7 @@ void URetroRenderWorldSubsystem::OnWorldBeginPlay(UWorld& World)
 	Super::OnWorldBeginPlay(World);
 	const URetroRenderSettings* Settings = GetDefault<URetroRenderSettings>();
 	if (!Settings->bAutoApplyInGame || World.GetNetMode() == NM_DedicatedServer) return;
-	// PIE package names carry a UEDPIE_N_ prefix; compare against the original map.
+	// PIEのPackage名にはUEDPIE_N_が付くため、外して元のMap名で比べる。
 	const FString MapPackage = UWorld::RemovePIEPrefix(World.GetOutermost()->GetName());
 	for (const FSoftObjectPath& Excluded : Settings->ExcludedMaps)
 	{

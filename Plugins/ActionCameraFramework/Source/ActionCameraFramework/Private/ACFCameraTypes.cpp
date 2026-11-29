@@ -6,7 +6,7 @@
 
 namespace ACFTargetImpl
 {
-	/** Phase 6B / B-4: the one input boundary for target transforms (every node resolves targets here). */
+	/** 対象の Transform の唯一の入力の境界（全てのノードがここで対象を解決する）。 */
 	static bool AcceptTransform(const FTransform& Transform, const UObject* Object)
 	{
 		if (ACFCameraValidation::IsValidTransform(Transform))
@@ -101,7 +101,7 @@ FACFCameraBlendSettings FACFCameraBlendSettings::MakeCut()
 }
 
 // -------------------------------------------------------------------------------------------------
-// Target group
+// 対象グループ
 
 void FACFCameraTargetGroup::AddOrUpdate(const FACFCameraTargetGroupMember& Member)
 {
@@ -126,6 +126,6 @@ int32 FACFCameraTargetGroup::RemoveLostMembers()
 {
 	return Members.RemoveAll([](const FACFCameraTargetGroupMember& M)
 	{
-		return !M.Target.IsAlive(); // alive but with an invalid transform this frame is not "lost" (B-4)
+		return !M.Target.IsAlive(); // 生きているが、このフレームだけ Transform が無効なものは「失った」としない
 	});
 }

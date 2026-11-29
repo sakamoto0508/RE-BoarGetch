@@ -7,26 +7,26 @@
 #include "Nodes/ACFCameraTargetTracking.h"
 #include "ACFCameraNode_Composers.generated.h"
 
-/** Runtime state of a Rotation Composer: correction relative to the incoming rotation. */
+/** Rotation Composer の実行時の状態: 入ってくる回転に対する補正。 */
 USTRUCT()
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraRotationComposerState
 {
 	GENERATED_BODY()
 
+	/** 対象の追跡の状態。 */
 	FACFCameraTargetTrackingState Tracking;
-	/** Yaw / pitch (degrees) added to the rotation coming from the Body stage / upstream camera. */
+	/** Body の段・上流のカメラから来る回転に足す Yaw / Pitch（degree）。 */
 	FVector2D Correction = FVector2D::ZeroVector;
+	/** 状態が初期化済みか。 */
 	bool bInitialized = false;
 };
 
 /**
- * Aim: keeps a target at a screen position by ROTATING the camera (dead / soft zones, damping).
+ * Aim: カメラを回して、対象を画面上の位置に保つ（Dead / Soft Zone、Damping）。
  *
- * Responsibility split: Rotation Composer only changes rotation; the camera position comes from
- * the Body stage (Orbital Follow, Follow, Fixed Pose) or the UE camera. Its state is a correction
- * on top of the incoming rotation, so with Orbital Follow the player's orbit input turns the camera
- * immediately and only the framing correction is damped (no fight between the two).
- * Framing is computed in normalised screen space every frame, so it survives FOV and aspect changes.
+ * 責任の分担: Rotation Composer は回転だけを変える。カメラの位置は Body の段（Orbital Follow、Follow、Fixed Pose）か UE のカメラから
+ * 来る。その状態は入ってくる回転の上の補正なので、Orbital Follow と使うと、プレイヤーの軌道の入力はすぐにカメラを回し、構図の補正
+ * だけが Damping される（2つがぶつからない）。構図は毎フレーム正規化した画面の空間で計算するので、FOV と縦横比の変化に耐える。
  */
 UCLASS(meta = (DisplayName = "Rotation Composer"))
 class ACTIONCAMERAFRAMEWORK_API UACFCameraNode_RotationComposer : public UACFCameraNode
@@ -50,11 +50,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rotation Composer")
 	FACFCameraScreenComposition Composition;
 
-	/** Time constants (X = horizontal, Y = vertical) for moving the target back into the dead zone. */
+	/** 対象を Dead Zone へ戻す時定数（X = 横、Y = 縦）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rotation Composer", meta = (ClampMin = "0.0", UIMax = "2.0"))
 	FVector2D Damping = FVector2D(0.3f, 0.3f);
 
-	/** Lookahead here makes the camera aim where the target is going. */
+	/** ここで先読みすると、カメラは対象が向かう先を狙う。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rotation Composer")
 	FACFCameraTargetMotionSettings TargetMotion;
 
@@ -65,25 +65,27 @@ public:
 	virtual void Evaluate(const FACFCameraNodeContext& Context, FACFCameraPose& InOutPose, FInstancedStruct* RuntimeState) const override;
 };
 
-/** Runtime state of a Position Composer. */
+/** Position Composer の実行時の状態。 */
 USTRUCT()
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraPositionComposerState
 {
 	GENERATED_BODY()
 
+	/** 対象の追跡の状態。 */
 	FACFCameraTargetTrackingState Tracking;
+	/** Damping 後のカメラの位置（ワールド座標）。 */
 	FVector CameraLocation = FVector::ZeroVector;
+	/** 状態が初期化済みか。 */
 	bool bInitialized = false;
 };
 
 /**
- * Body: keeps the follow target at a screen position by MOVING the camera in its view plane and
- * keeping CameraDistance along the view direction (2.5D / side-scroller / top-down framing).
+ * Body: カメラを視点の平面で動かし、視線の方向に CameraDistance を保って、追従の対象を画面上の位置に保つ（2.5D・横スクロール・
+ * 見下ろしの構図）。
  *
- * Responsibility split: Position Composer owns the camera position (it is an alternative to
- * Follow / Orbital Follow, not a layer on top of them) and never rotates; the rotation it frames
- * with is the incoming one (Fixed Pose or the UE camera). Do not combine it with Aim nodes that
- * re-aim at the same target; the preset validator warns about that.
+ * 責任の分担: Position Composer はカメラの位置を持ち（Follow / Orbital Follow の代わりで、それらの上の層ではない）、回さない。構図に
+ * 使う回転は入ってくるもの（Fixed Pose か UE のカメラ）。同じ対象を狙い直す Aim のノードと組み合わせない。プリセットの検証がそれを
+ * 警告する。
  */
 UCLASS(meta = (DisplayName = "Position Composer"))
 class ACTIONCAMERAFRAMEWORK_API UACFCameraNode_PositionComposer : public UACFCameraNode
@@ -107,11 +109,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Position Composer")
 	FACFCameraScreenComposition Composition;
 
-	/** Time constants: X = distance (depth), Y = horizontal, Z = vertical screen correction. */
+	/** 時定数: X = 距離（奥行き）、Y = 画面の横、Z = 画面の縦の補正。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Position Composer", meta = (ClampMin = "0.0", UIMax = "2.0"))
 	FVector Damping = FVector(0.3f, 0.3f, 0.3f);
 
-	/** Lookahead here leaves more room in front of a moving target. */
+	/** ここで先読みすると、動いている対象の前に空間が多く残る。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Position Composer")
 	FACFCameraTargetMotionSettings TargetMotion;
 

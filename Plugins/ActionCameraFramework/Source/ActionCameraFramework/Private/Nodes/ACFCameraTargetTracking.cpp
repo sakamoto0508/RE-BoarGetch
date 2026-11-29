@@ -23,7 +23,7 @@ bool FACFCameraTargetTrackingState::ResolveTarget(const FACFCameraTarget& Target
 	{
 		if (LastTargetObject.Get() != OutObject)
 		{
-			// New or switched target: do not drag the camera across the level through damping.
+			// 新しい・切り替えた対象: Damping でカメラをレベルの向こうへ引きずらない。
 			LastTargetObject = OutObject;
 			ResetInterpolation();
 		}
@@ -32,8 +32,8 @@ bool FACFCameraTargetTrackingState::ResolveTarget(const FACFCameraTarget& Target
 		return true;
 	}
 
-	// Phase 6B / B-4: the target still exists but its transform is invalid this frame (Resolve rejected it): it is not
-	// lost, so keep the last valid transform whatever the lost behavior (nothing invalid reaches the damping state).
+	// 対象はまだ存在するが、このフレームの Transform が無効（Resolve が拒否した）: 失ってはいないので、失ったときの動きに関係なく
+	// 最後の有効な Transform を保つ（無効なものは Damping の状態に届かない）。
 	if (OutObject && OutObject == LastTargetObject.Get() && bHasLastKnownTarget)
 	{
 		OutTransform = LastKnownTargetTransform;
@@ -54,7 +54,7 @@ bool FACFCameraTargetTrackingState::Track(const FACFCameraTarget& Target, const 
 	{
 		return false;
 	}
-	Out.Transform.SetScale3D(FVector::OneVector); // a scaled character must not scale offsets
+	Out.Transform.SetScale3D(FVector::OneVector); // 拡大縮小したキャラクターでオフセットが拡大縮小されてはいけない
 	Out.Actor = ACFTracking::ActorOf(Object);
 	UpdateMotion(Settings, DeltaTime, true, Out);
 	return true;
@@ -64,7 +64,7 @@ bool FACFCameraTargetTrackingState::TrackPoint(bool bValid, const FTransform& Tr
 {
 	if (bValid && !ACFCameraValidation::IsValidTransform(Transform))
 	{
-		// A computed point (group center, lock-on point) built from invalid data: hold the last valid one (B-4).
+		// 無効なデータから作った計算した点（グループの中心、Lock-On の点）: 最後の有効なものを保つ。
 		FACFCameraHealth::ReportActive(EACFCameraHealthIssue::InvalidTarget, NAME_None, TEXT("tracked point"), TEXT("last valid point held"));
 		if (bHasLastKnownTarget)
 		{
@@ -101,7 +101,7 @@ void FACFCameraTargetTrackingState::UpdateMotion(const FACFCameraTargetMotionSet
 	Out.Location = Out.Transform.GetLocation();
 	Out.bTeleported = false;
 
-	// Teleport: a jump larger than the threshold drops all interpolation history (snap).
+	// テレポート: しきい値より大きな飛びは、全ての補間の履歴を捨てる（一気に合わせる）。
 	if (bDetectTeleport && bMotionInitialized && Settings.TeleportDistance > 0.f
 		&& FVector::DistSquared(Out.Location, PreviousTargetLocation) > FMath::Square(Settings.TeleportDistance))
 	{
@@ -124,7 +124,7 @@ void FACFCameraTargetTrackingState::UpdateMotion(const FACFCameraTargetMotionSet
 		{
 			Velocity.Z = 0.0;
 		}
-		// Moving against the prediction (sharp turn / reversal): forget the old direction faster.
+		// 予測と逆へ動いている（急な曲がり・反転）: 古い方向をより早く忘れる。
 		const bool bAgainstPrediction = (Velocity | SmoothedVelocity) < 0.0;
 		const float Smoothing = Lookahead.Smoothing * (bAgainstPrediction ? Lookahead.DirectionChangeSmoothingScale : 1.f);
 		SmoothedVelocity += (Velocity - SmoothedVelocity) * ACFCameraMath::ExpAlpha(Smoothing, DeltaTime);
@@ -159,10 +159,10 @@ FVector FACFCameraTargetTrackingState::UpdateDamped(const FVector& Goal, const F
 	}
 	if (DeltaTime <= 0.f)
 	{
-		return DampedPoint; // zero-time evaluation: report, never advance
+		return DampedPoint; // 時間 0 の評価: 報告するだけで、進めない
 	}
 
-	// Work relative to the previous goal, in the damping frame's axes.
+	// 前回の目標に対する相対値で、Damping の座標系の軸で計算する。
 	const FVector Current = Frame.UnrotateVector(DampedPoint - PreviousGoal);
 	const FVector Move = Frame.UnrotateVector(Goal - PreviousGoal);
 	FVector Result;
@@ -198,7 +198,7 @@ double ACFCameraMath::DampTowardsMovingGoal1D(double Current, double PreviousGoa
 	{
 		return Current;
 	}
-	// goal(t) = PreviousGoal + V * t over [0, dt]. Solution of x' = (goal - x) / T:
+	// [0, dt] で goal(t) = PreviousGoal + V * t。x' = (goal - x) / T の解:
 	//   x(dt) = Goal - V*T + (Current - PreviousGoal + V*T) * exp(-dt/T)
 	const double Velocity = (Goal - PreviousGoal) / DeltaTime;
 	const double Lag = Velocity * DampingTime;

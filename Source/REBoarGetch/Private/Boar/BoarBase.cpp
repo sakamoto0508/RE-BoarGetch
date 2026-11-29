@@ -10,7 +10,6 @@
 #include "BrainComponent.h"
 #include "Cage/Cage.h"
 #include "Component/CaptureComponent.h"
-#include "Component/CapturePresentationComponent.h"
 #include "Component/FootstepDustComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -30,19 +29,49 @@
 
 namespace
 {
-	/** 逃走・切り返しのデバッグログ（AKI-152）。0=無効、1=Output Log、2=Output Log＋画面表示。 */
+	/** 疲労ループ音の開始・停止のフェード時間（秒）。 */
+	constexpr float TiredLoopFadeTime = 0.2f;
+
+	/** 攻撃予備動作の再生速度の下限（0除算を避ける）。 */
+	constexpr float MinAttackTelegraphPlayRate = 0.01f;
+
+	/** 切り返しの旋回時間の下限（秒）。0に近いと角速度が発散するため。 */
+	constexpr float MinEscapePivotTurnTime = 0.05f;
+
+	/** 切り返し中の旋回ループMontageの再生速度の下限。 */
+	constexpr float MinEscapeTurnLoopPlayRate = 0.1f;
+
+	/** 逃走・切り返しのデバッグログ。0=無効、1=Output Log、2=Output Log＋画面表示。 */
 	int32 GBoarEscapeTurnDebug = 0;
 	FAutoConsoleVariableRef CVarBoarEscapeTurnDebug(
 		TEXT("Boar.AI.EscapeTurnDebug"),
 		GBoarEscapeTurnDebug,
-		TEXT("AKI-152: 通常Boarの逃走・切り返しのデバッグログ。0 = 無効、1 = Output Log（LogREBoarGetch）、2 = Output Log＋画面表示。"),
+		TEXT("通常Boarの逃走・切り返しのデバッグログ。0 = 無効、1 = Output Log（LogREBoarGetch）、2 = Output Log＋画面表示。"),
 		ECVF_Cheat);
 
+	/** 移動アニメーションのデバッグログ。0=無効、1=Output Log。 */
 	int32 GBoarAnimDebug = 0;
+
+	/** 移動アニメーションのデバッグログを出す間隔（秒）。 */
+	constexpr float AnimDebugInterval = 0.2f;
+
+	/** PIE中にコンソールで切り替えても効くよう、プレイ中の全Boarのログ用Timerを張り直す。 */
+	void HandleAnimDebugChanged(IConsoleVariable*)
+	{
+		for (TObjectIterator<ABoarBase> It; It; ++It)
+		{
+			if (!It->IsTemplate() && It->HasActorBegunPlay())
+			{
+				It->RefreshAnimDebugTimer();
+			}
+		}
+	}
+
 	FAutoConsoleVariableRef CVarBoarAnimDebug(
 		TEXT("Boar.AI.AnimDebug"),
 		GBoarAnimDebug,
-		TEXT("AKI-172: Boarの移動アニメーションのデバッグログ（0.2秒ごと）。0 = 無効、1 = Output Log（LogREBoarGetch）。"),
+		TEXT("Boarの移動アニメーションのデバッグログ（0.2秒ごと）。0 = 無効、1 = Output Log（LogREBoarGetch）。"),
+		FConsoleVariableDelegate::CreateStatic(&HandleAnimDebugChanged),
 		ECVF_Cheat);
 
 	/** AnimBP（ABP_NormalBoar）の変数を名前で読む（デバッグ表示用。無ければNaN）。 */
@@ -52,8 +81,9 @@ namespace
 		if (const FNumericProperty* Numeric = CastField<FNumericProperty>(Property))
 		{
 			const void* Value = Numeric->ContainerPtrToValuePtr<void>(Object);
-			return Numeric->IsFloatingPoint() ? Numeric->GetFloatingPointPropertyValue(Value)
-				: static_cast<double>(Numeric->GetSignedIntPropertyValue(Value));
+			return Numeric->IsFloatingPoint()
+				       ? Numeric->GetFloatingPointPropertyValue(Value)
+				       : static_cast<double>(Numeric->GetSignedIntPropertyValue(Value));
 		}
 
 		if (const FBoolProperty* Bool = CastField<FBoolProperty>(Property))
@@ -100,7 +130,6 @@ namespace
 	}
 }
 
-// UObject生成中はDataAsset由来の種別設定がまだ確定していないため、Tick可否はBeginPlayで決める。
 // CharacterMovementは演出用の移動時間倍率を持つUBoarMovementComponentにする（Component名・既存設定はそのまま）。
 ABoarBase::ABoarBase(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<UBoarMovementComponent>(CharacterMovementComponentName))
@@ -108,14 +137,12 @@ ABoarBase::ABoarBase(const FObjectInitializer& ObjectInitializer)
 	PrimaryActorTick.bCanEverTick = true;
 	CaptureComponent = CreateDefaultSubobject<UCaptureComponent>(TEXT("CaptureComponent"));
 
-	// 走行の土煙（演出のみ）。既定はBlue Boar（EscapeSpecialist）だけ。通常移動（約450cm/s）ではほぼ出さず、
-	// 逃走（約675cm/s）で量を増やし、後方へ流れる薄いストリークを足して速さを見せる。
 	FootstepDustComponent = CreateDefaultSubobject<UFootstepDustComponent>(TEXT("FootstepDustComponent"));
 	FootstepDustComponent->BoarArchetypes = {EBoarArchetype::EscapeSpecialist};
 	FootstepDustComponent->MinSpeed = 420.0f;
 	FootstepDustComponent->FullStrengthSpeed = 650.0f;
-	FootstepDustComponent->MinStrength = {4, 0.60f, 0.40f, 120.0f, 40.0f, 0};
-	FootstepDustComponent->FullStrength = {8, 0.90f, 0.55f, 260.0f, 55.0f, 2};
+	FootstepDustComponent->MinStrength = FFootstepDustStrength(/*SpawnCount=*/4, /*SizeScale=*/0.60f, /*Lifetime=*/0.40f, /*KickSpeed=*/120.0f, /*KickUp=*/40.0f, /*StreakCount=*/0);
+	FootstepDustComponent->FullStrength = FFootstepDustStrength(/*SpawnCount=*/8, /*SizeScale=*/0.90f, /*Lifetime=*/0.55f, /*KickSpeed=*/260.0f, /*KickUp=*/55.0f, /*StreakCount=*/2);
 	FootstepDustComponent->StreakMinSpeed = 560.0f;
 	FootstepDustComponent->StreakLength = 90.0f;
 	FootstepDustComponent->Spread = 0.45f;
@@ -142,21 +169,33 @@ void ABoarBase::BeginPlay()
 
 	InitializeForStage();
 
-	// アニメ診断ログ（Boar.AI.AnimDebug）。無効時は判定だけで何もしない。
-	constexpr float AnimDebugInterval = 0.2f;
-	GetWorldTimerManager().SetTimer(AnimDebugTimerHandle, this, &ABoarBase::LogAnimDebug, AnimDebugInterval, true);
+	// 無効のときはTimerを張らない（全Boarで空回りさせない）。
+	RefreshAnimDebugTimer();
+}
+
+void ABoarBase::RefreshAnimDebugTimer()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+		return;
+
+	FTimerManager& Timers = World->GetTimerManager();
+	if (GBoarAnimDebug == 0)
+	{
+		Timers.ClearTimer(AnimDebugTimerHandle);
+	}
+	else if (!Timers.IsTimerActive(AnimDebugTimerHandle))
+	{
+		Timers.SetTimer(AnimDebugTimerHandle, this, &ABoarBase::LogAnimDebug, AnimDebugInterval, true);
+	}
 }
 
 void ABoarBase::LogAnimDebug() const
 {
-	if (GBoarAnimDebug == 0)
-		return;
-
 	LogAnimDebugEvent(TEXT("tick"));
 }
 
 // Gameplay側（実速度・MaxWalkSpeed・段階・向き追従）とAnimation側（ABPの入力値・Montageの再生／保持状態）を1行に並べ、
-// どちらの層がずれているかを区別できるようにする（AKI-172）。
 void ABoarBase::LogAnimDebugEvent(const TCHAR* Trigger) const
 {
 	if (GBoarAnimDebug == 0)
@@ -173,8 +212,10 @@ void ABoarBase::LogAnimDebugEvent(const TCHAR* Trigger) const
 		if (const UAnimMontage* Montage = AnimInstance->GetCurrentActiveMontage())
 		{
 			// playing=0のままweightが残っていれば、自動Blend Out無効のMontageが最終フレームで保持されている。
-			MontageText = FString::Printf(TEXT("%s pos=%.2f/%.2f rate=%.2f playing=%d slotWeight=%.2f"), *Montage->GetName(),
-				AnimInstance->Montage_GetPosition(Montage), Montage->GetPlayLength(), AnimInstance->Montage_GetPlayRate(Montage),
+			MontageText = FString::Printf(
+				TEXT("%s pos=%.2f/%.2f rate=%.2f playing=%d slotWeight=%.2f"), *Montage->GetName(),
+				AnimInstance->Montage_GetPosition(Montage), Montage->GetPlayLength(),
+				AnimInstance->Montage_GetPlayRate(Montage),
 				AnimInstance->Montage_IsPlaying(Montage) ? 1 : 0,
 				AnimInstance->GetSlotMontageGlobalWeight(FName(TEXT("DefaultSlot"))));
 		}
@@ -186,23 +227,32 @@ void ABoarBase::LogAnimDebugEvent(const TCHAR* Trigger) const
 	{
 		if (const UStateTreeComponent* StateTree = OwnerController->FindComponentByClass<UStateTreeComponent>())
 		{
+			// GetActiveStateNamesはGameplay Debuggerがあるビルド（Shipping以外）にだけ存在する。
+#if WITH_GAMEPLAY_DEBUGGER
 			TArray<FString> Names;
 
 			for (const FName& Name : StateTree->GetActiveStateNames())
 				Names.Add(Name.ToString());
 
 			StateText = FString::Join(Names, TEXT("/"));
+#else
+			(void)StateTree;
+#endif
 		}
 	}
 
-	UE_LOG(LogREBoarGetch, Log, TEXT("[AnimDebug] %s(%s) %s t=%.2f state=%s speed=%.0f maxWalk=%.0f escaping=%d phase=%s orient=%d | abpSpeed=%.0f norm=%.2f blendX=%.2f playRate=%.2f mode=%.0f charging=%.0f tired=%.0f | montage=%s"),
-		*GetName(), ArchetypeName(BoarArchetype), Trigger,
-		World ? World->GetTimeSeconds() : 0.0, *StateText, GetVelocity().Size2D(), Move ? Move->MaxWalkSpeed : 0.0f,
-		bIsEscaping ? 1 : 0, *EscapePhaseName(EscapeTurnPhase), Move && Move->bOrientRotationToMovement ? 1 : 0,
-		ReadAnimNumber(AnimInstance, TEXT("Speed")), ReadAnimNumber(AnimInstance, TEXT("NormalizedSpeed")),
-		ReadAnimNumber(AnimInstance, TEXT("LocomotionBlendX")), ReadAnimNumber(AnimInstance, TEXT("LocomotionPlayRate")),
-		ReadAnimNumber(AnimInstance, TEXT("LocomotionMode")), ReadAnimNumber(AnimInstance, TEXT("bIsCharging")),
-		ReadAnimNumber(AnimInstance, TEXT("bIsTired")), *MontageText);
+	UE_LOG(LogREBoarGetch, Log,
+	       TEXT(
+		       "[AnimDebug] %s(%s) %s t=%.2f state=%s speed=%.0f maxWalk=%.0f escaping=%d phase=%s orient=%d | abpSpeed=%.0f norm=%.2f blendX=%.2f playRate=%.2f mode=%.0f charging=%.0f tired=%.0f | montage=%s"
+	       ),
+	       *GetName(), ArchetypeName(BoarArchetype), Trigger,
+	       World ? World->GetTimeSeconds() : 0.0, *StateText, GetVelocity().Size2D(), Move ? Move->MaxWalkSpeed : 0.0f,
+	       bIsEscaping ? 1 : 0, *EscapePhaseName(Escape.Phase), Move && Move->bOrientRotationToMovement ? 1 : 0,
+	       ReadAnimNumber(AnimInstance, TEXT("Speed")), ReadAnimNumber(AnimInstance, TEXT("NormalizedSpeed")),
+	       ReadAnimNumber(AnimInstance, TEXT("LocomotionBlendX")),
+	       ReadAnimNumber(AnimInstance, TEXT("LocomotionPlayRate")),
+	       ReadAnimNumber(AnimInstance, TEXT("LocomotionMode")), ReadAnimNumber(AnimInstance, TEXT("bIsCharging")),
+	       ReadAnimNumber(AnimInstance, TEXT("bIsTired")), *MontageText);
 }
 
 void ABoarBase::InitializeForStage()
@@ -212,7 +262,7 @@ void ABoarBase::InitializeForStage()
 
 	ApplyArchetypeDefaults();
 	CurrentStamina = ActiveSettings.MaxStamina;
-	SetActorTickEnabled(ActiveSettings.bUseStamina);
+	UpdateTickEnabled();
 	bSettingsInitialized = true;
 }
 
@@ -221,9 +271,8 @@ void ABoarBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	if (const ABoarGameMode* Mode = GetWorld()->GetAuthGameMode<ABoarGameMode>())
-		if (!Mode->CanAdvanceStage())
-			return;
+	if (!ABoarGameMode::IsStageProgressAllowed(this))
+		return;
 
 	UpdateStamina(DeltaSeconds);
 	TickEscapeTurn(DeltaSeconds);
@@ -245,17 +294,17 @@ void ABoarBase::Capture()
 
 bool ABoarBase::CaptureWithFeedback(bool bSharedFeedback)
 {
-	if (const ABoarGameMode* Mode = GetWorld()->GetAuthGameMode<ABoarGameMode>())
-		if (!Mode->CanAdvanceStage())
-			return false;
+	if (!ABoarGameMode::IsStageProgressAllowed(this))
+		return false;
 	if (!CaptureComponent || !CaptureComponent->Capture(nullptr))
 		return false;
 	// デバッグ：どの段階で捕まったか（切り返しの好機で捕まえられたか、通常走行中か）を残す。
 	if (IsEscapeTurnDebugEnabled())
 	{
 		const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
-		LogEscapeTurn(FString::Printf(TEXT("CapturedDuring phase=%s lastPivot=%s sinceLastPivotStart=%.2fs speed=%.0f threatDist=%.0f"),
-			*EscapePhaseName(EscapeTurnPhase), PivotReasonName(LastEscapePivotReason), Now - LastEscapePivotTime,
+		LogEscapeTurn(FString::Printf(
+			TEXT("CapturedDuring phase=%s lastPivot=%s sinceLastPivotStart=%.2fs speed=%.0f threatDist=%.0f"),
+			*EscapePhaseName(Escape.Phase), PivotReasonName(Escape.LastPivotReason), Now - Escape.LastPivotTime,
 			GetVelocity().Size2D(), GetEscapeThreatDistance()));
 	}
 
@@ -264,24 +313,11 @@ bool ABoarBase::CaptureWithFeedback(bool bSharedFeedback)
 	StopBoarLoopingSounds();
 	SetActorTickEnabled(false);
 
-	// 捕獲に成功したBoarは、演出が終わるまで元の位置に残す。
-	// 演出がある場合はGameModeへ確定待ちとして登録し、演出完了時に確定する。無い場合は即時確定。
-	if (auto* PC = GetWorld()->GetFirstPlayerController())
-		if (auto* Presentation = PC->FindComponentByClass<UCapturePresentationComponent>())
-			if (Presentation->PresentCapturedBoar(this, bSharedFeedback))
-			{
-				if (auto* Mode = GetWorld()->GetAuthGameMode<ABoarGameMode>())
-					Mode->RegisterPendingCapture(this, bSharedFeedback);
-
-				return true;
-			}
-	if (auto* Mode = GetWorld()->GetAuthGameMode<ABoarGameMode>())
-		Mode->HandleBoarCaptured(this, bSharedFeedback);
-
+	// 捕獲に成功したBoarは、演出が終わるまで元の位置に残す。確定を待つか即時確定するかはGameModeが決める。
+	ABoarGameMode::BeginCaptureResolution(this, bSharedFeedback);
 	return true;
 }
 
-// 捕獲状態を返す。
 bool ABoarBase::IsCaptured() const
 {
 	return CaptureComponent != nullptr && CaptureComponent->IsCaptured();
@@ -345,7 +381,7 @@ bool ABoarBase::RefreshPerceptionTargets()
 		}
 	}
 
-	// 逃走中（EscapeTurn有効の種別）は、逃げ切るまで逃げている相手を認識し続ける（AKI-172）。
+	// 逃走中（EscapeTurn有効の種別）は、逃げ切るまで逃げている相手を認識し続ける。
 	// 見失ってすぐ徘徊へ戻り、また見つけて逃げ始める…の繰り返しを防ぐ。
 	UpdateEscapeThreatHold();
 
@@ -373,8 +409,8 @@ bool ABoarBase::RefreshPerceptionTargets()
 			GetActorLocation(), ECC_Pawn, ClosestPointOnCage);
 
 		const float Distance = CollisionDistance >= 0.0f
-				? CollisionDistance
-				: FVector::Dist(GetActorLocation(), Cage->GetActorLocation());
+			                       ? CollisionDistance
+			                       : FVector::Dist(GetActorLocation(), Cage->GetActorLocation());
 		if (Distance < PerceivedCageDistance && CanDetectTarget(Cage, Distance))
 		{
 			PerceivedCage = Cage;
@@ -394,7 +430,6 @@ static FVector GetSightTargetLocation(const AActor* TargetActor)
 	return Extent.IsNearlyZero() ? TargetActor->GetActorLocation() : Origin;
 }
 
-// ターゲットを認識できるか判定する。
 bool ABoarBase::CanDetectTarget(const AActor* TargetActor, float Distance) const
 {
 	if (TargetActor == nullptr || Distance > ActiveSettings.SightRange)
@@ -450,7 +485,10 @@ void ABoarBase::SetBoarArchetype(EBoarArchetype NewArchetype)
 void ABoarBase::GetTargetPreference(bool& bOutPreferPlayer, bool& bOutPreferCage, bool& bOutPreferEscape) const
 {
 	const bool bHasPlayer = PerceivedPlayer != nullptr;
-	const bool bHasCage = PerceivedCage != nullptr && ActiveSettings.bCanAttackCage;
+	const bool bHasCage = IsValid(PerceivedCage) &&
+		!PerceivedCage->GetIsCageDestroyed() &&
+		ActiveSettings.bCanAttackCage &&
+		PerceivedCage->GetCapturedBoarCount() > 0;
 	bOutPreferPlayer = false;
 	bOutPreferCage = false;
 	bOutPreferEscape = false;
@@ -486,7 +524,7 @@ bool ABoarBase::ShouldPreferEscape() const
 		return true;
 
 	return ActiveSettings.EscapePriorityWeight > FMath::Max(ActiveSettings.PlayerPriorityWeight,
-		ActiveSettings.CagePriorityWeight);
+	                                                        ActiveSettings.CagePriorityWeight);
 }
 
 float ABoarBase::GetAttackTelegraphDuration() const
@@ -494,7 +532,7 @@ float ABoarBase::GetAttackTelegraphDuration() const
 	if (ActiveSettings.AttackTelegraphAnimation)
 	{
 		return ActiveSettings.AttackTelegraphAnimation->GetPlayLength() / FMath::Max(
-			ActiveSettings.AttackTelegraphPlayRate, 0.01f);
+			ActiveSettings.AttackTelegraphPlayRate, MinAttackTelegraphPlayRate);
 	}
 
 	return FMath::Max(ActiveSettings.AttackTelegraphDuration, 0.0f);
@@ -556,9 +594,8 @@ void ABoarBase::NotifyHit(UPrimitiveComponent* MyComp, AActor* Other, UPrimitive
 /** 檻が破壊されたときに、捕獲中のイノシシを解放して周囲へ移動させる。 */
 void ABoarBase::ReleaseBoar()
 {
-	if (const ABoarGameMode* Mode = GetWorld()->GetAuthGameMode<ABoarGameMode>())
-		if (!Mode->CanAdvanceStage())
-			return;
+	if (!ABoarGameMode::IsStageProgressAllowed(this))
+		return;
 	// 捕獲済みの個体だけを解放対象にし、二重解放を防止する。
 	if (CaptureComponent == nullptr || !CaptureComponent->IsCaptured())
 		return;
@@ -613,8 +650,8 @@ void ABoarBase::ReleaseBoar()
 	ResetEscapeMotion();
 	ApplyMovementSpeed();
 
-	// 捕獲前と同じく、スタミナ対応種別だけ毎フレーム更新へ戻す。
-	SetActorTickEnabled(ActiveSettings.bUseStamina);
+	// 捕獲前と同じ条件で毎フレーム更新へ戻す（逃走状態は直前のResetEscapeMotionで解除済み）。
+	UpdateTickEnabled();
 
 	PerceivedPlayer = nullptr;
 	PerceivedCage = nullptr;
@@ -624,8 +661,8 @@ void ABoarBase::ReleaseBoar()
 	if (AIController == nullptr || !bFoundReleaseLocation)
 	{
 		FinishReleaseMovement();
-		UE_LOG(LogTemp, Warning, TEXT("[Boar] %s を解放しました（解放後の移動先なし）。"),
-			*GetNameSafe(this));
+		UE_LOG(LogREBoarGetch, Warning, TEXT("[Boar] %s を解放しました（解放後の移動先なし）。"),
+		       *GetNameSafe(this));
 		return;
 	}
 
@@ -643,8 +680,8 @@ void ABoarBase::ReleaseBoar()
 		FinishReleaseMovement();
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("[Boar] Released %s. MoveTarget=%s"),
-		*GetNameSafe(this), *ReleaseLocation.ToCompactString());
+	UE_LOG(LogREBoarGetch, Log, TEXT("[Boar] Released %s. MoveTarget=%s"),
+	       *GetNameSafe(this), *ReleaseLocation.ToCompactString());
 }
 
 void ABoarBase::HandleReleaseMoveCompleted(
@@ -669,8 +706,7 @@ void ABoarBase::FinishReleaseMovement()
 		if (UBrainComponent* BrainComponent = AIController->GetBrainComponent())
 		{
 			// 解放移動後は既存のStateTreeに制御を戻し、通常の徘徊を再開する。
-			const ABoarGameMode* Mode = GetWorld()->GetAuthGameMode<ABoarGameMode>();
-			if (!Mode || Mode->CanAdvanceStage())
+			if (ABoarGameMode::IsStageProgressAllowed(this))
 				BrainComponent->RestartLogic();
 		}
 	}
@@ -691,8 +727,8 @@ float ABoarBase::GetStaminaNormalized() const
 void ABoarBase::ApplyArchetypeDefaults()
 {
 	const FBoarArchetypeSettings& Settings = BoarDataAsset
-			? BoarDataAsset->GetSettings(BoarArchetype)
-			: UBoarDataAsset::GetDefaultSettings(BoarArchetype);
+		                                         ? BoarDataAsset->GetSettings(BoarArchetype)
+		                                         : UBoarDataAsset::GetDefaultSettings(BoarArchetype);
 
 	ActiveSettings = Settings;
 
@@ -763,8 +799,10 @@ void ABoarBase::UpdateStamina(float DeltaSeconds)
 		PlayBoarSound(ActiveSettings.Audio.StaminaExhausted);
 		if (ActiveSettings.Audio.TiredLoop && !TiredLoopComponent && GetGameInstance())
 			if (auto* Audio = GetGameInstance()->GetSubsystem<UBoarAudioManagerSubsystem>())
-				TiredLoopComponent = Audio->SpawnManagedSoundAttached(ActiveSettings.Audio.TiredLoop, GetRootComponent(),
-					ActiveSettings.Audio.Attenuation, 1.0f, 1.0f, 0.2f);
+				TiredLoopComponent = Audio->SpawnManagedSoundAttached(ActiveSettings.Audio.TiredLoop,
+				                                                      GetRootComponent(),
+				                                                      ActiveSettings.Audio.Attenuation, 1.0f, 1.0f,
+				                                                      TiredLoopFadeTime);
 	}
 	else if (bWasRecoveringStamina && !bIsRecoveringStamina)
 	{
@@ -781,9 +819,8 @@ void ABoarBase::PlayBoarSound(USoundBase* Sound, float VolumeMultiplier, bool bA
 		return;
 
 	// Clear / GameOver / 開始前など、Stageが進行していない間はAIの中断で発生する通知を鳴らさない。
-	if (const ABoarGameMode* Mode = GetWorld()->GetAuthGameMode<ABoarGameMode>())
-		if (!Mode->CanAdvanceStage())
-			return;
+	if (!ABoarGameMode::IsStageProgressAllowed(this))
+		return;
 
 	auto* Audio = GetGameInstance()->GetSubsystem<UBoarAudioManagerSubsystem>();
 	if (!Audio)
@@ -792,22 +829,25 @@ void ABoarBase::PlayBoarSound(USoundBase* Sound, float VolumeMultiplier, bool bA
 	if (bAs2D)
 		Audio->PlaySoundEffect2D(this, Sound, VolumeMultiplier);
 	else
-		Audio->PlayWorldSoundEffect(this, Sound, GetActorLocation(), GetRootComponent(), ActiveSettings.Audio.Attenuation,
-			VolumeMultiplier);
+		Audio->PlayWorldSoundEffect(this, Sound, GetActorLocation(), GetRootComponent(),
+		                            ActiveSettings.Audio.Attenuation,
+		                            VolumeMultiplier);
 }
 
 void ABoarBase::PlayAttackTelegraphSound()
 {
 	PlayBoarSound(ActiveSettings.Audio.AttackTelegraph, ActiveSettings.Audio.AttackTelegraphVolume,
-		ActiveSettings.Audio.bAttackTelegraphAs2D);
+	              ActiveSettings.Audio.bAttackTelegraphAs2D);
 }
 
 void ABoarBase::StopBoarLoopingSounds()
 {
 	if (TiredLoopComponent)
 	{
-		if (UBoarAudioManagerSubsystem* Audio = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBoarAudioManagerSubsystem>() : nullptr)
-			Audio->StopManagedSound(TiredLoopComponent, 0.2f);
+		if (UBoarAudioManagerSubsystem* Audio = GetGameInstance()
+			                                        ? GetGameInstance()->GetSubsystem<UBoarAudioManagerSubsystem>()
+			                                        : nullptr)
+			Audio->StopManagedSound(TiredLoopComponent, TiredLoopFadeTime);
 		else
 			TiredLoopComponent->Stop();
 	}
@@ -824,7 +864,8 @@ void ABoarBase::SetEscaping(bool bNewEscaping)
 	if (bIsEscaping)
 	{
 		// 到着直後の再入は「継続」なので鳴らさない。新しい逃走の開始だけを知らせる。
-		if (const UWorld* World = GetWorld(); World && World->GetTimeSeconds() - LastEscapeExitTime > ActiveSettings.Audio.EscapeStartMinGap)
+		if (const UWorld* World = GetWorld(); World && World->GetTimeSeconds() - Escape.LastExitTime > ActiveSettings.
+			Audio.EscapeStartMinGap)
 			PlayBoarSound(ActiveSettings.Audio.EscapeStart);
 		// 逃走中は向き追従の旋回速度を逃走用（直進的）にする。EscapeTurn無効の種別は変わらない。
 		ApplyEscapeRotationRate();
@@ -833,10 +874,10 @@ void ABoarBase::SetEscaping(bool bNewEscaping)
 	{
 		// 逃走Stateを抜けた時刻を残し、到着直後の再入を「逃走開始」ではなく「継続」と判定できるようにする。
 		if (const UWorld* World = GetWorld())
-			LastEscapeExitTime = World->GetTimeSeconds();
+			Escape.LastExitTime = World->GetTimeSeconds();
 
 		if (IsEscapeTurnDebugEnabled())
-			LogEscapeTurn(FString::Printf(TEXT("EscapeEnded (phase=%s を中断して復元)"), *EscapePhaseName(EscapeTurnPhase)));
+			LogEscapeTurn(FString::Printf(TEXT("EscapeEnded (phase=%s を中断して復元)"), *EscapePhaseName(Escape.Phase)));
 
 		ResetEscapeMotion();
 	}
@@ -859,15 +900,16 @@ void ABoarBase::ApplyMovementSpeed()
 	if (ActiveSettings.bUseStamina && bIsRecoveringStamina)
 	{
 		Move->MaxWalkSpeed = ActiveSettings.bStopWhileRecoveringStamina
-				? 0.0f
-				: ActiveSettings.BaseWalkSpeed * ActiveSettings.StaminaRecoverySpeedMultiplier;
+			                     ? 0.0f
+			                     : ActiveSettings.BaseWalkSpeed * ActiveSettings.StaminaRecoverySpeedMultiplier;
 		return;
 	}
 
 	// 逃走中は切り返しの減速・停止・加速の倍率を合成する（旋回していないときは1）。
 	Move->MaxWalkSpeed = bIsEscaping
-			? ActiveSettings.BaseWalkSpeed * ActiveSettings.EscapeSpeedMultiplier * GetEscapeTurnSpeedScale()
-			: ActiveSettings.BaseWalkSpeed;
+		                     ? ActiveSettings.BaseWalkSpeed * ActiveSettings.EscapeSpeedMultiplier *
+		                     GetEscapeTurnSpeedScale()
+		                     : ActiveSettings.BaseWalkSpeed;
 }
 
 void ABoarBase::StopForStaminaRecovery()
@@ -883,7 +925,7 @@ void ABoarBase::StopForStaminaRecovery()
 	}
 }
 
-// ---- 逃走開始の旋回と逃走中の大きな切り返し（AKI-152） ----
+// ---- 逃走開始の旋回と逃走中の大きな切り返し ----
 // 判断（いつ切り返すか・旋回先）はEscape Taskが渡す方向で一度だけ決め、ここでは段階の進行と移動・向きの制御だけを持つ。
 // 停止中はMaxWalkSpeedを0にしてMove Toの経路追従は続けたままにするため、障害物回避・到達不能時の再計画は既存の流れを使う。
 
@@ -907,40 +949,45 @@ void ABoarBase::BeginEscapeMotion(const FVector& EscapeDirection)
 	SetEscapeHeading(EscapeDirection);
 
 	// 逃走の継続時間（最短時間・逃げ切り判定）はここから数える。同じ逃走への再入では数え直さない。
-	EscapeSessionStartTime = GetWorld()->GetTimeSeconds();
-	EscapeThreatLostTime = -1.0;
+	Escape.SessionStartTime = GetWorld()->GetTimeSeconds();
+	Escape.ThreatLostTime = -1.0;
 	const float Delta = GetYawDelta(*this, EscapeDirection);
 	if (FMath::Abs(Delta) >= Settings.StartTurnMinAngle)
 	{
-		EscapeTurnTargetYaw = EscapeDirection.Rotation().Yaw;
-		EscapeTurnSign = Delta >= 0.0f ? 1.0f : -1.0f;
-		++EscapeStartTurnCount;
+		Escape.TurnTargetYaw = EscapeDirection.Rotation().Yaw;
+		Escape.TurnSign = Delta >= 0.0f ? 1.0f : -1.0f;
+		++Escape.StartTurnCount;
 
 		if (IsEscapeTurnDebugEnabled())
-			LogEscapeTurn(FString::Printf(TEXT("EscapeStarted (新しい逃走) StartTurn #%d angle=%.1f rate=%.0f threatDist=%.0f"),
-				EscapeStartTurnCount, Delta, Settings.StartTurnRateDegreesPerSecond, GetEscapeThreatDistance()));
+			LogEscapeTurn(FString::Printf(
+				TEXT("EscapeStarted (新しい逃走) StartTurn #%d angle=%.1f rate=%.0f threatDist=%.0f"),
+				Escape.StartTurnCount, Delta, Settings.StartTurnRateDegreesPerSecond, GetEscapeThreatDistance()));
 		HoldOrientRotation();
 		SetEscapeTurnPhase(EBoarEscapeTurnPhase::StartTurn);
 	}
 	else
 	{
 		if (IsEscapeTurnDebugEnabled())
-			LogEscapeTurn(FString::Printf(TEXT("EscapeStarted (新しい逃走) 旋回なし angle=%.1f < StartTurnMinAngle threatDist=%.0f"),
+			LogEscapeTurn(FString::Printf(
+				TEXT("EscapeStarted (新しい逃走) 旋回なし angle=%.1f < StartTurnMinAngle threatDist=%.0f"),
 				Delta, GetEscapeThreatDistance()));
-		EscapeAccelerationStartRatio = Settings.StartInitialSpeedRatio;
-		EscapeAccelerationDuration = Settings.StartAccelerationDuration;
+		Escape.AccelerationStartRatio = Settings.StartInitialSpeedRatio;
+		Escape.AccelerationDuration = Settings.StartAccelerationDuration;
 		StartEscapeCommit(true);
-		SetEscapeTurnPhase(EscapeAccelerationDuration > 0.0f ? EBoarEscapeTurnPhase::Accelerate : EBoarEscapeTurnPhase::None);
+		SetEscapeTurnPhase(Escape.AccelerationDuration > 0.0f
+			                   ? EBoarEscapeTurnPhase::Accelerate
+			                   : EBoarEscapeTurnPhase::None);
 	}
 }
 
 void ABoarBase::UpdateEscapeThreatHold()
 {
 	const UWorld* World = GetWorld();
-	APawn* Threat = Cast<APawn>(const_cast<AActor*>(EscapeThreat.Get()));
-	if (!ActiveSettings.EscapeTurn.bEnabled || !bIsEscaping || World == nullptr || Threat == nullptr || EscapeSessionStartTime < 0.0)
+	APawn* Threat = Cast<APawn>(const_cast<AActor*>(Escape.Threat.Get()));
+	if (!ActiveSettings.EscapeTurn.bEnabled || !bIsEscaping || World == nullptr || Threat == nullptr ||
+		Escape.SessionStartTime < 0.0)
 	{
-		EscapeThreatLostTime = -1.0;
+		Escape.ThreatLostTime = -1.0;
 		return;
 	}
 
@@ -949,28 +996,31 @@ void ABoarBase::UpdateEscapeThreatHold()
 	if (PerceivedPlayer == Threat)
 	{
 		// 通常の認識（視界・記憶範囲）で捉えている：見失い時間を戻す。
-		if (EscapeThreatLostTime >= 0.0 && IsEscapeTurnDebugEnabled())
-			LogEscapeTurn(FString::Printf(TEXT("EscapeThreatReacquired 見失い%.2fs後に再認識 → 逃走継続"), Now - EscapeThreatLostTime));
+		if (Escape.ThreatLostTime >= 0.0 && IsEscapeTurnDebugEnabled())
+			LogEscapeTurn(
+				FString::Printf(TEXT("EscapeThreatReacquired 見失い%.2fs後に再認識 → 逃走継続"), Now - Escape.ThreatLostTime));
 
-		EscapeThreatLostTime = -1.0;
+		Escape.ThreatLostTime = -1.0;
 		return;
 	}
 
 	if (PerceivedPlayer != nullptr)
 		return;
 
-	if (EscapeThreatLostTime < 0.0)
+	if (Escape.ThreatLostTime < 0.0)
 	{
-		EscapeThreatLostTime = Now;
+		Escape.ThreatLostTime = Now;
 
 		if (IsEscapeTurnDebugEnabled())
-			LogEscapeTurn(FString::Printf(TEXT("EscapeThreatLost 逃走相手を見失った（%.0fcm）→ 逃げ切り判定開始 lose=%.1fs min=%.1fs elapsed=%.2fs"),
-				FVector::Dist(GetActorLocation(), Threat->GetActorLocation()), ActiveSettings.EscapeTurn.EscapeLoseDuration,
-				ActiveSettings.EscapeTurn.EscapeMinDuration, Now - EscapeSessionStartTime));
+			LogEscapeTurn(FString::Printf(
+				TEXT("EscapeThreatLost 逃走相手を見失った（%.0fcm）→ 逃げ切り判定開始 lose=%.1fs min=%.1fs elapsed=%.2fs"),
+				FVector::Dist(GetActorLocation(), Threat->GetActorLocation()),
+				ActiveSettings.EscapeTurn.EscapeLoseDuration,
+				ActiveSettings.EscapeTurn.EscapeMinDuration, Now - Escape.SessionStartTime));
 	}
 
-	const bool bWithinMinDuration = Now - EscapeSessionStartTime < ActiveSettings.EscapeTurn.EscapeMinDuration;
-	const bool bWithinLoseDuration = Now - EscapeThreatLostTime < ActiveSettings.EscapeTurn.EscapeLoseDuration;
+	const bool bWithinMinDuration = Now - Escape.SessionStartTime < ActiveSettings.EscapeTurn.EscapeMinDuration;
+	const bool bWithinLoseDuration = Now - Escape.ThreatLostTime < ActiveSettings.EscapeTurn.EscapeLoseDuration;
 	if (bWithinMinDuration || bWithinLoseDuration)
 	{
 		// まだ逃げ切っていない：見えていなくても同じ相手から逃げ続ける。
@@ -981,9 +1031,9 @@ void ABoarBase::UpdateEscapeThreatHold()
 
 	if (IsEscapeTurnDebugEnabled())
 		LogEscapeTurn(FString::Printf(TEXT("EscapeSucceeded 逃げ切り（見失って%.2fs・逃走%.2fs）→ 徘徊へ"),
-			Now - EscapeThreatLostTime, Now - EscapeSessionStartTime));
-	EscapeSessionStartTime = -1.0;
-	EscapeThreatLostTime = -1.0;
+		                              Now - Escape.ThreatLostTime, Now - Escape.SessionStartTime));
+	Escape.SessionStartTime = -1.0;
+	Escape.ThreatLostTime = -1.0;
 }
 
 void ABoarBase::SuspendEscape()
@@ -991,10 +1041,10 @@ void ABoarBase::SuspendEscape()
 	if (!bIsEscaping)
 		return;
 	// 速度・回転・Montageを戻す前に、再開に必要な分だけ控える。
-	const bool bCanResume = ActiveSettings.EscapeTurn.bEnabled && bHasEscapeHeading;
-	const FVector Heading = EscapeHeading;
+	const bool bCanResume = ActiveSettings.EscapeTurn.bEnabled && Escape.bHasHeading;
+	const FVector Heading = Escape.Heading;
 	const float CommitElapsed = GetEscapeCommitElapsed();
-	const EBoarEscapeTurnPhase Phase = EscapeTurnPhase;
+	const EBoarEscapeTurnPhase Phase = Escape.Phase;
 
 	// 通常の逃走終了と同じ復元（ResetEscapeMotion）を行う。旋回の途中でもMontage・速度倍率・向き追従は残さない。
 	SetEscaping(false);
@@ -1002,23 +1052,25 @@ void ABoarBase::SuspendEscape()
 	if (!bCanResume)
 		return;
 
-	bEscapeSuspended = true;
-	SuspendedEscapeHeading = Heading;
-	SuspendedEscapeCommitElapsed = CommitElapsed;
-	SuspendedEscapeTurnPhase = Phase;
+	Escape.Suspended.bValid = true;
+	Escape.Suspended.Heading = Heading;
+	Escape.Suspended.CommitElapsed = CommitElapsed;
+	Escape.Suspended.Phase = Phase;
 
 	if (IsEscapeTurnDebugEnabled())
-		LogEscapeTurn(FString::Printf(TEXT("EscapeSuspended (別Stateへ遷移) heading=%.0f committed=%.2fs phase=%s → %.2fs以内に同じ相手で戻れば再開"),
-			Heading.Rotation().Yaw, CommitElapsed, *EscapePhaseName(Phase), ActiveSettings.EscapeTurn.ContinueEscapeGraceDuration));
+		LogEscapeTurn(FString::Printf(
+			TEXT("EscapeSuspended (別Stateへ遷移) heading=%.0f committed=%.2fs phase=%s → %.2fs以内に同じ相手で戻れば再開"),
+			Heading.Rotation().Yaw, CommitElapsed, *EscapePhaseName(Phase),
+			ActiveSettings.EscapeTurn.ContinueEscapeGraceDuration));
 }
 
 bool ABoarBase::TryResumeEscape(const AActor* Threat)
 {
 	const FBoarEscapeTurnSettings& Settings = ActiveSettings.EscapeTurn;
 	const UWorld* World = GetWorld();
-	const bool bWasSuspended = bEscapeSuspended;
-	bEscapeSuspended = false;
-	const AActor* PreviousThreat = EscapeThreat.Get();
+	const bool bWasSuspended = Escape.Suspended.bValid;
+	Escape.Suspended.bValid = false;
+	const AActor* PreviousThreat = Escape.Threat.Get();
 	SetEscapeThreat(Threat);
 
 	if (!bWasSuspended || World == nullptr)
@@ -1026,7 +1078,7 @@ bool ABoarBase::TryResumeEscape(const AActor* Threat)
 
 	// 「同じ逃走か」は時間だけでなく、抜けた理由（SuspendEscapeは別Stateへの遷移でだけ呼ぶ）と相手でも判断する。
 	const double Now = World->GetTimeSeconds();
-	const double Gap = Now - LastEscapeExitTime;
+	const double Gap = Now - Escape.LastExitTime;
 	const TCHAR* Reject = nullptr;
 
 	if (!Settings.bEnabled)
@@ -1037,8 +1089,8 @@ bool ABoarBase::TryResumeEscape(const AActor* Threat)
 		Reject = TEXT("DifferentThreat");
 	else if (Gap > Settings.ContinueEscapeGraceDuration)
 		Reject = TEXT("GapTooLong");
-	else if (EscapeSessionStartTime < 0.0)
-		Reject = TEXT("AlreadyEscaped");	// 逃げ切って終えた逃走は再開しない（次は新しい逃走）
+	else if (Escape.SessionStartTime < 0.0)
+		Reject = TEXT("AlreadyEscaped"); // 逃げ切って終えた逃走は再開しない（次は新しい逃走）
 	if (Reject != nullptr)
 	{
 		if (IsEscapeTurnDebugEnabled())
@@ -1047,11 +1099,11 @@ bool ABoarBase::TryResumeEscape(const AActor* Threat)
 		return false;
 	}
 
-	SetEscapeHeading(SuspendedEscapeHeading);
-	const float Delta = FRotator::NormalizeAxis(EscapeTurnTargetYaw - GetActorRotation().Yaw);
+	SetEscapeHeading(Escape.Suspended.Heading);
+	const float Delta = FRotator::NormalizeAxis(Escape.TurnTargetYaw - GetActorRotation().Yaw);
 	const bool bTurnRemaining = FMath::Abs(Delta) > 0.5f;
 
-	switch (SuspendedEscapeTurnPhase)
+	switch (Escape.Suspended.Phase)
 	{
 	case EBoarEscapeTurnPhase::StartTurn:
 	case EBoarEscapeTurnPhase::Decelerate:
@@ -1059,20 +1111,23 @@ bool ABoarBase::TryResumeEscape(const AActor* Threat)
 	case EBoarEscapeTurnPhase::Hold:
 		if (bTurnRemaining)
 		{
-			// 旋回の途中で抜けた：旋回先（EscapeTurnTargetYaw）は固定したまま、同じ種類の旋回を続ける。
+			// 旋回の途中で抜けた：旋回先（Escape.TurnTargetYaw）は固定したまま、同じ種類の旋回を続ける。
 			// 切り返しはMontage・停止を作り直すため踏ん張りからやり直す（減速は済んでいる）。逃走開始の旋回をやり直すことはない。
-			EscapeTurnSign = Delta >= 0.0f ? 1.0f : -1.0f;
+			Escape.TurnSign = Delta >= 0.0f ? 1.0f : -1.0f;
 			HoldOrientRotation();
-			const EBoarEscapeTurnPhase ResumePhase = SuspendedEscapeTurnPhase == EBoarEscapeTurnPhase::StartTurn
-				? EBoarEscapeTurnPhase::StartTurn : EBoarEscapeTurnPhase::Brace;
+			const EBoarEscapeTurnPhase ResumePhase = Escape.Suspended.Phase == EBoarEscapeTurnPhase::StartTurn
+				                                         ? EBoarEscapeTurnPhase::StartTurn
+				                                         : EBoarEscapeTurnPhase::Brace;
 			if (UCharacterMovementComponent* Move = GetCharacterMovement())
 				Move->StopMovementImmediately();
 
 			SetEscapeTurnPhase(ResumePhase);
 
 			if (IsEscapeTurnDebugEnabled())
-				LogEscapeTurn(FString::Printf(TEXT("EscapeResumed gap=%.2fs | EscapeDirectionPreserved heading=%.0f | 旋回の途中から再開 phase=%s remainingYaw=%.1f"),
-					Gap, EscapeHeading.Rotation().Yaw, *EscapePhaseName(ResumePhase), Delta));
+				LogEscapeTurn(FString::Printf(
+					TEXT(
+						"EscapeResumed gap=%.2fs | EscapeDirectionPreserved heading=%.0f | 旋回の途中から再開 phase=%s remainingYaw=%.1f"),
+					Gap, Escape.Heading.Rotation().Yaw, *EscapePhaseName(ResumePhase), Delta));
 			return true;
 		}
 
@@ -1082,13 +1137,14 @@ bool ABoarBase::TryResumeEscape(const AActor* Threat)
 	default:
 		// 走行中に抜けた：方向維持の経過秒数を引き継ぐ（別State中の時間は数えない）。
 		StartEscapeCommit(false);
-		EscapeCommitStartTime = Now - FMath::Max(0.0f, SuspendedEscapeCommitElapsed);
+		Escape.CommitStartTime = Now - FMath::Max(0.0f, Escape.Suspended.CommitElapsed);
 		break;
 	}
 
 	if (IsEscapeTurnDebugEnabled())
-		LogEscapeTurn(FString::Printf(TEXT("EscapeResumed gap=%.2fs | EscapeDirectionPreserved heading=%.0f | DirectionCommitRemaining=%.2fs"),
-			Gap, EscapeHeading.Rotation().Yaw, GetEscapeCommitRemaining()));
+		LogEscapeTurn(FString::Printf(
+			TEXT("EscapeResumed gap=%.2fs | EscapeDirectionPreserved heading=%.0f | DirectionCommitRemaining=%.2fs"),
+			Gap, Escape.Heading.Rotation().Yaw, GetEscapeCommitRemaining()));
 	return true;
 }
 
@@ -1098,8 +1154,8 @@ void ABoarBase::SetEscapeHeading(const FVector& Direction)
 	if (Flat.IsNearlyZero())
 		return;
 
-	EscapeHeading = Flat;
-	bHasEscapeHeading = true;
+	Escape.Heading = Flat;
+	Escape.bHasHeading = true;
 }
 
 void ABoarBase::CommitEscapeHeading(const FVector& Direction, const TCHAR* DebugReason)
@@ -1108,8 +1164,9 @@ void ABoarBase::CommitEscapeHeading(const FVector& Direction, const TCHAR* Debug
 	StartEscapeCommit(false);
 
 	if (IsEscapeTurnDebugEnabled())
-		LogEscapeTurn(FString::Printf(TEXT("DirectionCommit start (%s) heading=%.0f duration=%.2fs threatDist=%.0f maxSpeed=%.0f"),
-			DebugReason, EscapeHeading.Rotation().Yaw, ActiveSettings.EscapeTurn.DirectionCommitDuration,
+		LogEscapeTurn(FString::Printf(
+			TEXT("DirectionCommit start (%s) heading=%.0f duration=%.2fs threatDist=%.0f maxSpeed=%.0f"),
+			DebugReason, Escape.Heading.Rotation().Yaw, ActiveSettings.EscapeTurn.DirectionCommitDuration,
 			GetEscapeThreatDistance(), GetEscapeEffectiveMaxSpeed()));
 }
 
@@ -1139,18 +1196,21 @@ void ABoarBase::ApplyEscapeRotationRate()
 
 	const float RunRate = ActiveSettings.EscapeTurn.RunTurnRateDegreesPerSecond;
 	Move->RotationRate.Yaw = (bIsEscaping && ActiveSettings.EscapeTurn.bEnabled && RunRate > 0.0f)
-		? RunRate : ActiveSettings.TurnRateDegreesPerSecond;
+		                         ? RunRate
+		                         : ActiveSettings.TurnRateDegreesPerSecond;
 }
 
 float ABoarBase::GetEscapeCommitElapsed() const
 {
 	const UWorld* World = GetWorld();
-	return (World && EscapeCommitStartTime >= 0.0) ? static_cast<float>(World->GetTimeSeconds() - EscapeCommitStartTime) : -1.0f;
+	return (World && Escape.CommitStartTime >= 0.0)
+		       ? static_cast<float>(World->GetTimeSeconds() - Escape.CommitStartTime)
+		       : -1.0f;
 }
 
 float ABoarBase::GetEscapeCommitDistance() const
 {
-	return EscapeCommitStartTime >= 0.0 ? FVector::Dist2D(GetActorLocation(), EscapeCommitStartLocation) : -1.0f;
+	return Escape.CommitStartTime >= 0.0 ? FVector::Dist2D(GetActorLocation(), Escape.CommitStartLocation) : -1.0f;
 }
 
 float ABoarBase::GetEscapeReferenceYawDelta(const FVector& Direction) const
@@ -1159,8 +1219,8 @@ float ABoarBase::GetEscapeReferenceYawDelta(const FVector& Direction) const
 		return 0.0f;
 	// 維持方向があればそれを基準にする。Actorの正面は経路の曲がりや向き追従で揺れるため、
 	// 小さな方向変更を積み重ねて大きな切り返しを回避できてしまう。
-	if (bHasEscapeHeading)
-		return FRotator::NormalizeAxis(Direction.Rotation().Yaw - EscapeHeading.Rotation().Yaw);
+	if (Escape.bHasHeading)
+		return FRotator::NormalizeAxis(Direction.Rotation().Yaw - Escape.Heading.Rotation().Yaw);
 
 	return GetYawDelta(*this, Direction);
 }
@@ -1170,9 +1230,10 @@ namespace
 	/** 切り返し理由ごとの角度しきい値です。障害物だけは「止まらず曲がれる小さな回避」と区別するため別の値を使います。 */
 	float GetPivotAngleThreshold(const FBoarEscapeTurnSettings& Settings, EBoarEscapePivotReason Reason)
 	{
-		return Reason == EBoarEscapePivotReason::NaturalObstacle ? Settings.ObstaclePivotAngleThreshold : Settings.PivotAngleThreshold;
+		return Reason == EBoarEscapePivotReason::NaturalObstacle
+			       ? Settings.ObstaclePivotAngleThreshold
+			       : Settings.PivotAngleThreshold;
 	}
-
 }
 
 bool ABoarBase::NeedsEscapePivot(const FVector& EscapeDirection, EBoarEscapePivotReason Reason) const
@@ -1184,14 +1245,15 @@ bool ABoarBase::NeedsEscapePivot(const FVector& EscapeDirection, EBoarEscapePivo
 
 float ABoarBase::GetEscapeThreatDistance() const
 {
-	const AActor* Threat = EscapeThreat.Get();
+	const AActor* Threat = Escape.Threat.Get();
 	return Threat ? FVector::Dist2D(GetActorLocation(), Threat->GetActorLocation()) : -1.0f;
 }
 
 bool ABoarBase::IsEscapePivotCoolingDown() const
 {
 	const UWorld* World = GetWorld();
-	return World != nullptr && World->GetTimeSeconds() - LastEscapePivotEndTime < ActiveSettings.EscapeTurn.MinPivotInterval;
+	return World != nullptr && World->GetTimeSeconds() - Escape.LastPivotEndTime < ActiveSettings.EscapeTurn.
+		MinPivotInterval;
 }
 
 const TCHAR* ABoarBase::GetEscapePivotRejectReason(const FVector& EscapeDirection, EBoarEscapePivotReason Reason) const
@@ -1205,10 +1267,10 @@ const TCHAR* ABoarBase::GetEscapePivotRejectReason(const FVector& EscapeDirectio
 		return TEXT("NoDirection");
 	if (FMath::Abs(GetEscapeReferenceYawDelta(EscapeDirection)) < GetPivotAngleThreshold(Settings, Reason))
 		return TEXT("AngleTooSmall");
-	if (EscapeTurnPhase != EBoarEscapeTurnPhase::None && EscapeTurnPhase != EBoarEscapeTurnPhase::Accelerate)
+	if (Escape.Phase != EBoarEscapeTurnPhase::None && Escape.Phase != EBoarEscapeTurnPhase::Accelerate)
 		return TEXT("TurnInProgress");
 	// 抑制の基準は「前回の切り返しを終えて走り出した時刻」。開始時刻基準だと切り返し自体（約2秒）で抑制が切れてしまうため。
-	// 再評価（Reevaluate）は切り返し後にDirectionCommitDuration走ってから行うので、抑制は障害物・再入だけに掛ける（AKI-172）。
+	// 再評価（Reevaluate）は切り返し後にDirectionCommitDuration走ってから行うので、抑制は障害物・再入だけに掛ける。
 	if (Reason != EBoarEscapePivotReason::Reevaluate && IsEscapePivotCoolingDown())
 		return TEXT("CooldownActive");
 
@@ -1229,8 +1291,9 @@ void ABoarBase::LogEscapeTurn(const FString& Message) const
 {
 	const UWorld* World = GetWorld();
 	const FString Line = FString::Printf(TEXT("[EscapeTurn] %s t=%.2f phase=%s escaping=%d starts=%d pivots=%d | %s"),
-		*GetName(), World ? World->GetTimeSeconds() : 0.0, *EscapePhaseName(EscapeTurnPhase), bIsEscaping ? 1 : 0,
-		EscapeStartTurnCount, EscapePivotCount, *Message);
+	                                     *GetName(), World ? World->GetTimeSeconds() : 0.0,
+	                                     *EscapePhaseName(Escape.Phase), bIsEscaping ? 1 : 0,
+	                                     Escape.StartTurnCount, Escape.PivotCount, *Message);
 	UE_LOG(LogREBoarGetch, Log, TEXT("%s"), *Line);
 
 	if (GBoarEscapeTurnDebug >= 2 && GEngine)
@@ -1245,7 +1308,7 @@ bool ABoarBase::ContinueEscapeMotion()
 	if (!ActiveSettings.EscapeTurn.bEnabled)
 		return false;
 
-	if (EscapeTurnPhase == EBoarEscapeTurnPhase::StartTurn)
+	if (Escape.Phase == EBoarEscapeTurnPhase::StartTurn)
 	{
 		if (IsEscapeTurnDebugEnabled())
 			LogEscapeTurn(TEXT("EscapeContinue (Sustained): 逃走開始の旋回を継続"));
@@ -1256,7 +1319,7 @@ bool ABoarBase::ContinueEscapeMotion()
 	if (IsEscapePivoting())
 	{
 		// 切り返しの途中で逃走先に到着した。旋回先は固定したまま続け、減速中なら到着で止まったので踏ん張りへ進める。
-		if (EscapeTurnPhase == EBoarEscapeTurnPhase::Decelerate)
+		if (Escape.Phase == EBoarEscapeTurnPhase::Decelerate)
 		{
 			SetEscapeTurnPhase(EBoarEscapeTurnPhase::Brace);
 
@@ -1273,7 +1336,8 @@ bool ABoarBase::ContinueEscapeMotion()
 	return false;
 }
 
-bool ABoarBase::TryStartEscapePivot(const FVector& EscapeDirection, bool bSkipDecelerate, EBoarEscapePivotReason PivotReason)
+bool ABoarBase::TryStartEscapePivot(const FVector& EscapeDirection, bool bSkipDecelerate,
+                                    EBoarEscapePivotReason PivotReason)
 {
 	const FBoarEscapeTurnSettings& Settings = ActiveSettings.EscapeTurn;
 	const UWorld* World = GetWorld();
@@ -1281,10 +1345,11 @@ bool ABoarBase::TryStartEscapePivot(const FVector& EscapeDirection, bool bSkipDe
 	if (const TCHAR* Reason = GetEscapePivotRejectReason(EscapeDirection, PivotReason))
 	{
 		if (IsEscapeTurnDebugEnabled())
-			LogEscapeTurn(FString::Printf(TEXT("EscapeTurnRejected [%s]: %s angle(vs %s)=%.1f threshold=%.1f sinceLastPivotEnd=%.2fs"),
-				PivotReasonName(PivotReason), Reason, bHasEscapeHeading ? TEXT("heading") : TEXT("forward"),
+			LogEscapeTurn(FString::Printf(
+				TEXT("EscapeTurnRejected [%s]: %s angle(vs %s)=%.1f threshold=%.1f sinceLastPivotEnd=%.2fs"),
+				PivotReasonName(PivotReason), Reason, Escape.bHasHeading ? TEXT("heading") : TEXT("forward"),
 				GetEscapeReferenceYawDelta(EscapeDirection), GetPivotAngleThreshold(Settings, PivotReason),
-				World ? World->GetTimeSeconds() - LastEscapePivotEndTime : 0.0));
+				World ? World->GetTimeSeconds() - Escape.LastPivotEndTime : 0.0));
 		return false;
 	}
 
@@ -1292,29 +1357,34 @@ bool ABoarBase::TryStartEscapePivot(const FVector& EscapeDirection, bool bSkipDe
 
 	// 旋回先と回転方向はここで固定し、旋回中にプレイヤーが動いても引き直さない。
 	const float Delta = GetYawDelta(*this, EscapeDirection);
-	EscapeTurnTargetYaw = EscapeDirection.Rotation().Yaw;
-	EscapeTurnSign = Delta >= 0.0f ? 1.0f : -1.0f;
-	LastEscapePivotTime = Now;
-	LastEscapePivotReason = PivotReason;
-	++EscapePivotCount;
+	Escape.TurnTargetYaw = EscapeDirection.Rotation().Yaw;
+	Escape.TurnSign = Delta >= 0.0f ? 1.0f : -1.0f;
+	Escape.LastPivotTime = Now;
+	Escape.LastPivotReason = PivotReason;
+	++Escape.PivotCount;
 
 	// 旋回速度は踏ん張り（Brace）の開始時に、その時点の残り角度から決める（SetEscapeTurnPhase）。
-	EscapePivotTurnRate = 0.0f;
+	Escape.PivotTurnRate = 0.0f;
 
 	// デバッグ：捕獲チャンスが届く距離で起きたかを後で比べられるよう、開始時の距離を残す。
-	EscapePivotStartTime = Now;
-	EscapePivotHeldStartTime = -1.0;
-	EscapePivotStartThreatDistance = GetEscapeThreatDistance();
-	EscapePivotMinThreatDistance = EscapePivotStartThreatDistance;
+	Escape.PivotStartTime = Now;
+	Escape.PivotHeldStartTime = -1.0;
+	Escape.PivotStartThreatDistance = GetEscapeThreatDistance();
+	Escape.PivotMinThreatDistance = Escape.PivotStartThreatDistance;
 
 	if (IsEscapeTurnDebugEnabled())
 	{
-		const AActor* Threat = EscapeThreat.Get();
-		LogEscapeTurn(FString::Printf(TEXT("PivotTiming start reason=%s threatDist=%.0f threatSpeed=%.0f boarSpeed=%.0f expectedHold=%.2fs（踏ん張り＋停止の間に旋回）"),
-			PivotReasonName(PivotReason), EscapePivotStartThreatDistance, Threat ? Threat->GetVelocity().Size2D() : -1.0f,
+		const AActor* Threat = Escape.Threat.Get();
+		LogEscapeTurn(FString::Printf(
+			TEXT(
+				"PivotTiming start reason=%s threatDist=%.0f threatSpeed=%.0f boarSpeed=%.0f expectedHold=%.2fs（踏ん張り＋停止の間に旋回）"),
+			PivotReasonName(PivotReason), Escape.PivotStartThreatDistance,
+			Threat ? Threat->GetVelocity().Size2D() : -1.0f,
 			GetVelocity().Size2D(), Settings.PivotStopDuration));
-		LogEscapeTurn(FString::Printf(TEXT("EscapeTurnStarted #%d reason=%s angle(vs heading)=%.1f turn(vs forward)=%.1f dir=%s from=%s"),
-			EscapePivotCount, PivotReasonName(PivotReason), GetEscapeReferenceYawDelta(EscapeDirection), Delta, EscapeTurnSign > 0.0f ? TEXT("R") : TEXT("L"),
+		LogEscapeTurn(FString::Printf(
+			TEXT("EscapeTurnStarted #%d reason=%s angle(vs heading)=%.1f turn(vs forward)=%.1f dir=%s from=%s"),
+			Escape.PivotCount, PivotReasonName(PivotReason), GetEscapeReferenceYawDelta(EscapeDirection), Delta,
+			Escape.TurnSign > 0.0f ? TEXT("R") : TEXT("L"),
 			bSkipDecelerate ? TEXT("Brace(到着後)") : TEXT("Decelerate(走行中)")));
 	}
 
@@ -1322,7 +1392,7 @@ bool ABoarBase::TryStartEscapePivot(const FVector& EscapeDirection, bool bSkipDe
 
 	// 切り返し後に維持する逃走方向は旋回先と同じにする。方向維持（N秒）は旋回を終えて走り出してから始め直す。
 	SetEscapeHeading(EscapeDirection);
-	EscapeCommitStartTime = -1.0;
+	Escape.CommitStartTime = -1.0;
 	HoldOrientRotation();
 	SetEscapeTurnPhase(bSkipDecelerate ? EBoarEscapeTurnPhase::Brace : EBoarEscapeTurnPhase::Decelerate);
 
@@ -1337,45 +1407,47 @@ bool ABoarBase::TryStartEscapePivot(const FVector& EscapeDirection, bool bSkipDe
 
 bool ABoarBase::IsEscapeMovementHeld() const
 {
-	return EscapeTurnPhase == EBoarEscapeTurnPhase::StartTurn || EscapeTurnPhase == EBoarEscapeTurnPhase::Brace
-		|| EscapeTurnPhase == EBoarEscapeTurnPhase::Hold;
+	return Escape.Phase == EBoarEscapeTurnPhase::StartTurn || Escape.Phase == EBoarEscapeTurnPhase::Brace
+		|| Escape.Phase == EBoarEscapeTurnPhase::Hold;
 }
 
 bool ABoarBase::IsEscapePivoting() const
 {
-	return EscapeTurnPhase == EBoarEscapeTurnPhase::Decelerate || EscapeTurnPhase == EBoarEscapeTurnPhase::Brace
-		|| EscapeTurnPhase == EBoarEscapeTurnPhase::Hold;
+	return Escape.Phase == EBoarEscapeTurnPhase::Decelerate || Escape.Phase == EBoarEscapeTurnPhase::Brace
+		|| Escape.Phase == EBoarEscapeTurnPhase::Hold;
 }
 
 float ABoarBase::GetEscapeTurnDirection() const
 {
-	return (IsEscapePivoting() || EscapeTurnPhase == EBoarEscapeTurnPhase::StartTurn) ? EscapeTurnSign : 0.0f;
+	return (IsEscapePivoting() || Escape.Phase == EBoarEscapeTurnPhase::StartTurn) ? Escape.TurnSign : 0.0f;
 }
 
 float ABoarBase::GetEscapeTurnRateDegreesPerSecond() const
 {
-	switch (EscapeTurnPhase)
+	switch (Escape.Phase)
 	{
 	case EBoarEscapeTurnPhase::StartTurn: return ActiveSettings.EscapeTurn.StartTurnRateDegreesPerSecond;
-	case EBoarEscapeTurnPhase::Brace: return ActiveSettings.EscapeTurn.bHoldHeadingDuringBrace ? 0.0f : EscapePivotTurnRate;
-	case EBoarEscapeTurnPhase::Hold: return EscapePivotTurnRate;
+	case EBoarEscapeTurnPhase::Brace: return ActiveSettings.EscapeTurn.bHoldHeadingDuringBrace
+		                                         ? 0.0f
+		                                         : Escape.PivotTurnRate;
+	case EBoarEscapeTurnPhase::Hold: return Escape.PivotTurnRate;
 	default: return 0.0f;
 	}
 }
 
 void ABoarBase::ResetEscapeMotion()
 {
-	const bool bWasActive = EscapeTurnPhase != EBoarEscapeTurnPhase::None;
+	const bool bWasActive = Escape.Phase != EBoarEscapeTurnPhase::None;
 	RestoreOrientRotation();
-	PreviousEscapeTurnPhase = EscapeTurnPhase;
-	EscapeTurnPhase = EBoarEscapeTurnPhase::None;
-	EscapeTurnPhaseElapsed = 0.0f;
-	EscapeTurnSign = 0.0f;
-	bHasEscapeHeading = false;
-	bEscapeSuspended = false;
-	EscapeCommitStartTime = -1.0;
-	EscapePivotStartTime = -1.0;
-	EscapePivotTurnRate = 0.0f;
+	Escape.PreviousPhase = Escape.Phase;
+	Escape.Phase = EBoarEscapeTurnPhase::None;
+	Escape.PhaseElapsed = 0.0f;
+	Escape.TurnSign = 0.0f;
+	Escape.bHasHeading = false;
+	Escape.Suspended.bValid = false;
+	Escape.CommitStartTime = -1.0;
+	Escape.PivotStartTime = -1.0;
+	Escape.PivotTurnRate = 0.0f;
 
 	// 逃走中の旋回速度を使っていた場合は通常歩行の値へ戻す（逃走中なら逃走用のまま）。
 	ApplyEscapeRotationRate();
@@ -1384,7 +1456,7 @@ void ABoarBase::ResetEscapeMotion()
 	if (bWasActive)
 	{
 		ApplyMovementSpeed();
-		OnEscapeTurnPhaseChanged(EscapeTurnPhase, 0.0f);
+		OnEscapeTurnPhaseChanged(Escape.Phase, 0.0f);
 	}
 
 	UpdateTickEnabled();
@@ -1392,42 +1464,43 @@ void ABoarBase::ResetEscapeMotion()
 
 void ABoarBase::TickEscapeTurn(float DeltaSeconds)
 {
-	if (EscapeTurnPhase == EBoarEscapeTurnPhase::None)
+	if (Escape.Phase == EBoarEscapeTurnPhase::None)
 		return;
 
 	const FBoarEscapeTurnSettings& Settings = ActiveSettings.EscapeTurn;
-	EscapeTurnPhaseElapsed += DeltaSeconds;
+	Escape.PhaseElapsed += DeltaSeconds;
 
 	// デバッグ：切り返し〜再加速中のプレイヤー最接近距離（アミが届く距離まで来られたか）。
-	if (EscapePivotStartTime >= 0.0)
+	if (Escape.PivotStartTime >= 0.0)
 	{
 		const float ThreatDistance = GetEscapeThreatDistance();
-		if (ThreatDistance >= 0.0f && (EscapePivotMinThreatDistance < 0.0f || ThreatDistance < EscapePivotMinThreatDistance))
-			EscapePivotMinThreatDistance = ThreatDistance;
+		if (ThreatDistance >= 0.0f && (Escape.PivotMinThreatDistance < 0.0f || ThreatDistance <
+			Escape.PivotMinThreatDistance))
+			Escape.PivotMinThreatDistance = ThreatDistance;
 	}
 
 	auto BeginAcceleration = [this](float StartRatio, float Duration)
 	{
 		RestoreOrientRotation();
-		EscapeAccelerationStartRatio = StartRatio;
-		EscapeAccelerationDuration = Duration;
+		Escape.AccelerationStartRatio = StartRatio;
+		Escape.AccelerationDuration = Duration;
 		StartEscapeCommit(true);
 		SetEscapeTurnPhase(Duration > 0.0f ? EBoarEscapeTurnPhase::Accelerate : EBoarEscapeTurnPhase::None);
 	};
 
-	switch (EscapeTurnPhase)
+	switch (Escape.Phase)
 	{
 	case EBoarEscapeTurnPhase::StartTurn:
 		if (StepEscapeRotation(Settings.StartTurnRateDegreesPerSecond, DeltaSeconds))
 		{
 			if (IsEscapeTurnDebugEnabled())
-				LogEscapeTurn(FString::Printf(TEXT("EscapeStartTurnCompleted %.2fs"), EscapeTurnPhaseElapsed));
+				LogEscapeTurn(FString::Printf(TEXT("EscapeStartTurnCompleted %.2fs"), Escape.PhaseElapsed));
 
 			BeginAcceleration(Settings.StartInitialSpeedRatio, Settings.StartAccelerationDuration);
 		}
 		break;
 	case EBoarEscapeTurnPhase::Decelerate:
-		if (EscapeTurnPhaseElapsed >= Settings.DecelerateDuration)
+		if (Escape.PhaseElapsed >= Settings.DecelerateDuration)
 		{
 			SetEscapeTurnPhase(EBoarEscapeTurnPhase::Brace);
 
@@ -1439,51 +1512,55 @@ void ABoarBase::TickEscapeTurn(float DeltaSeconds)
 	case EBoarEscapeTurnPhase::Brace:
 		// 前脚を突っ張って止まる間は向きを変えない（bHoldHeadingDuringBrace）。無効時は踏ん張りながら向きを変える。
 		if (!Settings.bHoldHeadingDuringBrace)
-			StepEscapeRotation(EscapePivotTurnRate, DeltaSeconds);
+			StepEscapeRotation(Escape.PivotTurnRate, DeltaSeconds);
 
-		if (EscapeTurnPhaseElapsed >= FMath::Min(Settings.BraceDuration, Settings.PivotStopDuration))
+		if (Escape.PhaseElapsed >= FMath::Min(Settings.BraceDuration, Settings.PivotStopDuration))
 			SetEscapeTurnPhase(EBoarEscapeTurnPhase::Hold);
 
 		break;
 	case EBoarEscapeTurnPhase::Hold:
-	{
-		const bool bReached = StepEscapeRotation(EscapePivotTurnRate, DeltaSeconds);
-
-		if (EscapeTurnPhaseElapsed >= FMath::Max(Settings.PivotStopDuration - Settings.BraceDuration, 0.0f))
 		{
-			// 時間内に回り切れなかった分（フレーム誤差）は、走り出す前に合わせ切る。
-			const float RemainingYaw = FRotator::NormalizeAxis(EscapeTurnTargetYaw - GetActorRotation().Yaw);
+			const bool bReached = StepEscapeRotation(Escape.PivotTurnRate, DeltaSeconds);
 
-			if (!bReached)
-				SetActorRotation(FRotator(0.0f, EscapeTurnTargetYaw, 0.0f));
-
-			if (IsEscapeTurnDebugEnabled())
-				LogEscapeTurn(FString::Printf(TEXT("EscapeTurnCompleted (踏ん張り＋停止で旋回) rate=%.0f remainingYaw=%.1f"),
-					EscapePivotTurnRate, bReached ? 0.0f : RemainingYaw));
-			if (IsEscapeTurnDebugEnabled() && EscapePivotStartTime >= 0.0)
+			if (Escape.PhaseElapsed >= FMath::Max(Settings.PivotStopDuration - Settings.BraceDuration, 0.0f))
 			{
-				const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
-				LogEscapeTurn(FString::Printf(TEXT("PivotTiming turnEnd reason=%s sinceStart=%.2fs held=%.2fs threatDist start=%.0f now=%.0f min=%.0f"),
-					PivotReasonName(LastEscapePivotReason), Now - EscapePivotStartTime,
-					EscapePivotHeldStartTime >= 0.0 ? Now - EscapePivotHeldStartTime : 0.0,
-					EscapePivotStartThreatDistance, GetEscapeThreatDistance(), EscapePivotMinThreatDistance));
-			}
+				// 時間内に回り切れなかった分（フレーム誤差）は、走り出す前に合わせ切る。
+				const float RemainingYaw = FRotator::NormalizeAxis(Escape.TurnTargetYaw - GetActorRotation().Yaw);
 
-			BeginAcceleration(Settings.PivotInitialSpeedRatio, Settings.PivotAccelerationDuration);
+				if (!bReached)
+					SetActorRotation(FRotator(0.0f, Escape.TurnTargetYaw, 0.0f));
+
+				if (IsEscapeTurnDebugEnabled())
+					LogEscapeTurn(FString::Printf(TEXT("EscapeTurnCompleted (踏ん張り＋停止で旋回) rate=%.0f remainingYaw=%.1f"),
+					                              Escape.PivotTurnRate, bReached ? 0.0f : RemainingYaw));
+				if (IsEscapeTurnDebugEnabled() && Escape.PivotStartTime >= 0.0)
+				{
+					const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+					LogEscapeTurn(FString::Printf(
+						TEXT(
+							"PivotTiming turnEnd reason=%s sinceStart=%.2fs held=%.2fs threatDist start=%.0f now=%.0f min=%.0f"),
+						PivotReasonName(Escape.LastPivotReason), Now - Escape.PivotStartTime,
+						Escape.PivotHeldStartTime >= 0.0 ? Now - Escape.PivotHeldStartTime : 0.0,
+						Escape.PivotStartThreatDistance, GetEscapeThreatDistance(), Escape.PivotMinThreatDistance));
+				}
+
+				BeginAcceleration(Settings.PivotInitialSpeedRatio, Settings.PivotAccelerationDuration);
+			}
+			break;
 		}
-		break;
-	}
 	case EBoarEscapeTurnPhase::Accelerate:
-		if (EscapeTurnPhaseElapsed >= EscapeAccelerationDuration)
+		if (Escape.PhaseElapsed >= Escape.AccelerationDuration)
 		{
-			if (IsEscapeTurnDebugEnabled() && EscapePivotStartTime >= 0.0)
+			if (IsEscapeTurnDebugEnabled() && Escape.PivotStartTime >= 0.0)
 			{
-				LogEscapeTurn(FString::Printf(TEXT("PivotTiming accelEnd reason=%s total=%.2fs threatDist now=%.0f min=%.0f"),
-					PivotReasonName(LastEscapePivotReason), GetWorld() ? GetWorld()->GetTimeSeconds() - EscapePivotStartTime : 0.0,
-					GetEscapeThreatDistance(), EscapePivotMinThreatDistance));
+				LogEscapeTurn(FString::Printf(
+					TEXT("PivotTiming accelEnd reason=%s total=%.2fs threatDist now=%.0f min=%.0f"),
+					PivotReasonName(Escape.LastPivotReason),
+					GetWorld() ? GetWorld()->GetTimeSeconds() - Escape.PivotStartTime : 0.0,
+					GetEscapeThreatDistance(), Escape.PivotMinThreatDistance));
 			}
 
-			EscapePivotStartTime = -1.0;
+			Escape.PivotStartTime = -1.0;
 			SetEscapeTurnPhase(EBoarEscapeTurnPhase::None);
 		}
 		break;
@@ -1496,42 +1573,42 @@ void ABoarBase::TickEscapeTurn(float DeltaSeconds)
 
 void ABoarBase::SetEscapeTurnPhase(EBoarEscapeTurnPhase NewPhase)
 {
-	const bool bChanged = EscapeTurnPhase != NewPhase;
+	const bool bChanged = Escape.Phase != NewPhase;
 	if (bChanged && IsEscapeTurnDebugEnabled())
-		LogEscapeTurn(FString::Printf(TEXT("Phase %s -> %s (%.2fs)"), *EscapePhaseName(EscapeTurnPhase),
-			*EscapePhaseName(NewPhase), EscapeTurnPhaseElapsed));
+		LogEscapeTurn(FString::Printf(TEXT("Phase %s -> %s (%.2fs)"), *EscapePhaseName(Escape.Phase),
+		                              *EscapePhaseName(NewPhase), Escape.PhaseElapsed));
 	if (bChanged)
-		PreviousEscapeTurnPhase = EscapeTurnPhase;
+		Escape.PreviousPhase = Escape.Phase;
 
-	EscapeTurnPhase = NewPhase;
-	EscapeTurnPhaseElapsed = 0.0f;
+	Escape.Phase = NewPhase;
+	Escape.PhaseElapsed = 0.0f;
 
-	if (NewPhase == EBoarEscapeTurnPhase::Brace && EscapePivotStartTime >= 0.0 && EscapePivotHeldStartTime < 0.0)
+	if (NewPhase == EBoarEscapeTurnPhase::Brace && Escape.PivotStartTime >= 0.0 && Escape.PivotHeldStartTime < 0.0)
 	{
 		if (const UWorld* World = GetWorld())
-			EscapePivotHeldStartTime = World->GetTimeSeconds();
+			Escape.PivotHeldStartTime = World->GetTimeSeconds();
 	}
 
 	if (NewPhase == EBoarEscapeTurnPhase::Brace)
 	{
 		// 旋回に使える時間で、残りの角度を回り切る速度にする（再開時も残り角度から決め直す）。
 		// 踏ん張り中に向きを変えない設定では、踏ん張りの後の停止時間だけで回る（停止時間・旋回を終える時刻は同じ）。
-		float RemainingYaw = FRotator::NormalizeAxis(EscapeTurnTargetYaw - GetActorRotation().Yaw) * EscapeTurnSign;
+		float RemainingYaw = FRotator::NormalizeAxis(Escape.TurnTargetYaw - GetActorRotation().Yaw) * Escape.TurnSign;
 		if (RemainingYaw < 0.0f)
 			RemainingYaw += 360.0f;
 
 		const FBoarEscapeTurnSettings& Settings = ActiveSettings.EscapeTurn;
 		const float TurnTime = Settings.bHoldHeadingDuringBrace
-			? Settings.PivotStopDuration - FMath::Min(Settings.BraceDuration, Settings.PivotStopDuration)
-			: Settings.PivotStopDuration;
-		// 旋回時間が0に近いと角速度が発散するため、最短0.05秒として扱う。
-		EscapePivotTurnRate = RemainingYaw / FMath::Max(TurnTime, 0.05f);
+			                       ? Settings.PivotStopDuration - FMath::Min(
+				                       Settings.BraceDuration, Settings.PivotStopDuration)
+			                       : Settings.PivotStopDuration;
+		Escape.PivotTurnRate = RemainingYaw / FMath::Max(TurnTime, MinEscapePivotTurnTime);
 	}
 
 	if (NewPhase == EBoarEscapeTurnPhase::None)
 	{
 		RestoreOrientRotation();
-		EscapeTurnSign = 0.0f;
+		Escape.TurnSign = 0.0f;
 	}
 
 	ApplyMovementSpeed();
@@ -1539,7 +1616,7 @@ void ABoarBase::SetEscapeTurnPhase(EBoarEscapeTurnPhase NewPhase)
 
 	if (bChanged)
 	{
-		OnEscapeTurnPhaseChanged(EscapeTurnPhase, GetEscapeTurnDirection());
+		OnEscapeTurnPhaseChanged(Escape.Phase, GetEscapeTurnDirection());
 		LogAnimDebugEvent(TEXT("phase"));
 	}
 }
@@ -1553,8 +1630,10 @@ void ABoarBase::OnEscapeTurnPhaseChanged_Implementation(EBoarEscapeTurnPhase New
 	if (AnimInstance == nullptr)
 		return;
 
-	const UAnimMontage* OwnMontages[] = {EscapeBraceMontage.Get(), EscapeTurnLeftMontage.Get(), EscapeTurnRightMontage.Get(),
-		EscapePivotSwingLeftMontage.Get(), EscapePivotSwingRightMontage.Get(), EscapePushOffMontage.Get()};
+	const UAnimMontage* OwnMontages[] = {
+		EscapeBraceMontage.Get(), EscapeTurnLeftMontage.Get(), EscapeTurnRightMontage.Get(),
+		EscapePivotSwingLeftMontage.Get(), EscapePivotSwingRightMontage.Get(), EscapePushOffMontage.Get()
+	};
 	auto IsOwnMontage = [&OwnMontages](const UAnimMontage* Montage)
 	{
 		return Montage != nullptr && Algo::Find(OwnMontages, Montage) != nullptr;
@@ -1566,7 +1645,8 @@ void ABoarBase::OnEscapeTurnPhaseChanged_Implementation(EBoarEscapeTurnPhase New
 		if (TurnMontage == nullptr)
 			return false;
 
-		const float PlayRate = FMath::Clamp(GetEscapeTurnRateDegreesPerSecond() / EscapeTurnAnimationRate, MinPlayRate, EscapeTurnMaxPlayRate);
+		const float PlayRate = FMath::Clamp(GetEscapeTurnRateDegreesPerSecond() / EscapeTurnAnimationRate, MinPlayRate,
+		                                    EscapeTurnMaxPlayRate);
 		if (AnimInstance->Montage_Play(TurnMontage, PlayRate) <= 0.0f)
 			return false;
 		// 旋回が終わるまで同じSectionを繰り返す。
@@ -1577,7 +1657,7 @@ void ABoarBase::OnEscapeTurnPhaseChanged_Implementation(EBoarEscapeTurnPhase New
 	auto StopOwnMontages = [&](const UAnimMontage* Keep)
 	{
 		// 踏ん張りMontageは自動Blend Out無効のため、再生し終えると再生停止（Montage_IsPlaying=false）のまま
-		// weight 1で最終フレームを保持し続ける。保持中も含めて止めるためIsActive（Blend Out中でない）で判定する（AKI-172）。
+		// weight 1で最終フレームを保持し続ける。保持中も含めて止めるためIsActive（Blend Out中でない）で判定する。
 		for (const UAnimMontage* Montage : OwnMontages)
 		{
 			if (Montage != nullptr && Montage != Keep && AnimInstance->Montage_IsActive(Montage))
@@ -1599,24 +1679,27 @@ void ABoarBase::OnEscapeTurnPhaseChanged_Implementation(EBoarEscapeTurnPhase New
 		// 最終フレームで保持中（再生は終わっているがweightは残る）のMontageも「再生中」として扱い、二重に再生し直さない。
 		if (EscapeBraceMontage && !AnimInstance->Montage_IsActive(EscapeBraceMontage))
 			AnimInstance->Montage_Play(EscapeBraceMontage, 1.0f, EMontagePlayReturnType::MontageLength,
-				FMath::Min(ActiveSettings.EscapeTurn.DecelerateDuration, EscapeBraceMontage->GetPlayLength()));
+			                           FMath::Min(ActiveSettings.EscapeTurn.DecelerateDuration,
+			                                      EscapeBraceMontage->GetPlayLength()));
 		break;
 	case EBoarEscapeTurnPhase::Hold:
 		// 止まったまま旋回する間は、頭→肩→腰の順に旋回先へ向きながら脚を踏み替えるループへ移る。
 		// 未設定なら従来どおり踏ん張りの最終ポーズのまま回る。
-		PlayTurnLoop(TurnDirection < 0.0f ? EscapePivotSwingLeftMontage.Get() : EscapePivotSwingRightMontage.Get(), /*MinPlayRate=*/0.3f);
+		PlayTurnLoop(TurnDirection < 0.0f ? EscapePivotSwingLeftMontage.Get() : EscapePivotSwingRightMontage.Get(),
+		             /*MinPlayRate=*/0.3f);
 		break;
 	case EBoarEscapeTurnPhase::StartTurn:
 		// 発見リアクション等の別Montageが再生中なら上書きしない（旋回自体はGameplay側で進む）。
-		if (UAnimMontage* Current = AnimInstance->GetCurrentActiveMontage(); Current != nullptr && !IsOwnMontage(Current))
+		if (UAnimMontage* Current = AnimInstance->GetCurrentActiveMontage(); Current != nullptr && !
+			IsOwnMontage(Current))
 			break;
 
-		PlayTurnLoop(TurnDirection < 0.0f ? EscapeTurnLeftMontage.Get() : EscapeTurnRightMontage.Get(), /*MinPlayRate=*/0.1f);
+		PlayTurnLoop(TurnDirection < 0.0f ? EscapeTurnLeftMontage.Get() : EscapeTurnRightMontage.Get(), MinEscapeTurnLoopPlayRate);
 		break;
 	case EBoarEscapeTurnPhase::Accelerate:
 		// 切り返しの旋回を終えて走り出すときは、後脚で地面を蹴るMontageを1回再生してからLocomotionへ戻る（自動Blend Out）。
 		// Montage_Playが同じSlotの旋回ループを再生中のBlend時間で置き換える。逃走開始の旋回の後は加速の始まり方が違うので使わない。
-		if (PreviousEscapeTurnPhase == EBoarEscapeTurnPhase::Hold && EscapePushOffMontage != nullptr
+		if (Escape.PreviousPhase == EBoarEscapeTurnPhase::Hold && EscapePushOffMontage != nullptr
 			&& AnimInstance->Montage_Play(EscapePushOffMontage) > 0.0f)
 		{
 			StopOwnMontages(EscapePushOffMontage);
@@ -1637,7 +1720,7 @@ bool ABoarBase::StepEscapeRotation(float RateDegreesPerSecond, float DeltaSecond
 	FRotator Rotation = GetActorRotation();
 
 	// 固定した回転方向に沿った残り角度。逆回りで近道し直さないよう0〜360で測る。
-	float Remaining = FRotator::NormalizeAxis(EscapeTurnTargetYaw - Rotation.Yaw) * EscapeTurnSign;
+	float Remaining = FRotator::NormalizeAxis(Escape.TurnTargetYaw - Rotation.Yaw) * Escape.TurnSign;
 	if (Remaining < 0.0f)
 	{
 		Remaining += 360.0f;
@@ -1647,13 +1730,13 @@ bool ABoarBase::StepEscapeRotation(float RateDegreesPerSecond, float DeltaSecond
 	constexpr float ArrivedToleranceDeg = 0.5f;
 	if (Remaining <= ArrivedToleranceDeg || Remaining >= 360.0f - ArrivedToleranceDeg)
 	{
-		Rotation.Yaw = EscapeTurnTargetYaw;
+		Rotation.Yaw = Escape.TurnTargetYaw;
 		SetActorRotation(Rotation);
 		return true;
 	}
 
 	const float Step = FMath::Min(RateDegreesPerSecond * DeltaSeconds, Remaining);
-	Rotation.Yaw += Step * EscapeTurnSign;
+	Rotation.Yaw += Step * Escape.TurnSign;
 	SetActorRotation(Rotation);
 	return Remaining - Step <= 0.5f;
 }
@@ -1661,42 +1744,43 @@ bool ABoarBase::StepEscapeRotation(float RateDegreesPerSecond, float DeltaSecond
 void ABoarBase::HoldOrientRotation()
 {
 	UCharacterMovementComponent* Move = GetCharacterMovement();
-	if (bOrientRotationHeld || Move == nullptr)
+	if (Escape.bOrientRotationHeld || Move == nullptr)
 		return;
 
-	bSavedOrientRotationToMovement = Move->bOrientRotationToMovement;
+	Escape.bSavedOrientRotationToMovement = Move->bOrientRotationToMovement;
 	Move->bOrientRotationToMovement = false;
-	bOrientRotationHeld = true;
+	Escape.bOrientRotationHeld = true;
 }
 
 void ABoarBase::RestoreOrientRotation()
 {
-	if (!bOrientRotationHeld)
+	if (!Escape.bOrientRotationHeld)
 		return;
 	if (UCharacterMovementComponent* Move = GetCharacterMovement())
 	{
-		Move->bOrientRotationToMovement = bSavedOrientRotationToMovement;
+		Move->bOrientRotationToMovement = Escape.bSavedOrientRotationToMovement;
 	}
 
-	bOrientRotationHeld = false;
+	Escape.bOrientRotationHeld = false;
 }
 
 void ABoarBase::StartEscapeCommit(bool bFromTurnEnd)
 {
 	if (const UWorld* World = GetWorld())
 	{
-		EscapeCommitStartTime = World->GetTimeSeconds();
-		EscapeCommitStartLocation = GetActorLocation();
+		Escape.CommitStartTime = World->GetTimeSeconds();
+		Escape.CommitStartLocation = GetActorLocation();
 
 		// 旋回を終えて走り出した時刻を連続切り返しの抑制の基準にする（逃走開始・切り返しの両方）。
 		// 止まらずに方向だけ確定し直した場合（障害物復帰・再評価）は抑制の基準を動かさない。
 		if (bFromTurnEnd)
 		{
-			LastEscapePivotEndTime = EscapeCommitStartTime;
+			Escape.LastPivotEndTime = Escape.CommitStartTime;
 
 			if (IsEscapeTurnDebugEnabled())
-				LogEscapeTurn(FString::Printf(TEXT("DirectionCommit start (TurnEnd) heading=%.0f duration=%.2fs threatDist=%.0f"),
-					bHasEscapeHeading ? EscapeHeading.Rotation().Yaw : GetActorRotation().Yaw,
+				LogEscapeTurn(FString::Printf(
+					TEXT("DirectionCommit start (TurnEnd) heading=%.0f duration=%.2fs threatDist=%.0f"),
+					Escape.bHasHeading ? Escape.Heading.Rotation().Yaw : GetActorRotation().Yaw,
 					ActiveSettings.EscapeTurn.DirectionCommitDuration, GetEscapeThreatDistance()));
 		}
 	}
@@ -1706,21 +1790,22 @@ float ABoarBase::GetEscapeTurnSpeedScale() const
 {
 	const FBoarEscapeTurnSettings& Settings = ActiveSettings.EscapeTurn;
 
-	switch (EscapeTurnPhase)
+	switch (Escape.Phase)
 	{
 	case EBoarEscapeTurnPhase::Decelerate:
 		return Settings.DecelerateDuration > 0.0f
-			? 1.0f - FMath::Clamp(EscapeTurnPhaseElapsed / Settings.DecelerateDuration, 0.0f, 1.0f)
-			: 0.0f;
+			       ? 1.0f - FMath::Clamp(Escape.PhaseElapsed / Settings.DecelerateDuration, 0.0f, 1.0f)
+			       : 0.0f;
 
 	case EBoarEscapeTurnPhase::StartTurn:
 	case EBoarEscapeTurnPhase::Brace:
 	case EBoarEscapeTurnPhase::Hold:
 		return 0.0f;
 	case EBoarEscapeTurnPhase::Accelerate:
-		return EscapeAccelerationDuration > 0.0f
-			? FMath::Lerp(EscapeAccelerationStartRatio, 1.0f, FMath::Clamp(EscapeTurnPhaseElapsed / EscapeAccelerationDuration, 0.0f, 1.0f))
-			: 1.0f;
+		return Escape.AccelerationDuration > 0.0f
+			       ? FMath::Lerp(Escape.AccelerationStartRatio, 1.0f,
+			                     FMath::Clamp(Escape.PhaseElapsed / Escape.AccelerationDuration, 0.0f, 1.0f))
+			       : 1.0f;
 
 	default:
 		return 1.0f;
@@ -1729,5 +1814,5 @@ float ABoarBase::GetEscapeTurnSpeedScale() const
 
 void ABoarBase::UpdateTickEnabled()
 {
-	SetActorTickEnabled(!IsCaptured() && (ActiveSettings.bUseStamina || EscapeTurnPhase != EBoarEscapeTurnPhase::None));
+	SetActorTickEnabled(!IsCaptured() && (ActiveSettings.bUseStamina || Escape.Phase != EBoarEscapeTurnPhase::None));
 }

@@ -11,9 +11,9 @@ class UTexture;
 ACTIONCAMERAFRAMEWORKTRANSITIONS_API DECLARE_LOG_CATEGORY_EXTERN(LogACFTransition, Log, All);
 
 /**
- * The screen transitions (README 33 章). The numeric values are fixed IDs: never renumber them (presets, console
- * commands and saved settings use them). Every ID draws its own pattern in M_ACFTransition (Scripts/Transitions/
- * ACFTransitionEffects.hlsl); the catalog (ACFTransitionCatalog.h) lists names, categories and defaults.
+ * 画面の遷移の演出（README の Transition の章）。数値は固定の ID で、番号を振り直してはいけない（プリセット・コンソールコマンド・
+ * 保存された設定が使う）。どの ID も M_ACFTransition（Scripts/Transitions/ACFTransitionEffects.hlsl）で自分の模様を描く。
+ * 名前・分類・既定値はカタログ（ACFTransitionCatalog.h）にある。
  */
 UENUM(BlueprintType)
 enum class EACFTransitionEffect : uint8
@@ -71,7 +71,7 @@ enum class EACFTransitionEffect : uint8
 	SubjectIris = 50,
 };
 
-/** Which way a transition plays. Close: the scene is visible at the start and fully covered at the end. Open: the reverse. */
+/** Transition の再生の向き。Close は最初に画面が見え、最後に完全に覆われる。Open はその逆。 */
 UENUM(BlueprintType)
 enum class EACFTransitionPhase : uint8
 {
@@ -86,57 +86,57 @@ enum class EACFTransitionEasing : uint8
 	EaseIn,
 	EaseOut,
 	EaseInOut,
-	/** The Curve of the settings (time 0..1 -> value 0..1). Linear when no curve is set. */
+	/** 設定の Curve（時間 0..1 → 値 0..1）。Curve が無ければ線形。 */
 	Curve,
 };
 
-/** What happens when a transition is requested while another one is playing (README 33 章「多重要求」). */
+/** 別の Transition の再生中に要求されたときにどうするか（README「多重要求」の章）。 */
 UENUM(BlueprintType)
 enum class EACFTransitionConcurrency : uint8
 {
-	/** The playing transition ends with Interrupted and the new one starts at once. */
+	/** 再生中のものを Interrupted で終え、新しいものをすぐに始める。 */
 	Interrupt,
-	/** The new one waits until the playing one (and the queue before it) has finished. */
+	/** 再生中のもの（とその前のキュー）が終わるまで、新しいものを待たせる。 */
 	Queue,
-	/** The new one is not started: its handle reports Failed at once. */
+	/** 新しいものは始めない。そのハンドルはすぐに Failed を伝える。 */
 	Reject,
 };
 
-/** What happens to a transition's Sound when its handle ends (README 33 章「音」). */
+/** ハンドルが終わったとき、Transition の Sound をどうするか（README「音」の章）。 */
 UENUM(BlueprintType)
 enum class EACFTransitionSoundStop : uint8
 {
-	/** The sound plays to its own end, however the transition ends (short one-shot sounds; the default, as before). */
+	/** Transition の終わり方に関係なく、音は最後まで鳴る（短い単発の音。既定で、従来どおり）。 */
 	PlayToEnd,
-	/** Fades out when the transition does not finish normally: Cancelled, Interrupted, Failed (also ClearScreen). */
+	/** Transition が正常に終わらなかったとき（Cancelled、Interrupted、Failed。ClearScreen も）はフェードアウトする。 */
 	StopIfAborted,
-	/** Fades out whenever the transition ends, Finished included (loops and long sounds that belong to the transition). */
+	/** Transition が終わったら、Finished でも必ずフェードアウトする（Transition に属するループや長い音）。 */
 	StopWithTransition,
 };
 
-/** Events of one transition handle, in the order they can happen. */
+/** Transition のハンドル1つのイベント（起こりうる順）。 */
 UENUM(BlueprintType)
 enum class EACFTransitionEvent : uint8
 {
-	/** The transition began to play (after a queued one: when it left the queue). */
+	/** Transition の再生が始まった（キューにあったものは、キューを出たとき）。 */
 	Started,
-	/** Close finished: the screen is fully covered and a covered frame has been presented. Safe to load or cut. */
+	/** Close が終わった。画面は完全に覆われ、覆ったフレームが表示された。ロードやカットをしてよい。 */
 	Covered,
-	/** Level transitions: the map load began (PreLoadMap, or NotifyLoadStarted). */
+	/** レベル遷移で、マップのロードが始まった（PreLoadMap、または NotifyLoadStarted）。 */
 	LoadStarted,
-	/** Level transitions: the new world is ready (loaded, begun play, frames rendered, game's ready signal). */
+	/** レベル遷移で、新しい World の準備ができた（ロード済み・BeginPlay 済み・フレームの描画済み・ゲームの準備完了の合図あり）。 */
 	LoadCompleted,
-	/** The transition reached its end (Open: the screen is visible; Close with Hold: still covered). Terminal. */
+	/** Transition が最後まで終わった（Open なら画面が見える。Hold 付きの Close なら覆ったまま）。終了イベント。 */
 	Finished,
-	/** Rejected, load failure, travel failure or timeout. The screen is uncovered unless Hold was asked. Terminal. */
+	/** 拒否、ロードの失敗、遷移の失敗、時間切れ。Hold を指定していなければ画面を開く。終了イベント。 */
 	Failed,
-	/** Cancel() was called. Terminal. */
+	/** Cancel() が呼ばれた。終了イベント。 */
 	Cancelled,
-	/** Another transition replaced this one (Interrupt policy). Terminal. */
+	/** 別の Transition がこれを置き換えた（Interrupt の方針）。終了イベント。 */
 	Interrupted,
 };
 
-/** Look of one transition: the effect and its parameters. A preset (UACFTransitionPreset) holds one for each phase. */
+/** Transition 1つの見た目（演出とそのパラメータ）。プリセット（UACFTransitionPreset）は段階ごとに1つずつ持つ。 */
 USTRUCT(BlueprintType)
 struct ACTIONCAMERAFRAMEWORKTRANSITIONS_API FACFTransitionSettings
 {
@@ -154,119 +154,120 @@ struct ACTIONCAMERAFRAMEWORKTRANSITIONS_API FACFTransitionSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Transition")
 	EACFTransitionEasing Easing = EACFTransitionEasing::EaseInOut;
 
-	/** Custom easing (normalized time 0..1 to progress 0..1). If unset, the phase runs at a constant speed. */
+	/** 独自のイージング（正規化した時間 0..1 → 進み具合 0..1）。無ければ一定の速さで進む。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Transition", meta = (EditCondition = "Easing == EACFTransitionEasing::Curve"))
 	TObjectPtr<UCurveFloat> Curve = nullptr;
 
-	/** Main colour (the covered area). */
+	/** 主な色（覆う部分）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Look")
 	FLinearColor Color = FLinearColor::Black;
 
-	/** Accent colour (edges, glow, ropes, bars, ...; what it is depends on the effect). */
+	/** アクセントの色（縁・光・ロープ・棒など。何に使うかは演出による）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Look")
 	FLinearColor SecondaryColor = FLinearColor::White;
 
-	/** Direction of wipes / sweeps / slashes in degrees (0 = left to right, 90 = top to bottom). */
+	/** ワイプ・スイープ・斬撃の向き（degree。0 = 左から右、90 = 上から下）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Look", meta = (UIMin = "-180", UIMax = "180"))
 	float DirectionDegrees = 0.f;
 
-	/** Reverses the rotation / order (spirals: the winding and spin direction; blinds, slices: the order). */
+	/** 回転・順番を逆にする（渦巻きは巻きと回転の向き、ブラインドやスライスは順番）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Look")
 	bool bReverse = false;
 
-	/** Spiral Close / Open (41, 42): the black ribbon starts at Center and winds outward (off: it enters at the screen edge and winds inward). Open plays the same motion backwards. */
+	/** Spiral Close / Open（41、42）で、黒い帯が Center から外へ巻いていく（オフなら画面の端から入って内へ巻く）。Open は同じ動きを逆再生する。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Look")
 	bool bFromCenter = false;
 
-	/** Effect strength (distortion amount, spiral tightness, glitch amount, net density, print size, ...). */
+	/** 演出の強さ（歪みの量、渦の締まり、グリッチの量、網の密度、足跡の大きさなど）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Look", meta = (ClampMin = "0", UIMin = "0.2", UIMax = "3"))
 	float Intensity = 1.f;
 
-	/** Edge softness (0 = hard). */
+	/** 縁のぼかし（0 = くっきり）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Look", meta = (ClampMin = "0", ClampMax = "1"))
 	float Softness = 0.f;
 
-	/** Count of the effect (blinds, scan lines, pixels per column, iris blades, cells, slices, bars, spiral turns). */
+	/** 演出の数（ブラインド、走査線、列あたりのピクセル、絞りの羽根、セル、スライス、棒、渦の巻き数）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Look", meta = (ClampMin = "0.25", UIMin = "1", UIMax = "120"))
 	float Count = 1.f;
 
-	/** Center for irises, portals, beams, shockwaves, spirals and match cuts. (0, 0) is top-left, (1, 1) is bottom-right. */
+	/** 絞り・ポータル・光線・衝撃波・渦・マッチカットの中心。(0, 0) が左上、(1, 1) が右下。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Look")
 	FVector2D Center = FVector2D(0.5, 0.5);
 
-	/** Change the noise pattern of effects such as ink, smoke or film burn. The same seed repeats the same pattern. */
+	/** インク・煙・フィルム焼けなどの演出のノイズの模様を変える。同じシードなら同じ模様になる。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Look")
 	float Seed = 0.f;
 
-	/** Optional art: replaces the procedural shape of Net Sweep (tiled net), Cage Door (bar tile) and Boar Footprints
-	 *  (one print, alpha = shape); tints the covered area of the other effects. */
+	/** 任意の画像。Net Sweep（網のタイル）、Cage Door（檻の棒のタイル）、Boar Footprints（足跡1つ。アルファが形）では手続き的な形を
+	 *  置き換え、その他の演出では覆う部分に色を付ける。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Assets")
 	TObjectPtr<UTexture> OverlayTexture = nullptr;
 
-	/** Optional material that replaces M_ACFTransition (UI domain; it receives the same parameters, README 33 章). */
+	/** M_ACFTransition を置き換える任意の Material（UI ドメイン。同じパラメータを受け取る。README の Transition の章）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Assets")
 	TObjectPtr<UMaterialInterface> MaterialOverride = nullptr;
 
-	/** Optional 2D sound played when the transition (Close) or its Open starts (it survives a level change). */
+	/** Transition（Close）やその Open の開始時に鳴らす任意の 2D の音（レベルの切り替えをまたいで鳴る）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Assets")
 	TObjectPtr<USoundBase> Sound = nullptr;
 
-	/** When the Sound stops: plays to its end (default), or fades out when the transition is aborted / ends. The sound
-	 *  belongs to the transition handle (a level transition's Close and Open sounds end with the whole transition). */
+	/** Sound をいつ止めるか: 最後まで鳴らす（既定）、または Transition が中断されたとき・終わったときにフェードアウトする。音は
+	 *  Transition のハンドルに属する（レベル遷移の Close と Open の音は、遷移全体と一緒に終わる）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Assets", meta = (EditCondition = "Sound != nullptr"))
 	EACFTransitionSoundStop SoundStop = EACFTransitionSoundStop::PlayToEnd;
 
-	/** Fade-out of a stopped Sound (seconds, real time; 0 stops at once). */
+	/** 止めた Sound のフェードアウト（秒、実時間。0 ならすぐ止める）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Assets", meta = (ClampMin = "0", EditCondition = "Sound != nullptr && SoundStop != EACFTransitionSoundStop::PlayToEnd"))
 	float SoundFadeOutSeconds = 0.2f;
 
-	/** Optional text shown while the screen is covered (Loading Card, Stage Card or any effect). */
+	/** 画面が覆われている間に表示する任意の文字（Loading Card、Stage Card、その他の演出）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Assets")
 	FText LoadingText;
 
-	/** True when the effect would draw something (a valid ID). */
+	/** 演出が何かを描くとき（有効な ID のとき）に true。 */
 	bool IsValid() const;
 };
 
-/** How a transition is played (independent of the look). */
+/** Transition の再生のしかた（見た目とは別）。 */
 USTRUCT(BlueprintType)
 struct ACTIONCAMERAFRAMEWORKTRANSITIONS_API FACFTransitionOptions
 {
 	GENERATED_BODY()
 
+	/** 別の Transition の再生中に要求されたときにどうするか。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Transition")
 	EACFTransitionConcurrency Concurrency = EACFTransitionConcurrency::Interrupt;
 
-	/** Close: keep the screen covered after Finished until an Open (or Hide) is played. Default true for Close. */
+	/** Close で、Finished の後も Open（または Hide）を再生するまで画面を覆ったままにする。Close の既定は true。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Transition")
 	bool bHoldWhenCovered = true;
 
-	/** Ignore move / look input of the local players while the transition plays and the overlay absorbs mouse clicks.
-	 *  Restored when the handle ends in any way. */
+	/** Transition の再生中、ローカルプレイヤーの移動・視点の入力を無視させ、オーバーレイがマウスのクリックを吸収する。
+	 *  ハンドルがどう終わっても元に戻す。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Transition")
 	bool bLockInput = false;
 
-	/** Plays while the game is paused (real time). */
+	/** ゲームの Pause 中も再生する（実時間）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Transition")
 	bool bPlayWhenPaused = true;
 
-	/** Level transitions: wait for NotifyWorldReady() after the new world has loaded (e.g. stage setup, streaming). */
+	/** レベル遷移で、新しい World のロード後に NotifyWorldReady() を待つ（例: ステージの準備、ストリーミング）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Level")
 	bool bWaitForReadySignal = false;
 
-	/** Level transitions: the game owns the load (level streaming / its own loading / its own OpenLevel). ACF never
-	 *  opens a level, also when a LevelName is given, and does not follow map loads; the game calls NotifyLoadStarted
-	 *  (optional) and NotifyLoadCompleted when the content is ready. */
+	/** レベル遷移で、ゲームがロードを持つ（レベルストリーミング・独自のロード・独自の OpenLevel）。ACF はレベルを開かず
+	 *  （LevelName があっても）、マップのロードも追わない。ゲームは NotifyLoadStarted（任意）と、内容の準備ができたら
+	 *  NotifyLoadCompleted を呼ぶ。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Level")
 	bool bManualLoad = false;
 
-	/** Level transitions: seconds the screen may stay covered waiting for the load / ready signal before the transition
-	 *  fails and opens anyway (never leaves a black screen). <= 0 uses the project setting. */
+	/** レベル遷移で、ロードや準備完了の合図を覆ったまま待てる秒数。過ぎたら失敗として画面を開く（黒い画面のまま残さない）。
+	 *  0 以下ならプロジェクトの設定を使う。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Level")
 	float TimeoutSeconds = 0.f;
 };
 
-/** Identifies one requested transition. */
+/** 要求された Transition 1つを識別する。 */
 USTRUCT(BlueprintType)
 struct ACTIONCAMERAFRAMEWORKTRANSITIONS_API FACFTransitionHandle
 {
@@ -286,19 +287,20 @@ struct ACTIONCAMERAFRAMEWORKTRANSITIONS_API FACFTransitionHandle
 	FString ToString() const { return IsValid() ? FString::Printf(TEXT("ACFTransition#%d"), Id) : TEXT("ACFTransition#None"); }
 
 private:
+	/** ハンドルの ID（INDEX_NONE なら無効）。 */
 	UPROPERTY()
 	int32 Id = INDEX_NONE;
 };
 
-/** State of the overlay (not of one handle). */
+/** オーバーレイの状態（ハンドル1つの状態ではない）。 */
 UENUM(BlueprintType)
 enum class EACFTransitionScreenState : uint8
 {
-	/** Nothing drawn. */
+	/** 何も描いていない。 */
 	Clear,
-	/** A Close or Open is animating. */
+	/** Close か Open がアニメーションしている。 */
 	Playing,
-	/** Fully covered and not animating (after a Close, during a level load). */
+	/** 完全に覆われていて、アニメーションしていない（Close の後、レベルのロード中）。 */
 	Covered,
 };
 
@@ -307,55 +309,61 @@ enum class EACFTransitionKind : uint8
 {
 	Close,
 	Open,
-	/** Close -> (load) -> Open. */
+	/** Close → （ロード）→ Open。 */
 	Level,
-	/** Close, hold, then Open on the same scene. */
+	/** 同じ画面で Close、Hold、Open。 */
 	Preview,
 };
 
-/** Read-only state of one handle (UACFTransitionSubsystem::GetTransitionInfo). */
+/** ハンドル1つの読み取り専用の状態（UACFTransitionSubsystem::GetTransitionInfo）。 */
 USTRUCT(BlueprintType)
 struct ACTIONCAMERAFRAMEWORKTRANSITIONS_API FACFTransitionInfo
 {
 	GENERATED_BODY()
 
+	/** 状態を読んだハンドル。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Transition")
 	FACFTransitionHandle Handle;
 
+	/** Close・Open・レベル遷移・プレビューのどれか。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Transition")
 	EACFTransitionKind Kind = EACFTransitionKind::Close;
 
+	/** 今の段階で描いている演出。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Transition")
 	EACFTransitionEffect Effect = EACFTransitionEffect::None;
 
+	/** 今の段階（Close か Open か）。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Transition")
 	EACFTransitionPhase Phase = EACFTransitionPhase::Close;
 
-	/** 0..1 of the current phase (not eased). */
+	/** 今の段階の 0..1（イージング前）。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Transition")
 	float Progress = 0.f;
 
-	/** 0 = scene visible .. 1 = fully covered (eased; what is on screen). */
+	/** 0 = 画面が見える 〜 1 = 完全に覆われている（イージング後。画面に出ているもの）。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Transition")
 	float Coverage = 0.f;
 
+	/** 画面で再生中か。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Transition")
 	bool bActive = false;
 
+	/** キューで待っているか。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Transition")
 	bool bQueued = false;
 
-	/** The last event of the handle (terminal events stay). */
+	/** ハンドルの最後のイベント（終了イベントはそのまま残る）。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Transition")
 	EACFTransitionEvent LastEvent = EACFTransitionEvent::Started;
 };
 
 namespace ACFTransition
 {
-	/** Applies the easing of the settings to a linear 0..1 value. */
+	/** 設定のイージングを、線形の 0..1 の値に掛ける。 */
 	ACTIONCAMERAFRAMEWORKTRANSITIONS_API float Ease(const FACFTransitionSettings& Settings, float Alpha);
 
-	/** True for the terminal events (Finished, Failed, Cancelled, Interrupted). */
+	/** 終了イベント（Finished、Failed、Cancelled、Interrupted）なら true。 */
 	inline bool IsTerminal(EACFTransitionEvent Event)
 	{
 		return Event == EACFTransitionEvent::Finished || Event == EACFTransitionEvent::Failed || Event == EACFTransitionEvent::Cancelled || Event == EACFTransitionEvent::Interrupted;

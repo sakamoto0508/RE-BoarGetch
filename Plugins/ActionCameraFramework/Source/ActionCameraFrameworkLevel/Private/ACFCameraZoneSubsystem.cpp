@@ -26,7 +26,7 @@ namespace ACFCameraZoneSubsystemImpl
 		return Player ? Player->GetSubsystem<UACFCameraSubsystem>() : nullptr;
 	}
 
-	/** Zone A -> zone B waits max(A's Exit Delay, B's Enter Delay); entering waits the Enter Delay, leaving the Exit Delay. */
+	/** ゾーン A → ゾーン B は max(A の Exit Delay, B の Enter Delay) 待つ。入るときは Enter Delay、出るときは Exit Delay を待つ。 */
 	static float RequiredDelay(const UACFCameraZoneComponent* From, const UACFCameraZoneComponent* To)
 	{
 		float Delay = 0.f;
@@ -44,7 +44,7 @@ namespace ACFCameraZoneSubsystemImpl
 
 bool UACFCameraZoneSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
-	// Players only exist in game / PIE worlds (editor and preview worlds have no zone selection).
+	// プレイヤーはゲーム・PIE の World にしかいない（Editor やプレビューの World にはゾーンの選択が無い）。
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
 }
 
@@ -55,8 +55,8 @@ void UACFCameraZoneSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 void UACFCameraZoneSubsystem::Deinitialize()
 {
-	// The World ends: the zone requests go (the local players and their cameras outlive the World). No change is told
-	// any more (the waiting ones are dropped).
+	// World が終わる: ゾーンの要求を外す（ローカルプレイヤーとそのカメラは World より長く生きるため）。
+	// これ以降は変化を伝えない（待っているものは捨てる）。
 	bNotificationsClosed = true;
 	PendingNotifications.Empty();
 	ReleaseAllZoneRequests();
@@ -83,9 +83,9 @@ void UACFCameraZoneSubsystem::UnregisterZone(UACFCameraZoneComponent* Zone)
 
 void UACFCameraZoneSubsystem::NotifyZoneChanged(UACFCameraZoneComponent* Zone)
 {
-	FNotifyScope Notify(*this); // the listeners run after the loop (they may add / remove players)
-	// Enabled or disabled: every player is resolved again from its last location (a disabled zone is left at once; an
-	// enabled zone is taken by players already inside it without waiting for the next frame).
+	FNotifyScope Notify(*this); // 受け取る側はループの後で呼ぶ（プレイヤーを追加・削除することがあるため）
+	// 有効・無効が変わった: 全てのプレイヤーを最後の位置から決め直す（無効にしたゾーンはすぐに離れ、有効にしたゾーンは
+	// 既に中にいるプレイヤーが次のフレームを待たずに選ぶ）。
 	for (FPlayerState& State : Players)
 	{
 		if (State.Player.IsValid())
@@ -119,7 +119,7 @@ int32 UACFCameraZoneSubsystem::GetNumZones() const
 
 UACFCameraZoneSubsystem::FPlayerState& UACFCameraZoneSubsystem::FindOrAddState(ULocalPlayer* Player)
 {
-	Players.RemoveAll([](const FPlayerState& State) { return !State.Player.IsValid(); }); // removed local players
+	Players.RemoveAll([](const FPlayerState& State) { return !State.Player.IsValid(); }); // 削除されたローカルプレイヤー
 	if (FPlayerState* Found = Players.FindByPredicate([Player](const FPlayerState& State) { return State.Player.Get() == Player; }))
 	{
 		return *Found;
@@ -143,13 +143,13 @@ UACFCameraZoneComponent* UACFCameraZoneSubsystem::UpdatePlayer(ULocalPlayer* Pla
 		return nullptr;
 	}
 	{
-		FNotifyScope Notify(*this); // the listeners run when this block ends: State is not used after them
+		FNotifyScope Notify(*this); // 受け取る側はこのブロックの終わりで呼ぶ。その後で State は使わない
 		FPlayerState& State = FindOrAddState(Player);
 		const bool bHasLocation = Update.Location && !Update.Location->ContainsNaN();
 		EResolveMode Mode = EResolveMode::Normal;
 		if (!bHasLocation)
 		{
-			// No pawn: nothing to follow, the zone is left at once. The next pawn starts without history.
+			// Pawn が無い: 追う対象が無いので、すぐにゾーンを離れる。次の Pawn は履歴なしで始める。
 			Mode = EResolveMode::Immediate;
 			State.LastPawn.Reset();
 		}
@@ -160,13 +160,13 @@ UACFCameraZoneComponent* UACFCameraZoneSubsystem::UpdatePlayer(ULocalPlayer* Pla
 			{
 				if (State.LastPawn.Get() != Update.Pawn || State.LastPawn.IsExplicitlyNull())
 				{
-					// A new pawn (first one, possession, respawn): no movement history and no pending change of the old pawn.
+					// 新しい Pawn（最初の Pawn、Possess、リスポーン）: 移動の履歴も、古い Pawn の待っている変化も持ち越さない。
 					bTeleport = true;
 					State.LastPawn = Update.Pawn;
 				}
 				else if (State.bHasLocation && FVector::DistSquared(State.Location, *Update.Location) > FMath::Square(static_cast<double>(GetDefault<UACFCameraZoneSettings>()->TeleportDistance)))
 				{
-					bTeleport = true; // the same pawn jumped
+					bTeleport = true; // 同じ Pawn が飛んだ
 				}
 			}
 			if (bTeleport)
@@ -179,7 +179,7 @@ UACFCameraZoneComponent* UACFCameraZoneSubsystem::UpdatePlayer(ULocalPlayer* Pla
 		State.Location = bHasLocation ? *Update.Location : FVector::ZeroVector;
 		Resolve(State, Mode, FMath::IsFinite(Update.DeltaTime) ? FMath::Max(Update.DeltaTime, 0.f) : 0.f);
 	}
-	// Looked up again: the listeners may have moved, removed or re-added this player (or reallocated the states).
+	// 探し直す。受け取る側がこのプレイヤーを動かした・削除した・追加し直した（または状態の配列を確保し直した）かもしれないため。
 	return GetSelectedZone(Player);
 }
 
@@ -197,7 +197,7 @@ UACFCameraZoneComponent* UACFCameraZoneSubsystem::FindCandidate(const FPlayerSta
 #if !UE_BUILD_SHIPPING
 	const uint64 GeometryStart = bRecordCost ? FPlatformTime::Cycles64() : 0;
 #endif
-	// Only zones that contain the point (or the selected one within its margin) become candidates; the others cannot win.
+	// 候補になるのは、その点を含むゾーン（選んでいるゾーンは Margin の範囲内）だけ。他は勝てない。
 	TArray<FACFCameraZoneCandidate, TInlineAllocator<16>> Candidates;
 	TArray<UACFCameraZoneComponent*, TInlineAllocator<16>> Owners;
 	for (const TWeakObjectPtr<UACFCameraZoneComponent>& Entry : Zones)
@@ -241,7 +241,7 @@ UACFCameraZoneComponent* UACFCameraZoneSubsystem::FindCandidate(const FPlayerSta
 void UACFCameraZoneSubsystem::Resolve(FPlayerState& State, EResolveMode Mode, float DeltaTime)
 {
 	UACFCameraZoneComponent* Previous = State.Selected.Get();
-	// A selected zone that is gone (destroyed, streamed out), disabled or without shape is never kept, not even for a delay.
+	// 選んでいたゾーンが消えた（破棄・ストリーミングで除去）・無効になった・形が無い場合は、待ち時間の間も保たない。
 	const bool bSelectedInvalid = !State.Selected.IsExplicitlyNull() && !IsUsable(Previous);
 	if (bSelectedInvalid && Mode == EResolveMode::Normal)
 	{
@@ -249,7 +249,7 @@ void UACFCameraZoneSubsystem::Resolve(FPlayerState& State, EResolveMode Mode, fl
 	}
 	if (State.bHasPending && !State.Pending.IsExplicitlyNull() && !IsUsable(State.Pending.Get()))
 	{
-		State.bHasPending = false; // the waiting zone went away: no reference to it is kept
+		State.bHasPending = false; // 待っていたゾーンが消えたので、それへの参照は持たない
 		State.Pending.Reset();
 	}
 	const UACFCameraZoneComponent* Current = bSelectedInvalid ? nullptr : Previous;
@@ -258,7 +258,7 @@ void UACFCameraZoneSubsystem::Resolve(FPlayerState& State, EResolveMode Mode, fl
 	bool bCommit = false;
 	if (!bSelectedInvalid && Candidate == Previous)
 	{
-		State.bHasPending = false; // back in the selected zone (or still there): the waiting change is dropped
+		State.bHasPending = false; // 選んでいるゾーンに戻った（またはまだその中にいる）ので、待っている変化は捨てる
 		State.Pending.Reset();
 		State.PendingElapsed = 0.f;
 	}
@@ -271,7 +271,7 @@ void UACFCameraZoneSubsystem::Resolve(FPlayerState& State, EResolveMode Mode, fl
 		const float Required = ACFCameraZoneSubsystemImpl::RequiredDelay(Current, Candidate);
 		if (!State.bHasPending || State.Pending.Get() != Candidate)
 		{
-			State.bHasPending = true; // a new candidate: the wait starts now
+			State.bHasPending = true; // 新しい候補。ここから待ち始める
 			State.Pending = Candidate;
 			State.PendingElapsed = 0.f;
 		}
@@ -300,8 +300,8 @@ void UACFCameraZoneSubsystem::Resolve(FPlayerState& State, EResolveMode Mode, fl
 		++Cost.Updates;
 	}
 #endif
-	// Told when the outermost call has finished (FNotifyScope): the selection and the request are in line by then, and
-	// State (an element of Players) is not used after any listener ran.
+	// 一番外側の呼び出しが終わったときに伝える（FNotifyScope）。その時点で選択と要求は揃っていて、
+	// 受け取る側が動いた後に State（Players の要素）は使わない。
 	if (bCommit && (Candidate != Previous || bSelectedInvalid) && !bNotificationsClosed)
 	{
 		PendingNotifications.Add({ State.Player, Previous, Candidate });
@@ -315,17 +315,17 @@ void UACFCameraZoneSubsystem::DispatchNotifications()
 		return;
 	}
 	TGuardValue<bool> Guard(bNotifying, true);
-	constexpr int32 MaxPerDispatch = 1024; // listeners that answer every change with another cannot hang the game thread
+	constexpr int32 MaxPerDispatch = 1024; // 全ての変化に別の変化で応える受け取り側がいても、ゲームスレッドを止めないため
 	int32 Sent = 0;
 	while (Sent < PendingNotifications.Num() && Sent < MaxPerDispatch)
 	{
-		const FZoneNotification Change = PendingNotifications[Sent++]; // a copy: listeners may grow the queue
+		const FZoneNotification Change = PendingNotifications[Sent++]; // コピーする。受け取る側がキューを増やすことがあるため
 		ULocalPlayer* Player = Change.Player.Get();
 		if (!Player)
 		{
-			continue; // the player object is gone
+			continue; // プレイヤーのオブジェクトが消えた
 		}
-		// A zone destroyed by an earlier listener of this dispatch is still passed (not collected before the dispatch ends).
+		// この配信の中で前の受け取り側が破棄したゾーンも渡す（配信が終わるまでは回収されない）。
 		UACFCameraZoneComponent* Previous = Change.Previous.Get(/*bEvenIfGarbage*/ true);
 		UACFCameraZoneComponent* New = Change.New.Get(/*bEvenIfGarbage*/ true);
 		OnZoneSelectionChanged.Broadcast(Player, Previous, New);
@@ -357,7 +357,7 @@ void UACFCameraZoneSubsystem::SyncRequest(FPlayerState& State, bool bCut)
 	UWorld* World = GetWorld();
 	if (!Director || !World)
 	{
-		return; // a player without ACF camera (tests' bare local players): selection only
+		return; // ACF のカメラが無いプレイヤー（テストの素のローカルプレイヤー）: 選択だけ
 	}
 	if (World->bIsTearingDown)
 	{
@@ -378,7 +378,7 @@ void UACFCameraZoneSubsystem::SyncRequest(FPlayerState& State, bool bCut)
 		if (const APlayerCameraManager* CameraManager = Controller->PlayerCameraManager)
 		{
 			Context.bHasViewRotation = true;
-			Context.ViewRotation = CameraManager->GetCameraCacheView().Rotation; // the last rendered view
+			Context.ViewRotation = CameraManager->GetCameraCacheView().Rotation; // 最後に描いた視点
 		}
 		TWeakObjectPtr<APlayerController> WeakController(Controller);
 		Context.SetControlRotation = [WeakController](const FRotator& Rotation)
@@ -394,8 +394,8 @@ void UACFCameraZoneSubsystem::SyncRequest(FPlayerState& State, bool bCut)
 	Context.Priority = Settings->ZoneRequestPriority;
 	Context.RetryDelay = Settings->RequestRetryDelay;
 	Context.RetryMaxDelay = Settings->RequestRetryMaxDelay;
-	// 7C-3B: while zone requests are suppressed, the request follows "no zone" (released; the selection goes on).
-	State.Request.Update(Context, AreZoneRequestsSuppressed() ? nullptr : State.Selected.Get()); // a destroyed source no longer counts
+	// ゾーンの要求を止めている間は、要求は「ゾーン無し」に合わせる（解放する。選択は続ける）。
+	State.Request.Update(Context, AreZoneRequestsSuppressed() ? nullptr : State.Selected.Get()); // 破棄された止め元はもう数えない
 }
 
 bool UACFCameraZoneSubsystem::PruneSuppressionSources()
@@ -425,7 +425,7 @@ void UACFCameraZoneSubsystem::SuppressZoneRequests(UObject* Source)
 	SuppressionSources.Add(Source);
 	if (!bWasSuppressed)
 	{
-		SyncAllRequests(); // the zone requests go now
+		SyncAllRequests(); // ゾーンの要求を今外す
 	}
 }
 
@@ -435,7 +435,7 @@ bool UACFCameraZoneSubsystem::ReleaseZoneRequestSuppression(UObject* Source)
 	const bool bRemoved = Source && SuppressionSources.Remove(Source) > 0;
 	if (bRemoved && SuppressionSources.IsEmpty())
 	{
-		SyncAllRequests(); // the players in a zone get its camera again now
+		SyncAllRequests(); // ゾーンの中にいるプレイヤーは、今そのカメラを取り戻す
 	}
 	return bRemoved;
 }
@@ -472,8 +472,8 @@ void UACFCameraZoneSubsystem::ResolvePlayersOf(const UACFCameraZoneComponent* Zo
 {
 	for (FPlayerState& State : Players)
 	{
-		// The weak reference of a zone being destroyed can already be stale: those players are resolved too. A selected zone
-		// that went away is left at once (Resolve); a pending one is dropped.
+		// 破棄中のゾーンの弱参照は既に無効なことがあるので、そのプレイヤーも決め直す。選んでいたゾーンが消えたらすぐに離れ
+		// （Resolve）、待っていたものは捨てる。
 		const bool bSelected = State.Selected.Get() == Zone || State.Selected.IsStale();
 		const bool bPending = State.bHasPending && (State.Pending.Get() == Zone || State.Pending.IsStale());
 		if (State.Player.IsValid() && (bSelected || bPending))
@@ -578,20 +578,20 @@ TStatId UACFCameraZoneSubsystem::GetStatId() const
 
 void UACFCameraZoneSubsystem::Tick(float DeltaTime)
 {
-	// After the actors of this frame (the pawns have moved), before the camera update (LevelTick: tickable objects, then the
-	// player camera managers). Every local player of this World, also when ACF has no request.
+	// このフレームの Actor の後（Pawn は移動済み）、カメラの更新の前（LevelTick: Tickable のオブジェクト、次に
+	// PlayerCameraManager）。この World の全てのローカルプレイヤーが対象で、ACF に要求が無いときも動く。
 	UWorld* World = GetWorld();
 	const UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
 	if (!GameInstance)
 	{
 		return;
 	}
-	// The listeners run when the whole frame update is done (they may add / remove local players or zones).
+	// 受け取る側は、フレームの更新が全て終わってから呼ぶ（ローカルプレイヤーやゾーンを追加・削除することがあるため）。
 	FNotifyScope Notify(*this);
-	// A destroyed suppression source releases its suppression (the requests come back with this frame's update).
+	// 破棄された止め元は止めるのをやめる（要求はこのフレームの更新で戻る）。
 	PruneSuppressionSources();
 #if !UE_BUILD_SHIPPING
-	// ACF.Zone.Profile: the cost of this frame's updates goes into the running measurement.
+	// ACF.Zone.Profile: このフレームの更新の負荷を、計測中の値に加える。
 	const uint64 TickStart = ProfileFramesLeft > 0 ? FPlatformTime::Cycles64() : 0;
 	ON_SCOPE_EXIT
 	{
@@ -617,10 +617,10 @@ void UACFCameraZoneSubsystem::Tick(float DeltaTime)
 		const FVector Location = Pawn ? Pawn->GetActorLocation() : FVector::ZeroVector;
 		FACFCameraZonePlayerUpdate Update;
 		Update.Location = Pawn ? &Location : nullptr;
-		Update.DeltaTime = DeltaTime; // game time (time dilation applies); no tick while paused, so no delay passes
+		Update.DeltaTime = DeltaTime; // ゲーム時間（Time Dilation が掛かる）。Pause 中は Tick しないので、待ち時間は進まない
 		Update.Pawn = Pawn;
 		{
-			// The game's NotifyTeleport on this player's ACF camera since the last frame.
+			// 前のフレームから、このプレイヤーの ACF のカメラにゲームが NotifyTeleport したか。
 			FPlayerState& State = FindOrAddState(Player);
 			const UACFCameraSubsystem* Camera = ACFCameraZoneSubsystemImpl::GetCamera(Player);
 			if (const UACFCameraDirector* Director = Camera ? Camera->GetDirector() : nullptr)
@@ -634,9 +634,8 @@ void UACFCameraZoneSubsystem::Tick(float DeltaTime)
 		}
 		UpdatePlayer(Player, Update);
 	}
-	// A player this driver updated that is no longer one of this World's players (removed from the GameInstance, or its
-	// controller is elsewhere): its zone request goes now and its state is dropped, not when the player object is garbage
-	// collected.
+	// この処理が更新したプレイヤーが、もうこの World のプレイヤーではない（GameInstance から削除された、または Controller が
+	// 別の場所にいる）: そのゾーンの要求をすぐ外し、状態を捨てる。プレイヤーのオブジェクトが GC されるのを待たない。
 	Players.RemoveAll([this, World, &LocalPlayers](FPlayerState& State)
 	{
 		ULocalPlayer* Player = State.Player.Get();
@@ -683,7 +682,7 @@ void UACFCameraZoneSubsystem::ReportProfile()
 
 namespace ACFCameraZoneDebug
 {
-	// ACF.Zone.Status: the registered zones and each local player's selection in this World.
+	// ACF.Zone.Status: 登録されたゾーンと、この World の各ローカルプレイヤーの選択を表示する。
 	static void Status(UWorld* World)
 	{
 		const UACFCameraZoneSubsystem* Subsystem = World ? World->GetSubsystem<UACFCameraZoneSubsystem>() : nullptr;
@@ -723,7 +722,7 @@ namespace ACFCameraZoneDebug
 		}
 	}
 
-		// ACF.Zone.Profile [Frames=300]: cost of the zone frame driver in this World over the next frames (Development builds).
+		// ACF.Zone.Profile [Frames=300]: この World のゾーンのフレーム処理の負荷を、次のフレームにわたって計る（Development ビルド）。
 	static void Profile(const TArray<FString>& Args, UWorld* World)
 	{
 		if (UACFCameraZoneSubsystem* Subsystem = World ? World->GetSubsystem<UACFCameraZoneSubsystem>() : nullptr)
@@ -734,7 +733,7 @@ namespace ACFCameraZoneDebug
 	static FAutoConsoleCommandWithWorldAndArgs GProfileCmd(TEXT("ACF.Zone.Profile"), TEXT("Measure the Camera Zone frame driver over the next [Frames=300] frames (p50 / p95 / max, geometry / resolver / request)."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Profile));
 
-	static FAutoConsoleCommandWithWorld GStatusCmd(TEXT("ACF.Zone.Status"), TEXT("Camera Zones of this World and each local player's selected zone (Phase 7C)."),
+	static FAutoConsoleCommandWithWorld GStatusCmd(TEXT("ACF.Zone.Status"), TEXT("Camera Zones of this World and each local player's selected zone."),
 		FConsoleCommandWithWorldDelegate::CreateStatic(&Status));
 }
 #endif

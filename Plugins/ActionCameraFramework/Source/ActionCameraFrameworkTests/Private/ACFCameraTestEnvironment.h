@@ -1,8 +1,8 @@
 #pragma once
 
-// Phase 6B / B-9: test hygiene shared by the scenario runners of the Core and Sequencer test modules (real game World,
-// real PlayerController / PCM). Header only, compiled only with WITH_DEV_AUTOMATION_TESTS (never in Shipping), no
-// runtime hooks: nothing here runs unless a test calls it. README 22 章.
+// Core と Sequencer のテストのモジュールのシナリオの実行が共有する、テストの衛生（実際のゲームの World、実際の PlayerController / PCM）。
+// ヘッダだけで、WITH_DEV_AUTOMATION_TESTS のときだけコンパイルし（Shipping には入らない）、実行時のフックは無い: テストが呼ばない限り、
+// ここでは何も動かない。README のテスト環境の章。
 
 #include "CoreMinimal.h"
 
@@ -33,10 +33,9 @@
 namespace ACFTestEnvironment
 {
 	/**
-	 * Removes a local player a test added, together with the pawn the game mode spawned for it. UGameInstance::RemoveLocalPlayer
-	 * destroys the player's controller only: the pawn stays in the World at the player start, where it blocks the camera
-	 * collision (and the UE spring arm) of every later test on that map (Phase 7A-2: .Samples.LockOnAndGroupOnTestMap after
-	 * .Profiler.PauseAndLocalPlayers with the host GameMode).
+	 * テストが足したローカルプレイヤーを、GameMode がそのためにスポーンした Pawn と一緒に削除する。UGameInstance::RemoveLocalPlayer は
+	 * プレイヤーの Controller だけを破棄する: Pawn は World のプレイヤースタートに残り、そのマップの後の全てのテストのカメラの Collision
+	 * （と UE の Spring Arm）を遮ってしまう（ホストの GameMode で .Profiler.PauseAndLocalPlayers の後の .Samples.LockOnAndGroupOnTestMap）。
 	 */
 	inline void RemoveLocalPlayer(ULocalPlayer* Player)
 	{
@@ -73,10 +72,9 @@ namespace ACFTestEnvironment
 	}
 
 	/**
-	 * Process-wide state the scenarios change: every "ACF." console variable, the ACF settings objects (e.g. the output
-	 * collision guard), the fixed time step, pause and global time dilation of the game World. Captured when a scenario
-	 * starts, compared and restored when it ends (also when it aborts half way), so a failing test cannot change the
-	 * conditions of the following ones. A test that leaves any of it changed gets an error naming it.
+	 * シナリオが変えるプロセス全体の状態: 全ての「ACF.」のコンソール変数、ACF の設定のオブジェクト（例: 出力の Collision のガード）、
+	 * 固定の時間の歩幅、ゲームの World の Pause と全体の Time Dilation。シナリオの開始時に取り、終わるとき（途中で中止したときも）に比べて
+	 * 戻すので、失敗したテストが後のテストの条件を変えることはない。どれかを変えたまま残したテストには、その名前を挙げたエラーが出る。
 	 */
 	class FGlobalStateGuard
 	{
@@ -103,8 +101,8 @@ namespace ACFTestEnvironment
 			FixedDt = FApp::GetFixedDeltaTime();
 			bPaused = InWorld && UGameplayStatics::IsGamePaused(InWorld);
 			TimeDilation = InWorld && InWorld->GetWorldSettings() ? InWorld->GetWorldSettings()->TimeDilation : 1.f;
-			// Phase 7A-2: local players and pawns. A scenario that adds a player (or spawns a pawn) must remove it; a pawn left
-			// at the player start blocks the camera of the following tests.
+			// ローカルプレイヤーと Pawn。プレイヤーを足した（または Pawn をスポーンした）シナリオはそれを外さなければならない。プレイヤー
+			// スタートに残った Pawn は、後のテストのカメラを遮る。
 			LocalPlayers.Reset();
 			Pawns.Reset();
 			if (InWorld)
@@ -123,7 +121,7 @@ namespace ACFTestEnvironment
 			}
 		}
 
-		/** Restores what differs from the capture. Returns the names of what had to be restored (empty = nothing leaked). */
+		/** 取ったときと違うものを戻す。戻さなければならなかったものの名前を返す（空 = 何も漏れていない）。 */
 		TArray<FString> Restore()
 		{
 			TArray<FString> Restored;
@@ -201,16 +199,19 @@ namespace ACFTestEnvironment
 		~FGlobalStateGuard() { Restore(); }
 
 	private:
+		/** 設定のオブジェクト1つの、シリアライズした値。 */
 		struct FSettingsSnapshot
 		{
+			/** 設定のオブジェクト。寿命は延ばさない。 */
 			TWeakObjectPtr<UObject> Object;
+			/** シリアライズした値。 */
 			TArray<uint8> Bytes;
 		};
 
 		static TArray<uint8> Serialize(UObject* Object)
 		{
 			TArray<uint8> Bytes;
-			FObjectWriter Writer(Object, Bytes); // read back with FObjectReader(Object, Bytes): same flags
+			FObjectWriter Writer(Object, Bytes); // FObjectReader(Object, Bytes) で読み戻す: 同じフラグ
 			return Bytes;
 		}
 
@@ -222,19 +223,29 @@ namespace ACFTestEnvironment
 			}
 		}
 
+		/** 状態を取ったか。 */
 		bool bCaptured = false;
+		/** 状態を取った World。寿命は延ばさない。 */
 		TWeakObjectPtr<UWorld> World;
+		/** 「ACF.」のコンソール変数の名前と値。 */
 		TArray<TPair<FString, FString>> CVars;
+		/** ACF の設定のオブジェクトの値。 */
 		TArray<FSettingsSnapshot> Settings;
+		/** 固定の時間の歩幅を使っていたか。 */
 		bool bFixedStep = false;
+		/** 固定の時間の歩幅（秒）。 */
 		double FixedDt = 0.0;
+		/** ゲームの World が Pause していたか。 */
 		bool bPaused = false;
+		/** 全体の Time Dilation。 */
 		float TimeDilation = 1.f;
+		/** その時点のローカルプレイヤー。 */
 		TArray<TWeakObjectPtr<ULocalPlayer>> LocalPlayers;
+		/** その時点の Pawn。 */
 		TArray<TWeakObjectPtr<APawn>> Pawns;
 	};
 
-	/** Start of a scenario on a real player: diagnostics count from zero, so a check cannot pass on an earlier test's reports. */
+	/** 実際のプレイヤーでのシナリオの開始: 診断は 0 から数えるので、前のテストの報告で確認が通ってしまうことはない。 */
 	inline void BeginScenario(UACFCameraSubsystem& Acf)
 	{
 		if (UACFCameraDirector* Director = Acf.GetDirector())
@@ -244,8 +255,8 @@ namespace ACFTestEnvironment
 	}
 
 	/**
-	 * End of a scenario, after its own cleanup: stops what is left (requests, sequences, effects, suppressions are the
-	 * scenario's job; this only catches what slipped through) and reports it as an error of the test that leaked it.
+	 * シナリオの終わり（自分の後片付けの後）: 残ったものを止め（要求・シーケンス・エフェクト・抑制はシナリオの仕事で、ここでは
+	 * すり抜けたものを捕まえるだけ）、それを漏らしたテストのエラーとして報告する。
 	 */
 	inline void EndScenario(FAutomationTestBase& Test, UACFCameraSubsystem* Acf, const APlayerCameraManager* PCM, FGlobalStateGuard& Guard)
 	{
@@ -295,10 +306,10 @@ namespace ACFTestEnvironment
 	}
 
 	/**
-	 * A second local player's PlayerController runs BeginPlay before its LocalPlayer is attached. Host-project controllers
-	 * that create widgets in BeginPlay (REBoarGetch's BP_PC_Lobby) make UMG log an error that has nothing to do with ACF.
-	 * Only when the World's PlayerController class is NOT native (a Blueprint of the host project) is exactly that message
-	 * expected; with the engine / ACF test environment (README 22 章) nothing is ignored and such an error fails the test.
+	 * 2人目のローカルプレイヤーの PlayerController は、その LocalPlayer が付く前に BeginPlay を動かす。BeginPlay で Widget を作る
+	 * ホストのプロジェクトの Controller（REBoarGetch の BP_PC_Lobby）は、ACF とは関係の無いエラーを UMG にログさせる。World の
+	 * PlayerController のクラスがネイティブでない（ホストのプロジェクトの Blueprint）ときだけ、ちょうどそのメッセージを予期する。
+	 * Engine・ACF のテスト環境（README のテスト環境の章）では何も無視せず、そのようなエラーはテストを失敗させる。
 	 */
 	inline void ExpectHostWidgetErrorForExtraLocalPlayers(FAutomationTestBase& Test)
 	{

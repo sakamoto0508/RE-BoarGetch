@@ -5,26 +5,26 @@
 #include "UObject/Object.h"
 #include "ACFTransitionPreviewSettings.generated.h"
 
-/** What the preview tab edits (shown in its details view). */
+/** プレビュータブで編集する値（タブの Details View に表示する）。 */
 UCLASS(Transient)
 class UACFTransitionPreviewSettings : public UObject
 {
 	GENERATED_BODY()
 
 public:
-	/** Effect that covers the current scene. */
+	/** 今の画面を覆う演出（Close）。 */
 	UPROPERTY(EditAnywhere, Category = "Transition")
 	FACFTransitionSettings Close;
 
-	/** Effect that reveals the scene after the hold. Can be a different effect from Close. */
+	/** Hold の後に画面を見せる演出（Open）。Close と別の演出にしてもよい。 */
 	UPROPERTY(EditAnywhere, Category = "Transition")
 	FACFTransitionSettings Open;
 
-	/** Seconds the preview holds the covered screen between Close and Open. */
+	/** プレビューで、Close と Open の間に覆った画面を保つ秒数。 */
 	UPROPERTY(EditAnywhere, Category = "Preview", meta = (ClampMin = "0", ClampMax = "3"))
 	float HoldSeconds = 0.4f;
 
-	/** Repeat Close, Hold and Open in this preview until Stop is pressed. */
+	/** Stop を押すまで、Close・Hold・Open をこのプレビューで繰り返すか。 */
 	UPROPERTY(EditAnywhere, Category = "Preview")
 	bool bLoop = false;
 };

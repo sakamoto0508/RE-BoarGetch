@@ -14,8 +14,8 @@
 #include "UObject/UObjectGlobals.h"
 
 /**
- * Phase 7D: the transition API and its state (README 33 章「検証」). Game context (-game, also -NullRHI: the timing and events
- * do not need a renderer). Rendering is checked by ACFTransitionRenderTests.cpp, the level loads by ACFTransitionTravelTests.cpp.
+ * 遷移の API とその状態のテスト（README「検証」の章）。Game のコンテキスト（-game。-NullRHI でもよい: タイミングとイベントには
+ * レンダラが要らない）。描画は ACFTransitionRenderTests.cpp、レベルのロードは ACFTransitionTravelTests.cpp で確かめる。
  */
 using namespace ACFTransitionTest;
 
@@ -48,7 +48,7 @@ bool FACFTransitionCatalogTest::RunTest(const FString&)
 	TestEqual(TEXT("parse unknown"), ACFTransition::ParseEffect(TEXT("Nope")), EACFTransitionEffect::None);
 	TestEqual(TEXT("parse beyond the catalog"), ACFTransition::ParseEffect(FString::FromInt(ACFTransition::NumEffects + 1)), EACFTransitionEffect::None);
 
-	// The plugin content: material and the standard presets.
+	// プラグインのコンテンツ: Material と標準のプリセット。
 	TestNotNull(TEXT("M_ACFTransition loads"), FACFTransitionView::LoadDefaultMaterial());
 	for (const FACFTransitionEffectInfo& Info : All)
 	{
@@ -77,7 +77,7 @@ bool FACFTransitionBlueprintPreviewTest::RunTest(const FString&)
 	}
 	Subsystem->ClearScreen();
 	ON_SCOPE_EXIT { Subsystem->ClearScreen(); };
-	// Test the preview timer without advancing the editor's global frame counter.
+	// Editor の全体のフレームのカウンタを進めずに、プレビューの Timer を確かめる。
 	TGuardValue<int32> CoveredFrames(GetMutableDefault<UACFTransitionProjectSettings>()->CoveredFrames, 0);
 
 	UACFTransitionPreset* Preset = NewObject<UACFTransitionPreset>();
@@ -89,8 +89,8 @@ bool FACFTransitionBlueprintPreviewTest::RunTest(const FString&)
 	TestTrue(TEXT("Preview starts from a Blueprint world context"), Handle.IsValid());
 	TestFalse(TEXT("Busy viewport rejects a second preview"), UACFTransitionLibrary::PreviewTransitionPreset(World, Preset).IsValid());
 
-	Subsystem->AdvanceForTest(0.f); // instant Close
-	Subsystem->AdvanceForTest(0.f); // issue Covered
+	Subsystem->AdvanceForTest(0.f); // すぐの Close
+	Subsystem->AdvanceForTest(0.f); // Covered を出す
 	TestEqual(TEXT("The preview covers the screen"), Subsystem->GetCoverage(), 1.f);
 	for (int32 Tick = 0; Tick < 20; ++Tick)
 	{
@@ -115,7 +115,7 @@ bool FACFTransitionBlueprintPreviewTest::RunTest(const FString&)
 
 namespace ACFTransitionLifecycle
 {
-	/** Common start: a clean subsystem and a recorder. */
+	/** 共通の始め方: きれいなサブシステムと記録するもの。 */
 	struct FCtx
 	{
 		TWeakObjectPtr<UACFTransitionSubsystem> S;
@@ -181,7 +181,7 @@ bool FACFTransitionCloseOpenTest::RunTest(const FString&)
 		Ctx->Mark = FPlatformTime::Seconds();
 		return true;
 	});
-	// Hold: stays covered without ticking.
+	// Hold: Tick しなくても覆ったまま。
 	Steps.Add([this, Ctx]()
 	{
 		if (FPlatformTime::Seconds() - Ctx->Mark < 0.3) { return false; }
@@ -198,7 +198,7 @@ bool FACFTransitionCloseOpenTest::RunTest(const FString&)
 		TestEqual(TEXT("Clear"), Ctx->S->GetScreenState(), EACFTransitionScreenState::Clear);
 		TestFalse(TEXT("Overlay removed after the open"), Ctx->S->IsOverlayAttached());
 		TestFalse(TEXT("View released after the open"), Ctx->S->HasView());
-		// Open on a clear screen: starts fully covered.
+		// 何も覆っていない画面での Open: 完全に覆った状態から始まる。
 		Ctx->C = Ctx->S->PlayOpen(Settings(EACFTransitionEffect::BlackFade, 0.2f, EACFTransitionPhase::Open), FACFTransitionOptions());
 		TestTrue(TEXT("Open from clear starts covered"), Ctx->S->GetCoverage() >= 0.999f);
 		return true;
@@ -226,7 +226,7 @@ bool FACFTransitionCancelTest::RunTest(const FString&)
 		TestEqual(TEXT("Cancelled -> clear"), Ctx->S->GetCoverage(), 0.f);
 		TestFalse(TEXT("Cancelled -> overlay removed"), Ctx->S->IsOverlayAttached());
 		TestFalse(TEXT("Cancel twice"), Ctx->S->Cancel(Ctx->A, true));
-		// Skip: a 5 s close finishes on the next frames.
+		// Skip: 5 秒の Close が次のフレームで終わる。
 		Ctx->B = Ctx->S->PlayClose(Settings(EACFTransitionEffect::CircleIris, 5.f), FACFTransitionOptions());
 		TestTrue(TEXT("Skip"), Ctx->S->Skip(Ctx->B));
 		Ctx->Mark = FPlatformTime::Seconds();
@@ -238,7 +238,7 @@ bool FACFTransitionCancelTest::RunTest(const FString&)
 		TestTrue(TEXT("Skip ends well before the duration"), FPlatformTime::Seconds() - Ctx->Mark < 2.0);
 		TestEqual(TEXT("Skip events"), Ctx->Rec.Of(Ctx->B), FString(TEXT("Started,Covered,Finished")));
 		Ctx->S->ClearScreen();
-		// Without hold, duration 0: covered at once, then cleared.
+		// Hold なし、長さ 0: すぐに覆い、その後空ける。
 		FACFTransitionOptions NoHold;
 		NoHold.bHoldWhenCovered = false;
 		Ctx->C = Ctx->S->PlayClose(Settings(EACFTransitionEffect::BlackFade, 0.f), NoHold);
@@ -249,7 +249,7 @@ bool FACFTransitionCancelTest::RunTest(const FString&)
 	{
 		TestEqual(TEXT("No-hold events"), Ctx->Rec.Of(Ctx->C), FString(TEXT("Started,Covered,Finished")));
 		TestEqual(TEXT("No-hold -> clear"), Ctx->S->GetScreenState(), EACFTransitionScreenState::Clear);
-		// Close on an already covered screen completes without animating.
+		// 既に覆った画面での Close は、アニメーションせずに終わる。
 		Ctx->S->ShowStill(Settings(EACFTransitionEffect::BlackFade, 0.f), EACFTransitionPhase::Close, 1.f);
 		Ctx->A = Ctx->S->PlayClose(Settings(EACFTransitionEffect::FilmBurn, 3.f), FACFTransitionOptions());
 		Ctx->Mark = FPlatformTime::Seconds();
@@ -278,17 +278,17 @@ bool FACFTransitionConcurrencyTest::RunTest(const FString&)
 	{
 		if (FPlatformTime::Seconds() - Ctx->Mark < 0.4) { return false; }
 		const float Before = Ctx->S->GetCoverage();
-		// Interrupt: A ends Interrupted, B continues from the coverage on screen (no jump).
+		// Interrupt: A は Interrupted で終わり、B は画面の Coverage から続ける（飛ばない）。
 		Ctx->B = Ctx->S->PlayClose(Settings(EACFTransitionEffect::DiagonalWipe, 1.f), FACFTransitionOptions());
 		TestEqual(TEXT("A interrupted"), Ctx->Rec.Of(Ctx->A), FString(TEXT("Started,Interrupted")));
 		TestTrue(TEXT("B active"), Ctx->S->GetActiveHandle() == Ctx->B);
 		TestNearlyEqual(TEXT("Interrupt keeps the coverage"), Ctx->S->GetCoverage(), Before, 0.02f);
-		// Queue: C waits for B.
+		// Queue: C は B を待つ。
 		FACFTransitionOptions Q;
 		Q.Concurrency = EACFTransitionConcurrency::Queue;
 		Ctx->C = Ctx->S->PlayOpen(Settings(EACFTransitionEffect::DiagonalWipe, 0.3f, EACFTransitionPhase::Open), Q);
 		TestTrue(TEXT("C queued"), Ctx->S->GetTransitionInfo(Ctx->C).bQueued);
-		// Reject: D fails (on the next tick), B and C are untouched.
+		// Reject: D は（次の Tick で）失敗し、B と C には触れない。
 		FACFTransitionOptions R;
 		R.Concurrency = EACFTransitionConcurrency::Reject;
 		const FACFTransitionHandle D = Ctx->S->PlayClose(Settings(EACFTransitionEffect::BlackFade, 0.3f), R);
@@ -308,7 +308,7 @@ bool FACFTransitionConcurrencyTest::RunTest(const FString&)
 		TestTrue(TEXT("Rejected handle got Failed"), Ctx->Rec.Events.ContainsByPredicate([](const auto& P) { return P.Value == EACFTransitionEvent::Failed; }));
 		return true;
 	});
-	// A burst of interrupting requests (one per frame) must not crash or leave the screen covered.
+	// 中断する要求の連続（1フレームに1つ）で、クラッシュしたり画面が覆われたまま残ったりしてはいけない。
 	Steps.Add([this, Ctx]()
 	{
 		for (int32 i = 1; i <= 42; ++i)
@@ -355,7 +355,7 @@ bool FACFTransitionManualLevelTest::RunTest(const FString&)
 		Ctx->Mark = FPlatformTime::Seconds();
 		return true;
 	});
-	// Waits for the ready signal: stays covered.
+	// 準備完了の合図を待つ: 覆ったまま。
 	Steps.Add([this, Ctx]()
 	{
 		if (FPlatformTime::Seconds() - Ctx->Mark < 0.4) { return false; }
@@ -373,7 +373,7 @@ bool FACFTransitionManualLevelTest::RunTest(const FString&)
 			TestFalse(TEXT("Input restored"), PC->IsMoveInputIgnored() || PC->IsLookInputIgnored());
 		}
 		TestEqual(TEXT("Clear after the level transition"), Ctx->S->GetScreenState(), EACFTransitionScreenState::Clear);
-		// Timeout: no load ever comes -> Failed, and the screen opens (never stays black).
+		// タイムアウト: ロードが来ない → Failed、そして画面が開く（黒いままにはならない）。
 		FACFTransitionOptions O;
 		O.bManualLoad = true;
 		O.TimeoutSeconds = 0.4f;
@@ -385,7 +385,7 @@ bool FACFTransitionManualLevelTest::RunTest(const FString&)
 	{
 		TestEqual(TEXT("Timeout events"), Ctx->Rec.Of(Ctx->B), FString(TEXT("Started,Covered,Failed")));
 		TestEqual(TEXT("Timeout -> clear"), Ctx->S->GetScreenState(), EACFTransitionScreenState::Clear);
-		// NotifyLoadFailed while covered -> opens with Failed.
+		// 覆っている間の NotifyLoadFailed → Failed で開く。
 		FACFTransitionOptions O;
 		O.bManualLoad = true;
 		Ctx->C = Ctx->S->PlayLevelTransition(Settings(EACFTransitionEffect::BlackFade, 0.1f), Settings(EACFTransitionEffect::BlackFade, 0.1f, EACFTransitionPhase::Open), O, NAME_None, FString());
@@ -417,7 +417,7 @@ bool FACFTransitionReleaseTest::RunTest(const FString&)
 	TArray<TFunction<bool()>> Steps;
 	Steps.Add([this, Ctx]()
 	{
-		// The Blueprint library entry point (what a Blueprint calls).
+		// Blueprint のライブラリの入口（Blueprint が呼ぶもの）。
 		Ctx->A = UACFTransitionLibrary::PlayTransitionById(FindGameWorld(), 17, EACFTransitionPhase::Close, 0.2f);
 		TestTrue(TEXT("Library handle"), Ctx->A.IsValid());
 		return true;

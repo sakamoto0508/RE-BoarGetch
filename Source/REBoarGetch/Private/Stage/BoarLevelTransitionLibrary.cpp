@@ -1,8 +1,16 @@
 #include "Stage/BoarLevelTransitionLibrary.h"
+#include "REBoarGetch.h"
 #include "ACFTransitionCatalog.h"
 #include "ACFTransitionPreset.h"
 #include "ACFTransitionSubsystem.h"
+#include "Engine/Engine.h"
 #include "Kismet/GameplayStatics.h"
+
+namespace
+{
+	/** 遷移を要求済みのWorld。Worldの寿命は延ばさず、Level遷移でWorldが破棄されると自然に外れる。 */
+	TWeakObjectPtr<const UWorld> GLevelTravelRequestedWorld;
+}
 
 UBoarLevelTransitionSettings::UBoarLevelTransitionSettings()
 {
@@ -40,6 +48,15 @@ void UBoarLevelTransitionLibrary::OpenLevelWithTransitionEntry(const UObject* Wo
 {
 	if (LevelName.IsNone())
 		return;
+
+	const UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	if (!TryClaimLevelTravel(World))
+	{
+		UE_LOG(LogREBoarGetch, Warning, TEXT("[LevelTransition] このLevelからは既に遷移を要求しているため、%s への要求を無視します。"),
+			*LevelName.ToString());
+		return;
+	}
+
 	// ACFは常にbAbsolute=trueでOpenLevelするため、相対Travelの要求だけは演出なしで直接開く。
 	UACFTransitionSubsystem* Subsystem = bAbsolute ? UACFTransitionSubsystem::Get(WorldContextObject) : nullptr;
 	if (Subsystem)
@@ -57,7 +74,7 @@ void UBoarLevelTransitionLibrary::OpenLevelWithTransitionEntry(const UObject* Wo
 		else
 		{
 			if (!Entry.Preset.IsNull())
-				UE_LOG(LogTemp, Warning, TEXT("[LevelTransition] Preset %s を読み込めないため、Effect %d を使います。"),
+				UE_LOG(LogREBoarGetch, Warning, TEXT("[LevelTransition] Preset %s を読み込めないため、Effect %d を使います。"),
 					*Entry.Preset.ToString(), static_cast<int32>(Entry.Effect));
 			Handle = Subsystem->PlayLevelTransition(
 				ACFTransition::MakeDefaultSettings(Entry.Effect, EACFTransitionPhase::Close),
@@ -68,10 +85,22 @@ void UBoarLevelTransitionLibrary::OpenLevelWithTransitionEntry(const UObject* Wo
 		if (Handle.IsValid())
 			return;
 
-		UE_LOG(LogTemp, Warning, TEXT("[LevelTransition] ACFが %s への遷移を拒否したため、演出なしで開きます。"), *LevelName.ToString());
+		UE_LOG(LogREBoarGetch, Warning, TEXT("[LevelTransition] ACFが %s への遷移を拒否したため、演出なしで開きます。"), *LevelName.ToString());
 	}
 
 	UGameplayStatics::OpenLevel(WorldContextObject, LevelName, bAbsolute, Options);
+}
+
+bool UBoarLevelTransitionLibrary::TryClaimLevelTravel(const UWorld* World)
+{
+	if (!World)
+		return true;
+
+	if (GLevelTravelRequestedWorld.Get() == World)
+		return false;
+
+	GLevelTravelRequestedWorld = World;
+	return true;
 }
 
 void UBoarLevelTransitionLibrary::OpenLevelBySoftObjectPtrWithTransition(const UObject* WorldContextObject, const TSoftObjectPtr<UWorld> Level,

@@ -28,10 +28,10 @@
 #include "UObject/StrongObjectPtr.h"
 
 /**
- * Phase 7A (stabilization): on the real, rendered PIE viewport (run with RunTests.sh --context editor-rendered), ACF's
- * composition must land where the renderer really projects: the Rotation Composer's screen position, the Lock-On focus,
- * Group Framing's framing size, for the full view, a portrait and a very wide player rectangle, right after a FOV change,
- * with an external view target and in split screen. Under -NullRHI (no viewport size) only the fallback is checked.
+ * 実際に描画される PIE の Viewport で（RunTests.sh --context editor-rendered で実行する）、ACF の構図が、レンダラが実際に
+ * 投影する場所に来なければならない: Rotation Composer の画面上の位置、Lock-On の注視点、Group Framing の構図の大きさ。
+ * 全画面・縦長・とても横長のプレイヤーの矩形で、FOV の変更直後に、外部の ViewTarget で、画面分割で確かめる。
+ * -NullRHI（Viewport の大きさが無い）では、代わりの処理だけを確かめる。
  */
 namespace ACFProjectionPieTests
 {
@@ -97,7 +97,7 @@ namespace ACFProjectionPieTests
 	inline APlayerController* PC(ULocalPlayer* LocalPlayer) { return LocalPlayer ? LocalPlayer->GetPlayerController(PieWorld()) : nullptr; }
 	inline UACFCameraSubsystem* Acf(ULocalPlayer* LocalPlayer) { return LocalPlayer ? LocalPlayer->GetSubsystem<UACFCameraSubsystem>() : nullptr; }
 
-	/** The renderer's projection of this player's view (what was rendered last frame). */
+	/** このプレイヤーの視点に対するレンダラの投影（最後のフレームで描画されたもの）。 */
 	inline bool Rendered(ULocalPlayer* LocalPlayer, FSceneViewProjectionData& Out)
 	{
 		UGameViewportClient* Client = PieWorld() ? PieWorld()->GetGameViewport() : nullptr;
@@ -116,7 +116,7 @@ namespace ACFProjectionPieTests
 		return true;
 	}
 
-	/** Fixed rotation and FOV (no location), Follow on the pawn, Rotation Composer on the pawn at (0.3, 0.2). */
+	/** 回転と FOV は固定（位置は無し）、Follow は Pawn、Rotation Composer は Pawn を (0.3, 0.2) に置く。 */
 	inline UACFCameraPreset* MakeComposer()
 	{
 		UACFCameraPreset* Preset = NewObject<UACFCameraPreset>(GetTransientPackage(), NAME_None, RF_Transient);
@@ -152,7 +152,7 @@ namespace ACFProjectionPieTests
 		return Preset;
 	}
 
-	/** Fixed rotation (-10, 0, 0) and FOV 50, Follow on the pawn, Group Framing in FOV mode filling 0.8 x 0.7. */
+	/** 回転 (-10, 0, 0) と FOV 50 で固定、Follow は Pawn、Group Framing は FOV モードで 0.8 x 0.7 を満たす。 */
 	inline UACFCameraPreset* MakeGroup()
 	{
 		UACFCameraPreset* Preset = NewObject<UACFCameraPreset>(GetTransientPackage(), NAME_None, RF_Transient);
@@ -177,7 +177,7 @@ namespace ACFProjectionPieTests
 		return Preset;
 	}
 
-	/** The composer target (the pawn) lands at 2 x (0.3, 0.2) in the rendered view. */
+	/** Composer の対象（Pawn）が、描画された視点で 2 x (0.3, 0.2) に来る。 */
 	inline void CheckComposer(FState& S, const TCHAR* Case, ULocalPlayer* LocalPlayer = nullptr)
 	{
 		LocalPlayer = LocalPlayer ? LocalPlayer : Player();
@@ -200,7 +200,7 @@ namespace ACFProjectionPieTests
 			FMath::RadiansToDegrees(2.0 * FMath::Atan(1.0 / Projection.ProjectionMatrix.M[0][0]))));
 	}
 
-	/** Re-measures the composer with the pre-7A lens (ACF.Projection.RenderedLens 0): how far off it was on this view. */
+	/** 描画に合わせる前のレンズ（ACF.Projection.RenderedLens 0）で Composer を測り直す: この視点でどれだけずれていたか。 */
 	inline void AddClassicComparison(TArray<FStep>& Steps, const TCHAR* Case, bool bExtraPlayer)
 	{
 		Steps.Add([](FState& S) { IConsoleManager::Get().FindConsoleVariable(TEXT("ACF.Projection.RenderedLens"))->Set(0, ECVF_SetByCode); return true; });
@@ -225,7 +225,7 @@ namespace ACFProjectionPieTests
 	}
 	inline AActor* SpawnPoint(FState& S, const FVector& Location)
 	{
-		AActor* Actor = PieWorld()->SpawnActor<ACameraActor>(Location, FRotator::ZeroRotator); // any actor with a root component
+		AActor* Actor = PieWorld()->SpawnActor<ACameraActor>(Location, FRotator::ZeroRotator); // Root Component を持つ Actor なら何でもよい
 		S.Spawned.Add(Actor);
 		return Actor;
 	}
@@ -265,7 +265,7 @@ bool FACFProjectionPieTest::RunTest(const FString& Parameters)
 		const FACFCameraEvaluationResult& R = Acf(Player())->GetDirector()->GetLastResult();
 		if (!S.bRendered)
 		{
-			// 12. NullRHI: no viewport size, the classic lens is kept (nothing changes there).
+			// NullRHI: Viewport の大きさが無いので、従来のレンズのまま（そこでは何も変わらない）。
 			S.Test->TestEqual(TEXT("12. No viewport: the classic FOV (scale 1)"), R.HorizontalFovScale, 1.f);
 			S.Test->AddInfo(TEXT("The PIE viewport has no size (-NullRHI): the rendered comparisons need --context editor-rendered."));
 			return true;
@@ -274,7 +274,7 @@ bool FACFProjectionPieTest::RunTest(const FString& Parameters)
 		return true;
 	});
 	AddClassicComparison(Steps, TEXT("2. Full view 1503 x 837"), false);
-	// 11. A FOV change through runtime tuning: the composition is right from the first frame with the new FOV.
+	// 実行時の調整による FOV の変更: 新しい FOV の最初のフレームから構図が正しい。
 	Steps.Add([](FState& S)
 	{
 		UACFCameraDirector* Director = Acf(Player())->GetDirector();
@@ -290,7 +290,7 @@ bool FACFProjectionPieTest::RunTest(const FString& Parameters)
 		{
 			return false;
 		}
-		// The same frame's pose / FOV / lens: project the pawn with the engine's matrices for this result.
+		// 同じフレームの姿勢・FOV・レンズ: この結果に対する Engine の行列で Pawn を投影する。
 		ULocalPlayer* LocalPlayer = Player();
 		UGameViewportClient* Client = PieWorld()->GetGameViewport();
 		if (S.bRendered)
@@ -322,7 +322,7 @@ bool FACFProjectionPieTest::RunTest(const FString& Parameters)
 		Acf(Player())->GetDirector()->StopTuning(S.Handle);
 		return true;
 	});
-	// 8. Lock-On: the focus point at the focus screen position, player and target on screen.
+	// Lock-On: 注視点が注視点の画面位置に来て、プレイヤーと対象が画面に入る。
 	Steps.Add([](FState& S)
 	{
 		APawn* Pawn = PC(Player())->GetPawn();
@@ -353,7 +353,7 @@ bool FACFProjectionPieTest::RunTest(const FString& Parameters)
 		Acf(Player())->ReleaseCamera(S.Second);
 		return true;
 	});
-	// 9. Group Framing (FOV mode, Fill): the limiting subject fills exactly the framing size of the rendered view.
+	// Group Framing（FOV モード、Fill）: 制限になる被写体が、描画された視点の構図の大きさをちょうど満たす。
 	Steps.Add([](FState& S)
 	{
 		APawn* Pawn = PC(Player())->GetPawn();
@@ -395,7 +395,7 @@ bool FACFProjectionPieTest::RunTest(const FString& Parameters)
 		Acf(Player())->ReleaseCamera(S.Second);
 		return true;
 	});
-	// 10. An external view target on screen (a Sequencer camera cut): its own camera settings, ACF bypassed, nothing breaks.
+	// 外部の ViewTarget が画面に出ている（Sequencer の Camera Cut）: それ自身のカメラの設定で、ACF はバイパスされ、何も壊れない。
 	Steps.Add([](FState& S)
 	{
 		APlayerController* Controller = PC(Player());
@@ -423,8 +423,8 @@ bool FACFProjectionPieTest::RunTest(const FString& Parameters)
 		{
 			CheckComposer(S, TEXT("10. Back from the external view target"));
 		}
-		// 6 / 3 / 4 / 7 / 13: split screen. A second local player: the engine lays the players out (top / bottom: two very wide
-		// views of 3.6 : 1; left / right: two portrait views). Each player's lens follows its own rectangle.
+		// 画面分割。2人目のローカルプレイヤー: Engine がプレイヤーを並べる（上下なら 3.6 : 1 のとても横長の視点が2つ、
+		// 左右なら縦長の視点が2つ）。各プレイヤーのレンズは自分の矩形に従う。
 		FString Error;
 		S.Extra = PieWorld()->GetGameInstance()->CreateLocalPlayer(FPlatformUserId::CreateFromInternalId(5), Error, true);
 		S.Mark = GFrameCounter;
@@ -432,7 +432,7 @@ bool FACFProjectionPieTest::RunTest(const FString& Parameters)
 	});
 	Steps.Add([](FState& S)
 	{
-		// 13. The first evaluation after the layout change: the new rectangle of this frame, not the last rendered one.
+		// 並びが変わった後の最初の評価: 最後に描画された矩形ではなく、このフレームの新しい矩形を使う。
 		const FACFCameraEvaluationResult& R = Acf(Player())->GetDirector()->GetLastResult();
 		if (R.FrameNumber <= S.Mark)
 		{
@@ -500,7 +500,7 @@ bool FACFProjectionPieTest::RunTest(const FString& Parameters)
 			PieWorld()->GetGameInstance()->RemoveLocalPlayer(Extra);
 			if (ExtraPawn)
 			{
-				ExtraPawn->Destroy(); // RemoveLocalPlayer leaves the pawn behind (7A-2)
+				ExtraPawn->Destroy(); // RemoveLocalPlayer は Pawn を残す
 			}
 		}
 		for (const TWeakObjectPtr<AActor>& Actor : S.Spawned)

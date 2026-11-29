@@ -10,17 +10,17 @@ class UACFCameraPreset;
 enum class EDataValidationResult : uint8;
 
 /**
- * Static checks of camera preset assets (Phase 6B / B-8), editor only.
+ * カメラのプリセットの Asset の静的な確認。Editor 専用。
  *
- * One implementation, used by UACFCameraPreset::IsDataValid (Data Validation: on save, "Validate Assets", the
- * commandlet), by UACFCameraSequence::IsDataValid (preset transitions between shots) and by the tests. It only reads the
- * preset: nothing is fixed, clamped or saved. Runtime values (NaN targets, invalid node output, ...) are the job of the
- * camera health checks (ACFCameraHealth.h, B-4), not of this file; nothing here runs in game builds.
+ * 1つの実装を、UACFCameraPreset::IsDataValid（Data Validation: 保存時、「Validate Assets」、コマンドレット）、
+ * UACFCameraSequence::IsDataValid（ショットの間のプリセットのトランジション）、テストが使う。プリセットは読むだけ: 直したり、範囲に
+ * 収めたり、保存したりはしない。実行時の値（NaN の対象、無効なノードの出力など）はカメラの健全性の確認（ACFCameraHealth.h）の
+ * 仕事で、このファイルのものではない。ここにはゲームのビルドで動くものは無い。
  *
- * README "Preset の検証".
+ * README「Preset の検証」。
  */
 
-/** Error: the configuration cannot work as authored. Warning: it works, but most likely not as intended. Info: allowed, worth knowing. */
+/** Error: 作ったとおりには動かない。Warning: 動くが、おそらく意図どおりではない。Info: 許されるが、知っておくとよい。 */
 enum class EACFCameraPresetIssueSeverity : uint8
 {
 	Info,
@@ -28,43 +28,49 @@ enum class EACFCameraPresetIssueSeverity : uint8
 	Error,
 };
 
-/** One finding. Node / NodeIndex are empty for preset-level findings (blends, no nodes, transitions). */
+/** 見つかった問題1つ。プリセットの階層の問題（ブレンド、ノードが無い、トランジション）では Node / NodeIndex は空。 */
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraPresetIssue
 {
+	/** 問題の重大度。 */
 	EACFCameraPresetIssueSeverity Severity = EACFCameraPresetIssueSeverity::Warning;
 
-	/** Stable identifier, e.g. "ACF.Param.NonFinite" (README lists them all). */
+	/** 変わらない識別子。例: "ACF.Param.NonFinite"（README に全ての一覧がある）。 */
 	FName Id;
 
+	/** 問題のあるプリセット。 */
 	const UACFCameraPreset* Preset = nullptr;
+	/** 問題のあるノード（プリセットの階層の問題なら null）。 */
 	const UACFCameraNode* Node = nullptr;
+	/** プリセットの Nodes の中でのノードの位置。 */
 	int32 NodeIndex = INDEX_NONE;
 
-	/** Property path inside the node / preset for parameter findings ("PivotDamping.Time.X"), else empty. */
+	/** パラメータの問題での、ノード・プリセットの中のプロパティのパス（"PivotDamping.Time.X"）。それ以外は空。 */
 	FString Property;
 
+	/** 問題の説明。 */
 	FText Message;
+	/** 直し方。 */
 	FText Fix;
 
-	/** "[Id] Node 1 (Orbital Follow): Message Fix" — the text Data Validation shows. */
+	/** Data Validation が表示する文字: "[Id] Node 1 (Orbital Follow): Message Fix"。 */
 	FText ToText() const;
 };
 
 namespace ACFCameraPresetValidation
 {
-	/** Structure (roles, stages, references), parameters and collision presence of one preset. Appends to OutIssues. */
+	/** 1つのプリセットの構造（役割、段、参照）、パラメータ、Collision があるか。OutIssues に追加する。 */
 	ACTIONCAMERAFRAMEWORK_API void ValidatePreset(const UACFCameraPreset& Preset, TArray<FACFCameraPresetIssue>& OutIssues);
 
 	/**
-	 * Findings that need to know that From blends into To (e.g. consecutive sequence shots). During a blend the PostBlend
-	 * nodes of the incoming camera (To) run on the blended pose, from the first frame of the blend.
+	 * From が To へブレンドすることを知る必要がある問題（例: 続くシーケンスのショット）。ブレンドの間、入ってくるカメラ（To）の
+	 * PostBlend のノードが、ブレンドの最初のフレームからブレンド後の姿勢に対して動く。
 	 */
 	ACTIONCAMERAFRAMEWORK_API void ValidateTransition(const UACFCameraPreset* From, const UACFCameraPreset* To, TArray<FACFCameraPresetIssue>& OutIssues);
 
-	/** True when the preset has an enabled PostBlend node (Collision): the camera publishes an output guard constraint. */
+	/** プリセットに有効な PostBlend のノード（Collision）があれば true: そのカメラは出力のガードの制約を公開する。 */
 	ACTIONCAMERAFRAMEWORK_API bool HasCollision(const UACFCameraPreset* Preset);
 
-	/** Adds the issues to a Data Validation context (Error / Warning / Info). Invalid if any error, else Valid. */
+	/** 問題を Data Validation の Context に追加する（Error / Warning / Info）。エラーが1つでもあれば Invalid、無ければ Valid。 */
 	ACTIONCAMERAFRAMEWORK_API EDataValidationResult Report(TConstArrayView<FACFCameraPresetIssue> Issues, FDataValidationContext& Context);
 }
 

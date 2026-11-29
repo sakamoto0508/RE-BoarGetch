@@ -5,8 +5,8 @@
 #include "ACFCameraPresetValidation.h"
 #include "Misc/DataValidation.h"
 
-// Phase 6B / B-8: the checks live in ACFCameraPresetValidation (one implementation shared with sequences and tests).
-// Data Validation calls this on save, from "Validate Assets" and from the DataValidation commandlet.
+// 確認は ACFCameraPresetValidation にある（シーケンスとテストと共有する1つの実装）。
+// Data Validation は、保存時、「Validate Assets」、DataValidation のコマンドレットからこれを呼ぶ。
 EDataValidationResult UACFCameraPreset::IsDataValid(FDataValidationContext& Context) const
 {
 	const EDataValidationResult Result = Super::IsDataValid(Context);

@@ -33,8 +33,8 @@ bool UACFCameraBlueprintLibrary::ReleaseCamera(APlayerController* PlayerControll
 	return false;
 }
 
-// Phase 6B / B-7: return blend entries. The subsystem of the given player checks the conditions and delegates to the
-// director's existing return blend (BlendFromPose / RemoveRequest with an override); nothing is interpolated here.
+// 戻りのブレンドの入口。指定したプレイヤーのサブシステムが条件を確かめ、Director の既存の戻りブレンド（BlendFromPose / 上書きつきの
+// RemoveRequest）に任せる。ここでは何も補間しない。
 
 bool UACFCameraBlueprintLibrary::BlendCameraFromPoseForPlayer(APlayerController* PlayerController, const FACFCameraPose& Pose, float BlendTime, EACFCameraBlendCurve Curve, EACFCameraReturnBlendResult& Result)
 {
@@ -60,7 +60,7 @@ bool UACFCameraBlueprintLibrary::ReleaseCameraWithReturnBlendForPlayer(APlayerCo
 	}
 	FACFCameraBlendSettings Blend;
 	Blend.Curve = Curve;
-	Blend.Duration = BlendTime; // NaN / Inf / negative behave as a cut (and are reported, B-4)
+	Blend.Duration = BlendTime; // NaN / Inf / 負はカットとして動く（そして報告される）
 	return Subsystem->ReleaseCameraWithReturnBlend(Handle, Blend);
 }
 
@@ -104,7 +104,7 @@ UACFCameraSubsystem* UACFCameraBlueprintLibrary::GetCameraSubsystemForActor(cons
 	{
 		return nullptr;
 	}
-	// The pawn itself or the pawn owning the actor (weapon, projectile...).
+	// Pawn 自身か、その Actor を持つ Pawn（武器、弾など）。
 	for (const AActor* It = Actor; It; It = It->GetOwner())
 	{
 		if (const APawn* Pawn = Cast<APawn>(It))
@@ -140,7 +140,7 @@ int32 UACFCameraBlueprintLibrary::SendCameraSequenceCommandForActor(AActor* Acto
 	const UGameInstance* GameInstance = World && World->IsGameWorld() ? World->GetGameInstance() : nullptr;
 	if (!GameInstance)
 	{
-		return 0; // editor animation preview, server without local players
+		return 0; // Editor のアニメーションのプレビュー、ローカルプレイヤーのいないサーバー
 	}
 	int32 Count = 0;
 	for (const ULocalPlayer* LocalPlayer : GameInstance->GetLocalPlayers())

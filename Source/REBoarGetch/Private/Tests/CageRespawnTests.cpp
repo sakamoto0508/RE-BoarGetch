@@ -6,7 +6,7 @@
 #include "Engine/World.h"
 #include "TimerManager.h"
 
-// AKI-158：檻の破壊→全解放→設定時間後の自動復旧（HP全快・表示／Collision復帰・自動再収容なし）。
+// 檻の破壊→全解放→設定時間後の自動復旧（HP全快・表示／Collision復帰・自動再収容なし）。
 // Stage停止中（Clear／GameOver／開始前）は復旧待ちが進まないことも確認する。Timerは手動で進める。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCageRespawnTest, "REBoarGetch.Spec.CageRespawn",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -46,24 +46,30 @@ bool FCageRespawnTest::RunTest(const FString& Parameters)
 	}
 
 	FTimerManager& Timers = World->GetTimerManager();
+	// FTimerManager::Tickは同じGFrameCounterで2回目以降を無視するため、手動Tickごとにフレームを進める。
+	const auto TickTimers = [&Timers](float DeltaSeconds)
+	{
+		++GFrameCounter;
+		Timers.Tick(DeltaSeconds);
+	};
 	Cage->ApplyDamage(Cage->GetMaxHP());
 	TestTrue(TEXT("HP0で破壊"), Cage->GetIsCageDestroyed());
 	TestEqual(TEXT("破壊で収容数0"), Cage->GetCapturedBoarCount(), 0);
 	TestFalse(TEXT("収容個体は解放される"), Boar->IsCaptured());
 	TArray<FName> Housed;
 	Cage->AppendHousedBoarUniqueIds(Housed);
-	TestTrue(TEXT("AKI-45のスナップショットに解放個体が残らない"), Housed.IsEmpty());
+	TestTrue(TEXT("収容個体のスナップショット（Clear時の登録に使う）に解放個体が残らない"), Housed.IsEmpty());
 	TestTrue(TEXT("破壊中は非表示"), Cage->IsHidden());
 	TestFalse(TEXT("破壊中はCollision無効"), Cage->GetActorEnableCollision());
 
 	// Stage停止中（Clear／GameOver）は復旧待ちが進まない。
 	Cage->SetStageStopped(true);
-	Timers.Tick(10.f);
+	TickTimers(10.f);
 	TestTrue(TEXT("Stage停止中は復旧しない"), Cage->GetIsCageDestroyed());
 	Cage->SetStageStopped(false);
-	Timers.Tick(4.f);
+	TickTimers(4.f);
 	TestTrue(TEXT("設定時間前は復旧しない"), Cage->GetIsCageDestroyed());
-	Timers.Tick(1.5f);
+	TickTimers(1.5f);
 	TestFalse(TEXT("設定時間後に復旧"), Cage->GetIsCageDestroyed());
 	TestEqual(TEXT("HP全快"), Cage->GetHP(), Cage->GetMaxHP());
 	TestFalse(TEXT("表示が戻る"), Cage->IsHidden());

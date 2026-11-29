@@ -8,9 +8,9 @@
 class APlayerController;
 
 /**
- * Runtime camera tuning from Blueprint (Phase 7A-1, README 24 章). Development builds only (NotAvailable in Shipping).
- * Request = a live camera request of the player; an invalid handle (default) means the player's active request.
- * Nothing here writes the preset asset: the request runs on its own copy until Stop.
+ * Blueprint からの実行時のカメラの調整（README の調整の章）。Development ビルドのみ（Shipping では NotAvailable）。
+ * Request = プレイヤーの生きているカメラの要求。無効なハンドル（既定）はプレイヤーの有効な要求を意味する。
+ * ここにはプリセットの Asset に書くものは無い: 要求は Stop まで自分のコピーで動く。
  */
 UCLASS()
 class ACTIONCAMERAFRAMEWORK_API UACFCameraTuningLibrary : public UBlueprintFunctionLibrary
@@ -18,25 +18,25 @@ class ACTIONCAMERAFRAMEWORK_API UACFCameraTuningLibrary : public UBlueprintFunct
 	GENERATED_BODY()
 
 public:
-	/** Starts tuning the request (Ok if it already is). Its camera keeps running without a jump or reset. */
+	/** 要求の調整を始める（既にそうなら Ok）。そのカメラは飛んだりリセットされたりせずに動き続ける。 */
 	UFUNCTION(BlueprintCallable, Category = "Action Camera|Tuning", meta = (DisplayName = "Start ACF Camera Tuning", AutoCreateRefTerm = "Request"))
 	static EACFCameraTuningResult StartCameraTuning(APlayerController* PlayerController, const FACFCameraRequestHandle& Request);
 
-	/** Ends tuning: the request returns to the preset asset (tuned values are discarded), its camera state is kept. */
+	/** 調整を終える: 要求はプリセットの Asset に戻り（調整した値は捨てる）、カメラの状態は保つ。 */
 	UFUNCTION(BlueprintCallable, Category = "Action Camera|Tuning", meta = (DisplayName = "Stop ACF Camera Tuning", AutoCreateRefTerm = "Request"))
 	static EACFCameraTuningResult StopCameraTuning(APlayerController* PlayerController, const FACFCameraRequestHandle& Request);
 
-	/** Current value (Value) and the asset value (Original Value). Works without tuning too (both are the asset value). */
+	/** 今の値（Value）と Asset の値（Original Value）。調整していなくても使える（どちらも Asset の値）。 */
 	UFUNCTION(BlueprintCallable, Category = "Action Camera|Tuning", meta = (DisplayName = "Get ACF Camera Tuning Value", AutoCreateRefTerm = "Request"))
 	static EACFCameraTuningResult GetCameraTuningValue(APlayerController* PlayerController, const FACFCameraRequestHandle& Request, EACFCameraTuningParameter Parameter,
 		FACFCameraTuningValue& Value, int32 NodeIndex = -1);
 
-	/** Sets a value (scalar parameters use X). Applied from the next camera update. Node Index -1 = the first node that has it. */
+	/** 値を設定する（スカラーのパラメータは X を使う）。次のカメラ更新から適用する。Node Index -1 = それを持つ最初のノード。 */
 	UFUNCTION(BlueprintCallable, Category = "Action Camera|Tuning", meta = (DisplayName = "Set ACF Camera Tuning Value", AutoCreateRefTerm = "Request"))
 	static EACFCameraTuningResult SetCameraTuningValue(APlayerController* PlayerController, const FACFCameraRequestHandle& Request, EACFCameraTuningParameter Parameter,
 		FVector Value, int32 NodeIndex = -1);
 
-	/** Back to the asset value for one parameter / for all tunable parameters (tuning continues). */
+	/** パラメータ1つ・調整できる全てのパラメータを Asset の値に戻す（調整は続く）。 */
 	UFUNCTION(BlueprintCallable, Category = "Action Camera|Tuning", meta = (DisplayName = "Reset ACF Camera Tuning Value", AutoCreateRefTerm = "Request"))
 	static EACFCameraTuningResult ResetCameraTuningValue(APlayerController* PlayerController, const FACFCameraRequestHandle& Request, EACFCameraTuningParameter Parameter,
 		int32 NodeIndex = -1);
@@ -47,11 +47,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Camera|Tuning", meta = (DisplayName = "Get ACF Camera Tuning Status", AutoCreateRefTerm = "Request"))
 	static FACFCameraTuningStatus GetCameraTuningStatus(APlayerController* PlayerController, const FACFCameraRequestHandle& Request);
 
-	/** The live camera requests of the player (Phase 7A-2, read only). */
+	/** プレイヤーの生きているカメラの要求（読み取り専用）。 */
 	UFUNCTION(BlueprintCallable, Category = "Action Camera|Tuning", meta = (DisplayName = "Get ACF Camera Requests"))
 	static TArray<FACFCameraRequestInfo> GetCameraRequests(APlayerController* PlayerController);
 
-	/** The nodes of the request's preset with their tunable parameters; Node Index is what the tuning calls take. */
+	/** 要求のプリセットのノードと、その調整できるパラメータ。Node Index は調整の呼び出しが受け取るもの。 */
 	UFUNCTION(BlueprintCallable, Category = "Action Camera|Tuning", meta = (DisplayName = "Get ACF Camera Tuning Nodes", AutoCreateRefTerm = "Request"))
 	static EACFCameraTuningResult GetCameraTuningNodes(APlayerController* PlayerController, const FACFCameraRequestHandle& Request, TArray<FACFCameraTuningNodeInfo>& Nodes);
 };

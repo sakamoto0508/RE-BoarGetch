@@ -11,7 +11,7 @@ class URetroTextureOptions;
 class URetroDecimateOptions;
 class URetroRenderComponent;
 
-// "Retro Render" editor tab: Look (preset + live parameters), Textures (batch retro settings), Meshes (decimate baker).
+/** Editorの「Retro Render」タブ。Look（プリセットと実行中のパラメータ）、Textures（レトロ設定の一括適用）、Meshes（ポリゴン削減のベイク）を持つ。 */
 class SRetroRenderPanel : public SCompoundWidget
 {
 public:
@@ -19,7 +19,7 @@ public:
 	SLATE_END_ARGS()
 	void Construct(const FArguments& Args);
 	void SetActiveTab(int32 Index);
-	// Test hooks (same paths as the buttons).
+	/** テスト用の入口。ボタンを押したときと同じ処理を通る。 */
 	void TestSelectPreset(ERetroRenderPreset P) { SelectPreset(P); }
 	void TestPreviewTextures(const TArray<class UTexture2D*>& Textures);
 
@@ -30,7 +30,7 @@ private:
 	TSharedRef<SWidget> TabButton(const FText& Label, int32 Index);
 	TSharedRef<SWidget> ActionButton(const FText& Label, const FText& Tip, TFunction<void()> Action);
 
-	// Every registered component in the editor world and in running PIE worlds.
+	/** EditorのWorldと、実行中のPIEのWorldに登録されている全てのComponent（PIEを先に並べる）。 */
 	TArray<URetroRenderComponent*> LiveComponents() const;
 	URetroRenderComponent* Primary() const;
 	void SelectPreset(ERetroRenderPreset Preset);
@@ -42,16 +42,28 @@ private:
 	TArray<class UStaticMesh*> SelectedMeshes() const;
 	FText StatusText() const;
 
+	/** Look・Textures・Meshesのタブを切り替える。 */
 	TSharedPtr<SWidgetSwitcher> Switcher;
+	/** Lookタブで、プリセットのパラメータを編集するDetails View。 */
 	TSharedPtr<IDetailsView> LookDetails;
+	/** Texturesタブで、適用するTexture設定を編集するDetails View。 */
 	TSharedPtr<IDetailsView> TextureDetails;
+	/** Meshesタブで、ポリゴン削減の設定を編集するDetails View。 */
 	TSharedPtr<IDetailsView> MeshDetails;
+	/** Lookタブが表示・編集する値。パネルが持ち続け、GCで消えないよう強参照にする。 */
 	TStrongObjectPtr<URetroLookEditorState> LookState;
+	/** Texturesタブの設定。パネルが持ち続ける強参照。 */
 	TStrongObjectPtr<URetroTextureOptions> TextureOptions;
+	/** Meshesタブの設定。パネルが持ち続ける強参照。 */
 	TStrongObjectPtr<URetroDecimateOptions> MeshOptions;
+	/** Lookタブで選んでいるプリセット。 */
 	ERetroRenderPreset Preset = ERetroRenderPreset::PS1;
+	/** LookタブでCRTの重ね掛けを選んでいるか。 */
 	bool bCRTOverlay = false;
+	/** Texturesタブに出す、適用予定・結果の報告。 */
 	FString TextureReport;
+	/** Meshesタブに出す、ベイク・差し替えの結果の報告。 */
 	FString MeshReport;
+	/** Lookタブに出す、LevelのMaterialの走査・組み込みの結果の報告。 */
 	FString LevelReport;
 };

@@ -1,4 +1,5 @@
 #include "Player/BoarPlayerCharacter.h"
+#include "REBoarGetch.h"
 #include "Audio/BoarAudioManagerSubsystem.h"
 #include "Engine/GameInstance.h"
 
@@ -22,6 +23,16 @@
 #include "UObject/ConstructorHelpers.h"
 #include "TimerManager.h"
 #include "Engine/World.h"
+
+namespace BoarPlayer
+{
+	/** Capsuleが無いときに使う大きさ（UEの標準的なCharacterと同じ、cm）。 */
+	constexpr float FallbackCapsuleRadius = 34.0f;
+	constexpr float FallbackCapsuleHalfHeight = 88.0f;
+
+	/** 空中アミの急降下ループのループ回数。着地でLandingへ切り替えるまで回し続けるための、実質無限の値。 */
+	constexpr int32 AirNetDropLoopCount = 1000;
+}
 
 ABoarPlayerCharacter::ABoarPlayerCharacter()
 {
@@ -55,24 +66,23 @@ ABoarPlayerCharacter::ABoarPlayerCharacter()
 	GadgetComponent = CreateDefaultSubobject<UGadgetComponent>(TEXT("GadgetComponent"));
 	CaptureComponent = CreateDefaultSubobject<UCaptureComponent>(TEXT("CaptureComponent"));
 
-	// 被弾・Stunの演出はGameplay結果のEventを受けて再生する（AKI-163）。
+	// 被弾・Stunの演出はGameplay結果のEventを受けて再生する。
 	HitReactionComponent = CreateDefaultSubobject<UPlayerHitReactionComponent>(TEXT("HitReactionComponent"));
 
 	// 走行の土煙（演出のみ）。Walk（〜250cm/s）では出さず、Run（500）で軽く、Dash（900）でやや強く。
 	FootstepDustComponent = CreateDefaultSubobject<UFootstepDustComponent>(TEXT("FootstepDustComponent"));
 	FootstepDustComponent->MinSpeed = 250.0f;
 	FootstepDustComponent->FullStrengthSpeed = 900.0f;
-	FootstepDustComponent->MinStrength = {3, 0.40f, 0.30f, 70.0f, 30.0f, 0};
-	FootstepDustComponent->FullStrength = {6, 0.62f, 0.42f, 150.0f, 50.0f, 0};
+	FootstepDustComponent->MinStrength = FFootstepDustStrength(/*SpawnCount=*/3, /*SizeScale=*/0.40f, /*Lifetime=*/0.30f, /*KickSpeed=*/70.0f, /*KickUp=*/30.0f, /*StreakCount=*/0);
+	FootstepDustComponent->FullStrength = FFootstepDustStrength(/*SpawnCount=*/6, /*SizeScale=*/0.62f, /*Lifetime=*/0.42f, /*KickSpeed=*/150.0f, /*KickUp=*/50.0f, /*StreakCount=*/0);
 	FootstepDustComponent->Spread = 0.6f;
 
-	/// TPS移動の基本設定
+	// TPS操作：体は移動方向へ向け、カメラだけをControllerの回転に追従させる。
 	bUseControllerRotationPitch = false;
 	bUseControllerRotationYaw = false;
 	bUseControllerRotationRoll = false;
 	GetCharacterMovement()->bOrientRotationToMovement = true;
 
-	// SpringArm
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(GetRootComponent());
 	CameraBoom->TargetArmLength = CameraArmLength;
@@ -80,12 +90,10 @@ ABoarPlayerCharacter::ABoarPlayerCharacter()
 	CameraBoom->bEnableCameraLag = true;
 	CameraBoom->CameraLagSpeed = 10.0f;
 
-	// プレイヤー追従カメラ
 	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
 	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
 	FollowCamera->bUsePawnControlRotation = false;
 
-	// CharacterMovementの初期設定
 	GetCharacterMovement()->RotationRate = FRotator(0.f, RotationRate, 0.f);
 	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
 	GetCharacterMovement()->JumpZVelocity = JumpVelocity;
@@ -113,7 +121,6 @@ void ABoarPlayerCharacter::BeginPlay()
 	// 購読済みの表示側へ初期値を確実に届ける。
 	BroadcastStaminaChanged(true);
 
-	// 接触判定のイベント登録。
 	if (UCapsuleComponent* Capsule = GetCapsuleComponent())
 	{
 		// プレイヤー被弾判定はカプセル接触で受ける。
@@ -131,12 +138,11 @@ void ABoarPlayerCharacter::BeginPlay()
 
 	// ステージではBeginPlay前にGameModeがPlayerを準備済み。GameModeの管理外のLobbyや、
 	// 実行中にSpawnされたPlayerは、ここで同じ初期化を明示的なContextで行う。
-	const auto* Stage = GetWorld()->GetAuthGameMode<ABoarGameMode>();
-	if (!bStageInitialized && (!Stage || Stage->CanAdvanceStage()) &&
+	if (!bStageInitialized && ABoarGameMode::IsStageProgressAllowed(this) &&
 		!InitializeForPlay(BoarGadgetLoadoutInitializer::ResolveContext(GetWorld())))
 	{
 		GetCharacterMovement()->DisableMovement();
-		UE_LOG(LogTemp, Error, TEXT("[WorldInit] Playerの準備に失敗しました: %s"), *GetName());
+		UE_LOG(LogREBoarGetch, Error, TEXT("[WorldInit] Playerの準備に失敗しました: %s"), *GetName());
 	}
 }
 
@@ -149,7 +155,7 @@ bool ABoarPlayerCharacter::InitializeForPlay(const FBoarGadgetLoadoutContext& Co
 		return false;
 
 	bStageInitialized = true;
-	UE_LOG(LogTemp, Log, TEXT("[StageInit] Playerの準備完了: %s"), *GetName());
+	UE_LOG(LogREBoarGetch, Log, TEXT("[StageInit] Playerの準備完了: %s"), *GetName());
 	return true;
 }
 
@@ -236,7 +242,6 @@ void ABoarPlayerCharacter::Move(const FVector2D& Input)
 	UpdateGroundActionState(bHasMoveInput);
 }
 
-// カメラを回転させる
 void ABoarPlayerCharacter::Look(const FVector2D& Input)
 {
 	if (Controller == nullptr)
@@ -289,7 +294,6 @@ void ABoarPlayerCharacter::StopJump()
 	StopJumping();
 }
 
-// ガジェット使用を開始する
 void ABoarPlayerCharacter::StartGadgetUse()
 {
 	if (GadgetComponent && !IsActionLocked())
@@ -308,7 +312,7 @@ void ABoarPlayerCharacter::StartGadgetUse()
 		// 使用開始・Cooldown・速度変更より前に拒否し、通常の空中移動をそのまま保つ。
 		if (bAirNetDrop && !HasAirNetDropPresentation())
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[AirNetDrop] 必要なアニメーションかAnimInstanceが無いため、移動とクールダウンを変えずに使用を却下しました。"));
+			UE_LOG(LogREBoarGetch, Warning, TEXT("[AirNetDrop] 必要なアニメーションかAnimInstanceが無いため、移動とクールダウンを変えずに使用を却下しました。"));
 			return;
 		}
 
@@ -322,22 +326,15 @@ void ABoarPlayerCharacter::StartGadgetUse()
 		bGadgetUseAllowsMovement = !bAirNetDrop && CurrentGadget->CanMoveWhileUsing();
 		bIsGadgetInUse = true;
 
-		if (bAirNetDrop)
-		{
-			// 空中アミは鉛直速度を残したまま急降下へ移るため、StopMovementImmediatelyを通さない。
-			if (UCharacterMovementComponent* Move = GetCharacterMovement())
-			{
-				Move->bOrientRotationToMovement = false;
-			}
-		}
-		else if (UCharacterMovementComponent* Move = GetCharacterMovement();
-				Move && !bGadgetUseAllowsMovement)
+		// 移動を止める使用（空中アミを含む）では、移動方向への自動回転を止める。
+		RefreshOrientRotationToMovement();
+
+		// 空中アミは鉛直速度を残したまま急降下へ移るため、StopMovementImmediatelyを通さない。
+		if (UCharacterMovementComponent* Move = GetCharacterMovement();
+				Move && !bAirNetDrop && !bGadgetUseAllowsMovement)
 		{
 				// ガジェット使用中は移動入力を受けても動かないようにする。
 				Move->StopMovementImmediately();
-
-				// 移動方向へキャラクターを自動回転させる機能をオフ。
-				Move->bOrientRotationToMovement = false;
 		}
 
 		// 移動を止める使用だけ入力記録を消す。移動可能な使用では現在の入力を維持する。
@@ -353,7 +350,7 @@ void ABoarPlayerCharacter::StartGadgetUse()
 			// 空中用AnimationはC++側でFullBodyスロットへ再生する（BPの地上用Montageは再生しない）。
 			if (!BeginAirNetDrop())
 			{
-				UE_LOG(LogTemp, Warning, TEXT("[AirNetDrop] アニメーションを再生できないため、ガジェットの使用を終了します"));
+				UE_LOG(LogREBoarGetch, Warning, TEXT("[AirNetDrop] アニメーションを再生できないため、ガジェットの使用を終了します"));
 				EndGadgetUse(true);
 			}
 
@@ -368,7 +365,7 @@ void ABoarPlayerCharacter::StartGadgetUse()
 		GadgetUseMontage = nullptr;
 		GadgetUseMontageInstanceID = INDEX_NONE;
 
-		//BPイベントでガジェット使用開始を通知する。
+		// BPがこのイベント内で再生したMontageを、使用中のMontageとして後で特定できるよう前後のInstanceを比べる。
 		OnGadgetUseStarted(CurrentGadgetUseStyle, CurrentGadget);
 
 		const FAnimMontageInstance* MontageAfter = AnimInstance ? AnimInstance->GetActiveMontageInstance() : nullptr;
@@ -382,7 +379,6 @@ void ABoarPlayerCharacter::StartGadgetUse()
 	}
 }
 
-// ガジェット使用を終了する
 void ABoarPlayerCharacter::StopGadgetUse()
 {
 	if (!bIsGadgetInUse)
@@ -407,7 +403,7 @@ void ABoarPlayerCharacter::FinishGadgetUseAnimation(bool bWasInterrupted)
 			AnimInstance ? AnimInstance->GetMontageInstanceForID(GadgetUseMontageInstanceID) : nullptr;
 		if (Instance && Instance->IsActive())
 		{
-			UE_LOG(LogTemp, Verbose, TEXT("[Gadget] 古いガジェットMontageからの終了通知を無視しました"));
+			UE_LOG(LogREBoarGetch, Verbose, TEXT("[Gadget] 古いガジェットMontageからの終了通知を無視しました"));
 			return;
 		}
 	}
@@ -422,10 +418,8 @@ bool ABoarPlayerCharacter::CanOpenNetCaptureWindow(const ANetGadget* Gadget, int
 	// 中断済み（Stun・Downed・装備解除・Stage終了）の後に届いたNotifyでは開かない。
 	if (!bIsGadgetInUse || bIsStunned || bIsDowned)
 		return false;
-	if (const UWorld* World = GetWorld())
-		if (const ABoarGameMode* Mode = World->GetAuthGameMode<ABoarGameMode>())
-			if (!Mode->CanAdvanceStage())
-				return false;
+	if (!ABoarGameMode::IsStageProgressAllowed(this))
+		return false;
 	// Notifyの対象と現在使用中のガジェットが同じ網であること。
 	if (GadgetComponent->GetCurrentGadget() != Gadget)
 		return false;
@@ -460,7 +454,6 @@ void ABoarPlayerCharacter::StopGadgetUseMontage()
 	Instance->Stop(Montage->BlendOut);
 }
 
-// ガジェットスロットを切り替える
 void ABoarPlayerCharacter::SwitchGadgetSlot(int32 SlotIndex)
 {
 	// Stun・Downed・Stage停止中、およびOneShot使用中（アミ等）は切り替えない。
@@ -482,7 +475,7 @@ void ABoarPlayerCharacter::SwitchGadgetSlot(int32 SlotIndex)
 	{
 		// 装備に失敗した場合、GadgetComponentは旧Gadgetを装備したまま残す。
 		// Hold使用は終了済みで入力ロックも残らず、旧Gadgetを再度押せば通常どおり使用できる。
-		UE_LOG(LogTemp, Warning, TEXT("[Gadget] スロット %d への素早い切替に失敗したため、前のガジェットを装備したままにします"), SlotIndex);
+		UE_LOG(LogREBoarGetch, Warning, TEXT("[Gadget] スロット %d への素早い切替に失敗したため、前のガジェットを装備したままにします"), SlotIndex);
 	}
 }
 
@@ -683,9 +676,8 @@ void ABoarPlayerCharacter::HandleBoarContact(AActor* OtherActor)
 	// 攻撃（突進）中のイノシシに当たったときだけ被弾する。逃走・徘徊中などにぶつかっただけではスタンしない。
 	if (!Boar->IsPlayerAttackHitActive())
 		return;
-	if (const ABoarGameMode* Mode = GetWorld()->GetAuthGameMode<ABoarGameMode>())
-		if (!Mode->CanAdvanceStage())
-			return;
+	if (!ABoarGameMode::IsStageProgressAllowed(this))
+		return;
 
 	// 命中情報は被弾が成立する前の位置・移動状態から確定する（Gadget中断やノックバックで変わる前）。
 	FBoarPlayerHitInfo HitInfo;
@@ -696,16 +688,14 @@ void ABoarPlayerCharacter::HandleBoarContact(AActor* OtherActor)
 	HitInfo.HitDirection = Away.IsNearlyZero() ? -GetActorForwardVector().GetSafeNormal2D() : Away.GetSafeNormal();
 	const UCapsuleComponent* Capsule = GetCapsuleComponent();
 
-	// Capsuleが無い場合はUEの標準的なCharacterの大きさとみなす。
-	const float Radius = Capsule ? Capsule->GetScaledCapsuleRadius() : 34.0f;
-	const float HalfHeight = Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 88.0f;
+	const float Radius = Capsule ? Capsule->GetScaledCapsuleRadius() : BoarPlayer::FallbackCapsuleRadius;
+	const float HalfHeight = Capsule ? Capsule->GetScaledCapsuleHalfHeight() : BoarPlayer::FallbackCapsuleHalfHeight;
 
 	// 攻撃側を向いたCapsule表面の、胴（中心よりHalf Heightの15%上）の高さを命中位置とする。
 	constexpr double TorsoHeightRatio = 0.15;
 	HitInfo.HitLocation = GetActorLocation() - HitInfo.HitDirection * Radius + FVector(0.0, 0.0, HalfHeight * TorsoHeightRatio);
 	HitInfo.bAirborne = GetCharacterMovement() && GetCharacterMovement()->IsFalling();
 
-	// ダメージを受けてスタン状態にする
 	HealthComponent->TakeDamage(ContactDamage);
 
 	// HP0ではStunを開始せず、GameOver演出のダウンアニメがStun状態で上書きされないようにする。
@@ -756,7 +746,6 @@ void ABoarPlayerCharacter::BeginStun(const FBoarPlayerHitInfo& HitInfo)
 	if (bIsDowned)
 		return;
 
-	const bool bWasStunned = bIsStunned;
 	bIsStunned = true;
 	SetPlayerActionState(EPlayerActionState::Stun);
 
@@ -771,14 +760,11 @@ void ABoarPlayerCharacter::BeginStun(const FBoarPlayerHitInfo& HitInfo)
 	ConsumeMovementInputVector();
 	bHadMoveInput = false;
 
+	// ノックバックの速度方向へ振り向かないよう、Stun中は向きを固定する。
+	RefreshOrientRotationToMovement();
+
 	if (UCharacterMovementComponent* Move = GetCharacterMovement())
 	{
-		// 連続Stunで2回目以降に保存し直すと、Stun中に固定したfalseを本来の値として覚えてしまう。
-		if (!bWasStunned)
-			bStunSavedOrientRotationToMovement = Move->bOrientRotationToMovement;
-		// ノックバックの速度方向へ振り向かないよう、Stun中は向きを固定する。
-		Move->bOrientRotationToMovement = false;
-
 		const FVector Push = HitInfo.HitDirection.GetSafeNormal2D();
 		if (bFaceAttackerOnStun && !Push.IsNearlyZero())
 		{
@@ -933,16 +919,14 @@ void ABoarPlayerCharacter::FinishStun(bool bInterrupted)
 		return;
 
 	// Stunが変更したのは向きの自動追従だけ。移動モード・IgnoreMoveInput等の他の所有者のロックには触れない。
-	if (UCharacterMovementComponent* Move = GetCharacterMovement())
-		Move->bOrientRotationToMovement = bStunSavedOrientRotationToMovement;
+	RefreshOrientRotationToMovement();
 
 	OnStunEnded.Broadcast(bInterrupted);
 
 	if (bInterrupted || bIsDowned || !GetWorld())
 		return;
-	if (const ABoarGameMode* Mode = GetWorld()->GetAuthGameMode<ABoarGameMode>())
-		if (!Mode->CanAdvanceStage())
-			return;
+	if (!ABoarGameMode::IsStageProgressAllowed(this))
+		return;
 
 	// 起き上がった直後の再被弾を防ぐ。被弾から数えた無敵がまだ長く残っていれば、そちらを優先する。
 	FTimerManager& Timers = GetWorldTimerManager();
@@ -959,6 +943,18 @@ void ABoarPlayerCharacter::FinishStun(bool bInterrupted)
 		SetPlayerActionState(JumpCurrentCount >= 2 ? EPlayerActionState::DoubleJump : EPlayerActionState::Fall);
 	else
 		UpdateGroundActionState(bHadMoveInput);
+}
+
+void ABoarPlayerCharacter::RefreshOrientRotationToMovement()
+{
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	if (!Move)
+		return;
+
+	// 書き手を一か所にし、状態フラグから毎回決め直す。保存・復元の順序に依存しないので、連続Stunや
+	// ガジェット使用中の被弾（BeginStun内のEndGadgetUse）でも、固定中の値を「本来の値」として覚え込まない。
+	const bool bGadgetLocksFacing = bIsGadgetInUse && !bGadgetUseAllowsMovement;
+	Move->bOrientRotationToMovement = !bIsStunned && !bGadgetLocksFacing;
 }
 
 void ABoarPlayerCharacter::EndInvincible()
@@ -1007,10 +1003,7 @@ void ABoarPlayerCharacter::EndGadgetUse(bool bWasInterrupted)
 		GadgetUseMontageInstanceID = INDEX_NONE;
 	}
 
-	if (UCharacterMovementComponent* Move = GetCharacterMovement())
-	{
-		Move->bOrientRotationToMovement = true;
-	}
+	RefreshOrientRotationToMovement();
 
 	// AnimBPへ通常終了または中断終了したことを通知する。
 	OnGadgetUseStopped(CurrentGadgetUseStyle, CurrentGadget);
@@ -1062,9 +1055,8 @@ void ABoarPlayerCharacter::SetPlayerActionState(EPlayerActionState NewState)
 
 bool ABoarPlayerCharacter::IsGameplayActionBlocked() const
 {
-	if (const ABoarGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ABoarGameMode>() : nullptr)
-		if (!Mode->CanAdvanceStage())
-			return true;
+	if (!ABoarGameMode::IsStageProgressAllowed(this))
+		return true;
 
 	return bIsStunned || bIsDowned;
 }
@@ -1245,9 +1237,8 @@ bool ABoarPlayerCharacter::EnterAirNetDropPhase(EAirNetDropPhase NewPhase)
 	case EAirNetDropPhase::Swing:
 		return PlayAirNetDropAnimation(AirNetDropSwingAnimation, AirNetDropSwingPlayRate, 1, 0.0f);
 	case EAirNetDropPhase::Drop:
-		// 着地か最大急降下時間まで構えを保持する（ループ回数は十分大きく取る）。
-		// 着地まで回し続けるため、実質無限のループ回数を指定する（着地時にLandingへ切り替える）。
-		return PlayAirNetDropAnimation(AirNetDropLoopAnimation, 1.0f, /*LoopCount=*/1000, 0.0f);
+		// 着地か最大急降下時間まで構えを保持する。
+		return PlayAirNetDropAnimation(AirNetDropLoopAnimation, 1.0f, BoarPlayer::AirNetDropLoopCount, 0.0f);
 	case EAirNetDropPhase::Recovery:
 		return PlayAirNetDropAnimation(AirNetDropRecoveryAnimation, 1.0f, 1, 0.0f);
 	default:

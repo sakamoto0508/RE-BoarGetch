@@ -6,7 +6,7 @@
 #include "GameFramework/PlayerController.h"
 
 // -------------------------------------------------------------------------------------------------
-// Envelope / attenuation
+// エンベロープ・減衰
 
 float FACFCameraEffectEnvelope::ShapeRamp(float T) const
 {
@@ -102,7 +102,7 @@ void FACFCameraEffectStack::EndLayer(FACFCameraEffectLayerInstance& Layer)
 	{
 		Layer.Effect->OnEnd(Layer.State.IsValid() ? &Layer.State : nullptr);
 	}
-	Layer.State.Reset(); // free per-play state right away (shake instance becomes unreferenced)
+	Layer.State.Reset(); // 再生ごとの状態をすぐに解放する（Shake のインスタンスは参照されなくなる）
 	Layer.bFinished = true;
 }
 
@@ -132,7 +132,7 @@ bool FACFCameraEffectStack::Stop(FACFCameraEffectHandle Handle, bool bImmediate)
 		}
 		if (!Layer.bStarted)
 		{
-			EndLayer(Layer); // played and stopped before its first frame
+			EndLayer(Layer); // 最初のフレームより前に再生して止めた
 			continue;
 		}
 		Layer.bReleasing = true;
@@ -281,7 +281,7 @@ namespace ACFEffects
 		uint64 Sequence;
 	};
 
-	/** Layers writing Channel with a positive weight, overrides sorted by (priority, play order). */
+	/** Channel を正の Weight で書く層。Override は（優先度、再生の順）で並べる。 */
 	template <typename TArrayType>
 	static void Gather(const TArray<FACFCameraEffectInstance>& Instances, EACFCameraEffectChannel Channel, TArrayType& Out)
 	{
@@ -320,7 +320,7 @@ void FACFCameraEffectStack::ApplyPreCollision(FACFCameraPose& InOutPose, const F
 			Additive += (Layer.Output.LocationSpace == EACFCameraEffectSpace::Camera ? Camera.Rotation.RotateVector(Layer.Output.Location) : Layer.Output.Location) * W;
 			break;
 		default:
-			break; // Multiply has no meaning for Location (the preset validator warns)
+			break; // Multiply は位置には意味が無い（プリセットの検証が警告する）
 		}
 	}
 	InOutPose.Location += Additive;
@@ -354,7 +354,7 @@ void FACFCameraEffectStack::ApplyPostCollision(FACFCameraPose& InOutPose, float 
 	}
 	const float BaseFov = InOutPose.FieldOfView;
 	float Fov = BaseFov;
-	// Override (ascending priority) -> Multiply -> Additive.
+	// Override（優先度の小さい順）→ Multiply → Additive。
 	for (const ACFEffects::FActiveLayer& Entry : Layers)
 	{
 		if (Entry.Layer->Effect->BlendMode == EACFCameraEffectBlendMode::Override)
@@ -376,6 +376,6 @@ void FACFCameraEffectStack::ApplyPostCollision(FACFCameraPose& InOutPose, float 
 			Fov += Entry.Layer->Output.FOV * Entry.Layer->FinalWeight;
 		}
 	}
-	// Effects may not push the FOV outside the limits, but never change a base FOV that already is.
+	// エフェクトは FOV を範囲の外へ押し出せないが、既に範囲の外にある元の FOV は変えない。
 	InOutPose.FieldOfView = FMath::Clamp(Fov, FMath::Min(FovMin, BaseFov), FMath::Max(FovMax, BaseFov));
 }

@@ -1,4 +1,5 @@
 #include "Player/BoarPlayerController.h"
+#include "REBoarGetch.h"
 #include "Engine/LocalPlayer.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -25,17 +26,7 @@
 
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
-
-namespace
-{
-	/** Input Mapping Contextの優先度。数値が大きいほど優先され、同じキーを後から上書きできる。 */
-	constexpr int32 DefaultMappingPriority = 0;
-	constexpr int32 GlobalMappingPriority = 10;  // Pause等、どの画面でも有効な操作
-	constexpr int32 FacilityMappingPriority = 15; // Lobby・施設だけの操作（Return等）
-
-	/** Result・GameOver画面のZOrder。通常HUDより前面に出す。 */
-	constexpr int32 EndScreenZOrder = 100;
-}
+#include "UI/BoarUILayers.h"
 
 ABoarPlayerController::ABoarPlayerController()
 {
@@ -68,21 +59,21 @@ void ABoarPlayerController::BeginPlay()
 	{
 		// Priority 0をゲームプレイ入力の基準レイヤーとして使用する。
 		// 将来、メニュー等を追加する場合は、より高いPriorityのContextで上書きできる。
-		AddOwnedMappingContext(DefaultMappingContext, DefaultMappingPriority);
-		UE_LOG(LogTemp, Log, TEXT("[Input] MappingContextを追加しました: %s"), *GetNameSafe(DefaultMappingContext));
+		AddOwnedMappingContext(DefaultMappingContext, BoarInputPriority::Default);
+		UE_LOG(LogREBoarGetch, Log, TEXT("[Input] MappingContextを追加しました: %s"), *GetNameSafe(DefaultMappingContext));
 	}
 	else if (IsLocalController())
 	{
-		UE_LOG(LogTemp, Warning,
+		UE_LOG(LogREBoarGetch, Warning,
 			TEXT("[Input] MappingContextを登録できませんでした。LocalPlayer=%s Subsystem=%s Context=%s"),
 			*GetNameSafe(LocalPlayer), *GetNameSafe(InputSubsystem), *GetNameSafe(DefaultMappingContext));
 	}
 
-	AddOwnedMappingContext(GlobalMappingContext, GlobalMappingPriority);
+	AddOwnedMappingContext(GlobalMappingContext, BoarInputPriority::Global);
 
 	// Lobby・施設・施設TestのReturnで使用。通常Stageには登録しません。
 	if (GetWorld() && !GetWorld()->GetAuthGameMode<ABoarGameMode>())
-		AddOwnedMappingContext(FacilityMappingContext, FacilityMappingPriority);
+		AddOwnedMappingContext(FacilityMappingContext, BoarInputPriority::Facility);
 
 	// Mapping Context登録後にHUDを生成し、現在Possess中のCharacterとGameModeへ接続する。
 	CreatePlayerHUD();
@@ -175,7 +166,7 @@ void ABoarPlayerController::SetupInputComponent()
 	UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(InputComponent);
 	if (EnhancedInput == nullptr)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Input] InputComponentがUEnhancedInputComponentではありません: %s"),
+		UE_LOG(LogREBoarGetch, Warning, TEXT("[Input] InputComponentがUEnhancedInputComponentではありません: %s"),
 			*GetNameSafe(InputComponent));
 		return;
 	}
@@ -281,12 +272,12 @@ void ABoarPlayerController::CreatePlayerHUD()
 	PlayerHUDWidget = CreateWidget<UBoarHUDWidget>(this, PlayerHUDWidgetClass);
 	if (PlayerHUDWidget == nullptr)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[HUD] PlayerのHUD Widgetを生成できませんでした"));
+		UE_LOG(LogREBoarGetch, Warning, TEXT("[HUD] PlayerのHUD Widgetを生成できませんでした"));
 		return;
 	}
 
 	// 通常HUDはResultより低いZOrderに置き、SelfHitTestInvisibleでゲーム入力を遮らない。
-	PlayerHUDWidget->AddToViewport(0);
+	PlayerHUDWidget->AddToViewport(BoarUILayer::HUD);
 	PlayerHUDWidget->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 
 	if (ABoarGameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<ABoarGameMode>() : nullptr)
@@ -418,14 +409,13 @@ void ABoarPlayerController::BindPlayerHealth(ABoarPlayerCharacter* PlayerCharact
 			&ABoarPlayerController::HandleHealthChanged);
 	}
 
-	//監視対象を新しいHPへ変更。
 	ObservedHealthComponent = NewHealthComponent;
 	if (ObservedHealthComponent)
 	{
 		ObservedHealthComponent->OnHealthChanged.AddUniqueDynamic(
 			this,
 			&ABoarPlayerController::HandleHealthChanged);
-		//現在のHPをすぐHUDへ反映。
+		// 変更イベントは次にHPが変わるまで来ないため、Possess直後の値をすぐHUDへ反映する。
 		HandleHealthChanged(
 			ObservedHealthComponent->GetCurrentHealth(),
 			ObservedHealthComponent->GetMaxHealth());
@@ -459,7 +449,7 @@ void ABoarPlayerController::HandleStaminaChanged(float CurrentStamina, float Max
 	}
 }
 
-void ABoarPlayerController::HandleStageCleared(const FStageRunData& Run, int32 TargetCount)
+void ABoarPlayerController::HandleStageCleared(const FStageRunData& Run, int32 TargetCount, bool bSaveSucceeded)
 {
 	// Server側、二重通知、Widget Class未設定ではResult画面を生成しない。
 	if (!IsLocalController() || ResultWidget || !Run.bResultFrozen)
@@ -491,7 +481,7 @@ void ABoarPlayerController::HandleStageCleared(const FStageRunData& Run, int32 T
 	if (!ResultWidget)
 	{
 		// C++で代替画面は作りません。Actor停止済みのStageは再開せず、そのままLobbyへ戻します。
-		UE_LOG(LogTemp, Error, TEXT("[Result] %s: ResultWidgetClassが未設定か生成できません。Result画面を省いてLobbyへ戻ります。"),
+		UE_LOG(LogREBoarGetch, Error, TEXT("[Result] %s: ResultWidgetClassが未設定か生成できません。Result画面を省いてLobbyへ戻ります。"),
 			*GetNameSafe(GetClass()));
 		ReturnToLobby();
 		return;
@@ -499,10 +489,12 @@ void ABoarPlayerController::HandleStageCleared(const FStageRunData& Run, int32 T
 
 	// Widgetは任意入力だけを通知し、実際のLobby遷移はControllerが担当する。
 	ResultWidget->OnDismissRequested.AddUniqueDynamic(this, &ABoarPlayerController::ReturnToLobby);
+	ResultWidget->OnSaveRetryRequested.AddUniqueDynamic(this, &ABoarPlayerController::HandleSaveRetryRequested);
 
 	// 通常HUDより前面へ表示し、確定した捕獲数を渡す。
-	ResultWidget->AddToViewport(EndScreenZOrder);
+	ResultWidget->AddToViewport(BoarUILayer::EndScreen);
 	ResultWidget->InitializeResult(Run, TargetCount);
+	ResultWidget->SetSaveFailed(!bSaveSucceeded);
 
 	// Gameplay入力をUI Onlyへ切り替え、任意入力を受け取るResult WidgetへFocusを設定する。
 	FInputModeUIOnly InputMode;
@@ -528,6 +520,22 @@ void ABoarPlayerController::SetPlayerHUDOpacity(float Opacity)
 		PlayerHUDWidget->SetRenderOpacity(FMath::Clamp(Opacity, 0.f, 1.f));
 }
 
+void ABoarPlayerController::HandleSaveRetryRequested()
+{
+	ABoarGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ABoarGameMode>() : nullptr;
+	const bool bSaved = Mode && Mode->RetryClearSave();
+
+	// 成功時はRetryClearSave経由でHandleClearSaveRecoveredが呼ばれる。失敗時だけ「まだ保存できない」を伝える。
+	if (!bSaved && ResultWidget)
+		ResultWidget->NotifySaveRetryFailed();
+}
+
+void ABoarPlayerController::HandleClearSaveRecovered()
+{
+	if (ResultWidget)
+		ResultWidget->SetSaveFailed(false);
+}
+
 void ABoarPlayerController::ReturnToLobby()
 {
 	// 任意入力の連打中もLobbyを複数回Openしないよう、最初の要求だけ受け付ける。
@@ -537,7 +545,7 @@ void ABoarPlayerController::ReturnToLobby()
 	const TSoftObjectPtr<UWorld> Destination = GetLobbyLevel();
 	if (Destination.IsNull())
 	{
-		UE_LOG(LogTemp, Error, TEXT("[Lobby] %s: 有効なLobbyのLevelがありません（LobbyLevelとGameDefaultMapがどちらも未設定か存在しません）。Lobbyへの遷移を中止します。"),
+		UE_LOG(LogREBoarGetch, Error, TEXT("[Lobby] %s: 有効なLobbyのLevelがありません（LobbyLevelとGameDefaultMapがどちらも未設定か存在しません）。Lobbyへの遷移を中止します。"),
 			*GetNameSafe(GetClass()));
 		return;
 	}
@@ -578,7 +586,7 @@ TSoftObjectPtr<UWorld> ABoarPlayerController::GetLobbyLevel() const
 			? FString(TEXT("GameDefaultMapも未設定か存在しません。"))
 			: FString::Printf(TEXT("代わりにGameDefaultMap '%s' を使います。"), *Destination.ToString());
 		// 自動テスト（AddExpectedError）が「LobbyLevel is unset」を照合しているため、この部分は英語のまま。
-		UE_LOG(LogTemp, Error, TEXT("[Lobby] %s: LobbyLevel is unset. %s"), *GetNameSafe(GetClass()), *Detail);
+		UE_LOG(LogREBoarGetch, Error, TEXT("[Lobby] %s: LobbyLevel is unset. %s"), *GetNameSafe(GetClass()), *Detail);
 	}
 
 	return Destination;
@@ -625,12 +633,12 @@ void ABoarPlayerController::HandleStageGameOver()
 		// UE_LOGは複文に展開されるため、if/elseは波括弧で囲む。
 		if (!Widget)
 		{
-			UE_LOG(LogTemp, Error, TEXT("[GameOver] %s: GameOverWidgetClass（%s）が未設定か生成できません。GameOver画面は表示しません。"),
+			UE_LOG(LogREBoarGetch, Error, TEXT("[GameOver] %s: GameOverWidgetClass（%s）が未設定か生成できません。GameOver画面は表示しません。"),
 				*GetNameSafe(GetClass()), *GetNameSafe(GameOverWidgetClass.Get()));
 		}
 		else
 		{
-			UE_LOG(LogTemp, Error, TEXT("[GameOver] %s（%s.GameOverWidgetClass）: 必須のWidgetがありません: %s。GameOver画面は表示しません。"),
+			UE_LOG(LogREBoarGetch, Error, TEXT("[GameOver] %s（%s.GameOverWidgetClass）: 必須のWidgetがありません: %s。GameOver画面は表示しません。"),
 				*GetNameSafe(Widget->GetClass()), *GetNameSafe(GetClass()), *FString::Join(Missing, TEXT(", ")));
 		}
 
@@ -641,7 +649,7 @@ void ABoarPlayerController::HandleStageGameOver()
 	GameOverWidget = Widget;
 	GameOverWidget->OnRetryRequested.AddUniqueDynamic(this, &ABoarPlayerController::RetryStage);
 	GameOverWidget->OnLobbyRequested.AddUniqueDynamic(this, &ABoarPlayerController::ReturnToLobby);
-	GameOverWidget->AddToViewport(EndScreenZOrder);
+	GameOverWidget->AddToViewport(BoarUILayer::EndScreen);
 	FInputModeUIOnly InputMode;
 	InputMode.SetWidgetToFocus(GameOverWidget->TakeWidget());
 	SetInputMode(InputMode);
@@ -678,7 +686,7 @@ void ABoarPlayerController::HandleStageInitializationFailed(const FText& Reason)
 	if (PlayerHUDWidget)
 		PlayerHUDWidget->SetVisibility(ESlateVisibility::Collapsed);
 	// 理由の文言は呼び出し元（GameMode / FacilityGameMode）が直前にErrorで出力済みなので、ここでは状態だけを記録します。
-	UE_LOG(LogTemp, Error, TEXT("[WorldInit] %s: 初期化に失敗しました。エラー画面は出さず、ゲームは停止したままにします（自動リトライやLevel遷移はしません）。"),
+	UE_LOG(LogREBoarGetch, Error, TEXT("[WorldInit] %s: 初期化に失敗しました。エラー画面は出さず、ゲームは停止したままにします（自動リトライやLevel遷移はしません）。"),
 		*GetNameSafe(GetClass()));
 }
 
@@ -823,7 +831,7 @@ void ABoarPlayerController::GadgetStarted()
 
 	if (ABoarPlayerCharacter* PlayerCharacter = GetBoarCharacter())
 	{
-		UE_LOG(LogTemp, Log, TEXT("[Input] ガジェット入力開始"));
+		UE_LOG(LogREBoarGetch, Log, TEXT("[Input] ガジェット入力開始"));
 		PlayerCharacter->StartGadgetUse();
 	}
 }
@@ -836,7 +844,7 @@ void ABoarPlayerController::GadgetCompleted()
 
 	if (ABoarPlayerCharacter* PlayerCharacter = GetBoarCharacter())
 	{
-		UE_LOG(LogTemp, Log, TEXT("[Input] ガジェット入力終了"));
+		UE_LOG(LogREBoarGetch, Log, TEXT("[Input] ガジェット入力終了"));
 		PlayerCharacter->StopGadgetUse();
 	}
 }

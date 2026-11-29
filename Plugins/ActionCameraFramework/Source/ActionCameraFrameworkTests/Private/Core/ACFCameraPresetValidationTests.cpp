@@ -20,7 +20,7 @@
 #include "Serialization/ObjectWriter.h"
 #include "UObject/StrongObjectPtr.h"
 
-/** Phase 6B / B-8: static preset validation (ACFCameraPresetValidation, UACFCameraPreset::IsDataValid). */
+/** プリセットの静的な検証（ACFCameraPresetValidation、UACFCameraPreset::IsDataValid）のテスト。 */
 namespace ACFPresetValidationTests
 {
 	using namespace ACFTests;
@@ -59,7 +59,7 @@ namespace ACFPresetValidationTests
 		return static_cast<int32>(Algo::CountIf(Issues, [Id](const FACFCameraPresetIssue& Issue) { return Issue.Id == FName(Id); }));
 	}
 
-	/** First issue with Id (and Property, if given). */
+	/** Id（と、指定すれば Property）を持つ最初の問題。 */
 	inline const FACFCameraPresetIssue* Find(const TArray<FACFCameraPresetIssue>& Issues, const TCHAR* Id, const TCHAR* Property = nullptr)
 	{
 		return Issues.FindByPredicate([Id, Property](const FACFCameraPresetIssue& Issue)
@@ -113,7 +113,7 @@ bool FACFPresetValidationValidTest::RunTest(const FString& Parameters)
 	AddNode<UACFCameraNode_Collision>(Orbit.Get());
 	ExpectClean(Orbit.Get(), TEXT("Orbital Follow + Collision"));
 
-	// Rotation Composer refines the orbit rotation (it starts from the incoming rotation): not an override.
+	// Rotation Composer は軌道の回転を詰める（入ってくる回転から始める）: 上書きではない。
 	TStrongObjectPtr<UACFCameraPreset> Composed(MakePreset());
 	AddNode<UACFCameraNode_OrbitalFollow>(Composed.Get());
 	AddNode<UACFCameraNode_RotationComposer>(Composed.Get());
@@ -141,7 +141,7 @@ bool FACFPresetValidationValidTest::RunTest(const FString& Parameters)
 	TStrongObjectPtr<UACFCameraPreset> Fixed(MakeFixedPreset(FVector(0, 0, 300), 70.f));
 	ExpectClean(Fixed.Get(), TEXT("Fixed Pose (cut blends)"));
 
-	// Intentional splits of one role are not conflicts: FOV-only Fixed Pose on top of an orbit, location / FOV from two Fixed Poses.
+	// 1つの役割の意図した分け方は衝突ではない: 軌道の上の FOV だけの Fixed Pose、2つの Fixed Pose からの位置・FOV。
 	TStrongObjectPtr<UACFCameraPreset> Zoom(MakePreset());
 	AddNode<UACFCameraNode_OrbitalFollow>(Zoom.Get());
 	UACFCameraNode_FixedPose* ZoomFov = AddNode<UACFCameraNode_FixedPose>(Zoom.Get());
@@ -159,7 +159,7 @@ bool FACFPresetValidationValidTest::RunTest(const FString& Parameters)
 	Lens->bOverrideRotation = false;
 	ExpectClean(Split.Get(), TEXT("Fixed Pose location/rotation + Fixed Pose FOV"));
 
-	// A disabled duplicate (A/B tuning) is not a conflict either.
+	// 無効にした重複（A/B の調整）も衝突ではない。
 	TStrongObjectPtr<UACFCameraPreset> Tuning(MakePreset());
 	AddNode<UACFCameraNode_OrbitalFollow>(Tuning.Get());
 	AddNode<UACFCameraNode_OrbitalFollow>(Tuning.Get())->bEnabled = false;
@@ -184,7 +184,7 @@ bool FACFPresetValidationBodyConflictTest::RunTest(const FString& Parameters)
 		Conflict && Conflict->Severity == ESeverity::Warning && Conflict->Node == Fixed && Conflict->NodeIndex == 1 && Conflict->Preset == Preset.Get());
 	TestFalse(TEXT("The message has a fix"), Conflict && Conflict->Fix.IsEmpty());
 
-	// Location only: Fixed Pose for rotation / FOV after the Shot Anchor still competes for location.
+	// 位置だけ: Shot Anchor の後の回転・FOV のための Fixed Pose も、位置ではやはり競合する。
 	Fixed->bOverrideRotation = false;
 	Fixed->bOverrideFieldOfView = false;
 	Issues = Validate(Preset.Get());
@@ -193,7 +193,7 @@ bool FACFPresetValidationBodyConflictTest::RunTest(const FString& Parameters)
 	Issues = Validate(Preset.Get());
 	TestEqual(TEXT("Nothing left to conflict"), CountId(Issues, TEXT("ACF.Preset.BodyConflict")), 0);
 
-	// The existing role check (Follow + Position Composer + Look At) keeps its two warnings, now with ids.
+	// 既存の役割の確認（Follow + Position Composer + Look At）は2つの警告を保ち、今は ID が付く。
 	TStrongObjectPtr<UACFCameraPreset> Legacy(MakePreset());
 	AddNode<UACFCameraNode_Follow>(Legacy.Get());
 	AddNode<UACFCameraNode_PositionComposer>(Legacy.Get());
@@ -209,7 +209,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFPresetValidationStageTest, "ActionCameraFra
 bool FACFPresetValidationStageTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFPresetValidationTests;
-	// Look At listed first: it still runs after the Body nodes (stage order), noted as Info.
+	// Look At を先に並べる: それでも Body のノードの後に動く（段の順）。Info として伝える。
 	TStrongObjectPtr<UACFCameraPreset> Preset(MakePreset());
 	AddNode<UACFCameraNode_LookAt>(Preset.Get());
 	AddNode<UACFCameraNode_Follow>(Preset.Get());
@@ -233,7 +233,7 @@ bool FACFPresetValidationStageTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Two Combat nodes"), CountId(Issues, TEXT("ACF.Preset.DuplicateCombat")), 1);
 	TestEqual(TEXT("No errors: everything still runs"), Count(Issues, ESeverity::Error), 0);
 
-	// Same stack in evaluation order: no order note.
+	// 同じ積み重ねを評価の順で: 順番の注意は無い。
 	TStrongObjectPtr<UACFCameraPreset> Ordered(MakePreset());
 	AddNode<UACFCameraNode_Follow>(Ordered.Get());
 	AddNode<UACFCameraNode_LookAt>(Ordered.Get());
@@ -252,7 +252,7 @@ bool FACFPresetValidationNullTest::RunTest(const FString& Parameters)
 	Preset->Nodes.Add(nullptr);
 	UACFCameraNode_OrbitalFollow* Orbit = AddNode<UACFCameraNode_OrbitalFollow>(Preset.Get());
 	Preset->Nodes.Add(nullptr);
-	Preset->Nodes.Add(Orbit); // same object twice
+	Preset->Nodes.Add(Orbit); // 同じオブジェクトを2回
 	TArray<FACFCameraPresetIssue> Issues = Validate(Preset.Get());
 	AddInfo(Describe(Issues));
 	TestEqual(TEXT("Two empty slots"), CountId(Issues, TEXT("ACF.Preset.EmptyNodeSlot")), 2);
@@ -300,7 +300,7 @@ bool FACFPresetValidationNonFiniteTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Data Validation result is Invalid"), Preset->IsDataValid(Context), EDataValidationResult::Invalid);
 	TestEqual(TEXT("Two errors reach Data Validation"), static_cast<int32>(Context.GetNumErrors()), 2);
 
-	// Unused option (Override Field Of View off): only a warning, and no FOV range error.
+	// 使われないオプション（Override Field Of View がオフ）: 警告だけで、FOV の範囲のエラーは無い。
 	TStrongObjectPtr<UACFCameraPreset> Unused(MakePreset());
 	UACFCameraNode_FixedPose* NoFov = AddNode<UACFCameraNode_FixedPose>(Unused.Get());
 	NoFov->bOverrideFieldOfView = false;
@@ -338,7 +338,7 @@ bool FACFPresetValidationNegativeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Negative blend duration (a cut)"), Blend && Blend->Message.ToString().Contains(TEXT("cut")));
 	TestEqual(TEXT("These still run: no errors"), Count(Issues, ESeverity::Error), 0);
 
-	// Feature-dependent: a Cut blend ignores its duration, Group Framing's FOV limits only matter in FOV modes, ...
+	// 機能に依存するもの: Cut のブレンドは長さを無視し、Group Framing の FOV の上限は FOV のモードでだけ意味を持つ、…。
 	TStrongObjectPtr<UACFCameraPreset> Cut(MakePreset());
 	AddNode<UACFCameraNode_FixedPose>(Cut.Get());
 	Cut->DefaultBlendIn = FACFCameraBlendSettings::MakeCut();
@@ -355,9 +355,9 @@ bool FACFPresetValidationFovTest::RunTest(const FString& Parameters)
 	UACFCameraNode_FixedPose* Wide = AddNode<UACFCameraNode_FixedPose>(Preset.Get());
 	Wide->bOverrideLocation = false;
 	Wide->bOverrideRotation = false;
-	Wide->FieldOfView = 200.f; // the Details panel allows up to 360
+	Wide->FieldOfView = 200.f; // Details パネルは 360 まで許す
 	UACFCameraNode_LockOn* LockOn = AddNode<UACFCameraNode_LockOn>(Preset.Get());
-	LockOn->NearFieldOfView = 0.f; // unused: Adjust Field Of View is off
+	LockOn->NearFieldOfView = 0.f; // 使われない: Adjust Field Of View がオフ
 	TArray<FACFCameraPresetIssue> Issues = Validate(Preset.Get());
 	AddInfo(Describe(Issues));
 	const FACFCameraPresetIssue* Fov = Find(Issues, TEXT("ACF.Param.InvalidFov"), TEXT("FieldOfView"));
@@ -377,7 +377,7 @@ bool FACFPresetValidationFovTest::RunTest(const FString& Parameters)
 
 	TStrongObjectPtr<UACFCameraPreset> Narrow(MakePreset());
 	UACFCameraNode_GroupFraming* Framing = AddNode<UACFCameraNode_GroupFraming>(Narrow.Get());
-	Framing->MinFieldOfView = 2.f; // valid for UE, below the node's supported range
+	Framing->MinFieldOfView = 2.f; // UE には有効だが、ノードが対応する範囲より下
 	Issues = Validate(Narrow.Get());
 	const FACFCameraPresetIssue* Range = Find(Issues, TEXT("ACF.Param.OutOfRange"), TEXT("MinFieldOfView"));
 	TestTrue(TEXT("Below the node range: warning, not error"), Range && Range->Severity == ESeverity::Warning);
@@ -406,12 +406,12 @@ bool FACFPresetValidationMinMaxTest::RunTest(const FString& Parameters)
 	UACFCameraNode_LockOn* LockOn = AddNode<UACFCameraNode_LockOn>(Group.Get());
 	LockOn->NearRange = 2000.f;
 	LockOn->FarRange = 200.f;
-	LockOn->BasePitch = 50.f; // above PitchMax 30
+	LockOn->BasePitch = 50.f; // PitchMax 30 より上
 	UACFCameraNode_Combat* Combat = AddNode<UACFCameraNode_Combat>(Group.Get());
 	Combat->Profile.NearRange = 1500.f;
 	Combat->Profile.FarRange = 1500.f;
 	UACFCameraNode_RotationComposer* Composer = AddNode<UACFCameraNode_RotationComposer>(Group.Get());
-	Composer->bEnabled = false; // relations are only checked on enabled nodes
+	Composer->bEnabled = false; // 関係は有効なノードでだけ確かめる
 	Composer->Composition.SoftZoneSize = FVector2D(0.05, 0.05);
 	Issues = Validate(Group.Get());
 	AddInfo(Describe(Issues));
@@ -442,7 +442,7 @@ bool FACFPresetValidationNoCollisionTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("No warnings"), static_cast<int32>(Context.GetNumWarnings()), 0);
 	TestEqual(TEXT("The note reaches Data Validation as Info"), static_cast<int32>(Algo::CountIf(Context.GetIssues(), [](const FDataValidationContext::FIssue& Issue) { return Issue.Severity == EMessageSeverity::Info; })), 1);
 
-	// Fixed shots / zoom presets do not even get the note: nothing moves the camera around a target.
+	// 固定のショット・ズームのプリセットには注意も出さない: 対象の周りでカメラを動かすものが無い。
 	TStrongObjectPtr<UACFCameraPreset> Fixed(MakeFixedPreset(FVector(0, 0, 500), 60.f));
 	TestEqual(TEXT("Fixed Pose without Collision: nothing to report"), Validate(Fixed.Get()).Num(), 0);
 	return true;
@@ -477,10 +477,10 @@ bool FACFPresetValidationTransitionTest::RunTest(const FString& Parameters)
 	ACFCameraPresetValidation::ValidateTransition(Walled.Get(), Thick.Get(), Issues);
 	TestEqual(TEXT("Same collision settings: nothing to note"), Issues.Num(), 0);
 
-	// Single-preset validation never reports transitions (a preset does not know what blends into it).
+	// プリセット1つの検証は、トランジションを報告しない（プリセットは何が自分へブレンドしてくるかを知らない）。
 	TestEqual(TEXT("Open preset alone: only the no-collision note"), Validate(Open.Get()).Num(), 1);
 
-	// Sequences know their transitions: consecutive blended shots get the notes, cuts do not.
+	// シーケンスは自分のトランジションを知っている: 続くブレンドするショットには注意が付き、カットには付かない。
 	TStrongObjectPtr<UACFCameraSequence> Sequence(NewObject<UACFCameraSequence>(GetTransientPackage(), NAME_None, RF_Transient));
 	FACFCameraShot& First = Sequence->Shots.AddDefaulted_GetRef();
 	First.Preset = Walled.Get();

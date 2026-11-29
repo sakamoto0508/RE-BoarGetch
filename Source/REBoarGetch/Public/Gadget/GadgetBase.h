@@ -5,6 +5,7 @@
 #include "GadgetBase.generated.h"
 
 class UGadgetDataAsset;
+class UGadgetComponent;
 
 /** 入力に対してガジェット効果を単発実行するか、押下中継続するかを表します。 */
 UENUM(BlueprintType)
@@ -16,10 +17,7 @@ enum class EGadgetUseStyle : uint8
 	Hold
 };
 
-/**
- * ガチャメカの基底クラスです。
- * Net / Radar / Jet などはここから派生します。
- */
+/** ガジェット共通の装備・使用・クールダウンを管理する。 */
 UCLASS()
 class REBOARGETCH_API AGadgetBase : public AActor
 {
@@ -28,7 +26,10 @@ class REBOARGETCH_API AGadgetBase : public AActor
 public:
 	/** Tickを使用しないガジェットActorの初期状態を構築します。 */
 	AGadgetBase();
-	/** 終了演出中はCooldownを停止します。通常PauseはWorld側で停止します。 */
+	/**
+	 * 終了演出中はCooldownを停止します。通常PauseはWorld側で停止します。
+	 * 所有者のUGadgetComponentがCooldownを持つ場合はComponent側（GameModeが直接止める）に任せ、ここでは何もしません。
+	 */
 	void SetStageStopped(bool bStopped);
 
 	/**
@@ -52,10 +53,12 @@ public:
 	bool CanMoveWhileUsing() const { return bCanMoveWhileUsing; }
 
 	/**
-	 * 使用可能かどうかを返します。
+	 * 使用可能（Cooldown中でない）かどうかを返します。
+	 * Cooldownは所有者のUGadgetComponentがGadgetId単位で持つため、装備し直しても残ります。
+	 * Componentを持たない所有者（単体で置いたガジェット等）では、このActor自身のTimerで判定します。
 	 */
 	UFUNCTION(BlueprintPure, Category="Gadget")
-	bool CanUse() const { return !bIsOnCooldown; }
+	bool CanUse() const;
 
 	/**
 	 * 現在使用中かどうかを返します。
@@ -106,29 +109,20 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget")
 	TObjectPtr<UGadgetDataAsset> GadgetDefinition;
 
-	/**
-	 * 装備時に接続するプレイヤーMeshのSocket名です。
-	 */
+	/** 装備時に接続するプレイヤーMeshのSocket名です。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|Equip", meta = (AllowPrivateAccess = "true"))
 	FName EquipSocketName = TEXT("GadgetSocket");
 
-	/**
-	 * 使用タイプです。
-	 * OneShotは押下時に完結、Holdは押している間継続します。
-	 */
+	/** 使用タイプです。OneShotは押下時に完結、Holdは押している間継続します。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget", meta = (AllowPrivateAccess = "true"))
 	EGadgetUseStyle UseStyle = EGadgetUseStyle::OneShot;
 
-	/**
-	 * クールタイムです。
-	 */
+	/** クールタイムです。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget",
 		meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
 	float CooldownSeconds = 1.0f;
 
-	/**
-	 * 使用中に移動可能かどうかです。
-	 */
+	/** 使用中に移動可能かどうかです。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget", meta =(AllowPrivateAccess = "true"))
 	bool bCanMoveWhileUsing = false;
 
@@ -136,24 +130,15 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|Audio", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<class USoundBase> UseSound;
 
+	/** ガジェット使用SEに掛ける音量倍率。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|Audio", meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
 	float UseSoundVolume = 1.0f;
 
-	/**
-	 * クールタイム中かどうかです。
-	 */
-	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Gadget", meta = (AllowPrivateAccess = "true"))
-	bool bIsOnCooldown = false;
-
-	/**
-	 * 使用中かどうかです。
-	 */
+	/** 使用中かどうかです。 */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Gadget", meta = (AllowPrivateAccess = "true"))
 	bool bIsUsing = false;
 
-	/**
-	 * クールタイム解除用のタイマーです。
-	 */
+	/** 所有者がUGadgetComponentを持たない場合だけ使う、このActor自身のCooldown Timerです。 */
 	FTimerHandle CooldownTimerHandle = FTimerHandle(); //明示的初期化。
 
 	/**
@@ -161,10 +146,8 @@ protected:
 	 */
 	void StartCooldown();
 
-	/**
-	 * クールタイム終了処理です。
-	 */
-	void FinishCooldown();
+	/** Cooldownの正本を持つ所有者のUGadgetComponentです。ないときはnullptrです。 */
+	UGadgetComponent* GetOwningGadgetComponent() const;
 
 	/**
 	 * 攻撃ヒット対象に起動通知を送ります（ダメージ系ガジェット用）。

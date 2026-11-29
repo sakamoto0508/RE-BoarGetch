@@ -1,7 +1,7 @@
 using UnrealBuildTool;
 
-// Phase 7D: the editor side of the transitions (README 33 章「Editor Preview」): the "ACF Transition Preview" tab and the
-// editor-only tests (preview panel, PIE level travel). The runtime module never depends on it.
+// 遷移の Editor 側（README「Editor Preview」の章）: 「ACF Transition Preview」タブと、Editor 専用のテスト（プレビューのパネル、
+// PIE でのレベル遷移）。Runtime のモジュールはこれに依存しない。
 public class ActionCameraFrameworkTransitionsEditor : ModuleRules
 {
 	public ActionCameraFrameworkTransitionsEditor(ReadOnlyTargetRules Target) : base(Target)

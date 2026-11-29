@@ -19,14 +19,14 @@
 #endif
 
 /**
- * Phase 7D: frames of the real game viewport for a human to look at (README 33 章「目視確認用の出力」). Not part of the
- * regression: it runs only when the environment variable ACF_RECORD_TRANSITIONS is set (1 = all 42, or a list such as
- * "41,42"), rendered (RunTests.sh --context samples ActionCameraFramework.Transitions.Record).
+ * 人が見るための、実際のゲームの Viewport のフレーム（README「目視確認用の出力」の章）。回帰テストには含まない: 環境変数
+ * ACF_RECORD_TRANSITIONS が設定されているとき（1 = 42 個全て、または "41,42" のような一覧）だけ、描画して動く
+ * （RunTests.sh --context samples ActionCameraFramework.Transitions.Record）。
  *
- * For every effect the real overlay is frozen (ShowStill) over the game's own frame at 17 Close points (0 .. 100 %) and 17
- * Open points (0 .. 100 % played), and each frame of the game viewport (scene, game UI and the transition overlay) is
- * saved as Saved/ACFTransitions/Record/<ID>_<C|O>_<NN>.png (480 x 270). Scripts/Transitions/MakeTransitionReview.ps1 then
- * puts the number and name on every frame, makes one MP4 of all of them and the sheets of representative frames.
+ * 各演出について、実際のオーバーレイをゲーム自身のフレームの上で止め（ShowStill）、Close の 17 点（0 .. 100 %）と Open の 17 点
+ * （0 .. 100 % 再生）で、ゲームの Viewport の各フレーム（シーン、ゲームの UI、遷移のオーバーレイ）を
+ * Saved/ACFTransitions/Record/<ID>_<C|O>_<NN>.png（480 x 270）に保存する。その後 Scripts/Transitions/MakeTransitionReview.ps1 が
+ * 全てのフレームに番号と名前を入れ、全てを1つの MP4 にし、代表的なフレームの一覧の画像を作る。
  */
 namespace ACFTransitionRecord
 {
@@ -39,7 +39,7 @@ namespace ACFTransitionRecord
 		TWeakObjectPtr<UACFTransitionSubsystem> S;
 		TArray<int32> Ids;
 		int32 Index = 0;
-		int32 Frame = -1; // -1 = clear and settle; 0 .. 2 * (Steps + 1) - 1 = Close then Open points
+		int32 Frame = -1; // -1 = 空けて落ち着かせる。0 .. 2 * (Steps + 1) - 1 = Close、次に Open の点
 		int32 Wait = 0;
 		int32 Saved = 0;
 		FString Dir;
@@ -90,8 +90,8 @@ bool FACFTransitionRecordTest::RunTest(const FString&)
 	S->ClearScreen();
 
 	TArray<TFunction<bool()>> StepList;
-	// Warm-up: the transition material's shaders must be compiled before the first frame is saved (an editor build
-	// compiles them on first use; until then the overlay draws nothing).
+	// 暖機: 最初のフレームを保存する前に、遷移の Material のシェーダーをコンパイルしておかなければならない（Editor のビルドは最初の使用で
+	// コンパイルし、それまでオーバーレイは何も描かない）。
 	StepList.Add([Ctx]()
 	{
 		if (UACFTransitionSubsystem* Sub = Ctx->S.Get())
@@ -131,7 +131,7 @@ bool FACFTransitionRecordTest::RunTest(const FString&)
 		const int32 Points = Steps + 1;
 		if (Ctx->Frame >= 0)
 		{
-			// The frame shown since the last step: save it.
+			// 前の手順から表示しているフレーム: それを保存する。
 			TArray<FColor> Pixels;
 			if (!Grab(Pixels))
 			{
@@ -164,19 +164,19 @@ bool FACFTransitionRecordTest::RunTest(const FString&)
 		const float Coverage = bOpen ? 1.f - Played : Played;
 		if (Coverage <= 0.f && !bOpen)
 		{
-			Sub->ClearScreen(); // 0 %: the game's own frame
+			Sub->ClearScreen(); // 0 %: ゲーム自身のフレーム
 		}
 		else
 		{
 			Sub->ShowStill(ACFTransition::MakeDefaultSettings(Effect, Phase), Phase, Coverage);
 		}
-		Ctx->Wait = 2; // let the frame be drawn
+		Ctx->Wait = 2; // フレームを描かせる
 		return false;
 	});
 	StepList.Add([this, Ctx]()
 	{
 		FString Index;
-		for (int32 Id = 1; Id <= ACFTransition::NumEffects; ++Id) // all 42 (a partial run keeps the other frames)
+		for (int32 Id = 1; Id <= ACFTransition::NumEffects; ++Id) // 42 個全て（一部だけの実行は他のフレームを残す）
 		{
 			const FACFTransitionEffectInfo& Info = ACFTransition::GetEffectInfo(ACFTransition::FromId(Id));
 			Index += FString::Printf(TEXT("%02d\t%s\t%s\n"), Id, *Info.Name, Info.bUsesSnapshot ? TEXT("capture") : TEXT(""));

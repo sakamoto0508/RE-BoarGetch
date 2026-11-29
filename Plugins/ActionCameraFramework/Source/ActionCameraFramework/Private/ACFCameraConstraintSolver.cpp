@@ -6,7 +6,7 @@
 
 namespace ACFSolver
 {
-	/** Subjects checked this evaluation: player(s) first, then by weight (stable), at most Max. */
+	/** この評価で確かめる被写体: プレイヤーが先、次に重みの順（安定した並び）。最大 Max。 */
 	struct FChecked
 	{
 		int32 Index[FACFCameraDeoccluderState::MaxSubjects];
@@ -16,7 +16,7 @@ namespace ACFSolver
 	static void SelectSubjects(const FACFCameraFramingSubjects& Subjects, int32 Max, FChecked& Out)
 	{
 		Max = FMath::Clamp(Max, 1, FACFCameraDeoccluderState::MaxSubjects);
-		// Insertion by (player, weight): small N, no allocation.
+		// （プレイヤーか、重み）で挿入する: N は小さく、確保は無い。
 		for (int32 I = 0; I < Subjects.Num(); ++I)
 		{
 			auto Before = [&Subjects](int32 A, int32 B)
@@ -46,12 +46,12 @@ namespace ACFSolver
 		}
 	}
 
-	/** B-3: the object key (index + serial number) when the subject has one: address reuse after GC cannot match. */
+	/** 被写体が持っていれば、そのオブジェクトキー（インデックス + シリアル番号）: GC の後のアドレスの再利用とは一致しない。 */
 	static void SetKey(FACFCameraDeoccluderState::FSubjectVisibility& Visibility, const FACFCameraFramingSubject& Subject, int32 Slot)
 	{
 		const bool bHasKey = Subject.ActorKey != FObjectKey();
 		Visibility.Object = Subject.ActorKey;
-		Visibility.Address = bHasKey ? nullptr : static_cast<const void*>(Subject.Actor); // identity only, never dereferenced
+		Visibility.Address = bHasKey ? nullptr : static_cast<const void*>(Subject.Actor); // 識別だけに使い、参照外しはしない
 		Visibility.Slot = (bHasKey || Subject.Actor) ? INDEX_NONE : Slot;
 	}
 
@@ -74,7 +74,7 @@ FACFCameraPose FACFCameraConstraintSolver::ApplyOrbitCorrection(const FACFCamera
 		return Pose;
 	}
 	FQuat Rotation = FQuat::Identity;
-	const FVector PitchAxis = FVector::CrossProduct(Arm, FVector::UpVector); // positive angle raises the camera
+	const FVector PitchAxis = FVector::CrossProduct(Arm, FVector::UpVector); // 正の角度でカメラが上がる
 	if (!FMath::IsNearlyZero(Correction.Y) && !PitchAxis.IsNearlyZero(1e-3))
 	{
 		Rotation = FQuat(PitchAxis.GetUnsafeNormal(), FMath::DegreesToRadians(Correction.Y));
@@ -85,7 +85,7 @@ FACFCameraPose FACFCameraConstraintSolver::ApplyOrbitCorrection(const FACFCamera
 	}
 	FACFCameraPose Out = Pose;
 	Out.Location = Pivot + Rotation.RotateVector(Arm) * (1.0 - FMath::Clamp(static_cast<double>(Correction.Z), 0.0, 0.95));
-	// The view turns with the arm (rigid orbit), so the pivot keeps its place on screen.
+	// 視点はアームと一緒に回る（固い軌道）ので、ピボットは画面の同じ場所に留まる。
 	Out.Rotation = (Rotation * Pose.Rotation.Quaternion()).Rotator();
 	Out.Rotation.Roll = Pose.Rotation.Roll;
 	return Out;
@@ -102,7 +102,7 @@ void FACFCameraConstraintSolver::Deocclude(const FACFCameraDeoccluderSettings& S
 	Report.NumCheckedSubjects = Checked.Num;
 	const FACFCameraPose Input = InOutPose;
 
-	// Visibility from the collided camera of a correction. Bit k = checked subject k blocked.
+	// 補正の Collision 後のカメラからの見え方。ビット k = 確かめた被写体 k が遮られている。
 	auto Evaluate = [&](const FVector& Correction) -> uint32
 	{
 		const FACFCameraPose Candidate = ApplyOrbitCorrection(Input, Pivot, Correction);
@@ -148,10 +148,10 @@ void FACFCameraConstraintSolver::Deocclude(const FACFCameraDeoccluderSettings& S
 		return Value;
 	};
 
-	// 1. Visibility at the goal correction (decisions use the goal, not the camera gliding towards it).
+	// 目標の補正での見え方（判断は目標を使い、そこへ移っていく途中のカメラは使わない）。
 	const uint32 GoalMask = Checked.Num > 0 ? Evaluate(State.Goal) : 0u;
 
-	// 2. Hysteresis per subject (state matched by identity; destroyed subjects simply disappear).
+	// 被写体ごとのヒステリシス（状態は識別情報で照合する。破棄された被写体はそのまま消える）。
 	FACFCameraDeoccluderState::FSubjectVisibility Next[FACFCameraDeoccluderState::MaxSubjects];
 	bool bConfirmed = false;
 	for (int32 K = 0; K < Checked.Num; ++K)
@@ -193,7 +193,7 @@ void FACFCameraConstraintSolver::Deocclude(const FACFCameraDeoccluderSettings& S
 		State.TimeSinceSearch += DeltaTime;
 	}
 
-	// 3. Search (only for a confirmed occlusion, throttled while unresolved). Ordered by camera movement.
+	// 探索（遮られていると確かめたときだけ。解決できない間は頻度を抑える）。カメラの動きの順。
 	if (bConfirmed && DeltaTime > 0.f && State.TimeSinceSearch >= Settings.RetryInterval)
 	{
 		Report.bSearched = true;
@@ -202,7 +202,7 @@ void FACFCameraConstraintSolver::Deocclude(const FACFCameraDeoccluderSettings& S
 		const float H = Settings.MaxYawOffset;
 		const float P = Settings.MaxPitchOffset;
 		const float L = Settings.MaxPullIn;
-		const float Side = State.Goal.X < 0.f ? -1.f : 1.f; // keep turning the way we already turned (stability)
+		const float Side = State.Goal.X < 0.f ? -1.f : 1.f; // 既に回した方へ回し続ける（安定のため）
 		const FVector Candidates[] = {
 			FVector(Side * H * 0.5f, 0, 0), FVector(-Side * H * 0.5f, 0, 0), FVector(0, P * 0.5f, 0), FVector(0, 0, L * 0.5f),
 			FVector(Side * H * 0.5f, P * 0.5f, 0), FVector(-Side * H * 0.5f, P * 0.5f, 0),
@@ -216,7 +216,7 @@ void FACFCameraConstraintSolver::Deocclude(const FACFCameraDeoccluderSettings& S
 		{
 			if (Candidate.IsNearlyZero() || Candidate.Equals(State.Goal))
 			{
-				continue; // limit 0 on that axis, or already evaluated
+				continue; // その軸の上限が 0、または既に評価した
 			}
 			const uint32 Mask = Evaluate(Candidate);
 			bool bPlayerVisible = true;
@@ -229,7 +229,7 @@ void FACFCameraConstraintSolver::Deocclude(const FACFCameraDeoccluderSettings& S
 			}
 			if (Mask == 0)
 			{
-				break; // everyone visible: the cheapest full solution
+				break; // 全員見える: 一番安く全てを解く答え
 			}
 		}
 		State.Goal = Best;
@@ -250,7 +250,7 @@ void FACFCameraConstraintSolver::Deocclude(const FACFCameraDeoccluderSettings& S
 		State.bPlayerUnresolved = false;
 	}
 
-	// 4. Release: once the uncorrected camera has been clear for ClearDelay, ease back to it.
+	// 戻す: 補正していないカメラが ClearDelay の間見通せ続けたら、ゆっくりそこへ戻る。
 	if (!bConfirmed && !State.Goal.IsNearlyZero())
 	{
 		const uint32 BaseMask = Evaluate(FVector::ZeroVector);
@@ -266,7 +266,7 @@ void FACFCameraConstraintSolver::Deocclude(const FACFCameraDeoccluderSettings& S
 		State.BaseClearTime = 0.f;
 	}
 
-	// 5. Damped correction (towards a correction: CorrectionDampingTime, back to none: ReturnDampingTime).
+	// Damping した補正（補正へは CorrectionDampingTime、無しへ戻るのは ReturnDampingTime）。
 	if (DeltaTime > 0.f)
 	{
 		State.Current.X = DampAxis(State.Current.X, State.Goal.X, Settings.CorrectionDampingTime, Settings.ReturnDampingTime, DeltaTime);
@@ -296,7 +296,7 @@ void FACFCameraConstraintSolver::RecoverFraming(const FACFCameraFramingRecoveryS
 			Report.bFramingLimited = Required > Cap + 0.05;
 		}
 
-		// Last resort for the player (priority 2): if it is off the framing area even at the goal FOV, turn towards it.
+		// プレイヤーのための最後の手段（優先度 2）: 目標の FOV でも構図の範囲から外れているなら、プレイヤーの方へ回す。
 		if (Settings.bKeepPlayerOnScreen)
 		{
 			const ACFFraming::FLens Lens = ACFFraming::MakeLens(static_cast<float>(GoalFov), AspectRatio, HorizontalFovScale);
@@ -305,7 +305,7 @@ void FACFCameraConstraintSolver::RecoverFraming(const FACFCameraFramingRecoveryS
 			{
 				if (!Subject.bIsPlayer || FVector::Dist(Subject.Location, InOutPose.Location) <= Subject.Radius)
 				{
-					continue; // not the player, or the camera is inside the player's sphere (it fills the view)
+					continue; // プレイヤーではない、またはカメラがプレイヤーの球の中にある（視界を埋めている）
 				}
 				FVector2D Screen;
 				double Depth = 0.0;

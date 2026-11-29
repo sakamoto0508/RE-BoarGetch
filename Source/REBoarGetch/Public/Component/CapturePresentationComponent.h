@@ -35,9 +35,11 @@ struct FCaptureVisualTarget
 {
 	GENERATED_BODY()
 
+	/** データ化する元の捕獲個体への弱参照。 */
 	UPROPERTY()
 	TWeakObjectPtr<ABoarBase> Boar;
 
+	/** データ化演出を表示するメッシュ。 */
 	UPROPERTY()
 	TWeakObjectPtr<USkeletalMeshComponent> Mesh;
 
@@ -53,6 +55,7 @@ struct FCaptureVisualTarget
 	UPROPERTY()
 	TObjectPtr<USkeletalMeshComponent> DataMesh;
 
+	/** データ化の進行を反映する代理メッシュの動的マテリアル。 */
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> DataMaterial;
 
@@ -64,12 +67,15 @@ struct FCaptureVisualTarget
 	UPROPERTY()
 	TObjectPtr<UNiagaraComponent> DataVFX;
 
-	/** 青白いテレポート（TeleportVFX）。データ化の少し前から転送完了まで、実時間で年齢を指定して進めます（AKI-164）。 */
+	/** 青白いテレポート（TeleportVFX）。データ化の少し前から転送完了まで、実時間で年齢を指定して進めます。 */
 	UPROPERTY()
 	TObjectPtr<UNiagaraComponent> TeleportVFX;
 
+	/** 演出開始前に元メッシュが表示されていたか。 */
 	bool bOriginalVisible = true;
+	/** 捕獲地点でのデータ化を開始済みか。 */
 	bool bDataStarted = false;
+	/** 捕獲地点でのテレポート光を開始済みか。 */
 	bool bTeleportStarted = false;
 
 	/** RestoreTarget済み。復元は一度だけ行い、後から別処理が変えた見た目を戻さない。 */
@@ -77,7 +83,9 @@ struct FCaptureVisualTarget
 
 	/** 命中時の位置と、DataMaterialへ渡すBoarの下端・高さ（cm）。 */
 	FVector CaptureLocation = FVector::ZeroVector;
+	/** 捕獲時のメッシュのワールド下端Z（cm）。 */
 	float CaptureMinZ = 0.f;
+	/** データ化の進行範囲に使うメッシュの高さ（cm）。 */
 	float CaptureHeight = 150.f;
 
 	/** 命中からの経過時間（実時間・秒）。 */
@@ -90,39 +98,42 @@ struct FCaptureSlowedBoar
 {
 	GENERATED_BODY()
 
+	/** 捕獲演出で追跡するBoarへの弱参照。 */
 	UPROPERTY()
 	TWeakObjectPtr<ABoarBase> Boar;
 
 	/** 減速前のMeshのGlobalAnimRateScaleと、このComponentが設定した値。 */
 	float OriginalAnimRate = 1.f;
+	/** 演出中にBoarへ適用したアニメーション速度倍率。 */
 	float AppliedAnimRate = 1.f;
 
 	/** アニメーション倍率・移動時間倍率をこのComponentが設定中か。 */
 	bool bAnimApplied = false;
+	/** 捕獲個体の移動時間倍率を演出用に変更済みか。 */
 	bool bMoveApplied = false;
 
 	/** 他の処理がアニメーション倍率を変えたため、この演出では以後触らない。 */
 	bool bAnimOwnershipLost = false;
 };
 
-/** 捕獲確定（対象の後片付け）の後も、余韻の光粒子だけを短く残すテレポートVFX（AKI-164）。 */
+/** 捕獲確定（対象の後片付け）の後も、余韻の光粒子だけを短く残すテレポートVFX。 */
 USTRUCT()
 struct FCaptureLingeringVFX
 {
 	GENERATED_BODY()
 
+	/** 捕獲確定後も余韻を残すテレポートVFX。 */
 	UPROPERTY()
 	TObjectPtr<UNiagaraComponent> VFX;
 
 	/** VFXの年齢（テレポート開始からの実時間）と、破棄する年齢。 */
 	float Age = 0.f;
+	/** 余韻VFXを破棄する年齢（テレポート開始からの実時間の秒）。 */
 	float EndAge = 0.f;
 };
 
-/**
- * 捕獲Orbitカメラの注視点（AKI-165）。Boarが非表示・破棄されても演出の終わりまで位置を保つ軽量な演出用Actor。
- * Gameplayには一切関与しない（Collision・Tick・Replicationなし）。CapturePresentationComponentだけが生成・破棄する。
- */
+// Boarが非表示・破棄されても演出の終わりまで位置を保つ軽量な演出用Actor。Gameplayには一切関与しない（Collision・Tick・Replicationなし）。CapturePresentationComponentだけが生成・破棄する。
+/** 捕獲Orbitカメラの注視点。 */
 UCLASS(NotBlueprintable, Transient)
 class REBOARGETCH_API ACaptureFocusProxy : public AActor
 {
@@ -138,16 +149,17 @@ struct FCaptureReception
 {
 	GENERATED_BODY()
 
+	/** 檻の受信位置で再生中のNiagaraコンポーネント。 */
 	UPROPERTY()
 	TObjectPtr<UNiagaraComponent> VFX;
 
+	/** 受信VFX開始後の実時間（秒）。 */
 	float Age = 0.f;
 };
 
-/**
- * 捕獲成功時の見た目・音・カメラを制御します。捕獲判定とCageへの収容は既存のGameplay処理が担当します。
- * 捕獲成功演出の調整用Component。捕獲地点の演出時間はHit Stop、Slow、Dissolve、Transfer Finishの合計です。Cage受信演出はその後に再生します。
- */
+// 捕獲成功時の見た目・音・カメラを制御します。捕獲判定とCageへの収容は既存のGameplay処理が担当します。
+// 捕獲成功演出の調整用Component。捕獲地点の演出時間はHit Stop、Slow、Dissolve、Transfer Finishの合計です。Cage受信演出はその後に再生します。
+/** 捕獲成功時の見た目・音・カメラを制御し、完了時に進行側へ通知する。 */
 UCLASS(ClassGroup=(Presentation), meta=(BlueprintSpawnableComponent))
 class REBOARGETCH_API UCapturePresentationComponent : public UActorComponent
 {
@@ -280,25 +292,25 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|VFX", meta=(ClampMin="0", ClampMax="250"))
 	float TransferRiseDistance = 105.f;
 
-	// ---- 効果音（従来版。Audio V2の4音がそろっていればV2を優先します） ----
+	// ---- 効果音（命中・転送・確定・複数体の4音は「Audio V2」カテゴリ） ----
 
-	/** 網が命中した瞬間の効果音。Net 1回につき1回、既存AudioManager経由で再生します。未設定なら無音です。 */
+	/** 捕獲Orbitカメラ（カメラがBoarの周りを回る間）の効果音。Orbitを再生したときだけ開始と同時に鳴らし、Spiral OrbitのDurationの終わりに合わせてフェードアウトします。Orbitを省略したとき・ACFが無いときは鳴らしません。未設定なら無音です。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Audio")
-	TObjectPtr<USoundBase> ImpactSound;
+	TObjectPtr<USoundBase> OrbitSound;
 
-	/** Boarのデータ化が始まる瞬間の転送音。既存AudioManager経由で再生します。未設定なら無音です。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Audio")
-	TObjectPtr<USoundBase> TransferStartSound;
+	/** Orbit Soundの音量倍率（共通のSE音量に掛けます）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Audio", meta=(ClampMin="0", ClampMax="2"))
+	float OrbitSoundVolume = 1.f;
 
-	/** 捕獲地点での転送が完了した瞬間の確定音。Net 1回につき1回、既存AudioManager経由で再生します。未設定なら無音です。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Audio")
-	TObjectPtr<USoundBase> CaptureSuccessSound;
+	/** Orbitの終わりに向けてOrbit Soundを消すフェードアウトの長さ（秒）。Orbitの終わりちょうどで無音になります。Orbitが中断されたときはすぐに止めます。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Audio", meta=(ClampMin="0", ClampMax="2", Units=s))
+	float OrbitSoundFadeOutTime = .25f;
 
 	/** 網の命中時に再生する小さなCamera Shake。Net 1回につき1回だけ再生します。振幅・周波数・Blend時間はBP_CaptureSuccessCameraShakeのClass Defaults（Root Shake Pattern）で調整します。未設定なら揺れません。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Camera")
 	TSubclassOf<UCameraShakeBase> CameraShake;
 
-	// ---- 命中インパクト（AKI-137）。捕獲の確定とは別に、命中した瞬間だけを短く強調します。 ----
+	// ---- 命中インパクト。捕獲の確定とは別に、命中した瞬間だけを短く強調します。 ----
 
 	/** 網が命中した瞬間にBoarの体の位置で1回だけ出す短いNiagara（星形の弾け）。捕獲したBoarごとに出ます。粒子数・大きさ・寿命はこのSystemで調整します。未設定なら出しません。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Impact")
@@ -344,7 +356,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Camera")
 	TObjectPtr<class UACFCameraEffectPreset> MultiCaptureCameraEffect;
 
-	// ---- 捕獲Focusカメラ（AKI-165）。ACFのCamera Sequenceで、命中した瞬間だけ短くBoarと網へ寄せてから通常のTPSカメラへ戻します。 ----
+	// ---- 捕獲Focusカメラ。ACFのCamera Sequenceで、命中した瞬間だけ短くBoarと網へ寄せてから通常のTPSカメラへ戻します。 ----
 
 	/** ONなら、ACFの通常カメラが出ているときにNet 1回につき1回、捕獲Focusカメラ（Capture Focus Sequence）を再生します。ACFが無効・未要求のときは再生せず、従来のFOV Punch Inを使います。Playerの操作・入力は止めません。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Focus Camera")
@@ -362,7 +374,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Focus Camera")
 	TObjectPtr<class UACFCameraSequence> MultiCaptureFocusSequence;
 
-	// ---- 青白いテレポート（AKI-164）。データ化（Dissolve）に合わせてBoarを光で包み、上方へ収束させて消します。 ----
+	// ---- 青白いテレポート。データ化（Dissolve）に合わせてBoarを光で包み、上方へ収束させて消します。 ----
 
 	/** 転送の青白いテレポートNiagara（NS_CaptureTeleport）。Boarの足元に出し、Teleport Lead Time前からCapture Dissolve Duration＋Transfer Finish Durationの終わりまで実時間で進めます。長さはUser.TransferDurationとして渡すので、Niagara内の発生時間はその割合で決まります。粒子数・大きさ・速さ・寿命はSystemのUser Parameterで調整します。未設定なら出しません。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Teleport")
@@ -376,7 +388,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Teleport", meta=(ClampMin="0", ClampMax="2", Units="s"))
 	float TeleportTailDuration = .85f;
 
-	// ---- Orbitカメラの注視点と安全確認（AKI-165） ----
+	// ---- Orbitカメラの注視点と安全確認 ----
 
 	/** 注視点の高さ（Boarの足元=0、頭頂=1）。命中時のBoundsから計算し、Focus Proxyに保持します（Boarが消えても注視点は動きません）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Focus Camera", meta=(ClampMin="0", ClampMax="1"))
@@ -412,17 +424,9 @@ public:
 
 	// ---- 複数体捕獲 ----
 
-	/** 1回のNetで何体以上捕獲したら複数体の強調（Multi Capture Sound・Multi Capture Camera Effect）を出すか。強調はNet 1回につき1回だけです。 */
+	/** 1回のNetで何体以上捕獲したら複数体の強調（確定音をCapture Multi V2にする・Multi Capture Camera Effect）を出すか。強調はNet 1回につき1回だけです。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Multi Capture", meta=(ClampMin="2", ClampMax="10"))
 	int32 MultiCaptureThreshold = 2;
-
-	/** 複数体捕獲になった瞬間に1回だけ鳴らす追加の効果音。未設定なら鳴らしません。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Multi Capture")
-	TObjectPtr<USoundBase> MultiCaptureSound;
-
-	/** 複数体捕獲のとき、転送完了の確定音（Capture Success Sound）を鳴らすピッチ倍率。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Multi Capture", meta=(ClampMin="0.5", ClampMax="2"))
-	float MultiCaptureSuccessPitch = 1.12f;
 
 protected:
 	virtual void BeginPlay() override;
@@ -466,14 +470,13 @@ private:
 	float GetTotalDuration() const;
 
 	// ---- 効果音 ----
-	void PlaySound(USoundBase* Sound, float Pitch = 1.f);
 	void BeginCaptureAudio(ABoarBase* Boar);
 	void UpdateCaptureAudio(float RealDelta);
 	void ConfirmCaptureAudio(const TArray<ABoarBase*>& Confirmed);
 	void StopCaptureAudio(bool bKeepConfirmedTail = false);
 	UAudioComponent* SpawnCaptureAudio(USoundBase* Sound, float Volume, float Pitch = 1.f);
 
-	// ---- Audio V2。4音すべて設定されていれば従来の効果音の代わりに使います（CVar Boar.Capture.AudioLegacy=1で従来音に戻せます）。 ----
+	// ---- 捕獲音（Audio V2）。未設定の音は鳴らしません。Net 1回につき1組だけ鳴らします。 ----
 
 	/** 命中した瞬間の音。 */
 	UPROPERTY(EditAnywhere, Category="Capture Presentation|Audio V2")
@@ -491,14 +494,17 @@ private:
 	UPROPERTY(EditAnywhere, Category="Capture Presentation|Audio V2")
 	TObjectPtr<USoundBase> CaptureMultiV2;
 
+	/** 捕獲命中SEを停止・調整するための再生参照。 */
 	TWeakObjectPtr<UAudioComponent> CaptureImpactVoice;
+	/** 捕獲地点の螺旋SEを停止・調整するための再生参照。 */
 	TWeakObjectPtr<UAudioComponent> CaptureSpiralVoice;
+	/** 捕獲確定SEを停止・調整するための再生参照。 */
 	TWeakObjectPtr<UAudioComponent> CaptureConfirmVoice;
 
-	/** V2の音を鳴らしているNetで捕獲したBoar。確定通知にこのBoarが含まれていたら確定音を鳴らします。 */
+	/** 捕獲音を鳴らしているNetで捕獲したBoar。確定通知にこのBoarが含まれていたら確定音を鳴らします。 */
 	TArray<TWeakObjectPtr<ABoarBase>> CaptureAudioTargets;
+	/** 捕獲音の進行を測る実時間（秒）。 */
 	float CaptureAudioAge = 0.f;
-	bool bCaptureAudioV2 = false;
 
 	// ---- カメラ ----
 	void SpawnImpact(const FCaptureVisualTarget& Target);
@@ -548,9 +554,11 @@ private:
 
 	// ---- 実行中の状態 ----
 
+	/** 同じ演出で処理している捕獲個体の状態一覧。 */
 	UPROPERTY(Transient)
 	TArray<FCaptureVisualTarget> Targets;
 
+	/** 檻で再生中の受信VFX一覧。 */
 	UPROPERTY(Transient)
 	TArray<FCaptureReception> Receptions;
 
@@ -558,6 +566,7 @@ private:
 	UPROPERTY(Transient)
 	TWeakObjectPtr<UCameraComponent> Camera;
 
+	/** 演出終了時に停止するカメラシェイク。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UCameraShakeBase> ActiveShake;
 
@@ -565,11 +574,14 @@ private:
 	UPROPERTY(Transient)
 	TArray<FCaptureSlowedBoar> SlowedBoars;
 
+	/** 実時間の演出更新を解除するためのハンドル。 */
 	FDelegateHandle TickHandle;
+	/** 実時間Deltaを計算する直前の時刻（秒）。 */
 	double LastRealTime = 0.;
 
 	/** 共有演出の経過時間（実時間・秒）と、Punch In前のFOV。 */
 	float SharedAge = 0.f;
+	/** Punch In解除時に復元するカメラのFOV（度）。 */
 	float OriginalFOV = 90.f;
 
 	/** このComponentが最後に設定したFOV。解放時の所有確認に使います。 */
@@ -578,10 +590,10 @@ private:
 	/** GameModeへ捕獲確定を通知している最中か（HasPendingCaptures用）。 */
 	bool bCommittingCaptures = false;
 
+	/** 複数個体で共有する捕獲演出が進行中か。 */
 	bool bSharedActive = false;
+	/** このコンポーネントが現在の演出カメラを所有しているか。 */
 	bool bOwnCamera = false;
-	bool bConfirmed = false;
-	bool bTransferSoundPlayed = false;
 
 	/** 再生中のACF Camera Effect。共有演出の終了・キャンセル・Pause・EndPlayで止めます。 */
 	FACFCameraEffectHandle ActiveCameraEffect;
@@ -604,15 +616,35 @@ private:
 	TArray<FVector> FocusPoints;
 
 	// ---- デバッグ：Orbit開始時の注視点・開始角・経過、実カメラが注視点の周りを回った累積角と高さ ----
+	/** Orbit開始時点で固定した注視位置（ワールド座標）。 */
 	FVector OrbitFocusAtStart = FVector::ZeroVector;
+	/** Orbit開始時のワールドYaw（度）。 */
 	float OrbitStartYaw = 0.f;
+	/** Orbit開始からの実時間（秒）。 */
 	float OrbitRealAge = 0.f;
+	/** Orbitで実際に回った角度の累積（度）。 */
 	float OrbitActualDegrees = 0.f;
+	/** Orbit回転差分の測定に使う前回のYaw（度）。 */
 	float OrbitPrevYaw = 0.f;
+	/** Orbit中に記録した注視点からの最低カメラ高（cm）。 */
 	float OrbitMinHeight = 0.f;
+	/** Orbit中に記録した注視点からの最高カメラ高（cm）。 */
 	float OrbitMaxHeight = 0.f;
+	/** Orbit回転差分の基準となるYawを取得済みか。 */
 	bool bOrbitHasPrevYaw = false;
+	/** Orbit中に記録したカメラのワールド位置列（デバッグ用）。 */
 	TArray<FVector> OrbitTrail;
+
+	/** Orbit Soundの再生。Orbitの開始で鳴らし、Orbitの終わり・中断で止める（捕獲音とは別の寿命）。 */
+	void StartOrbitSound(const class UACFCameraNode_SpiralOrbit* Orbit);
+	void UpdateOrbitSound();
+	void StopOrbitSound(bool bFade);
+	/** OrbitループSEの音量を制御する再生参照。 */
+	TWeakObjectPtr<UAudioComponent> CaptureOrbitVoice;
+	/** OrbitループSEの減衰を始める時刻（Orbit開始からの実時間の秒）。 */
+	float OrbitSoundFadeStart = 0.f;
+	/** OrbitループSEを減衰中か。 */
+	bool bOrbitSoundFading = false;
 
 	/** 捕獲確定後に余韻を残すテレポートVFX。 */
 	UPROPERTY(Transient)
@@ -620,5 +652,6 @@ private:
 
 	/** 現在のNet使用で捕獲した数と、複数体の強調を出したか。 */
 	int32 SameUseCaptureCount = 0;
+	/** 複数捕獲の追加フィードバックを再生済みか。 */
 	bool bMultiFeedbackPlayed = false;
 };

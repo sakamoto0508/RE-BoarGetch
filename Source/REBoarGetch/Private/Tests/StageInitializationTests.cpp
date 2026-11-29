@@ -31,7 +31,7 @@ namespace
 		{
 			Instance = NewObject<UBoarGameInstance>(GEngine);
 
-			// Only read an isolated, non-existent slot. Startup must not write saves.
+			// 存在しない専用スロットを読むだけにする。開始処理はセーブを書き込んではいけない。
 			FindFProperty<FStrProperty>(UBoarGameInstance::StaticClass(), TEXT("SaveSlotName"))
 				->SetPropertyValue_InContainer(Instance, TEXT("REBoarGetch_Startup_") + FGuid::NewGuid().ToString());
 
@@ -103,6 +103,10 @@ bool FBoarStageInitializationTest::RunTest(const FString& Parameters)
 
 		TestFalse(TEXT("Player is not initialized by construction"), Player->IsReadyForPlay());
 		TestFalse(TEXT("Health awaits startup"), Player->GetHealthComponent()->IsHealthInitialized());
+		// C++のACageを直接置くため、BP_Cageで設定する見た目Asset（SM_Cage・WBP_CageHealth）は未設定になる。
+		// 見た目は代替を作らずErrorで知らせる仕様なので、この2件は想定どおりのErrorとして扱う。
+		AddExpectedError(TEXT("CageMesh（SM_Cage）が未設定"), EAutomationExpectedErrorFlags::Contains, 1);
+		AddExpectedError(TEXT("GaugeWidgetClass（WBP_CageHealth）"), EAutomationExpectedErrorFlags::Contains, 1);
 		Fixture.World->BeginPlay();
 		TestTrue(TEXT("Coordinator completes startup"), Mode->bStageInitializationComplete);
 		TestTrue(TEXT("Player dependencies prepared"), Player->IsReadyForPlay());
@@ -328,7 +332,7 @@ bool FBoarPendingCaptureTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("確定済みとして記録"), Mode->HandledCapturedBoars.Contains(First));
 	TestEqual(TEXT("同じ通知が重なっても二重確定しない"), Mode->CompletePendingCaptures(Batch).Num(), 0);
 
-	// AKI-45：最近捕獲順は使用単位（アミの一振り）。同じ使用の2体目以降はbStartsNewCaptureUse=falseで届く。
+	// 最近捕獲順は使用単位（アミの一振り）。同じ使用の2体目以降はbStartsNewCaptureUse=falseで届く。
 	{
 		const TMap<FName, int32>& Orders = Mode->StageRunData.LastCaptureOrderByBoar;
 		ABoarBase* UseA = SpawnCaptured(TEXT("Order_A"));
@@ -377,7 +381,44 @@ bool FBoarPendingCaptureTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("確定できなかった捕獲も確定待ちから外す"), Mode->IsCapturePending(Late));
 	TestFalse(TEXT("Clear要求後の捕獲は未確定"), Mode->HandledCapturedBoars.Contains(Late));
 
+	// 演出から完了通知が来なくても、上限時間を過ぎたらGameModeが確定する。期限前は確定しない。
+	Mode->bStageClearRequested = false;
+	{
+		ABoarBase* Stalled = SpawnCaptured(TEXT("PendingTest_Stalled"));
+		if (!TestNotNull(TEXT("完了通知が来ないBoar"), Stalled))
+			return false;
+
+		Mode->RegisterPendingCapture(Stalled);
+		const double Deadline = Mode->PendingCapturedBoars.FindRef(Stalled);
+		TestTrue(TEXT("期限は登録時刻＋上限時間"), FMath::IsNearlyEqual(Deadline,
+			Fixture.World->GetTimeSeconds() + Mode->PendingCaptureTimeoutSeconds, 1.e-3));
+
+		Mode->ConfirmExpiredPendingCaptures(Deadline - 0.1);
+		TestTrue(TEXT("期限前は確定待ちのまま"), Mode->IsCapturePending(Stalled));
+
+		Mode->RegisterPendingCapture(Stalled);
+		TestTrue(TEXT("二重登録で期限を延ばさない"), FMath::IsNearlyEqual(Mode->PendingCapturedBoars.FindRef(Stalled), Deadline));
+
+		Mode->ConfirmExpiredPendingCaptures(Deadline);
+		TestFalse(TEXT("期限で確定待ちから外れる"), Mode->IsCapturePending(Stalled));
+		TestTrue(TEXT("期限で確定する"), Mode->HandledCapturedBoars.Contains(Stalled));
+		TestEqual(TEXT("期限で確定した後の完了通知では二重確定しない"),
+			Mode->CompletePendingCaptures({TWeakObjectPtr<ABoarBase>(Stalled)}).Num(), 0);
+	}
+
+	// 捕獲演出が無いWorld（PlayerControllerが無い）では、窓口から即時確定する。
+	{
+		ABoarBase* Immediate = SpawnCaptured(TEXT("PendingTest_Immediate"));
+		if (!TestNotNull(TEXT("演出なしで捕獲するBoar"), Immediate))
+			return false;
+
+		ABoarGameMode::BeginCaptureResolution(Immediate, true);
+		TestFalse(TEXT("演出なしでは確定待ちにしない"), Mode->IsCapturePending(Immediate));
+		TestTrue(TEXT("演出なしでは即時確定"), Mode->HandledCapturedBoars.Contains(Immediate));
+	}
+
 	// Stage終了確定時は、残った確定待ちを確定せずに破棄する。
+	Mode->bStageClearRequested = true;
 	Mode->PendingCapturedBoars.Add(Late);
 	Mode->bWaitForStageEndPresentation = true;
 	Mode->bClearSaveSucceeded = true;

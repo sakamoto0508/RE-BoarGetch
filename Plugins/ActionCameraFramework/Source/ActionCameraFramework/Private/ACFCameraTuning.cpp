@@ -13,12 +13,12 @@
 #include "Components/SceneComponent.h"
 #include "GameFramework/Actor.h"
 
-// Phase 7A-1: runtime tuning (README 24 章). The parameter table is explicit (node class -> member) on purpose: a few
-// parameters, readable, no generic reflection layer. Add a parameter = one enum value + its cases in Access().
+// 実行時の調整（README の調整の章）。パラメータの表はあえて明示的にしている（ノードのクラス → メンバー）: パラメータは少なく、
+// 読みやすく、汎用のリフレクションの層は無い。パラメータを足す = enum の値1つと、Access() のその case。
 
 namespace ACFTuningImpl
 {
-	/** "Actor (Component)" of a camera target, for tools; empty if none / destroyed. */
+	/** ツール用の、カメラの対象の「Actor (Component)」。無い・破棄されたなら空。 */
 	static FString DescribeTarget(const FACFCameraTarget& Target)
 	{
 		const AActor* Actor = Target.Actor.Get();
@@ -31,8 +31,8 @@ namespace ACFTuningImpl
 	}
 
 	/**
-	 * Phase 7B-2: the Orbital Follow recenter / Movement Assistance scalars (one row each: member, property name, range).
-	 * bAssistanceOnly = held only while Enable Movement Assistance is on; else also with Recenter When Idle.
+	 * Orbital Follow の Recenter / Movement Assistance のスカラー（1行に1つ: メンバー、プロパティ名、範囲）。
+	 * bAssistanceOnly = Enable Movement Assistance がオンの間だけ持つ。それ以外は Recenter When Idle でも持つ。
 	 */
 	struct FAssistScalar
 	{
@@ -69,14 +69,14 @@ namespace ACFTuningImpl
 		return nullptr;
 	}
 
-	/** The member of Node that holds Parameter: a vector (OutVector) or a float (OutScalar). False if Node does not hold it. */
+	/** Parameter を持つ Node のメンバー: ベクトル（OutVector）か float（OutScalar）。Node が持たなければ false。 */
 	static bool Access(UACFCameraNode& Node, EACFCameraTuningParameter Parameter, FVector*& OutVector, float*& OutScalar, FName& OutProperty)
 	{
 		OutVector = nullptr;
 		OutScalar = nullptr;
 		if (const FAssistScalar* Row = FindAssistScalar(Parameter))
 		{
-			// Only where the node uses it (like Field Of View and its Override toggle).
+			// ノードがそれを使うところだけ（Field Of View とその Override の切り替えと同じ）。
 			UACFCameraNode_OrbitalFollow* Orbit = Cast<UACFCameraNode_OrbitalFollow>(&Node);
 			if (Orbit && (Orbit->bEnableMovementAssistance || (!Row->bAssistanceOnly && Orbit->bRecenterWhenIdle)))
 			{
@@ -105,7 +105,7 @@ namespace ACFTuningImpl
 			}
 			break;
 		case EACFCameraTuningParameter::FieldOfView:
-			// Only where the node actually sets the FOV (its Override toggle is on).
+			// ノードが実際に FOV を設定するところだけ（その Override の切り替えがオン）。
 			if (UACFCameraNode_FixedPose* Fixed = Cast<UACFCameraNode_FixedPose>(&Node); Fixed && Fixed->bOverrideFieldOfView)
 			{
 				OutScalar = &Fixed->FieldOfView;
@@ -246,14 +246,14 @@ bool ACFCameraTuning::IsValidValue(EACFCameraTuningParameter Parameter, const FV
 	}
 	switch (Parameter)
 	{
-	case EACFCameraTuningParameter::FollowDamping: return Value.X >= 0.0 && Value.Y >= 0.0 && Value.Z >= 0.0; // B-8: negative damping is no damping
+	case EACFCameraTuningParameter::FollowDamping: return Value.X >= 0.0 && Value.Y >= 0.0 && Value.Z >= 0.0; // 負の Damping は Damping ではない
 	case EACFCameraTuningParameter::FieldOfView: return ACFCameraValidation::IsValidFov(static_cast<float>(Value.X));
 	case EACFCameraTuningParameter::CameraOffset: return true;
-	case EACFCameraTuningParameter::CollisionRadius: return Value.X >= 0.0; // a negative radius would be a line trace
+	case EACFCameraTuningParameter::CollisionRadius: return Value.X >= 0.0; // 負の半径はライントレースになってしまう
 	default:
 		if (const ACFTuningImpl::FAssistScalar* Row = ACFTuningImpl::FindAssistScalar(Parameter))
 		{
-			return Value.X >= Row->Min && Value.X <= Row->Max; // the property's ClampMin / ClampMax
+			return Value.X >= Row->Min && Value.X <= Row->Max; // プロパティの ClampMin / ClampMax
 		}
 		return false;
 	}
@@ -308,7 +308,7 @@ int32 ACFCameraTuning::CountChanged(const UACFCameraPreset& Original, const UACF
 }
 
 // -------------------------------------------------------------------------------------------------
-// Director side (sessions are per director = per local player)
+// Director 側（セッションは Director ごと = ローカルプレイヤーごと）
 
 #if ACF_WITH_RUNTIME_TUNING
 
@@ -328,10 +328,10 @@ EACFCameraTuningResult UACFCameraDirector::StartTuning(FACFCameraRequestHandle H
 	}
 	if (FindTuningSession(Target))
 	{
-		return EACFCameraTuningResult::Ok; // already tuned: keep the current values
+		return EACFCameraTuningResult::Ok; // 既に調整中: 今の値を保つ
 	}
-	// Deep copy: DuplicateObject also duplicates the Instanced node subobjects (outer = the copy), so no node is shared
-	// with the asset. Transient, owned by this director: never saved, gone with the player / when the session ends.
+	// 深いコピー: DuplicateObject は Instanced のノードのサブオブジェクトも複製する（Outer はコピー）ので、Asset と共有するノードは無い。
+	// 一時的なもので、この Director が持つ: 保存されず、プレイヤーと一緒に・セッションが終わると消える。
 	const FName Name = MakeUniqueObjectName(this, UACFCameraPreset::StaticClass(), *FString::Printf(TEXT("%s_Tuning"), *Original->GetName()));
 	UACFCameraPreset* Copy = DuplicateObject<UACFCameraPreset>(Original, this, Name);
 	Copy->SetFlags(RF_Transient);
@@ -347,7 +347,7 @@ EACFCameraTuningResult UACFCameraDirector::StartTuning(FACFCameraRequestHandle H
 	Session.Handle = Target;
 	Session.Original = Original;
 	Session.Copy = Copy;
-	Session.World = EffectsWorld; // the World of the last evaluation (set on the first update otherwise)
+	Session.World = EffectsWorld; // 最後の評価の World（そうでなければ最初の更新で設定する）
 	UE_LOG(LogActionCamera, Log, TEXT("ACF tuning started: request %s, preset %s (copy %s, rig state %s)."), *Target.ToString(), *Original->GetName(),
 		*Copy->GetName(), bStateKept ? TEXT("kept") : TEXT("partly re-created"));
 	return EACFCameraTuningResult::Ok;
@@ -363,11 +363,11 @@ EACFCameraTuningResult UACFCameraDirector::StopTuning(FACFCameraRequestHandle Ha
 	}
 	if (FACFCameraRequestEntry* Entry = FindLiveEntry(Target))
 	{
-		Entry->Rig.RebindPreset(TuningSessions[Index].Original); // back to the asset, rig state kept
+		Entry->Rig.RebindPreset(TuningSessions[Index].Original); // Asset に戻す。Rig の状態は保つ
 	}
 	UE_LOG(LogActionCamera, Log, TEXT("ACF tuning stopped: request %s (%d value(s) discarded)."), *Target.ToString(),
 		TuningSessions[Index].Original && TuningSessions[Index].Copy ? ACFCameraTuning::CountChanged(*TuningSessions[Index].Original, *TuningSessions[Index].Copy) : 0);
-	TuningSessions.RemoveAt(Index); // the copy is unreferenced now (GC)
+	TuningSessions.RemoveAt(Index); // コピーはもう参照されない（GC される）
 	return EACFCameraTuningResult::Ok;
 }
 
@@ -386,14 +386,14 @@ void UACFCameraDirector::UpdateTuningSessions(const UWorld* World)
 		FACFCameraTuningSession& Session = TuningSessions[Index];
 		if (!FindLiveEntry(Session.Handle))
 		{
-			TuningSessions.RemoveAt(Index); // the request ended (and its blend-out finished): the copy goes with it
+			TuningSessions.RemoveAt(Index); // 要求が終わった（Blend Out も終わった）: コピーも一緒に消える
 			continue;
 		}
 		if (Session.World.IsExplicitlyNull())
 		{
-			Session.World = World; // started before the first evaluation
+			Session.World = World; // 最初の評価の前に始めた
 		}
-		else if (Session.World.IsStale() || Session.World.Get() != World) // a destroyed World reads as null: stale counts as changed
+		else if (Session.World.IsStale() || Session.World.Get() != World) // 破棄された World は null として読めるので、古いものは変わったとして数える
 		{
 			UE_LOG(LogActionCamera, Log, TEXT("ACF tuning of request %s ended: the World changed."), *Session.Handle.ToString());
 			StopTuning(Session.Handle);
@@ -454,7 +454,7 @@ EACFCameraTuningResult UACFCameraDirector::SetTuningValue(FACFCameraRequestHandl
 	{
 		return EACFCameraTuningResult::NoNode;
 	}
-	// Invalid input is rejected here (nothing changes), so the camera health checks (B-4) never see it.
+	// 無効な入力はここで拒否する（何も変わらない）ので、カメラの健全性の確認はそれを見ることはない。
 	return ACFCameraTuning::Write(*Session->Copy->Nodes[Index], Parameter, Value);
 }
 
@@ -553,7 +553,7 @@ const UACFCameraPreset* UACFCameraDirector::GetRequestPreset(FACFCameraRequestHa
 }
 
 // -------------------------------------------------------------------------------------------------
-// Phase 7A-2: read-only information for tools (the editor tuning panel). Available in every build (no state change).
+// ツール（Editor の調整パネル）のための読み取り専用の情報。全てのビルドで使える（状態は変えない）。
 
 void ACFCameraTuning::GetValueRange(EACFCameraTuningParameter Parameter, double& OutMin, double& OutMax)
 {
@@ -561,7 +561,7 @@ void ACFCameraTuning::GetValueRange(EACFCameraTuningParameter Parameter, double&
 	switch (Parameter)
 	{
 	case EACFCameraTuningParameter::FollowDamping: OutMin = 0.0; OutMax = Infinity; break;
-	case EACFCameraTuningParameter::FieldOfView: OutMin = 0.0; OutMax = 180.0; break; // open interval (IsValidFov)
+	case EACFCameraTuningParameter::FieldOfView: OutMin = 0.0; OutMax = 180.0; break; // 両端を含まない（IsValidFov）
 	case EACFCameraTuningParameter::CollisionRadius: OutMin = 0.0; OutMax = Infinity; break;
 	default:
 		if (const ACFTuningImpl::FAssistScalar* Row = ACFTuningImpl::FindAssistScalar(Parameter))

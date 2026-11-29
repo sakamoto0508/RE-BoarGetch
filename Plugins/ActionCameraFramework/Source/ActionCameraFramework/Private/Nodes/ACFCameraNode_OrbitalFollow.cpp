@@ -31,11 +31,11 @@ void UACFCameraNode_OrbitalFollow::SetOrbitRotation(FInstancedStruct* RuntimeSta
 
 void UACFCameraNode_OrbitalFollow::OnActivated(const FACFCameraNodeContext& Context, FInstancedStruct* RuntimeState) const
 {
-	// Keep the orbit angles across re-activation (the player's view is preserved), but snap damping.
+	// 有効になり直しても軌道の角度は保つ（プレイヤーの視点を保つ）が、Damping は一気に合わせる。
 	ResetInterpolation(RuntimeState);
 	if (FACFCameraOrbitState* State = ACFNodes::GetState<FACFCameraOrbitState>(RuntimeState))
 	{
-		// 7B-2: input measured before the rig was hidden is not this frame's input.
+		// Rig が隠れる前に測った入力は、このフレームの入力ではない。
 		State->InputActivityAccum = 0.f;
 		State->InputActivity = 0.f;
 	}
@@ -47,36 +47,35 @@ void UACFCameraNode_OrbitalFollow::ResetInterpolation(FInstancedStruct* RuntimeS
 	{
 		State->Tracking.ResetInterpolation();
 		State->bSnapRotation = true;
-		State->ResetAssistance(); // 7B-1: activation / teleport restarts the waits (no stale movement or timers)
+		State->ResetAssistance(); // 有効化・テレポートで待ちをやり直す（古い移動もタイマーも残さない）
 	}
 }
 
 bool UACFCameraNode_OrbitalFollow::UpdateInputActivity(const FACFCameraNodeContext& Context, FACFCameraOrbitState& State, bool bAnyInput) const
 {
 	const FACFCameraEvaluationContext& Eval = Context.Evaluation;
-	// Turning speed the input asks for, in degrees after Sensitivity (inversion does not matter for "how much").
+	// 入力が求める回転の速さ（Sensitivity を掛けた後の degree。「どれだけ」には反転は関係ない）。
 	const FVector2D Scale(FMath::Abs(Sensitivity.X), FMath::Abs(Sensitivity.Y));
 	const float MouseDegrees = static_cast<float>((Eval.CameraInputDelta * Scale).Size());
 	const float StickDegreesPerSecond = static_cast<float>((Eval.CameraInputRate * Scale).Size());
-	// Stick: a rate, compared as it is (at once, at every frame rate). Mouse: a displacement per frame, so a per-frame
-	// speed would make one jitter count 4x heavier at 120 fps than at 30 fps; the deltas accumulate instead and decay over
-	// InputActivityWindow, and accumulation / window is the speed (one count weighs count / window at every frame rate;
-	// steady movement reads 1.0x - 1.2x its real speed from 120 to 30 fps). Mouse deltas are real-time events: the decay runs
-	// in real time, so a slow motion does not stretch it. Only a frame that carries input is manual input: what is left of
-	// the decay never blocks on its own, so the wait restarts exactly at the last input frame (as in Phase 7B-1), and a
-	// frame without a delta between two mouse reports (high frame rates) is unblocked but restarts nothing.
+	// スティック: 速さなので、そのまま比べる（すぐに、どのフレームレートでも）。マウス: フレームごとの移動量なので、フレームごとの速さに
+	// すると、1回の揺れの重みが 30 fps より 120 fps で4倍になってしまう。そこで差分をため、InputActivityWindow で減衰させ、
+	// ためた量 / 窓を速さとする（1回のカウントの重みはどのフレームレートでも カウント / 窓。一定の動きは、120〜30 fps で実際の速さの
+	// 1.0〜1.2倍に読める）。マウスの差分は実時間のイベントなので、減衰は実時間で進め、スローモーションで引き伸ばさない。手動の入力に
+	// なるのは入力を含むフレームだけ: 減衰の残りがそれだけで止めることはないので、待ちは最後の入力のフレームでちょうどやり直し、
+	// 2回のマウスの報告の間の差分の無いフレーム（高いフレームレート）は止めないが、何もやり直さない。
 	const float RealDt = Context.GetDeltaTime() / Context.Evaluation.TimeDilation;
 	State.InputActivityAccum = State.InputActivityAccum * FMath::Exp(-RealDt / InputActivityWindow) + MouseDegrees;
 	if (!FMath::IsFinite(State.InputActivityAccum))
 	{
-		State.InputActivityAccum = 0.f; // B-4 policy: nothing invalid stays in the state
+		State.InputActivityAccum = 0.f; // 無効なものは状態に残さない
 	}
 	const float MouseDegreesPerSecond = State.InputActivityAccum / InputActivityWindow;
 	State.InputActivity = FMath::Max(MouseDegreesPerSecond, StickDegreesPerSecond);
 	const float Threshold = FMath::IsFinite(InputActivityThreshold) ? InputActivityThreshold : 0.f;
 	if (Threshold <= 0.f)
 	{
-		return bAnyInput; // 0 = any input (Phase 7B-1)
+		return bAnyInput; // 0 = どんな入力でも
 	}
 	return StickDegreesPerSecond >= Threshold || (MouseDegrees > 0.f && MouseDegreesPerSecond >= Threshold);
 }
@@ -86,13 +85,12 @@ void UACFCameraNode_OrbitalFollow::UpdateMovementAssistance(const FACFCameraNode
 	const FACFCameraEvaluationContext& Eval = Context.Evaluation;
 	const float Dt = Context.GetDeltaTime();
 
-	// Movement: the tracked target's smoothed velocity (position differences of this node's own tracking state, so root
-	// motion, moving bases and teleports are handled like the lookahead; never shared with another node / request).
-	// Only the part perpendicular to world up counts: jumps and slopes do not change the heading.
+	// 移動: 追跡している対象のなめらかにした速度（このノード自身の追跡の状態の位置の差なので、ルートモーション・動く足場・テレポートは
+	// 先読みと同じように扱い、別のノードや要求と共有しない）。ワールドの上方向に垂直な成分だけを数える: ジャンプや坂は向きを変えない。
 	FVector Velocity = State.Tracking.SmoothedVelocity;
 	if (!ACFCameraValidation::IsFinite(Velocity))
 	{
-		Velocity = FVector::ZeroVector; // B-4 policy: nothing invalid reaches the state
+		Velocity = FVector::ZeroVector; // 無効なものは状態に入れない
 		State.bMoving = false;
 		State.MovementTime = 0.f;
 	}
@@ -110,7 +108,7 @@ void UACFCameraNode_OrbitalFollow::UpdateMovementAssistance(const FACFCameraNode
 		State.HeadingYaw = FMath::RadiansToDegrees(FMath::Atan2(Horizontal.Y, Horizontal.X));
 	}
 
-	// Blockers, highest priority first. A blocker restarts the wait (Recenter Delay counts from its end).
+	// 止めるもの（優先度の高い順）。止めるものがあると待ちをやり直す（Recenter Delay はその終わりから数える）。
 	EACFCameraAssistanceState NewState = EACFCameraAssistanceState::Suppressed;
 	EACFCameraAssistanceReason Reason = EACFCameraAssistanceReason::None;
 	const bool bValid = FMath::IsFinite(RecenterDelay) && FMath::IsFinite(RecenterTime) && FMath::IsFinite(RequiredMovementDuration)
@@ -135,7 +133,7 @@ void UACFCameraNode_OrbitalFollow::UpdateMovementAssistance(const FACFCameraNode
 	{
 		Reason = EACFCameraAssistanceReason::ExplicitRotation;
 	}
-	else if (bManualInput) // 7B-2: above Input Activity Threshold (noise below it never blocks)
+	else if (bManualInput) // Input Activity Threshold より上（それより下のノイズは止めない）
 	{
 		Reason = EACFCameraAssistanceReason::ManualInput;
 	}
@@ -159,7 +157,7 @@ void UACFCameraNode_OrbitalFollow::UpdateMovementAssistance(const FACFCameraNode
 		return;
 	}
 
-	// Waits: Recenter Delay and Required Movement Duration run at the same time (the longer one decides).
+	// 待ち: Recenter Delay と Required Movement Duration は同時に進む（長いほうが決める）。
 	State.AssistIdleTime += Dt;
 	State.AssistanceState = EACFCameraAssistanceState::Waiting;
 	if (State.AssistIdleTime < RecenterDelay)
@@ -178,7 +176,7 @@ void UACFCameraNode_OrbitalFollow::UpdateMovementAssistance(const FACFCameraNode
 		return;
 	}
 
-	// Heading (absolute yaw) and the camera that is on screen (the damped yaw of the previous evaluation).
+	// 向き（絶対的な Yaw）と、画面に出ているカメラ（前回の評価の Damping 後の Yaw）。
 	const float HeadingYaw = (RecenterHeading == EACFCameraRecenterHeading::MovementDirection ? State.HeadingYaw : TargetYaw) + InitialYaw;
 	const float CameraYaw = State.bSnapRotation ? (bFollowTargetYaw ? TargetYaw + State.GoalYaw : State.GoalYaw) : State.Yaw;
 	const float ToCamera = FMath::Abs(FRotator::NormalizeAxis(HeadingYaw - CameraYaw));
@@ -188,8 +186,8 @@ void UACFCameraNode_OrbitalFollow::UpdateMovementAssistance(const FACFCameraNode
 		return;
 	}
 
-	// The recenter step of Phase 2 (exponential, Recenter Time) on the shortest angle beyond the dead zone, limited to
-	// Max Assistance Yaw Speed. The step never exceeds the remaining difference, so a hitch cannot overshoot or reverse.
+	// 従来の Recenter の1歩（指数的、Recenter Time）を、Dead Zone を超えた最短の角度に掛け、Max Assistance Yaw Speed で制限する。
+	// 1歩は残りの差を超えないので、引っかかりで行き過ぎたり逆に回ったりしない。
 	State.AssistanceState = EACFCameraAssistanceState::Assisting;
 	const float HomeYaw = bFollowTargetYaw ? FRotator::NormalizeAxis(HeadingYaw - TargetYaw) : HeadingYaw;
 	const float Difference = FRotator::NormalizeAxis(HomeYaw - State.GoalYaw);
@@ -223,7 +221,7 @@ void UACFCameraNode_OrbitalFollow::Evaluate(const FACFCameraNodeContext& Context
 	if (Target.bTeleported)
 	{
 		State->bSnapRotation = true;
-		State->ResetAssistance(); // 7B-1: the jump is not movement (its velocity was dropped with the tracking history)
+		State->ResetAssistance(); // 飛んだのは移動ではない（その速度は追跡の履歴と一緒に捨てた）
 	}
 
 	const FACFCameraEvaluationContext& Eval = Context.Evaluation;
@@ -231,7 +229,7 @@ void UACFCameraNode_OrbitalFollow::Evaluate(const FACFCameraNodeContext& Context
 	State->LastTargetYaw = TargetYaw;
 	auto ToGoalYaw = [this, TargetYaw](float AbsoluteYaw) { return bFollowTargetYaw ? FRotator::NormalizeAxis(AbsoluteYaw - TargetYaw) : AbsoluteYaw; };
 
-	// 1. Initial rotation (first evaluation of this request).
+	// 最初の回転（この要求の最初の評価）。
 	if (!State->bInitialized)
 	{
 		FRotator Initial;
@@ -260,21 +258,20 @@ void UACFCameraNode_OrbitalFollow::Evaluate(const FACFCameraNodeContext& Context
 	const bool bExplicitRotation = State->bHasPendingRotation;
 	if (State->bHasPendingRotation)
 	{
-		bHadInput = true; // an explicit rotation counts as input (no immediate idle recentering)
+		bHadInput = true; // 明示的な回転は入力として数える（すぐに入力の無いときの Recenter をしない）
 		State->GoalYaw = ToGoalYaw(State->PendingRotation.Yaw);
 		State->GoalPitch = FRotator::NormalizeAxis(State->PendingRotation.Pitch);
 		State->bSnapRotation |= State->bPendingInstant;
 		State->bHasPendingRotation = false;
 	}
 
-	// 2. Input. CameraInput was consumed once by the director for this frame (never twice).
-	bool bManualInput = false; // 7B-2: input above Input Activity Threshold (what blocks Movement Assistance)
+	// 入力。CameraInput は、このフレームのために Director が1回だけ使った（2回は使わない）。
+	bool bManualInput = false; // Input Activity Threshold より上の入力（Movement Assistance を止めるもの）
 	switch (InputSource)
 	{
 	case EACFCameraOrbitInputSource::CameraInput:
 	{
-		// 7B-2: the stick rate in real time when asked (a slow motion does not slow the player's control). Off = the
-		// director's sum, unchanged.
+		// 求められれば、スティックの速さを実時間で使う（スローモーションでもプレイヤーの操作が遅くならない）。オフなら Director の合計のまま。
 		const bool bRealTimeRate = bInputRateIgnoresTimeDilation && Eval.TimeDilation != 1.f && !Eval.CameraInputRate.IsZero();
 		const FVector2D Input = bRealTimeRate ? Eval.CameraInputDelta + Eval.CameraInputRate * (Dt / Eval.TimeDilation) : Eval.CameraInput;
 		const bool bAnyInput = !Input.IsNearlyZero();
@@ -309,11 +306,11 @@ void UACFCameraNode_OrbitalFollow::Evaluate(const FACFCameraNodeContext& Context
 		State->TimeSinceInput = bHadInput ? 0.f : State->TimeSinceInput + Dt;
 	}
 
-	// 3. Idle recentering (behind the target), only while there is no input. Phase 7B-1: with Movement Assistance the same
-	// recenter runs under the assistance rules instead (UpdateMovementAssistance); without it this block is unchanged.
+	// 入力の無いときの Recenter（対象の後ろへ）。入力が無い間だけ。Movement Assistance があるときは、同じ Recenter を補助の規則で
+	// 代わりに動かす（UpdateMovementAssistance）。無ければこのブロックは従来のまま。
 	if (bEnableMovementAssistance)
 	{
-		if (Dt > 0.f) // zero-time evaluations (pause, InitializeFor) never advance the waits
+		if (Dt > 0.f) // 時間 0 の評価（Pause、InitializeFor）では待ちを進めない
 		{
 			UpdateMovementAssistance(Context, *State, TargetYaw, bManualInput, bExplicitRotation);
 		}
@@ -335,7 +332,7 @@ void UACFCameraNode_OrbitalFollow::Evaluate(const FACFCameraNodeContext& Context
 	State->GoalYaw = FRotator::NormalizeAxis(State->GoalYaw);
 	const float AbsoluteGoalYaw = bFollowTargetYaw ? TargetYaw + State->GoalYaw : State->GoalYaw;
 
-	// 4. Rotation damping, per axis, along the shortest path.
+	// 回転の Damping。軸ごとに、最短の道で。
 	if (State->bSnapRotation)
 	{
 		State->Yaw = AbsoluteGoalYaw;
@@ -352,7 +349,7 @@ void UACFCameraNode_OrbitalFollow::Evaluate(const FACFCameraNodeContext& Context
 	State->Yaw = FRotator::NormalizeAxis(State->Yaw);
 	const FRotator OrbitRotation(FMath::Clamp(State->Pitch, MinPitch, MaxPitch), State->Yaw, 0.f);
 
-	// 5. Pivot (lookahead + per-axis damping) and arm.
+	// ピボット（先読み + 軸ごとの Damping）とアーム。
 	const FQuat TargetRotation = Target.Transform.GetRotation();
 	const FVector PivotGoal = ACFNodes::ApplyOffset(Target.Predicted, TargetRotation, PivotOffset, PivotOffsetSpace);
 	const FQuat Frame = FACFCameraTargetTrackingState::DampingFrame(PivotDamping, TargetRotation, OrbitRotation);
@@ -365,7 +362,7 @@ void UACFCameraNode_OrbitalFollow::Evaluate(const FACFCameraNodeContext& Context
 		InOutPose.Rotation = OrbitRotation;
 	}
 
-	// Collision sweeps from the real (undamped, non-predicted) pivot, like USpringArmComponent.
+	// Collision は、USpringArmComponent と同じく、実際の（Damping も予測もしない）ピボットから Sweep する。
 	Context.Scratch.bHasPivot = true;
 	Context.Scratch.Pivot = ACFNodes::ApplyOffset(Target.Location, TargetRotation, PivotOffset, PivotOffsetSpace);
 	Context.Scratch.PivotActor = Target.Actor;

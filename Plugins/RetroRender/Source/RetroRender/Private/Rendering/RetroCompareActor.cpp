@@ -62,7 +62,7 @@ void ARetroCompareActor::ToggleDebugUI()
 #if !UE_BUILD_SHIPPING
  if (!Player || !bEnableDebugUI || IsCapturing()) return;
  if (DebugUI && DebugUI->IsInViewport()) { CloseDebugUI(); return; }
- // Existing menu owns its input mode. Only open from gameplay, preserving that ownership.
+ // 入力モードは既存のメニューが所有している。所有を奪わないよう、ゲームプレイ中からだけ開く。
  if (Player->bShowMouseCursor || UGameplayStatics::IsGamePaused(this)) return;
  bPreviousCursor=Player->bShowMouseCursor;
  if (!DebugUI) { DebugUI=CreateWidget<URetroDebugWidget>(Player); DebugUI->Configure(this); }

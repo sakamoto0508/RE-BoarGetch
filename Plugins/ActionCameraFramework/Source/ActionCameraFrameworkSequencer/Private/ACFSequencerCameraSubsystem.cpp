@@ -74,7 +74,7 @@ void UACFSequencerCameraSubsystem::Initialize(FSubsystemCollectionBase& Collecti
 	}
 	LevelAddedHandle = FWorldDelegates::LevelAddedToWorld.AddUObject(this, &ThisClass::HandleLevelAdded);
 	PreEvaluateHandle = UACFCameraSubsystem::OnPreEvaluate.AddUObject(this, &ThisClass::HandlePreEvaluate);
-	PostActorTickHandle = FWorldDelegates::OnWorldPostActorTick.AddUObject(this, &ThisClass::HandleWorldPostActorTick); // B-6: after the camera update
+	PostActorTickHandle = FWorldDelegates::OnWorldPostActorTick.AddUObject(this, &ThisClass::HandleWorldPostActorTick); // カメラ更新の後に配信するため
 }
 
 void UACFSequencerCameraSubsystem::Deinitialize()
@@ -92,7 +92,7 @@ void UACFSequencerCameraSubsystem::Deinitialize()
 			}
 		}
 	}
-	PendingEvents.Reset(); // B-6: never delivered once the world is going away
+	PendingEvents.Reset(); // Worldが終わるときは配信しない
 	PlayerStates.Reset();
 	SequenceActors.Reset();
 	SequenceOptions.Reset();
@@ -125,21 +125,21 @@ TStatId UACFSequencerCameraSubsystem::GetStatId() const
 void UACFSequencerCameraSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	// B-6: one of the two delivery points (the other is OnWorldPostActorTick). Both run in the world tick outside the camera
-	// update loop, so a notification can never run inside a PlayerCameraManager update, whatever triggered the change.
-	DispatchPendingEvents(); // left from the previous frame (camera update after the post actor tick, a full pass, paused)
+	// 2つある配信点の1つ（もう1つはOnWorldPostActorTick）。どちらもWorldのTickの中で、カメラ更新の外で動く。
+	// そのため、何が変化のきっかけでも、通知がPlayerCameraManagerの更新中に呼ばれることはない。
+	DispatchPendingEvents(); // 前のフレームから残っているもの（Post Actor Tickの後のカメラ更新・全体の更新・Pause中）
 	const UWorld* World = GetWorld();
 	if (World && World->IsPaused())
 	{
-		return; // ticking while paused only to deliver; the state is decided as before (not while paused)
+		return; // Pause中のTickは配信だけ。状態の確定はこれまでどおりPause中には行わない
 	}
 	RefreshAll();
-	DispatchPendingEvents(); // what this pass detected, before the camera update
+	DispatchPendingEvents(); // この回で検出したものを、カメラ更新より前に配信する
 }
 
 bool UACFSequencerCameraSubsystem::IsTickableWhenPaused() const
 {
-	return true; // B-6: pending notifications are delivered while paused too (no state refresh then)
+	return true; // 溜まった通知はPause中も配信する（そのときは状態を更新しない）
 }
 
 void UACFSequencerCameraSubsystem::RefreshNow()
@@ -326,7 +326,7 @@ APlayerController* UACFSequencerCameraSubsystem::ResolveSequenceController(const
 
 void UACFSequencerCameraSubsystem::RefreshAll()
 {
-	TRACE_CPUPROFILER_EVENT_SCOPE(ACF_SequencerRefreshAll); // Unreal Insights only (runs in the world tick, outside ACF's camera update)
+	TRACE_CPUPROFILER_EVENT_SCOPE(ACF_SequencerRefreshAll); // Unreal Insights用（WorldのTickの中で、ACFのカメラ更新の外で動く）
 	const UWorld* World = GetWorld();
 	UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
 	if (!GameInstance)
@@ -596,7 +596,7 @@ void UACFSequencerCameraSubsystem::RefreshPlayer(ULocalPlayer* LocalPlayer)
 }
 
 // -------------------------------------------------------------------------------------------------
-// Phase 6B / B-6: notifications are queued when a change is detected and delivered outside the camera update.
+// 通知は、変化を検出したときにキューへ入れ、カメラ更新の外で配信する。
 
 void UACFSequencerCameraSubsystem::QueueEvent(bool bStarted, ULocalPlayer* LocalPlayer, APlayerController* Controller, ALevelSequenceActor* Sequence, EACFSequencerReturnKind ReturnKind)
 {
@@ -612,7 +612,7 @@ void UACFSequencerCameraSubsystem::HandleWorldPostActorTick(UWorld* World, ELeve
 {
 	if (World == GetWorld())
 	{
-		DispatchPendingEvents(); // after this world's camera update (the camera-update path only queues)
+		DispatchPendingEvents(); // このWorldのカメラ更新の後（カメラ更新の経路ではキューに入れるだけ）
 	}
 }
 
@@ -620,14 +620,14 @@ void UACFSequencerCameraSubsystem::DispatchPendingEvents()
 {
 	if (bDispatchingEvents || PendingEvents.IsEmpty())
 	{
-		return; // a handler that ends up here again does not deliver recursively
+		return; // ハンドラからここへ戻ってきても、再帰して配信しない
 	}
 	TGuardValue<bool> Guard(bDispatchingEvents, true);
 	const UWorld* World = GetWorld();
 	const UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
-	// FIFO: start / end in detection order. Events queued while handlers run (they can only come from a refresh the
-	// handler triggers, e.g. RefreshNow) are delivered in this same pass, up to a bound so it can never loop forever;
-	// anything beyond waits for the next safe point.
+	// 先入れ先出し：開始・終了を検出した順に配信する。ハンドラの実行中にキューへ入ったイベント（ハンドラが呼んだ
+	// RefreshNowなどによる更新からしか来ない）もこの回で配信する。無限に続かないよう上限を設け、
+	// 上限を超えた分は次の安全な配信点まで待つ。
 	constexpr int32 MaxPerPass = 64;
 	for (int32 Delivered = 0; Delivered < MaxPerPass && !PendingEvents.IsEmpty(); ++Delivered)
 	{
@@ -636,7 +636,7 @@ void UACFSequencerCameraSubsystem::DispatchPendingEvents()
 		const ULocalPlayer* LocalPlayer = Event.LocalPlayer.Get();
 		if (!LocalPlayer || !GameInstance || !GameInstance->GetLocalPlayers().Contains(LocalPlayer))
 		{
-			continue; // the player was removed (or the world changed) since the change was detected
+			continue; // 変化を検出してから、Playerが削除された（またはWorldが変わった）
 		}
 		if (Event.bStarted)
 		{

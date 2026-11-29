@@ -1,6 +1,5 @@
-// Phase 7A-4: the Profiler / Debugger / Composition views of SACFCameraTuningPanel (README 27 章). The data comes from
-// FACFCameraDiagnosticsModel; this file only lays it out. Each view is a block of monospace text rebuilt by the panel's
-// timer (4 Hz) only while that view is visible.
+// SACFCameraTuningPanel の Profiler / Debugger / Composition のビュー（README の診断の章）。データは FACFCameraDiagnosticsModel から
+// 来て、このファイルは並べるだけ。各ビューは等幅の文字のブロックで、そのビューを表示している間だけパネルの Timer（4 Hz）が作り直す。
 
 #include "SACFCameraTuningPanel.h"
 #include "Styling/AppStyle.h"
@@ -45,7 +44,7 @@ TSharedRef<SWidget> SACFCameraTuningPanel::MakeProfilerView()
 			+ SHorizontalBox::Slot().AutoWidth().Padding(2.f)
 			[
 				SNew(SButton).Text(LOCTEXT("StartProfiling", "Start Profiling"))
-				.ToolTipText(LOCTEXT("StartProfilingTip", "Records this player's camera with the B-1 profiler (ring buffer, from the next frame). Recording adds a small measuring cost."))
+				.ToolTipText(LOCTEXT("StartProfilingTip", "Records this player's camera with the ACF profiler (ring buffer, from the next frame). Recording adds a small measuring cost."))
 				.IsEnabled_Lambda([this]() { return Model->ResolveDirector() != nullptr && !Diagnostics->GetProfile().bForcedByPanel; })
 				.OnClicked(this, &SACFCameraTuningPanel::OnStartProfiling)
 			]
@@ -150,13 +149,13 @@ void SACFCameraTuningPanel::RefreshDiagnostics()
 	using namespace ACFTuningPanelDiagnosticsView;
 	if (ActiveView == EView::Tuning)
 	{
-		return; // nothing to compute for the tuning view
+		return; // 調整のビューには計算するものが無い
 	}
 	++NumDiagnosticsRefreshes;
 	TArray<FString> Lines;
 	if (ActiveView == EView::Profiler)
 	{
-		// The statistics are recomputed once per second (Summarize sorts the whole ring buffer); right away after a button.
+		// 統計は1秒に1回計算し直す（Summarize はリングバッファ全体を並べ替えるため）。ボタンの後はすぐに計算する。
 		const double Now = FPlatformTime::Seconds();
 		if (bProfileDirty || Now - LastProfileUpdate >= 1.0)
 		{
@@ -170,7 +169,7 @@ void SACFCameraTuningPanel::RefreshDiagnostics()
 			Diagnostics->IsPaused() ? TEXT("  (display paused)") : TEXT("")));
 		if (!P.bValid)
 		{
-			Lines.Add(TEXT("No frames recorded yet. Start Profiling records the selected player's camera (B-1 profiler); ACF.Profile 1 records every player."));
+			Lines.Add(TEXT("No frames recorded yet. Start Profiling records the selected player's camera (ACF profiler); ACF.Profile 1 records every player."));
 		}
 		else
 		{

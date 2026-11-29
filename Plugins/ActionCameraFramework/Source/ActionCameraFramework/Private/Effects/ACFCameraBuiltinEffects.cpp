@@ -28,7 +28,7 @@ namespace ACFEffectsImpl
 		}
 	}
 
-	/** True when a FOV value changes anything for the given blend mode. */
+	/** FOV の値が、指定したブレンドのしかたで何かを変えるなら true。 */
 	static bool HasFov(float Fov, EACFCameraEffectBlendMode Mode)
 	{
 		return Mode == EACFCameraEffectBlendMode::Multiply ? !FMath::IsNearlyEqual(Fov, 1.f) : (Mode == EACFCameraEffectBlendMode::Override || !FMath::IsNearlyZero(Fov));
@@ -36,7 +36,7 @@ namespace ACFEffectsImpl
 }
 
 // -------------------------------------------------------------------------------------------------
-// Preset validation
+// プリセットの検証
 
 #if WITH_EDITOR
 #define LOCTEXT_NAMESPACE "ACFCameraEffectPreset"
@@ -92,7 +92,7 @@ void UACFCameraEffect_Punch::Evaluate(const FACFCameraEffectContext& Context, FI
 	Out.LocationSpace = Space;
 	Out.Rotation = Rotation;
 	Out.FOV = FOV;
-	// A channel is written only when it has a value (an FOV-only punch must not override location / rotation).
+	// 成分は値があるときだけ書く（FOV だけのパンチが位置・回転を上書きしてはいけない）。
 	AddChannel(Out, EACFCameraEffectChannel::Location, !Location.IsNearlyZero());
 	AddChannel(Out, EACFCameraEffectChannel::Rotation, !Rotation.IsNearlyZero());
 	AddChannel(Out, EACFCameraEffectChannel::FOV, HasFov(FOV, BlendMode));
@@ -170,7 +170,7 @@ void UACFCameraEffect_Impulse::OnStart(const FACFCameraEffectContext& Context, F
 		Direction = Fixed;
 		break;
 	}
-	Impulse->Direction = Direction.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector); // latched in world space
+	Impulse->Direction = Direction.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector); // ワールド空間で決める
 }
 
 void UACFCameraEffect_Impulse::Evaluate(const FACFCameraEffectContext& Context, FInstancedStruct* State, FACFCameraEffectOutput& Out) const
@@ -185,12 +185,12 @@ void UACFCameraEffect_Impulse::Evaluate(const FACFCameraEffectContext& Context, 
 }
 
 // -------------------------------------------------------------------------------------------------
-// Camera Shake (UCameraShakeBase evaluated by ACF; never handed to the PlayerCameraManager)
+// Camera Shake（UCameraShakeBase を ACF が評価する。PlayerCameraManager には渡さない）
 
 UACFCameraEffect_Shake::UACFCameraEffect_Shake()
 {
 	Envelope.Attack = 0.f;
-	Envelope.Sustain = -1.f; // lifetime = the shake's own duration / blend out
+	Envelope.Sustain = -1.f; // 寿命は Shake 自身の長さ・Blend Out
 	Envelope.Release = 0.f;
 }
 
@@ -203,8 +203,8 @@ void UACFCameraEffect_Shake::OnStart(const FACFCameraEffectContext& Context, FIn
 	}
 	Shake->Shake = NewObject<UCameraShakeBase>(GetTransientPackage(), ShakeClass);
 	FCameraShakeBaseStartParams Params;
-	// The camera manager is only used to forward the shake's post-process blend (UE 5.8 CameraShakeBase.cpp);
-	// it may be null (unit tests). The shake is NOT registered with the PCM's shake modifier.
+	// PlayerCameraManager は、Shake のポストプロセスのブレンドを渡すためだけに使う（UE 5.8 の CameraShakeBase.cpp）。null でもよい
+	// （ユニットテスト）。Shake は PCM の Shake の Modifier には登録しない。
 	Params.CameraManager = Context.Evaluation.PlayerController ? Context.Evaluation.PlayerController->PlayerCameraManager.Get() : nullptr;
 	Params.Scale = ShakeScale;
 	Params.PlaySpace = PlaySpace;
@@ -216,7 +216,7 @@ void UACFCameraEffect_Shake::OnStop(FInstancedStruct* State, bool bImmediate) co
 	FACFCameraShakeLayerState* Shake = ACFEffectsImpl::GetState<FACFCameraShakeLayerState>(State);
 	if (Shake && Shake->Shake && Shake->Shake->IsActive())
 	{
-		Shake->Shake->StopShake(bImmediate); // non-immediate: the shake's own blend out
+		Shake->Shake->StopShake(bImmediate); // すぐではない: Shake 自身の Blend Out
 	}
 }
 
@@ -247,8 +247,8 @@ void UACFCameraEffect_Shake::Evaluate(const FACFCameraEffectContext& Context, FI
 	{
 		return;
 	}
-	// Evaluate on a copy of the camera and keep only the delta, so the location part can be applied before
-	// Collision and the rotation / FOV part after it. Alpha 1: the layer weight is applied by the stack.
+	// カメラのコピーで評価し、差分だけを残す。こうして位置の部分は Collision の前に、回転・FOV の部分は後に適用できる。Alpha 1: 層の
+	// Weight はスタックが掛ける。
 	FMinimalViewInfo View;
 	View.Location = Context.CameraPose.Location;
 	View.Rotation = Context.CameraPose.Rotation;
@@ -264,11 +264,11 @@ void UACFCameraEffect_Shake::Evaluate(const FACFCameraEffectContext& Context, FI
 }
 
 // -------------------------------------------------------------------------------------------------
-// Motion helpers (Speed FOV / Roll)
+// 動きの補助関数（Speed FOV / Roll）
 
 namespace ACFEffectsImpl
 {
-	/** Updates position / yaw history; returns false on the first sample (no velocity yet). */
+	/** 位置・Yaw の履歴を更新する。最初の標本では false を返す（まだ速度が無い）。 */
 	static bool SampleMotion(FACFCameraMotionState& Motion, const AActor* Target, float Dt, FVector& OutVelocity, float& OutYawRate)
 	{
 		OutVelocity = FVector::ZeroVector;
@@ -295,7 +295,7 @@ namespace ACFEffectsImpl
 		OutYawRate = FRotator::NormalizeAxis(Yaw - Motion.PreviousYaw) / Dt;
 		Motion.PreviousLocation = Location;
 		Motion.PreviousYaw = Yaw;
-		// A teleport is not motion.
+		// テレポートは動きではない。
 		if (OutVelocity.SizeSquared() > FMath::Square(20000.f))
 		{
 			OutVelocity = FVector::ZeroVector;

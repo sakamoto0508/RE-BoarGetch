@@ -1,8 +1,11 @@
 #include "Component/GadgetComponent.h"
+#include "REBoarGetch.h"
 #include "Gadget/BoarGadgetSubsystem.h"
 
 #include "Engine/World.h"
 #include "Gadget/GadgetBase.h"
+#include "Gadget/GadgetDataAsset.h"
+#include "TimerManager.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/Pawn.h"
@@ -37,14 +40,14 @@ bool UGadgetComponent::InitializeResolvedLoadout(const TArray<TSubclassOf<AGadge
 	if (FirstSlot != INDEX_NONE)
 	{
 		const bool bEquipped = SwitchGadgetBySlot(FirstSlot);
-		UE_LOG(LogTemp, Log, TEXT("[Gadget] 初期スロット %d の装備: %s"),
+		UE_LOG(LogREBoarGetch, Log, TEXT("[Gadget] 初期スロット %d の装備: %s"),
 			FirstSlot, bEquipped ? TEXT("success") : TEXT("failed"));
 		if (!bEquipped)
 			return false;
 	}
 	else
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Gadget] 有効なガジェットスロットが設定されていません"));
+		UE_LOG(LogREBoarGetch, Warning, TEXT("[Gadget] 有効なガジェットスロットが設定されていません"));
 	}
 
 	bStageInitialized = true;
@@ -87,7 +90,7 @@ bool UGadgetComponent::EquipGadget(TSubclassOf<AGadgetBase> GadgetClass)
 	// CharacterのMesh、Socket名、実際のSocketの存在を確認する。
 	if (CharacterMesh == nullptr || EquipSocketName.IsNone() || !CharacterMesh->DoesSocketExist(EquipSocketName))
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Gadget] 装備に失敗: Socket '%s' が '%s' に見つかりません"),
+		UE_LOG(LogREBoarGetch, Warning, TEXT("[Gadget] 装備に失敗: Socket '%s' が '%s' に見つかりません"),
 			*EquipSocketName.ToString(), *GetNameSafe(CharacterMesh));
 		NewGadget->Destroy();
 		return false;
@@ -96,7 +99,7 @@ bool UGadgetComponent::EquipGadget(TSubclassOf<AGadgetBase> GadgetClass)
 	if (!NewGadget->AttachToComponent(CharacterMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale,
 		EquipSocketName))
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Gadget] 装備に失敗: '%s' を Socket '%s' へ取り付けられません"),
+		UE_LOG(LogREBoarGetch, Warning, TEXT("[Gadget] 装備に失敗: '%s' を Socket '%s' へ取り付けられません"),
 			*GetNameSafe(NewGadget), *EquipSocketName.ToString());
 		NewGadget->Destroy();
 		return false;
@@ -133,7 +136,7 @@ bool UGadgetComponent::BeginUseCurrentGadget()
 {
 	if (!IsValid(CurrentGadget))
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Gadget] 使用開始に失敗: CurrentGadget が null です"));
+		UE_LOG(LogREBoarGetch, Warning, TEXT("[Gadget] 使用開始に失敗: CurrentGadget が null です"));
 		return false;
 	}
 
@@ -142,7 +145,7 @@ bool UGadgetComponent::BeginUseCurrentGadget()
 	if (!CurrentGadget->CanUse() || CurrentGadget->IsUsing())
 		return false;
 
-	UE_LOG(LogTemp, Log, TEXT("[Gadget] BeginUse: %s"), *GetNameSafe(CurrentGadget.Get()));
+	UE_LOG(LogREBoarGetch, Log, TEXT("[Gadget] BeginUse: %s"), *GetNameSafe(CurrentGadget.Get()));
 	CurrentGadget->BeginUse(OwningPawn.Get());
 
 	// 使用が受理された入力だけSEを鳴らす（地上・空中共通）。
@@ -158,11 +161,11 @@ bool UGadgetComponent::EndUseCurrentGadget()
 {
 	if (!IsValid(CurrentGadget))
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Gadget] 使用終了に失敗: CurrentGadget が null です"));
+		UE_LOG(LogREBoarGetch, Warning, TEXT("[Gadget] 使用終了に失敗: CurrentGadget が null です"));
 		return false;
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("[Gadget] EndUse: %s"), *GetNameSafe(CurrentGadget.Get()));
+	UE_LOG(LogREBoarGetch, Log, TEXT("[Gadget] EndUse: %s"), *GetNameSafe(CurrentGadget.Get()));
 	CurrentGadget->EndUse(OwningPawn.Get());
 	return true;
 }
@@ -183,7 +186,7 @@ bool UGadgetComponent::SetGadgetSlot(int32 SlotIndex, TSubclassOf<AGadgetBase> G
 	// 固定4枠の外側へ書き込まないよう、配列アクセス前に番号を検証する。
 	if (!IsValidSlotIndex(SlotIndex))
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Gadget] 無効なスロット番号です: %d"), SlotIndex);
+		UE_LOG(LogREBoarGetch, Warning, TEXT("[Gadget] 無効なスロット番号です: %d"), SlotIndex);
 		return false;
 	}
 
@@ -225,7 +228,7 @@ bool UGadgetComponent::SetGadgetSlot(int32 SlotIndex, TSubclassOf<AGadgetBase> G
 	EquippedGadgetSlots = NewSlots;
 	bLastLoadoutSaveSuccessful = SaveCurrentLoadout();
 	if (!bLastLoadoutSaveSuccessful)
-		UE_LOG(LogTemp, Error, TEXT("[Gadget] 装備構成は変更されましたが保存されていません。GadgetId・カタログ・セーブ状態を確認してください。"));
+		UE_LOG(LogREBoarGetch, Error, TEXT("[Gadget] 装備構成は変更されましたが保存されていません。GadgetId・カタログ・セーブ状態を確認してください。"));
 
 	OnGadgetLoadoutChanged.Broadcast();
 	return true;
@@ -241,7 +244,7 @@ bool UGadgetComponent::SwitchGadgetBySlot(int32 SlotIndex)
 	// 切替に失敗した場合は現在装備を維持するため、先にスロットとクラスを検証する。
 	if (!IsValidSlotIndex(SlotIndex))
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Gadget] 切替に失敗: 無効なスロット番号 %d"), SlotIndex);
+		UE_LOG(LogREBoarGetch, Warning, TEXT("[Gadget] 切替に失敗: 無効なスロット番号 %d"), SlotIndex);
 		return false;
 	}
 
@@ -259,12 +262,12 @@ bool UGadgetComponent::SwitchGadgetBySlot(int32 SlotIndex)
 
 	if (!EquipGadget(SlotClass))
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Gadget] 切替に失敗: スロット %d の装備でエラー"), SlotIndex);
+		UE_LOG(LogREBoarGetch, Warning, TEXT("[Gadget] 切替に失敗: スロット %d の装備でエラー"), SlotIndex);
 		return false;
 	}
 
 	CurrentGadgetSlotIndex = SlotIndex;
-	UE_LOG(LogTemp, Log, TEXT("[Gadget] Switched to slot %d (%s)"), SlotIndex, *GetNameSafe(SlotClass.Get()));
+	UE_LOG(LogREBoarGetch, Log, TEXT("[Gadget] Switched to slot %d (%s)"), SlotIndex, *GetNameSafe(SlotClass.Get()));
 	OnGadgetLoadoutChanged.Broadcast();
 	return true;
 }
@@ -304,4 +307,60 @@ EGadgetUseStyle UGadgetComponent::GetCurrentGadgetUseStyle() const
 {
 	// 未装備時は押下終了処理を要求しない安全な既定値としてOneShotを返す。
 	return CurrentGadget ? CurrentGadget->GetUseStyle() : EGadgetUseStyle::OneShot;
+}
+
+FName UGadgetComponent::GetCooldownKey(const AGadgetBase* Gadget)
+{
+	if (!Gadget)
+		return NAME_None;
+
+	// 同じガジェットを別スロットへ移しても、別ガジェット経由で戻しても同じKeyになるよう、保存用の固定IDを使う。
+	const UGadgetDataAsset* Definition = Gadget->GetGadgetDefinition();
+	return Definition && !Definition->GadgetId.IsNone() ? Definition->GadgetId : Gadget->GetClass()->GetFName();
+}
+
+bool UGadgetComponent::IsGadgetOnCooldown(const AGadgetBase* Gadget) const
+{
+	const UWorld* World = GetWorld();
+	const FTimerHandle* Handle = CooldownTimers.Find(GetCooldownKey(Gadget));
+	return World && Handle && World->GetTimerManager().TimerExists(*Handle);
+}
+
+void UGadgetComponent::StartGadgetCooldown(const AGadgetBase* Gadget, float Seconds)
+{
+	UWorld* World = GetWorld();
+	const FName Key = GetCooldownKey(Gadget);
+	if (!World || Key.IsNone() || Seconds <= 0.0f)
+		return;
+
+	FTimerManager& Timers = World->GetTimerManager();
+	FTimerHandle& Handle = CooldownTimers.FindOrAdd(Key);
+	Timers.ClearTimer(Handle);
+
+	// 終了時にKeyを消すだけ。Componentが先に破棄された場合は呼ばれない（WeakLambda）。
+	Timers.SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, Key]
+	{
+		CooldownTimers.Remove(Key);
+	}), Seconds, false);
+
+	if (bCooldownsStopped)
+		Timers.PauseTimer(Handle);
+}
+
+void UGadgetComponent::SetCooldownsStopped(bool bStopped)
+{
+	bCooldownsStopped = bStopped;
+
+	UWorld* World = GetWorld();
+	if (!World)
+		return;
+
+	FTimerManager& Timers = World->GetTimerManager();
+	for (const TPair<FName, FTimerHandle>& Pair : CooldownTimers)
+	{
+		if (bStopped)
+			Timers.PauseTimer(Pair.Value);
+		else
+			Timers.UnPauseTimer(Pair.Value);
+	}
 }

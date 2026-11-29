@@ -82,7 +82,7 @@ bool FACFDirectorPriorityTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Falls back to low priority"), Result.Pose.Location.X, 2.0);
 	TestTrue(TEXT("Low is active"), Result.ActiveRequest == LowHandle);
 
-	// Releasing an inactive request must not disturb the active one.
+	// 有効でない要求を解放しても、有効な要求を乱してはいけない。
 	FACFCameraRequestParams LowestParams;
 	LowestParams.Priority = -5;
 	const FACFCameraRequestHandle Hidden = Director->AddRequest(PresetA.Get(), LowestParams);
@@ -103,35 +103,35 @@ bool FACFDirectorBlendTest::RunTest(const FString& Parameters)
 	FACFCameraRequestHandle A = Director->AddRequest(PresetA.Get(), FACFCameraRequestParams());
 	TestTrue(TEXT("Blend-in from UE starts at weight 0.25"), FMath::IsNearlyEqual(Driver.Step(Director.Get(), 0.25f).Weight, 0.25f, 1e-4f));
 
-	// The PCM evaluates modifiers again for its pending view target in the same frame.
+	// PCM は同じフレームに、次の ViewTarget のためにもう一度 Modifier を評価する。
 	TestTrue(TEXT("Same-frame call does not advance the blend"), FMath::IsNearlyEqual(Driver.Repeat(Director.Get(), 0.25f).Weight, 0.25f, 1e-4f));
 
 	Driver.Step(Director.Get(), 1.f);
 	TestEqual(TEXT("Blend-in completes"), Director->GetLastResult().Weight, 1.f);
 
-	// A -> B over 1s linear.
+	// A -> B を 1 秒で線形に。
 	Director->AddRequest(PresetB.Get(), FACFCameraRequestParams());
 	const FACFCameraEvaluationResult& Half = Driver.Step(Director.Get(), 0.5f);
 	TestTrue(TEXT("Request-to-request blend halfway"), FMath::IsNearlyEqual(Half.Pose.Location.X, 50.0, 1e-3));
 	TestTrue(TEXT("FOV blends too"), FMath::IsNearlyEqual(Half.Pose.FieldOfView, 70.f, 1e-3f));
 	const double MidX = Half.Pose.Location.X;
 
-	// Interrupting the blend (release B, A takes over) must continue from the current pose.
+	// ブレンドを中断する（B を解放し、A が引き継ぐ）ときは、今の姿勢から続けなければならない。
 	Director->RemoveAllRequests(false);
 	A = Director->AddRequest(PresetA.Get(), FACFCameraRequestParams());
 	const FACFCameraEvaluationResult& Interrupted = Driver.Step(Director.Get(), 0.f);
 	TestTrue(TEXT("No pop on interruption"), FMath::IsNearlyEqual(Interrupted.Pose.Location.X, MidX, 1e-3));
 
-	// Zero-delta evaluation followed by a real one in the same frame advances exactly once.
+	// 同じフレームの、差分 0 の評価とその後の実際の評価は、ちょうど1回だけ進む。
 	const FACFCameraEvaluationResult& Upgraded = Driver.Repeat(Director.Get(), 0.5f);
 	TestTrue(TEXT("Zero-dt then real-dt advances once"), FMath::IsNearlyEqual(Upgraded.Pose.Location.X, MidX * 0.5, 1e-3));
 
-	// Blend-out back to UE uses the released preset's blend-out.
+	// UE へのブレンドアウトは、解放したプリセットの Blend Out を使う。
 	Director->RemoveRequest(A);
 	TestTrue(TEXT("Blend-out halfway"), FMath::IsNearlyEqual(Driver.Step(Director.Get(), 0.5f).Weight, 0.5f, 1e-4f));
 	TestEqual(TEXT("Blend-out completes"), Driver.Step(Director.Get(), 0.6f).Weight, 0.f);
 
-	// Immediate release-all cuts.
+	// すぐの全ての解放はカットする。
 	Director->AddRequest(PresetA.Get(), FACFCameraRequestParams());
 	Driver.Step(Director.Get(), 0.5f);
 	Director->RemoveAllRequests(true);
@@ -162,7 +162,7 @@ bool FACFDirectorInstigatorTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFDirectorIsolationTest, "ActionCameraFramework.Director.PerPlayerIsolation", ACFTests::Flags)
 bool FACFDirectorIsolationTest::RunTest(const FString& Parameters)
 {
-	// Two local players share one preset; their blend state must stay independent.
+	// 2人のローカルプレイヤーが1つのプリセットを共有する: そのブレンドの状態は別々のままでなければならない。
 	TStrongObjectPtr<UACFCameraDirector> Player1(NewObject<UACFCameraDirector>());
 	TStrongObjectPtr<UACFCameraDirector> Player2(NewObject<UACFCameraDirector>());
 	TStrongObjectPtr<UACFCameraPreset> Shared(ACFTests::MakeFixedPreset(FVector(10, 0, 0), 90.f, ACFTests::Linear(1.f)));

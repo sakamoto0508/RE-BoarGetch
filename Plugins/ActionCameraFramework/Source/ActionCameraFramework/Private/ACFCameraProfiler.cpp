@@ -3,7 +3,7 @@
 #include "HAL/PlatformTime.h"
 
 // -------------------------------------------------------------------------------------------------
-// Names and frame helpers (all configurations: reports can be built from saved frames anywhere)
+// 名前とフレームの補助関数（全ての構成: 保存したフレームからどこでも報告を作れる）
 
 const TCHAR* LexToString(EACFCameraProfileSection Section)
 {
@@ -109,7 +109,7 @@ FACFCameraProfileStats FACFCameraProfileStats::Compute(TArray<double>& Values)
 	Stats.Mean = Sum / Values.Num();
 	const int32 N = Values.Num();
 	Stats.Median = (N % 2) ? Values[N / 2] : 0.5 * (Values[N / 2 - 1] + Values[N / 2]);
-	// Nearest-rank P95.
+	// 最近傍順位による P95。
 	const int32 Rank = FMath::Clamp(FMath::CeilToInt(0.95 * N), 1, N);
 	Stats.P95 = Values[Rank - 1];
 	Stats.Max = Values.Last();
@@ -159,7 +159,7 @@ FACFCameraProfileSummary FACFCameraProfileSummary::Summarize(TConstArrayView<con
 		Out.SectionUs[S] = Series([S](const FACFCameraProfileFrame& F) { return F.GetSectionMicroseconds(static_cast<EACFCameraProfileSection>(S)); });
 	}
 	Out.QueriesPerFrame = Series([](const FACFCameraProfileFrame& F) { return static_cast<double>(F.GetFrameQueries()); });
-	// Per evaluation: the evaluation queries of a frame divided by its evaluations (frames without one are skipped).
+	// 評価あたり: フレームの評価の問い合わせを、その評価の回数で割る（評価の無いフレームは飛ばす）。
 	Out.QueriesPerEvaluation = Series([](const FACFCameraProfileFrame& F) { return static_cast<double>(F.GetEvaluationQueries()) / FMath::Max<int32>(F.NumEvaluations, 1); }, true);
 	for (int32 P = 0; P < FACFCameraProfileFrame::NumPurposes; ++P)
 	{
@@ -170,7 +170,7 @@ FACFCameraProfileSummary FACFCameraProfileSummary::Summarize(TConstArrayView<con
 		Out.QueriesByShape[S] = Series([S](const FACFCameraProfileFrame& F) { return static_cast<double>(F.GetQueries(static_cast<EACFCameraQueryShape>(S))); });
 	}
 
-	// Nodes: per frame, the sum of the runs of each node class (a class can run twice while two rigs blend).
+	// ノード: フレームごとに、ノードのクラスごとの実行の合計（2つの Rig がブレンドする間は、1つのクラスが2回動くことがある）。
 	TArray<FName> Names;
 	for (const FACFCameraProfileFrame* Frame : Frames)
 	{
@@ -264,7 +264,7 @@ void FACFCameraProfiler::Start(int32 InCapacity)
 
 void FACFCameraProfiler::Stop()
 {
-	check(GActive != this); // never stopped from inside its own scope
+	check(GActive != this); // 自分のスコープの中からは止めない
 	Frames.Empty();
 	Head = -1;
 	Count = 0;
@@ -303,7 +303,7 @@ FACFCameraProfileFrame* FACFCameraProfiler::BeginFrame(uint64 FrameNumber)
 	Head = (Head + 1) % Frames.Num();
 	Count = FMath::Min(Count + 1, Frames.Num());
 	FACFCameraProfileFrame& Frame = Frames[Head];
-	Frame = FACFCameraProfileFrame(); // fixed size: no heap
+	Frame = FACFCameraProfileFrame(); // 大きさが固定なのでヒープは使わない
 	Frame.FrameNumber = FrameNumber;
 	return &Frame;
 }
@@ -356,7 +356,7 @@ void FACFCameraProfiler::AddNode(FName NodeName, uint8 Stage, uint64 Cycles)
 {
 	if (!CurrentFrame || Purpose == EACFCameraQueryPurpose::ShotProbe)
 	{
-		return; // probe rigs are measured as the ShotProbe section, not as gameplay nodes
+		return; // 試しの Rig は、ゲームプレイのノードとしてではなく ShotProbe の区間として計る
 	}
 	if (CurrentFrame->NumNodeSamples >= FACFCameraProfileFrame::MaxNodeSamples)
 	{
@@ -383,13 +383,13 @@ void FACFCameraProfiler::AddAllocation(SIZE_T Size)
 }
 
 // -------------------------------------------------------------------------------------------------
-// Allocation counter
+// 確保の数え方
 
 namespace ACFAllocationCounter
 {
 	static TAtomic<bool> GCounting(false);
 	static bool GInstalled = false;
-	static bool GInHook = false; // game thread only (the hook only runs there)
+	static bool GInHook = false; // ゲームスレッドのみ（フックはそこでしか動かない）
 	static FACFCameraAllocationCounter::FSite GSites[FACFCameraAllocationCounter::MaxSites];
 	static int32 GNumSites = 0;
 	static uint32 GOverflow = 0;
@@ -438,7 +438,7 @@ namespace ACFAllocationCounter
 		FMemory::Memcpy(Site.Stack, Stack, sizeof(uint64) * Depth);
 	}
 
-	/** Forwards everything to the allocator it wraps; notes allocations (Malloc / Realloc growth) for the counter. */
+	/** 全てを包んでいるアロケータへ渡し、数え方のために確保（Malloc / Realloc での増加）を記録する。 */
 	class FCountingMalloc final : public FMalloc
 	{
 	public:
@@ -492,8 +492,8 @@ bool FACFCameraAllocationCounter::Install()
 		UE_LOG(LogActionCamera, Warning, TEXT("ACF allocation counter: not available (fixed allocator class)."));
 		return false;
 	}
-	FPlatformStackWalk::InitStackWalking(); // before the hook can capture a stack (initialization may allocate)
-	// Same pattern as FMemory::EnablePoisonTests: swap the allocator pointer atomically, keep the proxy forever.
+	FPlatformStackWalk::InitStackWalking(); // フックが呼び出し履歴を取れるようになる前に（初期化でメモリを確保することがある）
+	// FMemory::EnablePoisonTests と同じやり方: アロケータのポインタを不可分に入れ替え、プロキシはずっと残す。
 	while (true)
 	{
 		FMalloc* Current = UE::Private::GMalloc;
@@ -546,7 +546,7 @@ FString FACFCameraAllocationCounter::DescribeSite(const FSite& Site, int32 MaxFr
 		Buffer[0] = 0;
 		FPlatformStackWalk::ProgramCounterToHumanReadableString(I, Site.Stack[I], Buffer, sizeof(Buffer));
 		const FString Line = ANSI_TO_TCHAR(Buffer);
-		// Skip the counter / allocator plumbing and frames without symbols (engine PDBs are optional).
+		// 数え方・アロケータの配管と、シンボルの無いフレームは飛ばす（Engine の PDB は任意のため）。
 		if (Line.Contains(TEXT("UnknownFunction")) || Line.Contains(TEXT("ACFAllocationCounter")) || Line.Contains(TEXT("FMemory")) || Line.Contains(TEXT("FMalloc"))
 			|| Line.Contains(TEXT("CaptureStackBackTrace")) || Line.Contains(TEXT("operator new")))
 		{
@@ -559,7 +559,7 @@ FString FACFCameraAllocationCounter::DescribeSite(const FSite& Site, int32 MaxFr
 }
 
 // -------------------------------------------------------------------------------------------------
-// Console control (development builds only)
+// コンソールでの操作（Development ビルドのみ）
 
 namespace ACFProfilerConsole
 {

@@ -9,14 +9,14 @@
 #include "Misc/ScopeExit.h"
 
 /**
- * Phase 7D review (README 33 章「ロードの担当」): who loads the level of a level transition.
- *  - bManualLoad = true: the game loads. ACF never calls OpenLevel, even when a LevelName is given; the game reports the
- *    load with NotifyLoadStarted / NotifyLoadCompleted (/ NotifyWorldReady). Before the fix ACF opened the level anyway.
- *  - bManualLoad = false with a LevelName: ACF calls OpenLevel after Covered (unchanged).
- *  - A Covered listener that cancels, interrupts or clears the transition: no OpenLevel. Before the fix an Interrupt
- *    requested by the Covered listener was applied after OpenLevel, so the map loaded under the interrupting transition.
- * OpenLevel only stores the travel URL in the world context (the engine travels on its next tick); the test reads it and
- * empties it, so no map is ever loaded (the map name does not exist either). Synchronous (AdvanceForTest), -game.
+ * レベル遷移のレベルを誰がロードするかのテスト（README「ロードの担当」の章）。
+ *  - bManualLoad = true: ゲームがロードする。ACF は LevelName があっても OpenLevel を呼ばない。ゲームは NotifyLoadStarted /
+ *    NotifyLoadCompleted（/ NotifyWorldReady）でロードを伝える。直す前は、それでも ACF がレベルを開いていた。
+ *  - LevelName つきの bManualLoad = false: ACF は Covered の後で OpenLevel を呼ぶ（変わらない）。
+ *  - 遷移を Cancel・Interrupt・Clear する Covered の受け取り側: OpenLevel しない。直す前は、Covered の受け取り側が要求した Interrupt が
+ *    OpenLevel の後に適用されていたので、中断した遷移の下でマップが読み込まれていた。
+ * OpenLevel は World Context に移動の URL を保存するだけ（Engine は次の Tick で移動する）。テストはそれを読んで空にするので、マップは
+ * 読み込まれない（マップの名前も存在しない）。同期的（AdvanceForTest）、-game。
  */
 namespace ACFTransitionLoadOwnership
 {
@@ -30,7 +30,7 @@ namespace ACFTransitionLoadOwnership
 		explicit FTravelProbe(UWorld* World) : Context(GEngine && World ? GEngine->GetWorldContextFromWorld(World) : nullptr) {}
 		~FTravelProbe() { Drop(); }
 		bool Pending() const { return Context && !Context->TravelURL.IsEmpty(); }
-		/** True when OpenLevel was called since the last Drop (and forgets it, so the engine does not travel). */
+		/** 前回の Drop から OpenLevel が呼ばれていれば true（そしてそれを忘れるので、Engine は移動しない）。 */
 		bool Take()
 		{
 			const bool bWas = Pending();
@@ -161,7 +161,7 @@ bool FACFTransitionLoadOwnershipTest::RunTest(const FString&)
 	const FACFTransitionSettings Open = Settings(EACFTransitionEffect::BlackFade, 0.1f, EACFTransitionPhase::Open);
 	const FString Full(TEXT("Started,Covered,LoadStarted,LoadCompleted,Finished"));
 
-	// 1. ManualLoad + LevelName: the game owns the load. ACF does not open the level and follows the notifications.
+	// ManualLoad + LevelName: ゲームがロードを持つ。ACF はレベルを開かず、通知に従う。
 	{
 		const FACFTransitionHandle H = S->PlayLevelTransition(Close, Open, Level(true), NoSuchMap, FString());
 		Run(S, [&]() { return Ev.Has(H, EACFTransitionEvent::Covered); });
@@ -176,7 +176,7 @@ bool FACFTransitionLoadOwnershipTest::RunTest(const FString&)
 		TestTrue(TEXT("ManualLoad + LevelName: input free"), Free());
 	}
 
-	// 2. ManualLoad without a LevelName: NotifyLoadCompleted alone (LoadStarted is sent for it).
+	// LevelName なしの ManualLoad: NotifyLoadCompleted だけ（LoadStarted もそれのために送られる）。
 	{
 		const FACFTransitionHandle H = S->PlayLevelTransition(Close, Open, Level(true), NAME_None, FString());
 		Run(S, [&]() { return Ev.Has(H, EACFTransitionEvent::Covered); });
@@ -186,7 +186,7 @@ bool FACFTransitionLoadOwnershipTest::RunTest(const FString&)
 		TestFalse(TEXT("ManualLoad without LevelName: no OpenLevel"), Travel.Take());
 	}
 
-	// 3. Automatic load (ManualLoad = false) with a LevelName: OpenLevel right after Covered (unchanged).
+	// LevelName つきの自動のロード（ManualLoad = false）: Covered の直後に OpenLevel（変わらない）。
 	{
 		const FACFTransitionHandle H = S->PlayLevelTransition(Close, Open, Level(false), NoSuchMap, TEXT("listen"));
 		Run(S, [&]() { return Ev.Has(H, EACFTransitionEvent::Covered); });
@@ -200,8 +200,8 @@ bool FACFTransitionLoadOwnershipTest::RunTest(const FString&)
 		TestTrue(TEXT("Automatic load cancelled: input free"), Free());
 	}
 
-	// 4. The Covered listener cancels / clears / interrupts / queues: OpenLevel only when the transition is still the one
-	//    playing after the listeners' requests are applied.
+	// Covered の受け取り側が Cancel・Clear・Interrupt・Queue する: 受け取り側の要求を適用した後も、その遷移がまだ再生中のときだけ
+	// OpenLevel する。
 	struct FCase { const TCHAR* Name; int32 What; bool bTravel; const TCHAR* Events; };
 	const FCase Cases[] = {
 		{ TEXT("Covered listener: Cancel"), 0, false, TEXT("Started,Covered,Cancelled") },
@@ -247,7 +247,7 @@ bool FACFTransitionLoadOwnershipTest::RunTest(const FString&)
 		TestEqual(*FString::Printf(TEXT("%s: no input lock left"), Case.Name), S->GetLockedControllerCount(), 0);
 	}
 
-	// 5. ManualLoad while the game loads: Cancel (Loading), Interrupt (waiting), Timeout. No OpenLevel, input given back.
+	// ゲームがロードしている間の ManualLoad: Cancel（Loading）、Interrupt（待機中）、タイムアウト。OpenLevel なしで、入力は戻る。
 	{
 		const FACFTransitionHandle H = S->PlayLevelTransition(Close, Open, Level(true), NoSuchMap, FString());
 		Run(S, [&]() { return Ev.Has(H, EACFTransitionEvent::Covered); });

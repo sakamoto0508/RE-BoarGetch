@@ -14,34 +14,39 @@
 
 class UACFCameraPreset;
 
-/** Phase 7A-4: the request-to-request transition and the output fade, as of the last evaluation (read-only, for tools). */
+/** 最後の評価の時点での、要求の間のトランジションと出力のフェード（読み取り専用。ツール用）。 */
 struct FACFCameraTransitionInfo
 {
+	/** トランジション中か。 */
 	bool bActive = false;
-	/** Seconds into the blend / its duration (0 for a cut). */
+	/** ブレンドの経過秒数（カットなら 0）。 */
 	float Elapsed = 0.f;
+	/** ブレンドの長さ（秒。カットなら 0）。 */
 	float Duration = 0.f;
+	/** ブレンドの形。 */
 	EACFCameraBlendCurve Curve = EACFCameraBlendCurve::Cut;
-	/** Live source request (invalid: blending from a snapshot pose or from the UE camera). */
+	/** 生きている元の要求（無効なら、スナップショットの姿勢か UE のカメラからのブレンド）。 */
 	FACFCameraRequestHandle From;
-	/** ACF weight blended from / to (1 = ACF, 0 = the UE camera). */
+	/** ブレンドの元の ACF の Weight（1 = ACF、0 = UE のカメラ）。 */
 	float FromWeight = 0.f;
+	/** ブレンドの先の ACF の Weight（1 = ACF、0 = UE のカメラ）。 */
 	float ToWeight = 0.f;
-	/** Output suppression fade (1 = not suppressed), its target and duration. */
+	/** 出力の抑制のフェードの今の値（1 = 抑制していない）。 */
 	float SuppressionValue = 1.f;
+	/** 出力の抑制のフェードの目標の値。 */
 	float SuppressionTarget = 1.f;
+	/** 出力の抑制のフェードの長さ（秒）。 */
 	float SuppressionDuration = 0.f;
 };
 
 /**
- * Sources of a per-player request that several systems can hold at the same time (output suppression, camera assistance
- * suppression). Keyed weakly: a source counts once however often it is added, a destroyed (or garbage) source no longer
- * counts, and a new object created at the address of a destroyed one is a different source (TWeakObjectPtr compares
- * the object serial number, never just the address).
+ * 複数のシステムが同時に持てる、プレイヤーごとの要求の止め元の集まり（出力の抑制、カメラの補助の抑制）。弱参照で持つ:
+ * 止め元は何回追加しても1回だけ数え、破棄された（または Garbage の）止め元はもう数えない。破棄されたものと同じアドレスに
+ * 作られた新しいオブジェクトは別の止め元になる（TWeakObjectPtr はアドレスだけでなくオブジェクトのシリアル番号で比べる）。
  */
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraSourceSet
 {
-	/** False for null or a source that is already in the set. */
+	/** null、または既に集まりにある止め元なら false。 */
 	bool Add(const UObject* Source)
 	{
 		if (!Source || Contains(Source))
@@ -51,7 +56,7 @@ struct ACTIONCAMERAFRAMEWORK_API FACFCameraSourceSet
 		Sources.Emplace(Source);
 		return true;
 	}
-	/** False if the source is not in the set. */
+	/** 止め元が集まりに無ければ false。 */
 	bool Remove(const UObject* Source)
 	{
 		return Source && Sources.RemoveAll([Source](const TWeakObjectPtr<const UObject>& Entry) { return Entry.Get(/*bEvenIfGarbage*/ true) == Source; }) > 0;
@@ -60,14 +65,14 @@ struct ACTIONCAMERAFRAMEWORK_API FACFCameraSourceSet
 	{
 		return Source && Sources.ContainsByPredicate([Source](const TWeakObjectPtr<const UObject>& Entry) { return Entry.Get(/*bEvenIfGarbage*/ true) == Source; });
 	}
-	/** Drops destroyed (or garbage) sources. True if any dropped. */
+	/** 破棄された（または Garbage の）止め元を外す。何か外したら true。 */
 	bool Prune()
 	{
 		return Sources.RemoveAll([](const TWeakObjectPtr<const UObject>& Entry) { return !Entry.IsValid(); }) > 0;
 	}
 	/**
-	 * Prune() and also sources that belong to a World that is cleaned up / tearing down (destroyed, PIE end, map travel:
-	 * before GC makes them invalid) or, when World is given, to another World than World. True if any dropped.
+	 * Prune() に加えて、後片付け中・終了中の World（破棄、PIE の終了、マップの移動。GC で無効になる前）に属する止め元と、
+	 * World を渡したときはそれ以外の World に属する止め元も外す。何か外したら true。
 	 */
 	bool PruneWorld(const UWorld* World);
 	int32 Num() const { return Sources.Num(); }
@@ -75,59 +80,66 @@ struct ACTIONCAMERAFRAMEWORK_API FACFCameraSourceSet
 	void Reset() { Sources.Reset(); }
 
 private:
+	/** 止め元。寿命は延ばさない。 */
 	TArray<TWeakObjectPtr<const UObject>, TInlineAllocator<2>> Sources;
 };
 
-/** Hard position constraint of the camera in control, kept between frames for the final output guard. */
+/** 画面を握っているカメラの位置の固い制約。最後の出力のガードのために、フレームをまたいで持つ。 */
 struct FACFCameraOutputConstraint
 {
+	/** 制約が有効か（画面を握っているカメラに Collision ノードがあるか）。 */
 	bool bValid = false;
+	/** カメラが近づけるピボット（ワールド座標）。 */
 	FVector Pivot = FVector::ZeroVector;
+	/** 確認に使う球の半径（cm）。 */
 	float ProbeRadius = 0.f;
+	/** 確認に使う Collision のチャンネル。 */
 	TEnumAsByte<ECollisionChannel> Channel = ECC_Camera;
+	/** 確認で無視する Actor。寿命は延ばさない。 */
 	TArray<TWeakObjectPtr<const AActor>> IgnoredActors;
 };
 
-/** Internal bookkeeping of one request. */
+/** 要求1つの内部の記録。 */
 USTRUCT()
 struct FACFCameraRequestEntry
 {
 	GENERATED_BODY()
 
+	/** この要求のハンドル。 */
 	FACFCameraRequestHandle Handle;
 
+	/** 要求した側が渡したパラメータ。 */
 	UPROPERTY()
 	FACFCameraRequestParams Params;
 
+	/** この要求のカメラの Rig とその状態。 */
 	UPROPERTY()
 	FACFCameraRigInstance Rig;
 
-	/** Monotonic insertion order; breaks priority ties (newest wins). */
+	/** 単調に増える追加の順番。優先度の同点を決める（新しいものが勝つ）。 */
 	uint64 Sequence = 0;
 
-	/** True if an instigator was supplied, so losing it means "auto release". */
+	/** Instigator が渡されたか。渡されていれば、それを失うことは「自動で解放する」を意味する。 */
 	bool bTracksInstigator = false;
 };
 
 /**
- * Decides WHICH camera is in control and HOW control changes (priority + blends).
+ * どのカメラが画面を握るか、画面の握り方がどう変わるか（優先度とブレンド）を決める。
  *
- * The director owns the camera requests of one local player and produces one
- * FACFCameraEvaluationResult per engine frame. It never talks to the PlayerCameraManager;
- * that is the job of the output adapter (UACFCameraOutputModifier), which keeps the director
- * testable without a world.
+ * Director は1人のローカルプレイヤーのカメラの要求を持ち、Engine の1フレームにつき FACFCameraEvaluationResult を1つ作る。
+ * PlayerCameraManager とは直接やり取りしない。それは出力の処理（UACFCameraOutputModifier）の仕事で、そのおかげで Director は
+ * World なしでテストできる。
  *
- * Transition model (see README.md, "ルール"):
- *  - The highest priority request is active; ties go to the most recent one.
- *  - Switching cameras blends with the new camera's blend-in. The outgoing side is either
- *    evaluated live (its rig keeps updating, even if it was released) or frozen (Snapshot).
- *  - A transition that interrupts another one always starts from a snapshot of the pose
- *    currently produced, so there is never a pop.
- *  - The UE camera is the implicit lowest layer: RequestWeight blends 0 -> 1 when ACF takes over
- *    and 1 -> 0 (released request's blend-out) when the last request goes away.
- *  - Output suppression (a game / debug system takes the view) fades the final Weight without stopping
- *    evaluation, so ACF resumes from an up-to-date state. Level Sequencer camera cuts do not suppress: their
- *    cameras are external view targets that the output modifier leaves alone (bOutputBypassed evaluations).
+ * トランジションの考え方（README.md の「ルール」を参照）:
+ *  - 一番優先度の高い要求が有効になる。同点なら一番新しいもの。
+ *  - カメラの切り替えは、新しいカメラの Blend In でブレンドする。出ていく側は、その場で評価し続ける（解放されていても Rig は
+ *    更新され続ける）か、止める（Snapshot）かのどちらか。
+ *  - 別のトランジションを中断するトランジションは、必ず今作っている姿勢のスナップショットから始める。そのため画面が飛ばない。
+ *  - UE のカメラは暗黙の一番下の層: ACF が画面を握るときに RequestWeight が 0 → 1 にブレンドし、最後の要求が無くなると
+ *    1 → 0（解放した要求の Blend Out）にブレンドする。
+ *  - 出力の抑制（ゲームやデバッグのシステムが視点を持つ）は、評価を止めずに最終の Weight をフェードさせる。そのため ACF は最新の
+ *    状態から再開できる。Level Sequencer の Camera Cut は抑制しない: そのカメラは外部の ViewTarget で、出力の Modifier は
+ *    それに手を出さない（bOutputBypassed の評価）。
  */
 UCLASS(BlueprintType)
 class ACTIONCAMERAFRAMEWORK_API UACFCameraDirector : public UObject
@@ -135,28 +147,28 @@ class ACTIONCAMERAFRAMEWORK_API UACFCameraDirector : public UObject
 	GENERATED_BODY()
 
 public:
-	/** Returns an invalid handle (and logs) if the preset is null. */
+	/** プリセットが null なら無効なハンドルを返す（ログも出す）。 */
 	FACFCameraRequestHandle AddRequest(const UACFCameraPreset* Preset, const FACFCameraRequestParams& Params);
 
 	/**
-	 * Removes a request. Unknown / already released handles are ignored (returns false).
-	 * @param BlendOutOverride    Optional blend used if this release returns control to the UE camera.
-	 * @param bOverrideAnyReturn  Use BlendOutOverride whatever camera takes over (a lower request too, instead of its
-	 *                            blend-in). Only when the removed request is the active one. Sequences use it to return
-	 *                            from a finisher to the lock-on / gameplay camera with the sequence's Return Blend.
+	 * 要求を外す。分からない・既に解放されたハンドルは無視する（false を返す）。
+	 * @param BlendOutOverride    この解放で画面を UE のカメラに返すときに使う、任意のブレンド。
+	 * @param bOverrideAnyReturn  どのカメラが引き継いでも BlendOutOverride を使う（下の要求が引き継ぐときも、その Blend In の代わりに）。
+	 *                            外す要求が有効な要求のときだけ。シーケンスは、フィニッシャーから Lock-On・ゲームプレイのカメラへ
+	 *                            シーケンスの Return Blend で戻るときにこれを使う。
 	 */
 	bool RemoveRequest(FACFCameraRequestHandle Handle, const FACFCameraBlendSettings* BlendOutOverride = nullptr, bool bOverrideAnyReturn = false);
 
-	/** Removes every request. bImmediate cuts straight back to the UE camera. */
+	/** 全ての要求を外す。bImmediate なら、すぐにカットで UE のカメラへ戻る。 */
 	void RemoveAllRequests(bool bImmediate);
 
-	/** Replaces the follow / look-at targets of a live request. Returns false for unknown handles. */
+	/** 生きている要求の追従・注視の対象を置き換える。分からないハンドルなら false。 */
 	bool SetRequestTargets(FACFCameraRequestHandle Handle, const FACFCameraTarget& FollowTarget, const FACFCameraTarget& LookAtTarget);
 
-	/** Replaces only the look-at target (= the Lock-On node's locked target). Nodes glide to the new target. */
+	/** 注視の対象（= Lock-On ノードがロックしている対象）だけを置き換える。ノードは新しい対象へなめらかに移る。 */
 	bool SetRequestLookAtTarget(FACFCameraRequestHandle Handle, const FACFCameraTarget& LookAtTarget);
 
-	/** Target group of a live request. AddOrUpdate / Remove / Set return false for unknown handles. */
+	/** 生きている要求の対象グループ。AddOrUpdate / Remove / Set は、分からないハンドルなら false。 */
 	bool AddGroupMember(FACFCameraRequestHandle Handle, const FACFCameraTargetGroupMember& Member);
 	bool RemoveGroupMember(FACFCameraRequestHandle Handle, const FACFCameraTarget& Target);
 	bool SetGroupMembers(FACFCameraRequestHandle Handle, const TArray<FACFCameraTargetGroupMember>& Members);
@@ -167,7 +179,7 @@ public:
 	int32 GetNumRequests() const { return Requests.Num(); }
 	FACFCameraRequestHandle GetActiveRequest() const { return ActiveHandle; }
 
-	/** Phase 7A-4 (debugger): the running transition / output fade. Read-only copy; nothing can be changed through it. */
+	/** 進行中のトランジション・出力のフェード（Debugger 用）。読み取り専用のコピーで、これを通して何も変えられない。 */
 	FACFCameraTransitionInfo GetTransitionInfo() const
 	{
 		FACFCameraTransitionInfo Info;
@@ -184,23 +196,23 @@ public:
 		return Info;
 	}
 
-	/** Request that would be in control right now (highest priority, newest); the active one changes on the next Evaluate. */
+	/** 今画面を握るはずの要求（一番高い優先度で、一番新しいもの）。有効な要求は次の Evaluate で変わる。 */
 	FACFCameraRequestHandle GetBestRequest() const;
 
 	/**
-	 * Evaluates Preset once without time and without touching any live request (fresh rig, DeltaTime 0, Body -> Aim ->
-	 * Framing -> PostBlend). Used to test whether a shot fits before it starts. False if Preset is null.
-	 * Allocates the temporary rig state: call it on events (shot start), not every frame.
+	 * 時間を進めず、生きている要求にも触れずに Preset を1回評価する（新しい Rig、DeltaTime 0、Body → Aim → Framing → PostBlend）。
+	 * ショットが始まる前に、収まるかを試すのに使う。Preset が null なら false。
+	 * 一時的な Rig の状態を確保するので、毎フレームではなくイベント（ショットの開始）で呼ぶ。
 	 */
 	bool ProbeCamera(const UACFCameraPreset* Preset, const FACFCameraRequestParams& Params, const FACFCameraEvaluationContext& Context, FACFCameraProbeResult& OutResult) const;
 
-	// --- Camera sequences / finisher cameras (see FACFCameraSequencePlayer) -----------------------------------
+	// --- カメラのシーケンス・フィニッシャーのカメラ（FACFCameraSequencePlayer を参照） -----------------------------------
 
 	FACFCameraSequenceHandle PlaySequence(const UACFCameraSequence* Sequence, const FACFCameraSequenceParams& Params) { return Sequences.Play(*this, Sequence, Params); }
 
 	/**
-	 * Finisher with a single preset: plays a one-shot sequence (transient asset created here). Duration 0 = until
-	 * Finish / Cancel (Wait For Event without timeout).
+	 * プリセット1つのフィニッシャー: 1回だけのシーケンスを再生する（一時的な Asset をここで作る）。Duration 0 なら
+	 * Finish / Cancel まで（タイムアウトなしの Wait For Event）。
 	 */
 	FACFCameraSequenceHandle PlayFinisherPreset(const UACFCameraPreset* Preset, AActor* Attacker, AActor* Target, float Duration,
 		const FACFCameraBlendSettings& BlendIn, const FACFCameraBlendSettings& ReturnBlend, int32 Priority);
@@ -218,10 +230,9 @@ public:
 	bool HasSequenceEvents() const { return Sequences.HasEvents(); }
 
 	/**
-	 * Output authority: while at least one source suppresses output, the final Weight fades to 0
-	 * (the UE camera shows unmodified; Sequencer camera cuts use external view targets instead). Keyed by a weak source
-	 * object; a destroyed source releases its suppression automatically. Calling twice with the
-	 * same source is harmless.
+	 * 出力の権限: 1つ以上の止め元が出力を止めている間、最終の Weight は 0 へフェードする（UE のカメラがそのまま映る。
+	 * Sequencer の Camera Cut は代わりに外部の ViewTarget を使う）。弱参照の止め元のオブジェクトで管理し、破棄された止め元は
+	 * 自動で抑制を解除する。同じ止め元で2回呼んでも害は無い。
 	 */
 	void SuppressOutput(const UObject* Source, float BlendTime);
 	bool ReleaseOutputSuppression(const UObject* Source, float BlendTime);
@@ -231,10 +242,10 @@ public:
 	int32 GetNumOutputSuppressions() const { return SuppressionSources.Num(); }
 
 	/**
-	 * Phase 7B-1: stops camera assistance (Orbital Follow Movement Assistance) of this player while at least one source holds
-	 * it; manual camera input is never affected. Same source rules as SuppressOutput: weak (a destroyed source releases), a
-	 * source counts once, sources of another World are dropped when the player's camera moves to a new World. When the last
-	 * one is released, the assistance restarts with its waits (Recenter Delay, Required Movement Duration).
+	 * 1つ以上の止め元が持っている間、このプレイヤーのカメラの補助（Orbital Follow の Movement Assistance）を止める。手動の
+	 * カメラの入力には影響しない。止め元の規則は SuppressOutput と同じ: 弱参照（破棄された止め元は解除する）、止め元は1回だけ数える、
+	 * プレイヤーのカメラが新しい World へ移ると別の World の止め元は外す。最後の止め元が解除されると、補助はその待ち時間
+	 * （Recenter Delay、Required Movement Duration）から再開する。
 	 */
 	void SuppressAssistance(const UObject* Source);
 	bool ReleaseAssistanceSuppression(const UObject* Source);
@@ -248,7 +259,7 @@ public:
 	bool IsViewOwnedExternally() const { return IsOutputSuppressed() || LastResult.bOutputBypassed; }
 
 	/**
-	 * 外部カメラ（Sequencer の最終姿勢など）から、いま有効な ACF カメラへブレンドして戻る（Phase 5A）。
+	 * 外部カメラ（Sequencer の最終姿勢など）から、いま有効な ACF カメラへブレンドして戻る。
 	 * 次の Evaluate で「FromPose のスナップショット → 有効な要求」の遷移を開始する。要求の優先度・Rig の状態は
 	 * 変えない（ゲームプレイカメラを破棄しない）。要求が 1 つも無い、または Blend が Cut なら false。
 	 * PCM が ViewTarget Blend で戻している間は呼ばないこと（二重ブレンドになる）。
@@ -262,15 +273,14 @@ public:
 	uint64 GetLastEvaluatedFrame() const { return LastEvaluatedFrame; }
 
 	/**
-	 * Engine-agnostic camera input (X = yaw, Y = pitch, input units; nodes apply sensitivity).
-	 * AddCameraInput accumulates deltas (mouse); SetCameraInputRate holds a per-second rate (stick)
-	 * that is multiplied by DeltaTime. Both are consumed by the next time-advancing evaluation only,
-	 * so several PCM calls in one frame never apply input twice. Set the rate every frame.
+	 * Engine に依存しないカメラの入力（X = Yaw、Y = Pitch、入力の単位。感度はノードが掛ける）。
+	 * AddCameraInput は差分をためる（マウス）。SetCameraInputRate は1秒あたりの速さを持ち（スティック）、DeltaTime を掛けて使う。
+	 * どちらも時間の進む次の評価でだけ使うので、1フレームに PCM が何回呼んでも入力を2回適用することはない。速さは毎フレーム設定する。
 	 */
 	void AddCameraInput(const FVector2D& Delta);
 	void SetCameraInputRate(const FVector2D& Rate);
 
-	/** Camera effects (see FACFCameraEffectStack). They are applied to the ACF camera after request blending. */
+	/** カメラのエフェクト（FACFCameraEffectStack を参照）。要求のブレンドの後で ACF のカメラに適用する。 */
 	FACFCameraEffectHandle PlayEffect(const UACFCameraEffectPreset* Preset, const FACFCameraEffectParams& Params) { return Effects.Play(Preset, Params); }
 	bool StopEffect(FACFCameraEffectHandle Handle, bool bImmediate) { return Effects.Stop(Handle, bImmediate); }
 	void StopAllEffects(bool bImmediate) { Effects.StopAll(bImmediate); }
@@ -278,53 +288,53 @@ public:
 	int32 GetNumActiveEffects() const { return Effects.Num(); }
 	void GetActiveEffects(TArray<FACFCameraEffectInfo>& Out) const { Effects.GetInfos(Out); }
 
-	/** Combat situation decided by gameplay (read by Combat Camera nodes). Per director = per local player. */
+	/** ゲームプレイが決めた戦闘の状況（Combat Camera ノードが読む）。Director ごと = ローカルプレイヤーごと。 */
 	void SetCombatState(const FACFCameraCombatState& State) { CombatState = State; }
 	const FACFCameraCombatState& GetCombatState() const { return CombatState; }
 
-	/** Drops interpolation history of every rig (next frame snaps). bCutBlend also ends a running blend. */
+	/** 全ての Rig の補間の履歴を捨てる（次のフレームは一気に合わせる）。bCutBlend なら進行中のブレンドも終える。 */
 	void NotifyTeleport(bool bCutBlend);
 
 	/**
-	 * Phase 7C-2A (read only): how many times NotifyTeleport was called on this director. Systems outside the director (the
-	 * Camera Zone subsystem) compare it between frames to learn that the game teleported the player; nothing else depends on it.
+	 * （読み取り専用）この Director で NotifyTeleport が呼ばれた回数。Director の外のシステム（カメラゾーンのサブシステム）が
+	 * フレームの間で比べ、ゲームがプレイヤーをテレポートさせたことを知るのに使う。他は何もこれに依存しない。
 	 */
 	uint32 GetNumTeleportNotifications() const { return NumTeleportNotifications; }
 
-	/** Sets the orbit rotation (world) of the request's Orbital Follow nodes. False if none. */
+	/** 要求の Orbital Follow ノードの軌道の回転（ワールド）を設定する。そのノードが無ければ false。 */
 	bool SetOrbitRotation(FACFCameraRequestHandle Handle, const FRotator& Rotation, bool bInstant);
 
-	// --- Runtime tuning (Phase 7A-1, ACFCameraTuning.h, README 24 章) ------------------------------------------------------
-	// Handle = a live request of this player; an invalid handle means the active request. The request evaluates a transient
-	// copy of its preset while tuned; the shared asset is never written. Development builds only (else NotAvailable).
+	// --- 実行時の調整（ACFCameraTuning.h、README の調整の章） ------------------------------------------------------
+	// Handle = このプレイヤーの生きている要求。無効なハンドルは有効な要求を意味する。調整中の要求は、プリセットの一時的なコピーを
+	// 評価する。共有の Asset には書き込まない。Development ビルドのみ（それ以外は NotAvailable）。
 
-	/** Gives the request its own copy of its preset (nodes included) and switches its rig to it, keeping the rig state. */
+	/** 要求にプリセットの自分専用のコピー（ノードも含む）を持たせ、Rig をそれに切り替える。Rig の状態は保つ。 */
 	EACFCameraTuningResult StartTuning(FACFCameraRequestHandle Handle);
-	/** Switches the request back to the shared preset (rig state kept) and drops the copy. */
+	/** 要求を共有のプリセットに戻し（Rig の状態は保つ）、コピーを捨てる。 */
 	EACFCameraTuningResult StopTuning(FACFCameraRequestHandle Handle);
 	void StopAllTuning();
-	/** Current value (the copy while tuned, else the shared preset) and the asset value. */
+	/** 今の値（調整中ならコピー、それ以外は共有のプリセット）と Asset の値。 */
 	EACFCameraTuningResult GetTuningValue(FACFCameraRequestHandle Handle, EACFCameraTuningParameter Parameter, int32 NodeIndex, FACFCameraTuningValue& Out);
-	/** Writes the copy (needs StartTuning). Invalid values are rejected and change nothing. */
+	/** コピーに書く（StartTuning が必要）。無効な値は拒否し、何も変えない。 */
 	EACFCameraTuningResult SetTuningValue(FACFCameraRequestHandle Handle, EACFCameraTuningParameter Parameter, const FVector& Value, int32 NodeIndex = INDEX_NONE);
 	EACFCameraTuningResult ResetTuningValue(FACFCameraRequestHandle Handle, EACFCameraTuningParameter Parameter, int32 NodeIndex = INDEX_NONE);
 	EACFCameraTuningResult ResetAllTuningValues(FACFCameraRequestHandle Handle);
 	FACFCameraTuningStatus GetTuningStatus(FACFCameraRequestHandle Handle);
-	/** The preset the request evaluates right now (its tuning copy while tuned). Null if no such request. */
+	/** 要求が今評価しているプリセット（調整中ならその調整用のコピー）。そのような要求が無ければ null。 */
 	const UACFCameraPreset* GetRequestPreset(FACFCameraRequestHandle Handle);
 	int32 GetNumTunedRequests() const { return TuningSessions.Num(); }
-	/** Phase 7A-2 (tools, read only): the live requests of this player, the nodes of a request, why a parameter cannot be tuned. */
+	/** （ツール用・読み取り専用）このプレイヤーの生きている要求、要求のノード、パラメータを調整できない理由。 */
 	void GetRequestInfos(TArray<FACFCameraRequestInfo>& Out);
 	EACFCameraTuningResult GetRequestNodes(FACFCameraRequestHandle Handle, TArray<FACFCameraTuningNodeInfo>& Out);
 	FString GetTuningUnavailableReason(FACFCameraRequestHandle Handle, EACFCameraTuningParameter Parameter);
 
-	/** True while ACF has any influence on the output (requests exist or a fade is running). */
+	/** ACF が出力に何か影響している間は true（要求があるか、フェードが進行中）。 */
 	bool IsInfluencingOutput() const { return Requests.Num() > 0 || LastResult.RequestWeight > 0.f; }
 
 	/**
-	 * Phase 6B / B-5: true while an ACF camera is on screen or stays there for a while (a request exists, or the last one
-	 * blends out to the UE camera). False once nothing ACF is left to put an effect on, including right after the last
-	 * request was released with a cut (LastResult still shows the previous frame).
+	 * ACF のカメラが画面に出ている間、またはしばらく出続ける間は true（要求がある、または最後の要求が UE のカメラへブレンドアウトして
+	 * いる）。エフェクトを掛ける ACF のものが何も残っていなければ false。最後の要求をカットで解放した直後も false（LastResult は
+	 * まだ前のフレームを示している）。
 	 */
 	bool CanHostEffects() const
 	{
@@ -338,107 +348,129 @@ public:
 		}
 		if (ActiveHandle.IsValid())
 		{
-			// Released since the last evaluation: the blend out starts with the next one.
+			// 前回の評価の後で解放された: Blend Out は次の評価から始まる。
 			return !(bHasPendingReturnBlend ? PendingReturnBlend : PendingBlendOut).IsCut();
 		}
-		return Transition.bActive; // blending out to the UE camera now
+		return Transition.bActive; // 今 UE のカメラへブレンドアウトしている
 	}
 
 	/**
-	 * Runs stages 2-6 of the pipeline (time advances here only). Evaluates at most once per
-	 * Context.FrameNumber: further calls in the same frame return the cached result, so the PCM
-	 * evaluating both its current and pending view target never double-steps damping or blends.
-	 * Exception: if the cached evaluation had DeltaTime == 0 (e.g. APlayerCameraManager::InitializeFor)
-	 * and a later call in the same frame has real time, it is re-evaluated; nodes never advance on a
-	 * zero delta, so time still advances exactly once.
-	 * Combining the result with the UE camera is the output adapter's job (per call).
+	 * パイプラインの2〜6段目を実行する（時間はここでだけ進む）。Context.FrameNumber ごとに最大1回だけ評価する: 同じフレームの
+	 * 2回目以降の呼び出しはキャッシュした結果を返すので、PCM が今の ViewTarget と次の ViewTarget の両方を評価しても、Damping や
+	 * ブレンドを2回進めることはない。
+	 * 例外: キャッシュした評価の DeltaTime が 0（例: APlayerCameraManager::InitializeFor）で、同じフレームの後の呼び出しに実際の時間が
+	 * あれば、評価し直す。ノードは差分 0 では進まないので、時間はやはりちょうど1回だけ進む。
+	 * 結果を UE のカメラと合わせるのは、出力の処理の仕事（呼び出しごと）。
 	 */
 	const FACFCameraEvaluationResult& Evaluate(const FACFCameraEvaluationContext& InContext);
 
 	const FACFCameraEvaluationResult& GetLastResult() const { return LastResult; }
 
-	/** Collision constraint of the camera in control (invalid if it has no Collision node). */
+	/** 画面を握っているカメラの Collision の制約（Collision ノードが無ければ無効）。 */
 	const FACFCameraOutputConstraint& GetOutputConstraint() const { return OutputConstraint; }
 
-	/** What the Collision node's constraint solver did in the last evaluation (empty if it did not run). */
+	/** 最後の評価で、Collision ノードの Constraint Solver がしたこと（動かなかったら空）。 */
 	const FACFCameraSolverReport& GetLastSolverReport() const { return LastSolverReport; }
 
-	/** Number of rig evaluations performed by the last Evaluate (tests / debugging). */
+	/** 最後の Evaluate で行った Rig の評価の回数（テスト・デバッグ用）。 */
 	int32 GetLastRigEvaluationCount() const { return LastRigEvaluationCount; }
 
 #if !UE_BUILD_SHIPPING
-	/** Debug data published by the nodes of the camera in control during the last evaluation. */
+	/** 最後の評価で、画面を握っているカメラのノードが公開したデバッグのデータ。 */
 	const FACFCameraRigDebug& GetLastDebug() const { return LastDebug; }
 #endif
 
 #if ACF_WITH_PROFILER
 	/**
-	 * Profiler of this player (Phase 6B / B-1). Records while ACF.Profile is 1, or while forced on (tests, tools).
-	 * Recording never changes the evaluation result.
+	 * このプレイヤーの Profiler。ACF.Profile が 1 の間、または強制されている間（テスト、ツール）記録する。
+	 * 記録しても評価の結果は変わらない。
 	 */
 	FACFCameraProfiler& GetProfiler() { return Profiler; }
 	const FACFCameraProfiler& GetProfiler() const { return Profiler; }
 	void SetProfilerForced(bool bForced) { bProfilerForced = bForced; }
 #endif
 
-	// --- Health (Phase 6B / B-4) ---------------------------------------------------------------------------------------
+	// --- 健全性 ---------------------------------------------------------------------------------------
 
-	/** Invalid values detected and kept out of this player's camera state and output. */
+	/** 見つけて、このプレイヤーのカメラの状態と出力に入れなかった無効な値。 */
 	FACFCameraHealthDiagnostics GetHealthDiagnostics() const { return Health.GetDiagnostics(); }
 	FACFCameraHealth& GetHealth() { return Health; }
 
 	/**
-	 * Forgets the last known good pose (the fallback for an invalid final pose). Called when the camera context changes
-	 * (the subsystem: output view target changed). The director also forgets it when the World or PlayerController changes.
+	 * 最後の正常な姿勢（最終の姿勢が無効なときの代わり）を忘れる。カメラの状況が変わったときに呼ぶ（サブシステム: 出力の
+	 * ViewTarget が変わった）。World や PlayerController が変わったときは、Director も自分で忘れる。
 	 */
 	void InvalidateLastGoodPose() { bHasLastGoodPose = false; bHasLastGoodUpstream = false; }
 
-	/** True while a last known good pose exists for the current camera context (tests / debugging). */
+	/** 今のカメラの状況で、最後の正常な姿勢がある間は true（テスト・デバッグ用）。 */
 	bool HasLastGoodPose() const { return bHasLastGoodPose; }
 
 private:
-	/** Valid evaluation context for this frame (delta time, upstream pose, control rotation). */
+	/** このフレームの評価の状況を有効なものにする（経過時間、上流の姿勢、Control Rotation）。 */
 	void SanitizeContext(FACFCameraEvaluationContext& Context);
-	/** Replaces invalid components of Pose with the fallback (last known good of this context, else the UE camera). False if no fallback. */
+	/** Pose の無効な成分を代わりの値（この状況の最後の正常なもの、無ければ UE のカメラ）で置き換える。代わりが無ければ false。 */
 	bool RepairPose(FACFCameraPose& Pose, const FACFCameraEvaluationContext& Context, const TCHAR* Stage);
 	bool IsSameCameraContext(const FACFCameraEvaluationContext& Context) const;
 
+	/** このプレイヤーで見つけた無効な値の数。 */
 	FACFCameraHealth Health;
+	/** この状況での最後の正常な最終の姿勢。 */
 	FACFCameraPose LastGoodPose;
+	/** LastGoodPose があるか。 */
 	bool bHasLastGoodPose = false;
+	/** 最後の正常な上流（UE のカメラ）の姿勢。 */
 	FACFCameraPose LastGoodUpstream;
+	/** LastGoodUpstream があるか。 */
 	bool bHasLastGoodUpstream = false;
+	/** 最後の正常な Control Rotation。 */
 	FRotator LastGoodControlRotation = FRotator::ZeroRotator;
+	/** LastGoodControlRotation があるか。 */
 	bool bHasLastGoodControlRotation = false;
-	/** This frame's UE camera was invalid with no fallback: evaluate, but do not output or remember the result. */
+	/** このフレームの UE のカメラが無効で、代わりも無い: 評価はするが、結果は出力も記憶もしない。 */
 	bool bUpstreamUnusable = false;
-	/** B-5: World of the last evaluation; effects still running when it changes are stopped. */
+	/** 最後の評価の World。それが変わったら、まだ動いているエフェクトを止める。 */
 	TWeakObjectPtr<const UWorld> EffectsWorld;
+	/** EffectsWorld が設定されているか。 */
 	bool bHasEffectsWorld = false;
+	/** 最後の正常な姿勢を記録した World（変わったら忘れる）。 */
 	TWeakObjectPtr<const UWorld> LastGoodWorld;
+	/** 最後の正常な姿勢を記録した PlayerController（変わったら忘れる）。 */
 	TWeakObjectPtr<const APlayerController> LastGoodController;
+	/** 進行中の要求の間のトランジション。 */
 	struct FTransition
 	{
+		/** スナップショットの元の姿勢。 */
 		FACFCameraPose FromPose;
-		/** Live source (preempted request or retired request); invalid = use FromPose. */
+		/** 生きている元（割り込まれた要求か、解放された要求）。無効なら FromPose を使う。 */
 		FACFCameraRequestHandle LiveSource;
+		/** ブレンドの元の ACF の Weight。 */
 		float FromWeight = 0.f;
+		/** ブレンドの先の ACF の Weight。 */
 		float ToWeight = 0.f;
+		/** ブレンドの経過秒数。 */
 		float Elapsed = 0.f;
+		/** 姿勢をブレンドするか（false なら Weight だけをブレンドする）。 */
 		bool bBlendPose = false;
+		/** トランジション中か。 */
 		bool bActive = false;
 	};
 
+	/** 出力の抑制のフェード。 */
 	struct FFade
 	{
+		/** フェードの元の値。 */
 		float From = 1.f;
+		/** フェードの先の値。 */
 		float To = 1.f;
+		/** フェードの長さ（秒）。 */
 		float Duration = 0.f;
+		/** フェードの経過秒数。 */
 		float Elapsed = 0.f;
+		/** フェードの今の値（1 = 抑制していない）。 */
 		float Value = 1.f;
 	};
 
-	/** Instigator lost, or look-at target lost with bReleaseWhenLookAtTargetLost; also drops destroyed group members. */
+	/** Instigator を失った、または bReleaseWhenLookAtTargetLost で注視の対象を失った要求を外す。破棄されたグループのメンバーも外す。 */
 	void PruneLostInstigators();
 	void PruneLostSuppressionSources();
 	int32 FindBestRequestIndex() const;
@@ -452,85 +484,109 @@ private:
 	void StartSuppressionFade(float BlendTime);
 	FACFCameraRequestHandle ResolveTuningHandle(FACFCameraRequestHandle Handle) const { return Handle.IsValid() ? Handle : ActiveHandle; }
 	FACFCameraTuningSession* FindTuningSession(FACFCameraRequestHandle Handle);
-	/** Once per evaluation while sessions exist: drops sessions of ended requests, ends all of them when the World changes. */
+	/** セッションがある間、評価ごとに1回: 終わった要求のセッションを捨て、World が変わったら全て終える。 */
 	void UpdateTuningSessions(const UWorld* World);
 	float AdvanceSuppressionFade(float DeltaTime);
 
+	/** 生きている要求。 */
 	UPROPERTY()
 	TArray<FACFCameraRequestEntry> Requests;
 
 	/**
-	 * Released requests kept alive only while they are the live source of a running blend
-	 * (normally zero or one entry). Their rig state keeps updating until the blend ends.
+	 * 進行中のブレンドの生きている元である間だけ残す、解放された要求（ふつうは0か1つ）。ブレンドが終わるまで Rig の状態は
+	 * 更新され続ける。
 	 */
 	UPROPERTY()
 	TArray<FACFCameraRequestEntry> RetiredRequests;
 
-	/** Phase 7A-1: requests evaluated on a tuning copy of their preset (owns the copies). */
+	/** プリセットの調整用のコピーで評価している要求（コピーを持つ）。 */
 	UPROPERTY()
 	TArray<FACFCameraTuningSession> TuningSessions;
 
+	/** カメラのエフェクト。 */
 	UPROPERTY()
 	FACFCameraEffectStack Effects;
 
-	/** Camera sequences of this player. Ticked inside Evaluate's frame guard, before the active request is chosen. */
+	/** このプレイヤーのカメラのシーケンス。Evaluate のフレームのガードの中で、有効な要求を選ぶ前に進める。 */
 	UPROPERTY()
 	FACFCameraSequencePlayer Sequences;
 
-	/** Blended pose of the last evaluation before effects / collision (snapshot source, hold pose). */
+	/** エフェクト・Collision の前の、最後の評価のブレンド後の姿勢（スナップショットの元、保つ姿勢）。 */
 	FACFCameraPose LastBlendedPose;
 
-	/** Blend of the transition in progress (UPROPERTY so a custom curve stays referenced). */
+	/** 進行中のトランジションのブレンド（独自の Curve を参照し続けるよう UPROPERTY にする）。 */
 	UPROPERTY()
 	FACFCameraBlendSettings TransitionBlend;
 
-	/** Blend-out of the most recently removed active request (used if control returns to UE). */
+	/** 一番最近外した有効な要求の Blend Out（画面が UE に戻るときに使う）。 */
 	UPROPERTY()
 	FACFCameraBlendSettings PendingBlendOut;
 
-	/** RemoveRequest(..., bOverrideAnyReturn): blend of the next transition whatever camera takes over. */
+	/** RemoveRequest(..., bOverrideAnyReturn) による、どのカメラが引き継いでも使う次のトランジションのブレンド。 */
 	UPROPERTY()
 	FACFCameraBlendSettings PendingReturnBlend;
+	/** PendingReturnBlend が予約されているか。 */
 	bool bHasPendingReturnBlend = false;
 
 	/** BlendFromPose の予約（次の Evaluate で消費）。 */
 	UPROPERTY()
 	FACFCameraBlendSettings PendingEntryBlend;
+	/** BlendFromPose の元の姿勢（次の Evaluate で消費）。 */
 	FACFCameraPose PendingEntryPose;
+	/** BlendFromPose が予約されているか。 */
 	bool bHasPendingEntryBlend = false;
 
+	/** 最後の評価の結果（同じフレームの2回目以降の呼び出しはこれを返す）。 */
 	UPROPERTY()
 	FACFCameraEvaluationResult LastResult;
 
+	/** 出力の抑制の止め元。 */
 	FACFCameraSourceSet SuppressionSources;
-	/** Phase 7B-1: Suppress Camera Assistance. */
+	/** カメラの補助の抑制（Suppress Camera Assistance）の止め元。 */
 	FACFCameraSourceSet AssistanceSuppressionSources;
+	/** 次の抑制の変化で使うフェードの秒数。 */
 	float PendingSuppressionBlendTime = 0.f;
+	/** 抑制の止め元が変わり、フェードの目標を決め直す必要があるか。 */
 	bool bSuppressionDirty = false;
 
+	/** 進行中の要求の間のトランジション。 */
 	FTransition Transition;
+	/** 出力の抑制のフェード。 */
 	FFade SuppressionFade;
+	/** 今画面を握っている要求。 */
 	FACFCameraRequestHandle ActiveHandle;
+	/** 次に要求に振る追加の順番。 */
 	uint64 NextSequence = 0;
+	/** 最後に評価した Engine のフレーム（MAX_uint64 なら未評価）。 */
 	uint64 LastEvaluatedFrame = MAX_uint64;
 
-	/** Phase 7C-2A: NotifyTeleport calls (GetNumTeleportNotifications). */
+	/** NotifyTeleport が呼ばれた回数（GetNumTeleportNotifications）。 */
 	uint32 NumTeleportNotifications = 0;
+	/** 最後の評価の経過時間（秒）。 */
 	float LastEvaluatedDeltaTime = 0.f;
+	/** 最後の Evaluate で行った Rig の評価の回数。 */
 	int32 LastRigEvaluationCount = 0;
+	/** 画面を握っているカメラの位置の制約。 */
 	FACFCameraOutputConstraint OutputConstraint;
+	/** ゲームプレイが設定した戦闘の状況。 */
 	UPROPERTY()
 	FACFCameraCombatState CombatState;
+	/** 最後の評価の Constraint Solver の報告。 */
 	FACFCameraSolverReport LastSolverReport;
+	/** 次の評価で使う、ためたカメラの入力の差分。 */
 	FVector2D PendingInputDelta = FVector2D::ZeroVector;
+	/** SetCameraInputRate で設定したカメラの入力の速さ（1秒あたり）。 */
 	FVector2D InputRate = FVector2D::ZeroVector;
 #if !UE_BUILD_SHIPPING
+	/** 最後の評価のノードのデバッグのデータ。 */
 	FACFCameraRigDebug LastDebug;
 #endif
 #if ACF_WITH_PROFILER
-	/** Starts / stops recording to follow the console variable (or the forced state). Called outside any profiler scope. */
+	/** コンソール変数（または強制の状態）に合わせて記録を開始・停止する。Profiler のスコープの外で呼ぶ。 */
 	void SyncProfiler();
+	/** このプレイヤーの Profiler。 */
 	FACFCameraProfiler Profiler;
+	/** ツール・テストが記録を強制しているか。 */
 	bool bProfilerForced = false;
 #endif
 };

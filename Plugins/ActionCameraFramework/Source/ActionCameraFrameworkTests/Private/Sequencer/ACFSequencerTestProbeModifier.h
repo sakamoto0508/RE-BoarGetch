@@ -21,13 +21,20 @@ public:
 		Priority = 65;
 	}
 
+	/** Modifier の呼び出し1回の記録。 */
 	struct FCall
 	{
+		/** 呼び出しの Engine のフレーム。 */
 		uint64 Frame = 0;
+		/** 呼び出しの ViewTarget。寿命は延ばさない。 */
 		TWeakObjectPtr<AActor> Target;
+		/** 次の ViewTarget（PendingViewTarget）の呼び出しか。 */
 		bool bPending = false;
+		/** ViewTarget が分かったか。 */
 		bool bKnown = false;
+		/** 受け取った POV の位置。 */
 		FVector Location = FVector::ZeroVector;
+		/** 受け取った POV の FOV（degree）。 */
 		float FOV = 0.f;
 	};
 
@@ -73,5 +80,6 @@ public:
 		}
 	}
 
+	/** 記録した呼び出し。 */
 	TArray<FCall> Calls;
 };

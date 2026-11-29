@@ -47,7 +47,7 @@ void UACFCameraNode_RotationComposer::Evaluate(const FACFCameraNodeContext& Cont
 	double Depth = 0.0;
 	if (!State->bInitialized || Target.bTeleported)
 	{
-		// Activation / teleport: frame exactly at the desired screen position.
+		// 有効化・テレポート: 望む画面上の位置にちょうど合わせる。
 		Rotation = ACFFraming::AimAt(Base, Camera, Lens, Point, Composition.ScreenPosition);
 		State->bInitialized = true;
 	}
@@ -56,7 +56,7 @@ void UACFCameraNode_RotationComposer::Evaluate(const FACFCameraNodeContext& Cont
 		Rotation = FRotator(FMath::Clamp(Base.Pitch + State->Correction.Y, -89.0, 89.0), Base.Yaw + State->Correction.X, 0.f);
 		if (!ACFFraming::Project(Camera, Rotation, Lens, Point, OnScreen, Depth))
 		{
-			// Target behind the camera (e.g. orbit swung past it): re-aim at once.
+			// 対象がカメラの後ろ（例: 軌道がそれを通り過ぎて回った）: すぐに狙い直す。
 			Rotation = ACFFraming::AimAt(Base, Camera, Lens, Point, Composition.ScreenPosition);
 		}
 		else
@@ -116,7 +116,7 @@ void UACFCameraNode_PositionComposer::Evaluate(const FACFCameraNodeContext& Cont
 	const FVector2D Desired = Composition.ScreenPosition;
 	const double Distance = CameraDistance;
 
-	// Camera location that puts Point exactly at the desired screen position at CameraDistance.
+	// CameraDistance で Point を望む画面上の位置にちょうど置くカメラの位置。
 	auto Ideal = [&]()
 	{
 		return Point - Forward * Distance
@@ -141,7 +141,7 @@ void UACFCameraNode_PositionComposer::Evaluate(const FACFCameraNodeContext& Cont
 		const FVector2D Screen(0.5 * (Local.Y / NewDepth) / Lens.TanHalfH, 0.5 * (Local.Z / NewDepth) / Lens.TanHalfV);
 		const double NewX = ACFFraming::ComposeAxis(Screen.X, Desired.X, Composition.DeadZoneSize.X, Composition.SoftZoneSize.X, ACFCameraMath::ExpAlpha(Damping.Y, Dt));
 		const double NewY = ACFFraming::ComposeAxis(Screen.Y, Desired.Y, Composition.DeadZoneSize.Y, Composition.SoftZoneSize.Y, ACFCameraMath::ExpAlpha(Damping.Z, Dt));
-		// Moving the camera right moves the target left on screen.
+		// カメラを右へ動かすと、対象は画面上で左へ動く。
 		Camera += Right * ((Screen.X - NewX) * 2.0 * NewDepth * Lens.TanHalfH);
 		Camera += Up * ((Screen.Y - NewY) * 2.0 * NewDepth * Lens.TanHalfV);
 	}

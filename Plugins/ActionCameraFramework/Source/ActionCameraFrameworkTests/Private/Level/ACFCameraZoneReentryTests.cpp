@@ -18,11 +18,11 @@
 #include "UObject/StrongObjectPtr.h"
 
 /**
- * Phase C (README 32 章「通知と再入」): zone change listeners (native OnZoneSelectionChanged and the Blueprint OnZoneChanged)
- * that call the zone API. Before the fix Resolve kept a reference into the Players array across the broadcast and used
- * it afterwards (SyncRequest, UpdatePlayer's return value), and NotifyZoneChanged / ResolvePlayersOf broadcast while
- * iterating that array: a listener that removed or added a player made the subsystem use another player's state or a
- * freed element (ensure "Array has changed during ranged-for iteration"). Synchronous, real game World (-game).
+ * ゾーンの API を呼ぶ、ゾーンの変化の受け取り側（C++ の OnZoneSelectionChanged と Blueprint の OnZoneChanged）のテスト（README
+ * 「通知と再入」の章）。直す前は、Resolve が Broadcast をまたいで Players の配列への参照を持ち、その後でそれを使っていた（SyncRequest、
+ * UpdatePlayer の戻り値）。また NotifyZoneChanged / ResolvePlayersOf は、その配列を反復しながら Broadcast していた: プレイヤーを
+ * 外したり足したりする受け取り側があると、サブシステムが別のプレイヤーの状態や解放された要素を使ってしまった（ensure「Array has
+ * changed during ranged-for iteration」）。同期的に、実際のゲームの World（-game）で行う。
  */
 namespace ACFZoneReentry
 {
@@ -97,7 +97,7 @@ namespace ACFZoneReentry
 			return Named ? Named->GetName() : TEXT("?");
 		}
 
-		/** A local player without an ACF camera (selection only), like the zone tests' second key. */
+		/** ACF のカメラの無いローカルプレイヤー（選択だけ）。ゾーンのテストの2つ目のキーと同じ。 */
 		ULocalPlayer* NewPlayer(const TCHAR* InName)
 		{
 			ULocalPlayer* Player = NewObject<ULocalPlayer>(GEngine, MakeUniqueObjectName(GEngine, ULocalPlayer::StaticClass(), InName));
@@ -129,7 +129,7 @@ bool FACFZoneReentryPlayersTest::RunTest(const FString& Parameters)
 	{
 		return true;
 	}
-	AddExpectedMessagePlain(TEXT("has no Camera Preset"), EAutomationExpectedMessageFlags::Contains, -1); // selection-only zones
+	AddExpectedMessagePlain(TEXT("has no Camera Preset"), EAutomationExpectedMessageFlags::Contains, -1); // 選択だけのゾーン
 	AACFCameraZone* A = F.Box(TEXT("ZoneA"), Far, FVector(1000.0, 1000.0, 500.0), 0);
 	AACFCameraZone* B = F.Box(TEXT("ZoneB"), Far + FVector(500.0, 0.0, 0.0), FVector(200.0, 200.0, 200.0), 1);
 	AACFCameraZone* C = F.Box(TEXT("ZoneC"), Far + FVector(5000.0, 0.0, 0.0), FVector(300.0, 300.0, 300.0), 0);
@@ -139,8 +139,8 @@ bool FACFZoneReentryPlayersTest::RunTest(const FString& Parameters)
 	ULocalPlayer* P1 = F.NewPlayer(TEXT("P1"));
 	ULocalPlayer* P2 = F.NewPlayer(TEXT("P2"));
 
-	// 1. The native listener removes the notified player. P1's state is before P2's: removing it moves P2's state into
-	//    P1's slot, so the old code synced and returned P2's state (C) for P1.
+	// C++ の受け取り側が通知されたプレイヤーを外す。P1 の状態は P2 より前にある: それを外すと P2 の状態が P1 の枠へ動くので、以前の
+	// コードは P1 について P2 の状態（C）を合わせて返していた。
 	F.Zones->UpdatePlayer(P1, nullptr);
 	TestTrue(TEXT("1: P2 in C"), F.Zones->UpdatePlayer(P2, &InC) == C->GetZone());
 	const int32 States = F.Zones->GetNumPlayerStates();
@@ -159,7 +159,7 @@ bool FACFZoneReentryPlayersTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("1: one state less"), F.Zones->GetNumPlayerStates(), States - 1);
 	TestEqual(TEXT("1: P1 notified once"), F.Events.FilterByPredicate([&](const FString& E) { return E.StartsWith(F.Name(P1) + TEXT(":")); }).Num(), 1);
 
-	// 2. The Blueprint listener updates 40 other local players (the Players array grows and reallocates) while P1 enters A.
+	// P1 が A に入る間に、Blueprint の受け取り側が他の 40 人のローカルプレイヤーを更新する（Players の配列が増えて確保し直す）。
 	TArray<ULocalPlayer*> Many;
 	for (int32 I = 0; I < 40; ++I)
 	{
@@ -189,7 +189,7 @@ bool FACFZoneReentryPlayersTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("2: Blueprint events"), F.Listener->Calls.Num(), 41);
 	TestTrue(TEXT("2: P1 still in A"), F.Zones->GetSelectedZone(P1) == A->GetZone());
 
-	// 3. Enabling / disabling a zone resolves every player while iterating them: the listener adds players meanwhile.
+	// ゾーンの有効化・無効化は、全てのプレイヤーを反復しながら決め直す: その間に受け取り側がプレイヤーを足す。
 	TestTrue(TEXT("3: P1 enters B"), F.Zones->UpdatePlayer(P1, &InB) == B->GetZone());
 	TArray<ULocalPlayer*> More;
 	for (int32 I = 0; I < 20; ++I)
@@ -226,7 +226,7 @@ bool FACFZoneReentryPlayersTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("3: the other players are unaffected"), InCStill, 40);
 	B->GetZone()->SetZoneEnabled(true);
 
-	// 4. The listener moves the same player on: A -> B -> C in one call, in order, and the last change wins.
+	// 受け取り側が同じプレイヤーを動かし続ける: 1回の呼び出しで A -> B -> C、順番どおりで、最後の変化が勝つ。
 	TestTrue(TEXT("4: P1 in A"), F.Zones->UpdatePlayer(P1, &InA) == A->GetZone());
 	F.Events.Reset();
 	F.React = [&](ULocalPlayer* Player, UACFCameraZoneComponent*, UACFCameraZoneComponent* To)
@@ -243,7 +243,7 @@ bool FACFZoneReentryPlayersTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("4: UpdatePlayer returns the selection after its listeners (C)"), Chained == C->GetZone());
 	TestTrue(TEXT("4: P1 in C"), F.Zones->GetSelectedZone(P1) == C->GetZone());
 
-	// 5. Two players in different zones: P1's listener moves P2; each keeps its own state.
+	// 違うゾーンにいる2人のプレイヤー: P1 の受け取り側が P2 を動かす。それぞれ自分の状態を保つ。
 	TestTrue(TEXT("5: P2 in C"), F.Zones->UpdatePlayer(P2, &InC) == C->GetZone());
 	F.Events.Reset();
 	F.React = [&](ULocalPlayer* Player, UACFCameraZoneComponent*, UACFCameraZoneComponent*)
@@ -260,7 +260,7 @@ bool FACFZoneReentryPlayersTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("5: events"), FString::Join(F.Events, TEXT("|")),
 		FString::Printf(TEXT("%s:%s>%s|%s:%s>%s"), *F.Name(P1), *F.Name(C), *F.Name(A), *F.Name(P2), *F.Name(C), *F.Name(B)));
 
-	// 6. The listener destroys the zone the player just entered (EndPlay unregisters it): the player falls back to A.
+	// 受け取り側が、プレイヤーが今入ったゾーンを破棄する（EndPlay がその登録を外す）: プレイヤーは A へ戻る。
 	const int32 ZonesBefore = F.Zones->GetNumZones();
 	const FString NameB = F.Name(B);
 	F.Events.Reset();
@@ -305,7 +305,7 @@ bool FACFZoneReentryRequestTest::RunTest(const FString& Parameters)
 	FVector Out = Far + FVector(0.0, 40000.0, 0.0);
 	const int32 RequestsBefore = Director->GetNumRequests();
 
-	// The zone request is made before the listeners hear of the change (they see the camera they will get).
+	// ゾーンの要求は、受け取り側が変化を聞く前に出す（受け取り側は自分が得るカメラを見る）。
 	bool bRequestAtEvent = false;
 	F.React = [&](ULocalPlayer* Player, UACFCameraZoneComponent*, UACFCameraZoneComponent* To)
 	{
@@ -318,7 +318,7 @@ bool FACFZoneReentryRequestTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The zone request exists when the listeners are told"), bRequestAtEvent);
 	TestEqual(TEXT("One zone request"), Director->GetNumRequests(), RequestsBefore + 1);
 
-	// The listener moves the player back in, then out again (the same player, re-entrant): no request left.
+	// 受け取り側がプレイヤーを中へ戻し、また外へ出す（同じプレイヤーで再入）: 要求は残らない。
 	int32 Moves = 0;
 	F.React = [&](ULocalPlayer* Player, UACFCameraZoneComponent*, UACFCameraZoneComponent* To)
 	{
@@ -335,7 +335,7 @@ bool FACFZoneReentryRequestTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("No zone request when out"), F.Zones->GetZoneRequest(Real).IsValid());
 	TestEqual(TEXT("Requests as before"), Director->GetNumRequests(), RequestsBefore);
 
-	// The listener removes the notified player: its request goes, none is made again for the removed state.
+	// 受け取り側が通知されたプレイヤーを外す: その要求は消え、外した状態のためにもう一度出すことはない。
 	F.React = [&](ULocalPlayer* Player, UACFCameraZoneComponent*, UACFCameraZoneComponent* To)
 	{
 		if (Player == Real && To == R->GetZone())

@@ -9,7 +9,7 @@
 
 namespace ACFCameraZoneRequestImpl
 {
-	/** Does the preset's camera take its rotation from the control rotation (an Orbital Follow with that input source)? */
+	/** プリセットのカメラが Control Rotation から回転を取るか（その入力元の Orbital Follow か）。 */
 	static bool UsesControlRotation(const UACFCameraPreset* Preset)
 	{
 		if (!Preset)
@@ -27,7 +27,7 @@ namespace ACFCameraZoneRequestImpl
 		return false;
 	}
 
-	/** Would a new request at Priority be the one in control (no request above it)? */
+	/** Priority で新しく要求したら、それが画面を握るか（それより上の要求が無いか）。 */
 	static bool WouldBeBest(UACFCameraDirector& Director, int32 Priority)
 	{
 		const FACFCameraRequestHandle Best = Director.GetBestRequest();
@@ -38,7 +38,7 @@ namespace ACFCameraZoneRequestImpl
 		TArray<FACFCameraRequestInfo> Infos;
 		Director.GetRequestInfos(Infos);
 		const FACFCameraRequestInfo* Info = Infos.FindByPredicate([Best](const FACFCameraRequestInfo& Entry) { return Entry.Handle == Best; });
-		return !Info || Info->Priority <= Priority; // equal priority: the newest (this one) wins
+		return !Info || Info->Priority <= Priority; // 同じ優先度なら一番新しいもの（この要求）が勝つ
 	}
 
 	static FACFCameraTarget MakeTarget(AActor* Actor)
@@ -63,12 +63,12 @@ EACFCameraZoneRequestEvent FACFCameraZoneRequestState::Update(const FACFCameraZo
 	}
 	EACFCameraZoneRequestEvent Event = EACFCameraZoneRequestEvent::None;
 
-	// 1. Lifetime of the owned request: the game may have released it (Release All Cameras), or its instigator went away.
+	// 1. 持っている要求の寿命: ゲームが解放した（Release All Cameras）か、Instigator が消えたかもしれない。
 	if (Handle.IsValid() && !Director->HasRequest(Handle))
 	{
 		Handle.Invalidate();
 		++NumLost;
-		// Never less than MinRetryDelay: a request released by the game every frame is not created again every frame.
+		// MinRetryDelay より短くはしない。ゲームが毎フレーム解放する要求を、毎フレーム作り直さないため。
 		const double First = FMath::Max(static_cast<double>(Context.RetryDelay), MinRetryDelay);
 		const double Delay = FMath::Min(First * FMath::Pow(2.0, static_cast<double>(FMath::Min(NumLost - 1, 16))), FMath::Max(static_cast<double>(Context.RetryMaxDelay), First));
 		NextRetryTime = Context.Time + Delay;
@@ -85,11 +85,11 @@ EACFCameraZoneRequestEvent FACFCameraZoneRequestState::Update(const FACFCameraZo
 		{
 			if (NumLost > 0 && Context.Time - RequestTime >= Context.RetryMaxDelay)
 			{
-				NumLost = 0; // the request lived long enough: the next loss starts from the first delay again
+				NumLost = 0; // 要求が十分長く生きたので、次に失ったときは最初の待ち時間からやり直す
 			}
 			if (FollowTarget.Actor != Context.FollowTarget.Actor || FollowTarget.Component != Context.FollowTarget.Component)
 			{
-				// Another pawn (possession, respawn): keep the request, change its targets.
+				// 別の Pawn（Possess、リスポーン）: 要求は残し、対象だけ変える。
 				FollowTarget = Context.FollowTarget;
 				Director->SetRequestTargets(Handle, Context.FollowTarget, ACFCameraZoneRequestImpl::MakeTarget(Selected->LookAtTarget));
 			}
@@ -108,8 +108,8 @@ EACFCameraZoneRequestEvent FACFCameraZoneRequestState::Update(const FACFCameraZo
 		return Event;
 	}
 
-	// 2. The selection changed: request the new zone first (so a zone-to-zone switch blends with the new Blend In), then
-	// release the old request.
+	// 2. 選んでいるゾーンが変わった: 先に新しいゾーンを要求し（ゾーン間の切り替えが新しいゾーンの Blend In でブレンドするように）、
+	// その後で古い要求を解放する。
 	const FACFCameraRequestHandle Old = Handle;
 	const UACFCameraZoneComponent* OldZone = ActiveZone.Get();
 	const bool bHadZone = bHasActiveZone;
@@ -142,7 +142,7 @@ EACFCameraZoneRequestEvent FACFCameraZoneRequestState::Update(const FACFCameraZo
 	}
 	if (bRequested)
 	{
-		WarnSamePriority(Context); // after the old zone request is gone: only game requests are left to compare with
+		WarnSamePriority(Context); // 古いゾーンの要求が消えた後なので、比べる相手はゲームの要求だけ
 	}
 	if (Selected)
 	{
@@ -162,18 +162,18 @@ bool FACFCameraZoneRequestState::Request(const FACFCameraZoneRequestContext& Con
 	}
 	FACFCameraRequestParams Params;
 	Params.Priority = Context.Priority;
-	Params.Instigator = &Zone; // a zone that goes away without EndPlay still takes its request with it
+	Params.Instigator = &Zone; // EndPlay なしで消えたゾーンも、自分の要求を道連れにする
 	Params.bOverrideBlendIn = Zone.bOverrideBlendIn;
 	Params.BlendIn = Zone.BlendIn;
 	if (Context.bCut && ACFCameraZoneRequestImpl::WouldBeBest(*Director, Context.Priority))
 	{
-		// Teleport: no blend across the level. Only when this request takes the screen now; below a Lock-On / Finisher the
-		// zone keeps its Blend In for when it is revealed.
+		// テレポート: レベルをまたいでブレンドしない。この要求が今画面を握るときだけ。Lock-On / Finisher の下にあるときは、
+		// 見えるようになったときのために、ゾーンは自分の Blend In を残す。
 		Params.bOverrideBlendIn = true;
 		Params.BlendIn = FACFCameraBlendSettings::MakeCut();
 	}
 	Params.FollowTarget = Context.FollowTarget;
-	Params.LookAtTarget = ACFCameraZoneRequestImpl::MakeTarget(Zone.LookAtTarget); // empty if unset or destroyed
+	Params.LookAtTarget = ACFCameraZoneRequestImpl::MakeTarget(Zone.LookAtTarget); // 未設定・破棄済みなら空
 	Params.DebugName = FName(*FString::Printf(TEXT("Zone %s"), *GetNameSafe(Zone.GetOwner())));
 	Handle = Context.Camera ? Context.Camera->RequestCamera(Preset, Params) : Director->AddRequest(Preset, Params);
 	if (!Handle.IsValid())
@@ -184,9 +184,9 @@ bool FACFCameraZoneRequestState::Request(const FACFCameraZoneRequestContext& Con
 	FollowTarget = Context.FollowTarget;
 	RequestTime = Context.Time;
 
-	// Rotation handoff to the zone's own request only. When it takes the screen now: from the view on screen. When it is
-	// hidden (a Lock-On / Finisher above it, or a Sequencer camera owns the screen): it follows the view on screen until it is
-	// first shown (7C-2B), so it appears where the screen was looking whenever the camera above it ends.
+	// 回転の引き継ぎはゾーン自身の要求にだけ行う。今画面を握るなら、画面の視点から。隠れているとき（上に Lock-On / Finisher が
+	// ある、または Sequencer のカメラが画面を握っている）は、最初に表示されるまで画面の視点に追従する。
+	// そうすれば、上のカメラがいつ終わっても、画面が見ていた方向に現れる。
 	bTrackViewUntilShown = false;
 	if (Zone.EnterRotation == EACFCameraZoneRotationHandoff::KeepView)
 	{
@@ -212,7 +212,7 @@ void FACFCameraZoneRequestState::TrackViewWhileHidden(const FACFCameraZoneReques
 	UACFCameraDirector* Director = Context.Director;
 	if (Director->GetActiveRequest() == Handle && !Director->IsViewOwnedExternally())
 	{
-		bTrackViewUntilShown = false; // it was on screen in the last camera update: from now on it keeps its own orbit
+		bTrackViewUntilShown = false; // 前回のカメラ更新で画面に出ていたので、ここからは自分の軌道を保つ
 		return;
 	}
 	if (!Context.bHasViewRotation || Context.ViewRotation.ContainsNaN())
@@ -221,10 +221,10 @@ void FACFCameraZoneRequestState::TrackViewWhileHidden(const FACFCameraZoneReques
 	}
 	if (ACFCameraZoneRequestImpl::UsesControlRotation(Director->GetRequestPreset(Handle)))
 	{
-		// Never the control rotation while another camera has the screen: that would change the gameplay under a Lock-On.
+		// 別のカメラが画面を握っている間は、Control Rotation を変えない（Lock-On 中のゲームプレイが変わってしまうため）。
 		return;
 	}
-	// Only this request's orbit; a hidden rig is not evaluated, the last value is applied when it is first shown.
+	// この要求の軌道だけ。隠れた Rig は評価されないので、最初に表示されたときに最後の値が適用される。
 	Director->SetOrbitRotation(Handle, FRotator(Context.ViewRotation.Pitch, Context.ViewRotation.Yaw, 0.0), /*bInstant*/ true);
 }
 
@@ -234,8 +234,8 @@ void FACFCameraZoneRequestState::WarnSamePriority(const FACFCameraZoneRequestCon
 	{
 		return;
 	}
-	// The priority contract (README 32 章): a game request with the zone priority fights the zone ("the most recent wins").
-	// This player has no other zone request at this point (the previous one was released before this check).
+	// 優先度の約束（README のカメラゾーンの章）: ゾーンと同じ優先度のゲームの要求は、ゾーンと「一番新しいものが勝つ」で競合する。
+	// この時点で、このプレイヤーには他のゾーンの要求は無い（前の要求はこの確認の前に解放した）。
 	TArray<FACFCameraRequestInfo> Infos;
 	Context.Director->GetRequestInfos(Infos);
 	if (const FACFCameraRequestInfo* Same = Infos.FindByPredicate([this, &Context](const FACFCameraRequestInfo& Info) { return Info.Handle != Handle && Info.Priority == Context.Priority; }))
@@ -249,12 +249,12 @@ void FACFCameraZoneRequestState::WarnSamePriority(const FACFCameraZoneRequestCon
 void FACFCameraZoneRequestState::Leave(const FACFCameraZoneRequestContext& Context, FACFCameraRequestHandle Old, const UACFCameraZoneComponent* OldZone)
 {
 	UACFCameraDirector* Director = Context.Director;
-	// On screen: the active request, and still the best one (no request above it arrived this frame).
+	// 画面に出ている: 再生中の要求で、まだ一番上（このフレームに、より上の要求は来ていない）。
 	const bool bOnScreen = Director->GetActiveRequest() == Old && Director->GetBestRequest() == Old;
 	FACFCameraRequestHandle Release = Old;
 	if (!bOnScreen)
 	{
-		// Hidden below a Lock-On / Finisher (or not shown yet): the screen does not change, nothing else is touched.
+		// Lock-On / Finisher の下に隠れている（またはまだ表示されていない）: 画面は変わらないので、他には触れない。
 		if (Context.Camera)
 		{
 			Context.Camera->ReleaseCamera(Release);
@@ -266,11 +266,11 @@ void FACFCameraZoneRequestState::Leave(const FACFCameraZoneRequestContext& Conte
 		return;
 	}
 	const FACFCameraBlendSettings BlendOut = Context.bCut ? FACFCameraBlendSettings::MakeCut() : OldZone ? OldZone->GetExitBlend() : FACFCameraBlendSettings();
-	// Any other live request is below the zone (the zone is the best one): it takes over.
+	// 他の生きている要求は全てゾーンより下（ゾーンが一番上）: それが引き継ぐ。
 	const bool bRequestBelow = Director->GetNumRequests() > 1;
 	if (bRequestBelow)
 	{
-		// The exploration camera takes over with the zone's Blend Out (instead of its own Blend In).
+		// 探索用のカメラが、ゾーンの Blend Out で引き継ぐ（自分の Blend In ではなく）。
 		if (Context.Camera)
 		{
 			Context.Camera->ReleaseCameraWithReturnBlend(Release, BlendOut);
@@ -279,7 +279,7 @@ void FACFCameraZoneRequestState::Leave(const FACFCameraZoneRequestContext& Conte
 		{
 			Director->RemoveRequest(Old, &BlendOut, /*bOverrideAnyReturn*/ true);
 		}
-		// 7C-2B: not while a Sequencer camera owns the screen (its view is not the zone camera's).
+		// Sequencer のカメラが画面を握っている間はしない（その視点はゾーンのカメラのものではない）。
 	if ((!OldZone || OldZone->ExitRotation == EACFCameraZoneRotationHandoff::KeepView) && !Director->IsViewOwnedExternally())
 		{
 			HandOffRotation(Context, Director->GetBestRequest());
@@ -287,7 +287,7 @@ void FACFCameraZoneRequestState::Leave(const FACFCameraZoneRequestContext& Conte
 	}
 	else
 	{
-		// Back to the UE camera with the zone's Blend Out.
+		// ゾーンの Blend Out で UE のカメラへ戻る。
 		if (Context.Camera)
 		{
 			Context.Camera->ReleaseCameraWithBlend(Release, BlendOut);
@@ -308,14 +308,14 @@ void FACFCameraZoneRequestState::HandOffRotation(const FACFCameraZoneRequestCont
 	const FRotator View(Context.ViewRotation.Pitch, Context.ViewRotation.Yaw, 0.0);
 	if (ACFCameraZoneRequestImpl::UsesControlRotation(Context.Director->GetRequestPreset(Target)))
 	{
-		// The orbit of such a camera follows the control rotation every frame: setting the orbit would not hold.
+		// このようなカメラの軌道は毎フレーム Control Rotation に追従するので、軌道を設定しても保たれない。
 		if (Context.SetControlRotation)
 		{
 			Context.SetControlRotation(View);
 		}
 		return;
 	}
-	Context.Director->SetOrbitRotation(Target, View, /*bInstant*/ true); // false (nothing changed) without Orbital Follow
+	Context.Director->SetOrbitRotation(Target, View, /*bInstant*/ true); // Orbital Follow が無ければ false（何も変えない）
 }
 
 void FACFCameraZoneRequestState::Release(UACFCameraDirector* Director)

@@ -13,9 +13,9 @@
 #include "UObject/StrongObjectPtr.h"
 
 /**
- * Phase 7C-2A: Enter / Exit Delay (the Pending Candidate), teleports and pawn changes (README 32 章).
- * The synchronous tests call UpdatePlayer with chosen locations, game time and pawns in the real game World (no frame runs
- * in between); the first player's real camera counts the zone requests. The latent tests move the real pawn.
+ * Enter / Exit Delay（Pending Candidate）、テレポート、Pawn の変化のテスト（README のカメラゾーンの章）。
+ * 同期のテストは、実際のゲームの World で、選んだ位置・ゲーム時間・Pawn で UpdatePlayer を呼ぶ（間にフレームは動かない）。最初の
+ * プレイヤーの実際のカメラがゾーンの要求を数える。Latent のテストは実際の Pawn を動かす。
  */
 namespace ACFZoneDwellTests
 {
@@ -31,7 +31,7 @@ namespace ACFZoneDwellTests
 		TArray<TWeakObjectPtr<AActor>> Spawned;
 		TArray<TStrongObjectPtr<UObject>> Keep;
 		int32 RequestsAtStart = 0;
-		/** Distinct zone request handles seen (each one is a request the zone subsystem made). */
+		/** 見た、別々のゾーンの要求のハンドル（それぞれがゾーンのサブシステムが出した要求）。 */
 		TArray<FACFCameraRequestHandle> Seen;
 
 		bool Init(FAutomationTestBase& Test)
@@ -76,7 +76,7 @@ namespace ACFZoneDwellTests
 			return Actor;
 		}
 
-		/** One update at X along the zones' axis (Far + (X, 0, 0)). */
+		/** ゾーンの軸に沿った X での1回の更新（Far + (X, 0, 0)）。 */
 		UACFCameraZoneComponent* At(const FVector& Location, float Dt, const AActor* Pawn = nullptr, bool bTeleport = false, ULocalPlayer* Who = nullptr)
 		{
 			FACFCameraZonePlayerUpdate Update;
@@ -97,7 +97,7 @@ namespace ACFZoneDwellTests
 
 		bool Pending(UACFCameraZoneComponent*& Zone, float& Elapsed, ULocalPlayer* Who = nullptr) const { return Zones->GetPendingZone(Who ? Who : Player, Zone, Elapsed); }
 
-		/** Leaves every zone (no pawn) and removes the test zones; the player's requests are as before the test. */
+		/** 全てのゾーンを離れ（Pawn なし）、テストのゾーンを外す。プレイヤーの要求はテストの前と同じになる。 */
 		void Cleanup(FAutomationTestBase& Test)
 		{
 			Zones->UpdatePlayer(Player, static_cast<const FVector*>(nullptr));
@@ -114,8 +114,8 @@ namespace ACFZoneDwellTests
 	};
 }
 
-// The boundary of two zones (Enter / Exit Delay 0.3 s, Exit Margin 50 cm) crossed back and forth faster than the delay at
-// 30 / 60 / 120 fps: no selection change and no request; holding on one side switches after the delay at every frame rate.
+// 2つのゾーン（Enter / Exit Delay 0.3 秒、Exit Margin 50 cm）の境界を、30 / 60 / 120 fps で待ち時間より速く行き来する: 選択は変わらず、
+// 要求も無い。片側に留まると、どのフレームレートでも待ち時間の後で切り替わる。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneDwellFrameRateTest, "ActionCameraFramework.Zone.Dwell.BoundaryJitterAtFrameRates", ACFZoneDwellTests::Flags)
 bool FACFZoneDwellFrameRateTest::RunTest(const FString& Parameters)
 {
@@ -135,11 +135,11 @@ bool FACFZoneDwellFrameRateTest::RunTest(const FString& Parameters)
 	for (const int32 Fps : { 30, 60, 120 })
 	{
 		const float Dt = 1.f / Fps;
-		S.At(Far + FVector(-300.0, 0.0, 0.0), Dt, nullptr, /*bTeleport*/ true); // start in A at once
+		S.At(Far + FVector(-300.0, 0.0, 0.0), Dt, nullptr, /*bTeleport*/ true); // A ですぐに始める
 		TestTrue(FString::Printf(TEXT("%d fps: in A"), Fps), S.Selected() == A->GetZone());
 		Changes = 0;
 		const int32 Requests = S.Seen.Num();
-		// +-100 cm around the boundary every 0.2 s: beyond A's margin (B is the candidate) for ~0.07 s at a time.
+		// 0.2 秒ごとに境界の +-100 cm: 一度に約 0.07 秒、A の Margin の外にいる（B が候補）。
 		const int32 Frames = 2 * Fps;
 		for (int32 I = 0; I < Frames; ++I)
 		{
@@ -150,7 +150,7 @@ bool FACFZoneDwellFrameRateTest::RunTest(const FString& Parameters)
 		TestEqual(FString::Printf(TEXT("%d fps: no new request"), Fps), S.Seen.Num(), Requests);
 		TestTrue(FString::Printf(TEXT("%d fps: still A"), Fps), S.Selected() == A->GetZone());
 
-		// Stay 100 cm into B: B after max(A's Exit Delay, B's Enter Delay) = 0.3 s.
+		// B に 100 cm 入ったまま: max(A の Exit Delay, B の Enter Delay) = 0.3 秒の後で B。
 		int32 Waited = 0;
 		while (S.At(Far + FVector(100.0, 0.0, 0.0), Dt) != B->GetZone() && Waited < 4 * Fps)
 		{
@@ -167,8 +167,8 @@ bool FACFZoneDwellFrameRateTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// The candidate changes while it waits: the wait restarts; the candidate going back to the selection drops it; zone A to B
-// waits max(A's Exit Delay, B's Enter Delay); two players wait independently.
+// 待っている間に候補が変わる: 待ちをやり直す。候補が選択に戻る: 待ちをやめる。ゾーン A から B は max(A の Exit Delay,
+// B の Enter Delay) 待つ。2人のプレイヤーは別々に待つ。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneDwellCandidateTest, "ActionCameraFramework.Zone.Dwell.CandidateChangesWhileWaiting", ACFZoneDwellTests::Flags)
 bool FACFZoneDwellCandidateTest::RunTest(const FString& Parameters)
 {
@@ -179,7 +179,7 @@ bool FACFZoneDwellCandidateTest::RunTest(const FString& Parameters)
 		return true;
 	}
 	constexpr float Dt = 0.05f;
-	// A: x in [0, 2000], priority 0, Enter 0.5 / Exit 0.2. B inside A: x in [800, 1200], priority 1, Enter 0.6 / Exit 0.4.
+	// A: x は [0, 2000]、優先度 0、Enter 0.5 / Exit 0.2。A の中の B: x は [800, 1200]、優先度 1、Enter 0.6 / Exit 0.4。
 	AACFCameraZone* A = S.Box(Far + FVector(1000.0, 0.0, 0.0), FVector(1000.0, 500.0, 500.0), 0, 0.5f, 0.2f);
 	AACFCameraZone* B = S.Box(Far + FVector(1000.0, 0.0, 0.0), FVector(200.0, 500.0, 500.0), 1, 0.6f, 0.4f);
 	const FVector Out = Far + FVector(-500.0, 0.0, 0.0);
@@ -194,7 +194,7 @@ bool FACFZoneDwellCandidateTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Entering A: pending A"), S.Pending(Pending, Elapsed) && Pending == A->GetZone() && S.Selected() == nullptr);
 	Run(InA, 0.3f);
 	TestTrue(FString::Printf(TEXT("A waited 0.3 s (%.2f)"), Elapsed), S.Pending(Pending, Elapsed) && FMath::IsNearlyEqual(Elapsed, 0.3f, 1e-3f));
-	// The candidate becomes B (inside A, higher priority): the wait restarts for B's 0.6 s; A is never selected.
+	// 候補が B（A の中で、優先度が高い）になる: B の 0.6 秒で待ち直す。A は選ばれない。
 	S.At(InB, Dt);
 	TestTrue(TEXT("Candidate B: the wait restarts"), S.Pending(Pending, Elapsed) && Pending == B->GetZone() && Elapsed == 0.f);
 	Run(InB, 0.5f);
@@ -203,17 +203,17 @@ bool FACFZoneDwellCandidateTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("0.6 s: B"), S.Selected() == B->GetZone());
 	TestEqual(TEXT("One request (B), none for A"), S.Seen.Num(), 1);
 
-	// B -> A waits max(B's Exit 0.4, A's Enter 0.5) = 0.5 s. Back into B after 0.3 s: the change is dropped.
+	// B -> A は max(B の Exit 0.4, A の Enter 0.5) = 0.5 秒待つ。0.3 秒後に B へ戻る: 変化はやめになる。
 	Run(InA, 0.3f);
 	TestTrue(TEXT("B -> A pending"), S.Pending(Pending, Elapsed) && Pending == A->GetZone() && S.Selected() == B->GetZone());
 	S.At(InB, Dt);
 	TestFalse(TEXT("Back in B: no pending change"), S.Pending(Pending, Elapsed));
-	Run(InA, 0.5f); // the first update starts the wait (0 s), nine more: 0.45 s
+	Run(InA, 0.5f); // 最初の更新で待ち始め（0 秒）、さらに9回で 0.45 秒
 	TestTrue(TEXT("0.45 s of 0.5 s: still B"), S.Selected() == B->GetZone());
 	S.At(InA, Dt);
 	TestTrue(TEXT("0.5 s: A"), S.Selected() == A->GetZone());
 
-	// Leaving to no zone waits A's Exit Delay (0.2 s).
+	// ゾーン無しへ離れるのは A の Exit Delay（0.2 秒）待つ。
 	Run(Out, 0.2f); // 0 .. 0.15 s
 	TestTrue(TEXT("Leaving A: pending no zone"), S.Pending(Pending, Elapsed) && Pending == nullptr && S.Selected() == A->GetZone());
 	S.At(Out, Dt);
@@ -221,18 +221,18 @@ bool FACFZoneDwellCandidateTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Requests: B, A"), S.Seen.Num(), 2);
 	TestFalse(TEXT("No zone request now"), S.Zones->GetZoneRequest(S.Player).IsValid());
 
-	// A second player waits on its own.
+	// 2人目のプレイヤーは別に待つ。
 	TStrongObjectPtr<ULocalPlayer> Second(NewObject<ULocalPlayer>(GEngine));
 	S.At(Out, Dt, nullptr, true, Second.Get());
-	S.At(InA, Dt);                                    // player 1 starts waiting for A
+	S.At(InA, Dt);                                    // プレイヤー 1 が A を待ち始める
 	Run(InA, 0.25f);
-	S.At(InB, Dt, nullptr, false, Second.Get());       // player 2 starts waiting for B
+	S.At(InB, Dt, nullptr, false, Second.Get());       // プレイヤー 2 が B を待ち始める
 	TestTrue(TEXT("Player 1 waits for A"), S.Pending(Pending, Elapsed) && Pending == A->GetZone());
 	TestTrue(TEXT("Player 2 waits for B, from 0"), S.Pending(Pending, Elapsed, Second.Get()) && Pending == B->GetZone() && Elapsed == 0.f);
 	Run(InA, 0.25f);
 	TestTrue(TEXT("Player 1: A after its 0.5 s"), S.Selected() == A->GetZone());
 	TestTrue(TEXT("Player 2: nothing (no time passed for it)"), S.Selected(Second.Get()) == nullptr);
-	// The bare local player is removed explicitly (7C-2B): its state does not wait for garbage collection.
+	// 素のローカルプレイヤーは明示的に削除する: その状態は GC を待たない。
 	const int32 StatesBefore = S.Zones->GetNumPlayerStates();
 	TestTrue(TEXT("Remove Player"), S.Zones->RemovePlayer(Second.Get()));
 	TestEqual(TEXT("The second player's state is gone at once"), S.Zones->GetNumPlayerStates(), StatesBefore - 1);
@@ -241,8 +241,8 @@ bool FACFZoneDwellCandidateTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// A pending zone that is destroyed is dropped; the selected zone disabled, destroyed or streamed out is left at once (no
-// delay), with its request.
+// 待っているゾーンが破棄されたら、やめになる。選んでいるゾーンが無効化・破棄・ストリーミングで除去されたら、すぐに（待たずに）
+// その要求と一緒に離れる。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneDwellRemovalTest, "ActionCameraFramework.Zone.Dwell.RemovalWhileWaiting", ACFZoneDwellTests::Flags)
 bool FACFZoneDwellRemovalTest::RunTest(const FString& Parameters)
 {
@@ -292,8 +292,8 @@ bool FACFZoneDwellRemovalTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Teleports (a jump of the same pawn, the hint) ignore the delays and Exit Margin; a new pawn starts without the old pawn's
-// pending change; no pawn leaves at once.
+// テレポート（同じ Pawn の飛び、指定）は待ち時間と Exit Margin を無視する。新しい Pawn は古い Pawn の待っている変化なしで始める。
+// Pawn が無ければすぐに離れる。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneDwellTeleportTest, "ActionCameraFramework.Zone.Dwell.TeleportAndPawnChange", ACFZoneDwellTests::Flags)
 bool FACFZoneDwellTeleportTest::RunTest(const FString& Parameters)
 {
@@ -315,28 +315,28 @@ bool FACFZoneDwellTeleportTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("First pawn: selected at once (no Enter Delay)"), S.At(Far, Dt, Pawn1) == A->GetZone());
 	S.At(Far + FVector(500.0, 0.0, 0.0), Dt, Pawn1);
 	TestTrue(TEXT("A 500 cm move of the same pawn is no teleport"), S.Zones->GetNumTeleports(S.Player) == Teleports + 1 && S.Selected() == A->GetZone());
-	// Jump to B: selected at once, without A's Exit and B's Enter Delay.
+	// B へ飛ぶ: A の Exit と B の Enter Delay なしで、すぐに選ばれる。
 	TestTrue(TEXT("Teleport A -> B: B at once"), S.At(Far + FVector(10000.0, 0.0, 0.0), Dt, Pawn1) == B->GetZone());
 	TestEqual(TEXT("Teleport counted"), S.Zones->GetNumTeleports(S.Player), Teleports + 2);
-	// Jump back to 50 cm outside A (within its 100 cm Exit Margin, were it selected): no zone (margin ignored).
+	// A の外 50 cm（選ばれていれば 100 cm の Exit Margin の中）へ飛んで戻る: ゾーン無し（Margin は無視する）。
 	TestTrue(TEXT("Teleport out of the zones: no zone at once"), S.At(Far + FVector(2050.0, 0.0, 0.0), Dt, Pawn1) == nullptr);
 	TestTrue(TEXT("Teleport into A"), S.At(Far, Dt, Pawn1) == A->GetZone());
-	// Jump to 50 cm outside A from inside: Exit Margin would keep A for a walk; a teleport leaves.
+	// 中から A の外 50 cm へ飛ぶ: 歩いてなら Exit Margin が A を保つが、テレポートなら離れる。
 	TestTrue(TEXT("Teleport to within A's margin: left (margin ignored)"), S.At(Far + FVector(2050.0, 0.0, 0.0), Dt, Pawn1) == nullptr);
-	// The hint (NotifyTeleport) without a big move.
+	// 大きな移動なしの指定（NotifyTeleport）。
 	S.At(Far + FVector(2300.0, 0.0, 0.0), Dt, Pawn1);
 	TestTrue(TEXT("Hint: a 250 cm move into A selects at once"), S.At(Far + FVector(1900.0, 0.0, 0.0), Dt, Pawn1, /*bTeleport*/ true) == A->GetZone());
 
-	// Pawn 1 walks out of A (pending no zone, 2 s Exit Delay); the player takes pawn 2 inside A: the old pending change is gone.
+	// Pawn 1 が A から歩いて出る（ゾーン無しを待つ。Exit Delay 2 秒）。プレイヤーが A の中の Pawn 2 を取る: 古い待っている変化は消える。
 	S.At(Far + FVector(2300.0, 0.0, 0.0), Dt, Pawn1);
 	S.At(Far + FVector(2300.0, 0.0, 0.0), Dt, Pawn1);
 	TestTrue(TEXT("Pawn 1 leaving A: pending"), S.Pending(Pending, Elapsed) && Pending == nullptr && S.Selected() == A->GetZone());
 	S.At(Far, Dt, Pawn2);
 	TestFalse(TEXT("New pawn: no pending change of the old pawn"), S.Pending(Pending, Elapsed));
 	TestTrue(TEXT("New pawn in A"), S.Selected() == A->GetZone());
-	// Pawn 2 at B's place: a new pawn far away is resolved at once too.
+	// Pawn 2 を B の場所に: 遠くの新しい Pawn も、すぐに決め直す。
 	TestTrue(TEXT("Back to pawn 1 (at B): B at once"), S.At(Far + FVector(10000.0, 0.0, 0.0), Dt, Pawn1) == B->GetZone());
-	// No pawn: left at once (no Exit Delay); the request goes.
+	// Pawn が無い: すぐに離れる（Exit Delay なし）。要求も消える。
 	const FACFCameraRequestHandle Request = S.Zones->GetZoneRequest(S.Player);
 	TestTrue(TEXT("No pawn: no zone at once"), S.Zones->UpdatePlayer(S.Player, static_cast<const FVector*>(nullptr)) == nullptr);
 	TestFalse(TEXT("No pawn: request released"), S.Acf->GetDirector()->HasRequest(Request));
@@ -346,8 +346,8 @@ bool FACFZoneDwellTeleportTest::RunTest(const FString& Parameters)
 }
 
 // -------------------------------------------------------------------------------------------------
-// The frame driver with the real pawn: teleports cut the zone camera; a Lock-On / Finisher on screen stays in control;
-// NotifyTeleport; pause keeps the wait; possession / pawn destruction.
+// 実際の Pawn でのフレーム処理: テレポートはゾーンのカメラをカットする。画面にある Lock-On / フィニッシャーは画面を握ったまま。
+// NotifyTeleport。Pause は待ちを保つ。Possess・Pawn の破棄。
 
 namespace ACFZoneDwellTests
 {
@@ -530,8 +530,8 @@ namespace ACFZoneDwellTests
 	};
 }
 
-// Teleports with the real pawn: zone to zone and out of the zones are cuts (no blend across the level); under a Lock-On the
-// screen stays the Lock-On's and the zone keeps its Blend In for later; during a Finisher the finisher stays; NotifyTeleport.
+// 実際の Pawn でのテレポート: ゾーンからゾーン、ゾーンの外への移動はカット（レベルをまたいでブレンドしない）。Lock-On の下では画面は
+// Lock-On のままで、ゾーンは後のために自分の Blend In を保つ。フィニッシャーの間はフィニッシャーのまま。NotifyTeleport。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneDwellWorldTeleportTest, "ActionCameraFramework.Zone.World.TeleportCuts", ACFZoneDwellTests::Flags)
 bool FACFZoneDwellWorldTeleportTest::RunTest(const FString& Parameters)
 {
@@ -544,7 +544,7 @@ bool FACFZoneDwellWorldTeleportTest::RunTest(const FString& Parameters)
 	TArray<FStep> Steps;
 	Steps.Add([](FFlow& F)
 	{
-		// The game's exploration camera (priority 0) and two zones 6000 cm apart with long Enter Delays and 0.5 s blends.
+		// ゲームの探索用のカメラ（優先度 0）と、長い Enter Delay と 0.5 秒のブレンドを持つ、6000 cm 離れた2つのゾーン。
 		FACFCameraRequestParams Params;
 		Params.DebugName = TEXT("Explore");
 		F.Explore = F.Acf->RequestCamera(F.Fixed(F.Origin + FVector(-300.0, 0.0, 300.0)), Params);
@@ -556,7 +556,7 @@ bool FACFZoneDwellWorldTeleportTest::RunTest(const FString& Parameters)
 	Steps.Add([](FFlow& F)
 	{
 		F.TeleportsMark = F.Zones->GetNumTeleports(F.Player());
-		F.MovePawn(F.Origin + FVector(0.0, 6000.0, 0.0)); // into A
+		F.MovePawn(F.Origin + FVector(0.0, 6000.0, 0.0)); // A の中へ
 		return true;
 	});
 	Steps.Add([](FFlow& F) { return F.Waited(2); });
@@ -578,7 +578,7 @@ bool FACFZoneDwellWorldTeleportTest::RunTest(const FString& Parameters)
 		F.Test->TestTrue(TEXT("Teleport A -> B: B at once"), F.Zones->GetSelectedZone(F.Player()) == F.B->GetZone() && Result.ActiveRequest == F.ZoneRequest());
 		F.Test->TestFalse(TEXT("A -> B is a cut"), Result.bIsBlending);
 		F.Test->TestTrue(TEXT("The real camera at B's camera"), F.PCM()->GetCameraLocation().Equals(F.Origin + FVector(6000.0, 5400.0, 300.0), 1.0));
-		F.MovePawn(F.Origin); // out of the zones
+		F.MovePawn(F.Origin); // ゾーンの外へ
 		return true;
 	});
 	Steps.Add([](FFlow& F) { return F.Waited(2); });
@@ -587,7 +587,7 @@ bool FACFZoneDwellWorldTeleportTest::RunTest(const FString& Parameters)
 		const FACFCameraEvaluationResult Result = F.Acf->GetLastEvaluationResult();
 		F.Test->TestTrue(TEXT("Teleport out: no zone, exploration camera"), F.Zones->GetSelectedZone(F.Player()) == nullptr && Result.ActiveRequest == F.Explore);
 		F.Test->TestFalse(TEXT("Leaving by teleport is a cut (B's 0.5 s Blend Out replaced)"), Result.bIsBlending);
-		// A Lock-On on screen, then a teleport into A: the Lock-On keeps the screen.
+		// 画面の Lock-On の後で A の中へテレポート: Lock-On が画面を保つ。
 		FACFCameraRequestParams Params;
 		Params.Priority = 10;
 		Params.DebugName = TEXT("LockOn");
@@ -607,7 +607,7 @@ bool FACFZoneDwellWorldTeleportTest::RunTest(const FString& Parameters)
 		F.Test->TestTrue(TEXT("Under the Lock-On: A selected and requested"), F.Zones->GetSelectedZone(F.Player()) == F.A->GetZone() && F.ZoneRequest().IsValid());
 		F.Test->TestTrue(TEXT("The Lock-On keeps the screen"), Result.ActiveRequest == F.LockOn && !Result.bIsBlending);
 		F.Test->TestTrue(TEXT("The real camera at the Lock-On camera"), F.PCM()->GetCameraLocation().Equals(F.Origin + FVector(0.0, -500.0, 500.0), 1.0));
-		// The game ends the Lock-On: A takes over with its own Blend In (the teleport cut was not kept for later).
+		// ゲームが Lock-On を終える: A が自分の Blend In で引き継ぐ（テレポートのカットは後のために残さない）。
 		F.Acf->ReleaseCamera(F.LockOn);
 		return true;
 	});
@@ -617,7 +617,7 @@ bool FACFZoneDwellWorldTeleportTest::RunTest(const FString& Parameters)
 		const FACFCameraEvaluationResult Result = F.Acf->GetLastEvaluationResult();
 		F.Test->TestTrue(TEXT("After the Lock-On: A"), Result.ActiveRequest == F.ZoneRequest());
 		F.Test->TestTrue(TEXT("... with A's Blend In (not a cut)"), Result.bIsBlending);
-		// A finisher, then a teleport into B: the finisher keeps the screen and returns to B.
+		// フィニッシャーの後で B の中へテレポート: フィニッシャーが画面を保ち、B へ戻る。
 		F.Finisher = F.Acf->StartFinisherCameraWithPreset(F.Fixed(F.Origin + FVector(500.0, 500.0, 500.0)), nullptr, nullptr, 0.6f, FACFCameraBlendSettings::MakeCut(), FACFCameraBlendSettings::MakeCut());
 		return true;
 	});
@@ -640,15 +640,14 @@ bool FACFZoneDwellWorldTeleportTest::RunTest(const FString& Parameters)
 	{
 		F.Finisher = FACFCameraSequenceHandle();
 		F.Test->TestTrue(TEXT("After the finisher: B"), F.Acf->GetLastEvaluationResult().ActiveRequest == F.ZoneRequest());
-		// NotifyTeleport: a 300 cm move out of B's side... into A's area is not needed: a short move into A with the game's
-		// teleport notification selects A at once (Enter Delay 3 s).
-		F.MovePawn(F.Origin + FVector(0.0, 7000.0, 0.0)); // 1000 cm from A's center: outside A (extent 400), a normal walk out of B
+		// NotifyTeleport: ゲームのテレポートの通知つきで A の中へ少し動くと、すぐに A が選ばれる（Enter Delay 3 秒）。
+		F.MovePawn(F.Origin + FVector(0.0, 7000.0, 0.0)); // A の中心から 1000 cm: A（Extent 400）の外で、B からの普通の歩き
 		return true;
 	});
 	Steps.Add([](FFlow& F) { return F.Waited(2); });
 	Steps.Add([](FFlow& F)
 	{
-		F.MovePawn(F.Origin + FVector(0.0, 6300.0, 0.0)); // 700 cm: below Teleport Distance, into A
+		F.MovePawn(F.Origin + FVector(0.0, 6300.0, 0.0)); // 700 cm: Teleport Distance より下で、A の中へ
 		F.Acf->NotifyTeleport(true);
 		F.TeleportsMark = F.Zones->GetNumTeleports(F.Player());
 		return true;
@@ -666,8 +665,8 @@ bool FACFZoneDwellWorldTeleportTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Pause keeps the wait (no time passes); a new possessed pawn keeps the zone request with the new follow target; the pawn
-// destroyed releases it at once; re-possessing selects at once.
+// Pause は待ちを保つ（時間が進まない）。Possess した新しい Pawn は、新しい追従の対象でゾーンの要求を保つ。Pawn が破棄されると
+// すぐに解放する。Possess し直すと、すぐに選ぶ。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneDwellWorldPauseTest, "ActionCameraFramework.Zone.World.PauseAndPossession", ACFZoneDwellTests::Flags)
 bool FACFZoneDwellWorldPauseTest::RunTest(const FString& Parameters)
 {
@@ -680,7 +679,7 @@ bool FACFZoneDwellWorldPauseTest::RunTest(const FString& Parameters)
 	TArray<FStep> Steps;
 	Steps.Add([](FFlow& F)
 	{
-		F.A = F.Zone(F.Origin, 0.5f, 0.f, F.Origin + FVector(-600.0, 0.0, 300.0)); // around the pawn: pending A
+		F.A = F.Zone(F.Origin, 0.5f, 0.f, F.Origin + FVector(-600.0, 0.0, 300.0)); // Pawn の周り: A を待つ
 		return true;
 	});
 	Steps.Add([](FFlow& F) { return F.Waited(3); });
@@ -712,12 +711,12 @@ bool FACFZoneDwellWorldPauseTest::RunTest(const FString& Parameters)
 		F.TimeMark = F.World->GetTimeSeconds();
 		return true;
 	});
-	// Game time, not frames: -NullRHI runs at hundreds of frames per second.
+	// フレームではなくゲーム時間で: -NullRHI は1秒に数百フレームで動くため。
 	Steps.Add([](FFlow& F) { return F.Zones->GetSelectedZone(F.Player()) == F.A->GetZone() || F.World->GetTimeSeconds() > F.TimeMark + 3.0; });
 	Steps.Add([](FFlow& F)
 	{
 		F.Test->TestTrue(TEXT("Resumed: A selected after its delay"), F.Zones->GetSelectedZone(F.Player()) == F.A->GetZone() && F.ZoneRequest().IsValid());
-		// Possess a new pawn inside A.
+		// A の中の新しい Pawn を Possess する。
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		APawn* New = F.World->SpawnActor<APawn>(F.OriginalPawn->GetClass(), FTransform(F.Origin + FVector(0.0, 150.0, 0.0)), Params);
@@ -745,7 +744,7 @@ bool FACFZoneDwellWorldPauseTest::RunTest(const FString& Parameters)
 		F.Test->TestTrue(TEXT("New pawn: seen as a pawn change"), F.Zones->GetNumTeleports(F.Player()) > F.TeleportsMark);
 		F.Test->TestTrue(TEXT("Same zone: the same request kept"), Handle.IsValid() && Handle.GetId() == F.Count);
 		F.Test->TestTrue(FString::Printf(TEXT("Follow target = the new pawn (%s)"), Info ? *Info->FollowTarget : TEXT("-")), Info && Info->FollowTarget.Contains(F.NewPawn->GetActorNameOrLabel()));
-		F.NewPawn->Destroy(); // the controller has no pawn now
+		F.NewPawn->Destroy(); // Controller に Pawn が無くなった
 		return true;
 	});
 	Steps.Add([](FFlow& F) { return F.Waited(2); });

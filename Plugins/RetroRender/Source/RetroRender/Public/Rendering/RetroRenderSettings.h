@@ -5,7 +5,7 @@
 #include "Materials/MaterialParameterCollection.h"
 #include "RetroRenderSettings.generated.h"
 
-// Project Settings > Plugins > Retro Render. Stored in Config/DefaultGame.ini.
+/** Project Settings > Plugins > Retro Render の設定。Config/DefaultGame.ini に保存する。 */
 UCLASS(config=Game, defaultconfig, meta=(DisplayName="Retro Render"))
 class RETRORENDER_API URetroRenderSettings : public UDeveloperSettings
 {
@@ -14,17 +14,23 @@ public:
 	URetroRenderSettings();
 	virtual FName GetCategoryName() const override { return TEXT("Plugins"); }
 
-	// Every game world (PIE and packaged game) gets a Retro Render actor at BeginPlay unless the level already has one
-	// (a level's own Retro Render Settings / Compare actor always wins) or the map is excluded below.
+	/**
+	 * ゲームのWorld（PIE・パッケージ版）のBeginPlayで、Retro Render Actorを自動で置くか。
+	 * Levelが自前のRetro Render Settings／Compare Actorを持つときはそちらを優先する。下の除外Mapにも置かない。
+	 */
 	UPROPERTY(config, EditAnywhere, Category="Auto Apply") bool bAutoApplyInGame = true;
+	/** 自動で置くActorのプリセット。 */
 	UPROPERTY(config, EditAnywhere, Category="Auto Apply", meta=(EditCondition="bAutoApplyInGame")) ERetroRenderPreset DefaultPreset = ERetroRenderPreset::PS1;
+	/** 自動で置くActorに、CRTの表示レイヤーを重ねるか。 */
 	UPROPERTY(config, EditAnywhere, Category="Auto Apply", meta=(EditCondition="bAutoApplyInGame")) bool bDefaultCRTOverlay = true;
-	// Maps that stay untouched (e.g. a title screen rendered as a plain menu).
+	/** 自動適用しないMap（例：普通のメニューとして描くタイトル画面）。 */
 	UPROPERTY(config, EditAnywhere, Category="Auto Apply", meta=(AllowedClasses="/Script/Engine.World")) TArray<FSoftObjectPath> ExcludedMaps;
-	// MPC_Retro に加えて、ジオメトリ用スカラー（RetroVertexSnap など）を書き込む MPC。
-	// マテリアルが既に UE の上限（2 個）まで MPC を使っていて MPC_Retro を足せない場合に、
-	// そのマテリアルが使っている MPC に同名スカラーを追加して、ここに登録する。存在しないものは無視される。
+	/**
+	 * MPC_Retro に加えて、ジオメトリ用スカラー（RetroVertexSnap など）を書き込む MPC。
+	 * マテリアルが既に UE の上限（2 個）まで MPC を使っていて MPC_Retro を足せない場合に、
+	 * そのマテリアルが使っている MPC に同名スカラーを追加して、ここに登録する。MPCに無いスカラーは書き込まない。
+	 */
 	UPROPERTY(config, EditAnywhere, Category="Parameter Collections") TArray<TSoftObjectPtr<UMaterialParameterCollection>> AdditionalParameterCollections;
-	// Editor: when a level is opened, notify if it uses project materials without the retro geometry patch.
+	/** Editorでのみ使う。Levelを開いたとき、レトロ用のジオメトリ処理を入れていないプロジェクトのMaterialがあれば通知する。 */
 	UPROPERTY(config, EditAnywhere, Category="Editor") bool bNotifyUnpatchedMaterials = true;
 };

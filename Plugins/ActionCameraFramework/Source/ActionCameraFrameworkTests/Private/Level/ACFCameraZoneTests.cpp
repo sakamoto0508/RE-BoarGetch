@@ -21,9 +21,8 @@
 #include "UObject/StrongObjectPtr.h"
 
 /**
- * Phase 7C-1A: Camera Zone selection (README 32 章). Resolver rules and geometry as pure functions; the zone subsystem in
- * the real game World (registration, transforms, players, enable / disable, destruction, level removal, the per-frame
- * driver). No camera request is made in 7C-1A.
+ * カメラゾーンの選択のテスト（README のカメラゾーンの章）。Resolver の規則と形は純粋な関数として、ゾーンのサブシステムは実際のゲームの
+ * World で（登録、Transform、プレイヤー、有効・無効、破棄、レベルの除去、フレームごとの処理）。ここではカメラの要求は出さない。
  */
 namespace ACFZoneTests
 {
@@ -49,7 +48,7 @@ namespace ACFZoneTests
 		return Index == INDEX_NONE ? FString(TEXT("<none>")) : FString(Candidates[Index].StableKey);
 	}
 
-	/** A box zone for the pure simulation: transform, extent, priority, margin. */
+	/** 純粋なシミュレーションのための箱のゾーン: Transform、Extent、優先度、Margin。 */
 	struct FZoneBox
 	{
 		FString Key;
@@ -60,7 +59,7 @@ namespace ACFZoneTests
 		bool bEnabled = true;
 	};
 
-	/** Resolves Point against Boxes the way the zone subsystem does, with Current as the previous selection. */
+	/** ゾーンのサブシステムと同じように、Current を前の選択として、Boxes に対して Point を決める。 */
 	inline FString Step(const TArray<FZoneBox>& Boxes, const FVector& Point, FString& Current)
 	{
 		TArray<FACFCameraZoneCandidate> Candidates;
@@ -83,7 +82,7 @@ namespace ACFZoneTests
 }
 
 // -------------------------------------------------------------------------------------------------
-// Resolver: priority, then the current zone, then the smaller volume, then the stable key; independent of the order.
+// Resolver: 優先度、次に今のゾーン、次に小さい体積、次に変わらないキー。順番には依存しない。
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneResolverRulesTest, "ActionCameraFramework.Zone.Resolver.PriorityAndTieBreaks", ACFZoneTests::PureFlags)
 bool FACFZoneResolverRulesTest::RunTest(const FString& Parameters)
@@ -106,7 +105,7 @@ bool FACFZoneResolverRulesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Margin: a non-current zone within its margin is not entered"),
 		Winner({ Make(TEXT("NotCurrent"), 5, 1.0, false, false, true, true) }), FString(TEXT("<none>")));
 
-	// Strict order: irreflexive and antisymmetric over a mixed set.
+	// 厳密な順序: 混ざった集合で、反射的でなく、反対称的。
 	const TArray<FACFCameraZoneCandidate> Set = {
 		Make(TEXT("A"), 0, 50.0), Make(TEXT("B"), 1, 500.0), Make(TEXT("C"), 1, 100.0), Make(TEXT("D"), 1, 100.0), Make(TEXT("E"), 1, 900.0, true, true), Make(TEXT("F"), -3, 1.0) };
 	bool bStrict = true;
@@ -116,13 +115,13 @@ bool FACFZoneResolverRulesTest::RunTest(const FString& Parameters)
 		for (const FACFCameraZoneCandidate& Y : Set)
 		{
 			bStrict &= !(ACFCameraZoneResolver::Beats(X, Y) && ACFCameraZoneResolver::Beats(Y, X));
-			bStrict &= &X == &Y || ACFCameraZoneResolver::Beats(X, Y) || ACFCameraZoneResolver::Beats(Y, X); // total
+			bStrict &= &X == &Y || ACFCameraZoneResolver::Beats(X, Y) || ACFCameraZoneResolver::Beats(Y, X); // 全順序
 		}
 	}
 	TestTrue(TEXT("Beats is a strict total order on distinct zones"), bStrict);
 	TestEqual(TEXT("Mixed set: the current zone among the highest priority"), Winner(Set), FString(TEXT("E")));
 
-	// The result does not depend on the registration order (200 shuffles of the set, with and without a current zone).
+	// 結果は登録の順に依存しない（集合を 200 回並べ替え、今のゾーンありとなしで）。
 	for (const bool bWithCurrent : { true, false })
 	{
 		TArray<FACFCameraZoneCandidate> Candidates = Set;
@@ -143,7 +142,7 @@ bool FACFZoneResolverRulesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Spatial hysteresis along a path: two adjacent zones of equal priority, a nested higher one, jitter on the boundary.
+// 道に沿った空間のヒステリシス: 同じ優先度の隣り合う2つのゾーン、入れ子のより高いもの、境界での揺れ。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneResolverMarginTest, "ActionCameraFramework.Zone.Resolver.ExitMarginHysteresis", ACFZoneTests::PureFlags)
 bool FACFZoneResolverMarginTest::RunTest(const FString& Parameters)
 {
@@ -161,7 +160,7 @@ bool FACFZoneResolverMarginTest::RunTest(const FString& Parameters)
 	FString Last = Current;
 	for (int32 I = 0; I < 200; ++I)
 	{
-		const double X = 40.0 * FMath::Sin(I * 0.7); // jitter of +-40 cm around the boundary (inside the 50 cm margin)
+		const double X = 40.0 * FMath::Sin(I * 0.7); // 境界の周りの +-40 cm の揺れ（50 cm の Margin の中）
 		Switches += Step(Boxes, FVector(X, 0.0, 0.0), Current) != Last ? 1 : 0;
 		Last = Current;
 	}
@@ -174,12 +173,12 @@ bool FACFZoneResolverMarginTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Point-in-shape tests with rotation, non-uniform / negative / zero scale, margins in world units, volumes.
+// 回転、一様でない・負・0 のスケール、ワールド単位の Margin、体積での形の点判定。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneGeometryTest, "ActionCameraFramework.Zone.Geometry.BoxAndSphere", ACFZoneTests::PureFlags)
 bool FACFZoneGeometryTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFCameraZoneGeometry;
-	// Extent (100, 50, 25) scaled x2 on local X, rotated 90 deg (local X = world Y), moved to (1000, 0, 0).
+	// Extent (100, 50, 25) をローカルの X で x2 に拡大し、90 度回し（ローカルの X = ワールドの Y）、(1000, 0, 0) へ動かす。
 	const FTransform Transform(FRotator(0.0, 90.0, 0.0), FVector(1000.0, 0.0, 0.0), FVector(2.0, 1.0, 1.0));
 	const FVector Extent(100.0, 50.0, 25.0);
 	TestTrue(TEXT("Box: 190 along local X (scaled extent 200)"), BoxContains(Transform, Extent, FVector(1000.0, 190.0, 0.0), 0.0));
@@ -206,7 +205,7 @@ bool FACFZoneGeometryTest::RunTest(const FString& Parameters)
 }
 
 // -------------------------------------------------------------------------------------------------
-// The zone subsystem in the real game World (synchronous: UpdatePlayer is called directly with chosen locations).
+// 実際のゲームの World でのゾーンのサブシステム（同期的: 選んだ位置で UpdatePlayer を直接呼ぶ）。
 
 namespace ACFZoneTests
 {
@@ -240,7 +239,7 @@ namespace ACFZoneTests
 			return Zone;
 		}
 
-		/** A plain actor with a sphere and a zone component added at run time (the component on a custom actor). */
+		/** 実行時に Sphere とゾーンの Component を足した、ただの Actor（独自の Actor の Component）。 */
 		UACFCameraZoneComponent* Sphere(const FVector& Location, float Radius, int32 Priority, const FVector& Scale = FVector::OneVector)
 		{
 			FActorSpawnParameters Params;
@@ -254,7 +253,7 @@ namespace ACFZoneTests
 			Actor->SetActorTransform(FTransform(FRotator::ZeroRotator, Location, Scale));
 			UACFCameraZoneComponent* Zone = NewObject<UACFCameraZoneComponent>(Actor, TEXT("Zone"));
 			Zone->ZonePriority = Priority;
-			Zone->RegisterComponent(); // the actor has begun play: the component begins play (and registers) now
+			Zone->RegisterComponent(); // Actor は BeginPlay 済み: Component はここで BeginPlay する（そして登録する）
 			Spawned.Add(Actor);
 			return Zone;
 		}
@@ -272,7 +271,7 @@ namespace ACFZoneTests
 		}
 	};
 
-	/** Far from the test maps' geometry and players. */
+	/** テストのマップのジオメトリとプレイヤーから遠い場所。 */
 	const FVector Far(0.0, 0.0, -200000.0);
 }
 
@@ -285,14 +284,14 @@ bool FACFZoneWorldTest::RunTest(const FString& Parameters)
 	{
 		return true;
 	}
-	AddExpectedMessagePlain(TEXT("has no Camera Preset"), EAutomationExpectedMessageFlags::Contains, -1); // 7C-1B: selection-only zones
+	AddExpectedMessagePlain(TEXT("has no Camera Preset"), EAutomationExpectedMessageFlags::Contains, -1); // 選択だけのゾーン
 	ULocalPlayer* Player1 = W.World->GetGameInstance() ? W.World->GetGameInstance()->GetFirstGamePlayer() : nullptr;
 	if (!TestNotNull(TEXT("First local player"), Player1))
 	{
 		return false;
 	}
-	// A second key: the subsystem keys its state by local player only (the frame driver passes each player's pawn location).
-	TStrongObjectPtr<ULocalPlayer> Player2(NewObject<ULocalPlayer>(GEngine)); // ULocalPlayer is Within=Engine
+	// 2つ目のキー: サブシステムは状態をローカルプレイヤーだけで管理する（フレーム処理が各プレイヤーの Pawn の位置を渡す）。
+	TStrongObjectPtr<ULocalPlayer> Player2(NewObject<ULocalPlayer>(GEngine)); // ULocalPlayer は Within=Engine
 	const int32 ZonesBefore = W.Subsystem->GetNumZones();
 	TArray<FString> Events;
 	const FDelegateHandle Handle = W.Subsystem->OnZoneSelectionChanged.AddLambda([&Events](ULocalPlayer* Player, UACFCameraZoneComponent* From, UACFCameraZoneComponent* To)
@@ -300,7 +299,7 @@ bool FACFZoneWorldTest::RunTest(const FString& Parameters)
 		Events.Add(FString::Printf(TEXT("%s:%s>%s"), *GetNameSafe(Player), From ? *GetNameSafe(From->GetOwner()) : TEXT("-"), To ? *GetNameSafe(To->GetOwner()) : TEXT("-")));
 	});
 
-	// Big A (priority 0), B inside it (priority 1), rotated and scaled C (priority 0) elsewhere, a sphere zone with a scale.
+	// 大きな A（優先度 0）、その中の B（優先度 1）、別の場所の回して拡大した C（優先度 0）、拡大した Sphere のゾーン。
 	AACFCameraZone* A = W.Box(Far, FVector(1000.0, 1000.0, 500.0), 0);
 	AACFCameraZone* B = W.Box(Far + FVector(500.0, 0.0, 0.0), FVector(200.0, 200.0, 200.0), 1);
 	AACFCameraZone* C = W.Box(Far + FVector(5000.0, 0.0, 0.0), FVector(100.0, 50.0, 50.0), 0, FRotator(0.0, 90.0, 0.0), FVector(2.0, 1.0, 1.0));
@@ -313,12 +312,12 @@ bool FACFZoneWorldTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Player 2 in A only: A (independent of player 1)"), W.Subsystem->UpdatePlayer(Player2.Get(), &InAOnly) == A->GetZone());
 	TestTrue(TEXT("Player 1 still B"), W.Subsystem->GetSelectedZone(Player1) == B->GetZone());
 
-	// Transforms of real components: C is rotated 90 deg and scaled x2 on local X (= world Y, half size 200).
+	// 実際の Component の Transform: C は 90 度回し、ローカルの X（= ワールドの Y、半分の大きさ 200）で x2 に拡大している。
 	FVector InC = Far + FVector(5000.0, 190.0, 0.0);
 	FVector OutC = Far + FVector(5000.0, 0.0, 0.0) + FVector(120.0, 0.0, 0.0);
 	TestTrue(TEXT("Rotated / scaled box: 190 along world Y is inside"), W.Subsystem->UpdatePlayer(Player2.Get(), &InC) == C->GetZone());
 	TestTrue(TEXT("Rotated / scaled box: 120 along world X (local Y, half size 50) is outside, beyond the 50 cm margin too"), W.Subsystem->UpdatePlayer(Player2.Get(), &OutC) == nullptr);
-	// The sphere: radius 100 x the smallest scale (2) = 200, as USphereComponent.
+	// Sphere: 半径 100 x 一番小さいスケール（2）= 200。USphereComponent と同じ。
 	FVector InS = Far + FVector(-5000.0, 195.0, 0.0);
 	FVector OutS = Far + FVector(-5000.0, 0.0, 260.0);
 	TestTrue(TEXT("Scaled sphere: 195 inside (radius 200)"), W.Subsystem->UpdatePlayer(Player2.Get(), &InS) == S);
@@ -326,7 +325,7 @@ bool FACFZoneWorldTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("No pawn (no location): nothing"), W.Subsystem->UpdatePlayer(Player2.Get(), nullptr) == nullptr);
 	W.Subsystem->UpdatePlayer(Player2.Get(), &InAOnly);
 
-	// Disable B: player 1 leaves it at once (no update call), to A. Enable again: back to B at once.
+	// B を無効にする: プレイヤー 1 はすぐに（更新の呼び出しなしで）離れて A へ。また有効にする: すぐに B へ戻る。
 	Events.Reset();
 	B->GetZone()->SetZoneEnabled(false);
 	TestTrue(TEXT("B disabled: player 1 is in A at once"), W.Subsystem->GetSelectedZone(Player1) == A->GetZone());
@@ -335,17 +334,17 @@ bool FACFZoneWorldTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Player 2 unaffected (A)"), W.Subsystem->GetSelectedZone(Player2.Get()) == A->GetZone());
 	TestEqual(FString::Printf(TEXT("Two change events for player 1 (%s)"), *FString::Join(Events, TEXT(", "))), Events.Num(), 2);
 
-	// Destroy B (EndPlay Destroyed): player 1 falls back to A at once.
+	// B を破棄する（EndPlay Destroyed）: プレイヤー 1 はすぐに A へ戻る。
 	B->Destroy();
 	TestTrue(TEXT("B destroyed: player 1 in A at once"), W.Subsystem->GetSelectedZone(Player1) == A->GetZone());
 	TestEqual(TEXT("B unregistered"), W.Subsystem->GetNumZones(), ZonesBefore + 3);
-	// A removed with its level (EndPlay RemovedFromWorld, what level streaming does): both players select nothing at once.
+	// A をそのレベルと一緒に外す（EndPlay RemovedFromWorld。レベルストリーミングがすること）: 両方のプレイヤーはすぐに何も選ばなくなる。
 	A->RouteEndPlay(EEndPlayReason::RemovedFromWorld);
 	TestTrue(TEXT("A removed from the World: player 1 has no zone"), W.Subsystem->GetSelectedZone(Player1) == nullptr);
 	TestTrue(TEXT("A removed from the World: player 2 has no zone"), W.Subsystem->GetSelectedZone(Player2.Get()) == nullptr);
 	TestEqual(TEXT("A unregistered"), W.Subsystem->GetNumZones(), ZonesBefore + 2);
 
-	// Two zones with the same priority and the same volume at the same place: the smaller path name, in any order.
+	// 同じ場所に同じ優先度・同じ体積の2つのゾーン: どの順でも、小さいパス名のもの。
 	AACFCameraZone* T1 = W.Box(Far + FVector(0.0, 9000.0, 0.0), FVector(300.0, 300.0, 300.0), 4);
 	AACFCameraZone* T2 = W.Box(Far + FVector(0.0, 9000.0, 0.0), FVector(300.0, 300.0, 300.0), 4);
 	FVector InT = Far + FVector(0.0, 9000.0, 0.0);
@@ -353,8 +352,8 @@ bool FACFZoneWorldTest::RunTest(const FString& Parameters)
 	UACFCameraZoneComponent* Expected = T1->GetZone()->GetStableKey() < T2->GetZone()->GetStableKey() ? T1->GetZone() : T2->GetZone();
 	TestTrue(TEXT("Exact tie: the smaller stable key"), W.Subsystem->UpdatePlayer(Player2.Get(), &InT) == Expected);
 
-	// A removed local player is dropped from the states. Collect first: a bare local player released by an earlier test may
-	// still be alive and counted (7C-2A).
+	// 削除されたローカルプレイヤーは状態から外れる。先に GC する: 前のテストが解放した素のローカルプレイヤーが、まだ生きていて
+	// 数えられているかもしれないため。
 	CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
 	const int32 StatesBefore = W.Subsystem->GetNumPlayerStates();
 	Player2.Reset();
@@ -368,9 +367,8 @@ bool FACFZoneWorldTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// The frame driver: the zone subsystem ticks once per frame (after the actors, before the camera; also without any ACF
-// request: the test makes none) and resolves the real
-// player's pawn location.
+// フレーム処理: ゾーンのサブシステムは1フレームに1回 Tick し（Actor の後、カメラの前。ACF の要求が無くても: テストは何も
+// 要求しない）、実際のプレイヤーの Pawn の位置を決める。
 namespace ACFZoneTests
 {
 	struct FDriverFlow
@@ -418,7 +416,7 @@ bool FACFZoneDriverTest::RunTest(const FString& Parameters)
 	using namespace ACFZoneTests;
 	TSharedRef<FDriverFlow> Flow = MakeShared<FDriverFlow>();
 	Flow->Test = this;
-	AddExpectedMessagePlain(TEXT("has no Camera Preset"), EAutomationExpectedMessageFlags::Contains, -1); // 7C-1B: selection-only zones
+	AddExpectedMessagePlain(TEXT("has no Camera Preset"), EAutomationExpectedMessageFlags::Contains, -1); // 選択だけのゾーン
 	if (!Flow->W.Init(*this))
 	{
 		return true;
@@ -431,7 +429,7 @@ bool FACFZoneDriverTest::RunTest(const FString& Parameters)
 	TArray<FDriverStep> Steps;
 	Steps.Add([](FDriverFlow& F)
 	{
-		// A around the pawn (the pawn does not move: the zones do).
+		// Pawn の周りに A（Pawn は動かず、ゾーンが動く）。
 		F.A = F.W.Box(FirstPawn(F.W.World)->GetActorLocation(), FVector(300.0, 300.0, 300.0), 0);
 		F.Mark = GFrameCounter;
 		return true;
@@ -440,7 +438,7 @@ bool FACFZoneDriverTest::RunTest(const FString& Parameters)
 	Steps.Add([](FDriverFlow& F)
 	{
 		F.Test->TestTrue(TEXT("Driver: the pawn's zone is selected without any call"), F.W.Subsystem->GetSelectedZone(FirstPlayer(F.W.World)) == F.A->GetZone());
-		// B, higher priority, also around the pawn.
+		// より優先度の高い B も Pawn の周りに。
 		F.B = F.W.Box(FirstPawn(F.W.World)->GetActorLocation(), FVector(100.0, 100.0, 300.0), 2);
 		F.Mark = GFrameCounter;
 		return true;
@@ -449,7 +447,7 @@ bool FACFZoneDriverTest::RunTest(const FString& Parameters)
 	Steps.Add([](FDriverFlow& F)
 	{
 		F.Test->TestTrue(TEXT("Driver: the higher priority zone"), F.W.Subsystem->GetSelectedZone(FirstPlayer(F.W.World)) == F.B->GetZone());
-		// Move B 30 cm past the pawn's side (within its margin): kept. Then far away: back to A.
+		// B を Pawn の横から 30 cm 過ぎたところへ動かす（その Margin の中）: 保つ。その後遠くへ: A へ戻る。
 		const FVector Pawn = FirstPawn(F.W.World)->GetActorLocation();
 		F.B->SetActorLocation(Pawn + FVector(130.0, 0.0, 0.0));
 		F.Mark = GFrameCounter;

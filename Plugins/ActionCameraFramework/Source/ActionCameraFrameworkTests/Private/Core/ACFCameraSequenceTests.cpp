@@ -10,8 +10,8 @@
 #include "UObject/StrongObjectPtr.h"
 
 /**
- * Phase 4C: camera sequences / finisher cameras on the director alone (no world). Fixed-pose shots make every frame's
- * expected pose exact; dt = 0.125 keeps sequence time exact in float.
+ * Director だけでの（World なしの）カメラのシーケンス・フィニッシャーのカメラのテスト。固定の姿勢のショットで毎フレームの期待する
+ * 姿勢を正確にし、dt = 0.125 でシーケンスの時間を float で正確に保つ。
  */
 namespace ACFSequenceTests
 {
@@ -173,7 +173,7 @@ bool FACFSequenceFinisherStartEndTest::RunTest(const FString& Parameters)
 	}
 	PoseAt(*this, R.Step(), GameplayLoc, TEXT("returned"));
 
-	// Finisher with Duration 0 waits for Finish (the gameplay event).
+	// Duration 0 のフィニッシャーは Finish（ゲームプレイのイベント）を待つ。
 	const FACFCameraSequenceHandle Open = R.Director->PlayFinisherPreset(R.Fixed(LocB), nullptr, nullptr, 0.f, FACFCameraBlendSettings::MakeCut(), FACFCameraBlendSettings::MakeCut(), 1000);
 	for (int32 I = 0; I < 40; ++I)
 	{
@@ -205,7 +205,7 @@ bool FACFSequenceShotsCutBlendTest::RunTest(const FString& Parameters)
 	PoseAt(*this, R.Step(), LocA, TEXT("shot 0 cut"));
 	R.Step();
 	R.Step();
-	const FACFCameraEvaluationResult& BlendStart = R.Step(); // 0.5s: shot 1 starts, blends 0.5s from shot 0
+	const FACFCameraEvaluationResult& BlendStart = R.Step(); // 0.5 秒: ショット 1 が始まり、ショット 0 から 0.5 秒ブレンドする
 	TestEqual(TEXT("shot 1"), R.State(Handle).ShotIndex, 1);
 	TestTrue(TEXT("blend into shot 1"), BlendStart.bIsBlending);
 	PoseAt(*this, BlendStart, FMath::Lerp(LocA, LocB, 0.25), TEXT("shot 1 blend 25%"));
@@ -224,7 +224,7 @@ bool FACFSequenceShotsCutBlendTest::RunTest(const FString& Parameters)
 	PoseAt(*this, Back, GameplayLoc, TEXT("cut back to gameplay"));
 	TestTrue(TEXT("gameplay active"), Back.ActiveRequest == Gameplay);
 
-	// Notification order.
+	// 通知の順番。
 	const EACFCameraSequenceEventType Started = EACFCameraSequenceEventType::ShotStarted;
 	const EACFCameraSequenceEventType Ended = EACFCameraSequenceEventType::ShotEnded;
 	const TArray<TPair<EACFCameraSequenceEventType, int32>> Expected = {
@@ -236,9 +236,9 @@ bool FACFSequenceShotsCutBlendTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("ShotStarted carries the shot name"), R.Events[2].ShotName, FName(TEXT("Side")));
 
-	// A long frame (hitch) covering whole shots: they are reported, not shown, and the overflow carries over.
+	// ショット全体を覆う長いフレーム（引っかかり）: それらは報告されるが表示されず、あふれた分は持ち越す。
 	const FACFCameraSequenceHandle Second = R.Director->PlaySequence(Sequence, FACFCameraSequenceParams());
-	R.Step(0.f); // starts shot 0 (zero delta)
+	R.Step(0.f); // ショット 0 を始める（差分 0）
 	R.Events.Reset();
 	PoseAt(*this, R.Step(1.125f), LocC, TEXT("hitch lands on shot 2"));
 	const FACFCameraSequenceState State = R.State(Second);
@@ -270,7 +270,7 @@ bool FACFSequenceEventsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("event shot without timeout waits (3s)"), State.ShotIndex, 0);
 	TestTrue(TEXT("waiting for event"), State.bWaitingForEvent);
 
-	// Two Advance events in one frame advance once.
+	// 1フレームの2回の Advance のイベントは1回だけ進む。
 	TestTrue(TEXT("advance 1"), R.Director->SendSequenceCommand(Handle, EACFCameraSequenceCommand::AdvanceShot));
 	TestTrue(TEXT("advance 2 (same frame)"), R.Director->SendSequenceCommand(Handle, EACFCameraSequenceCommand::AdvanceShot));
 	TestEqual(TEXT("latched until the camera update"), R.State(Handle).ShotIndex, 0);
@@ -278,7 +278,7 @@ bool FACFSequenceEventsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("shot 1"), R.State(Handle).ShotIndex, 1);
 	TestEqual(TEXT("shot 0 ended by event"), R.Count(EACFCameraSequenceEventType::ShotEnded, EACFCameraSequenceEndReason::Advanced, 0), 1);
 
-	// Hold (counted) freezes shot time.
+	// Hold（数える）はショットの時間を止める。
 	R.Director->SendSequenceCommand(Handle, EACFCameraSequenceCommand::HoldShot);
 	R.Director->SendSequenceCommand(Handle, EACFCameraSequenceCommand::HoldShot);
 	const float Before = R.State(Handle).ShotTime;
@@ -295,7 +295,7 @@ bool FACFSequenceEventsTest::RunTest(const FString& Parameters)
 	R.Step();
 	TestEqual(TEXT("released: time runs"), R.State(Handle).ShotTime, Before + Dt, 1e-4f);
 
-	// Play rate 2: the rest of the shot (1 - 0.25) takes 0.375s.
+	// 再生速度 2: ショットの残り（1 - 0.25）は 0.375 秒かかる。
 	R.Director->SetSequencePlayRate(Handle, 2.f);
 	R.Step();
 	R.Step();
@@ -304,7 +304,7 @@ bool FACFSequenceEventsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("rate 2: shot 2 after 0.375s"), R.State(Handle).ShotIndex, 2);
 	R.Director->SetSequencePlayRate(Handle, 1.f);
 
-	// Jump (skip) by name; the last Jump of a frame wins over Advance.
+	// 名前での Jump（飛ばす）。フレームの最後の Jump が Advance に勝つ。
 	TestFalse(TEXT("unknown shot name rejected"), R.Director->SendSequenceCommand(Handle, EACFCameraSequenceCommand::JumpToShot, TEXT("Nope")));
 	R.Director->SendSequenceCommand(Handle, EACFCameraSequenceCommand::AdvanceShot);
 	R.Director->SendSequenceCommand(Handle, EACFCameraSequenceCommand::JumpToShot, TEXT("Finale"));
@@ -312,7 +312,7 @@ bool FACFSequenceEventsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("shot 3"), R.State(Handle).ShotIndex, 3);
 	TestEqual(TEXT("shot 2 ended Skipped"), R.Count(EACFCameraSequenceEventType::ShotEnded, EACFCameraSequenceEndReason::Skipped, 2), 1);
 
-	// Wait-for-event shot with a timeout ends on its own.
+	// タイムアウトつきのイベントを待つショットは、自分で終わる。
 	R.Step();
 	R.Step();
 	R.Step();
@@ -320,7 +320,7 @@ bool FACFSequenceEventsTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("timeout 0.5s ended the last shot"), R.Director->IsSequencePlaying(Handle));
 	TestEqual(TEXT("Completed"), R.Count(EACFCameraSequenceEventType::SequenceEnded, EACFCameraSequenceEndReason::Completed), 1);
 
-	// Same-frame guard: a repeated evaluation in the same frame advances nothing.
+	// 同じフレームのガード: 同じフレームの繰り返しの評価は何も進めない。
 	const FACFCameraSequenceHandle Again = R.Director->PlaySequence(Sequence, FACFCameraSequenceParams());
 	R.Director->SendSequenceCommand(Again, EACFCameraSequenceCommand::AdvanceShot);
 	R.Step();
@@ -350,7 +350,7 @@ bool FACFSequenceCancelEffectsTest::RunTest(const FString& Parameters)
 	R.AddShot(Sequence, TEXT("B"), LocB, 0.5f);
 	Sequence->ReturnBlend = FACFCameraBlendSettings::MakeCut();
 
-	// Natural end: shot effects released at the shot end, sequence effects at the sequence end; none remains.
+	// 自然な終わり: ショットのエフェクトはショットの終わりに、シーケンスのエフェクトはシーケンスの終わりに解放される。何も残らない。
 	FACFCameraSequenceHandle Handle = R.Director->PlaySequence(Sequence, FACFCameraSequenceParams());
 	R.Step();
 	TestEqual(TEXT("3 effects playing"), R.Director->GetNumActiveEffects(), 3);
@@ -377,7 +377,7 @@ bool FACFSequenceCancelEffectsTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("no effect left"), R.Director->GetNumActiveEffects(), 0);
 
-	// Cancel mid-shot: request gone at once, every owned effect cut, cut back to gameplay.
+	// ショットの途中で Cancel: 要求はすぐに消え、持っている全てのエフェクトはカットされ、ゲームプレイへカットで戻る。
 	Handle = R.Director->PlaySequence(Sequence, FACFCameraSequenceParams());
 	R.Step();
 	R.Events.Reset();
@@ -392,7 +392,7 @@ bool FACFSequenceCancelEffectsTest::RunTest(const FString& Parameters)
 	PoseAt(*this, Back, GameplayLoc, TEXT("cancel blend = cut"));
 	TestTrue(TEXT("gameplay in control"), Back.ActiveRequest == Gameplay);
 
-	// Replaced by a new playback (Stop Other Sequences): the old one's request and effects are cleaned up.
+	// 新しい再生に置き換えられる（Stop Other Sequences）: 古いものの要求とエフェクトは片付けられる。
 	const FACFCameraSequenceHandle First = R.Director->PlaySequence(Sequence, FACFCameraSequenceParams());
 	R.Step();
 	const FACFCameraSequenceHandle Second = R.Director->PlaySequence(Sequence, FACFCameraSequenceParams());
@@ -409,7 +409,7 @@ bool FACFSequenceCancelEffectsTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("replaced + cancelled: no effect left once the released ones finished"), R.Director->GetNumActiveEffects(), 0);
 
-	// Somebody else releases the shot request (Release All Cameras): the playback ends RequestLost and frees effects.
+	// 誰か他がショットの要求を解放する（Release All Cameras）: 再生は RequestLost で終わり、エフェクトを解放する。
 	const FACFCameraSequenceHandle Lost = R.Director->PlaySequence(Sequence, FACFCameraSequenceParams());
 	R.Step();
 	R.Director->RemoveAllRequests(false);
@@ -422,7 +422,7 @@ bool FACFSequenceCancelEffectsTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("request lost: effects stopped"), R.Director->GetNumActiveEffects(), 0);
 
-	// Instigator destroyed.
+	// Instigator が破棄された。
 	UObject* Owner = NewObject<UACFCameraPreset>(GetTransientPackage());
 	FACFCameraSequenceParams Params;
 	Params.Instigator = Owner;
@@ -474,7 +474,7 @@ bool FACFSequenceInterruptTest::RunTest(const FString& Parameters)
 		TestTrue(*(Name + TEXT(": in control again")), R.State(Handle).bInControl);
 	}
 
-	// Lock-on (lower request) -> finisher -> back: the sequence's Return Blend is used, not the lock-on's cut blend-in.
+	// Lock-On（下の要求）→ フィニッシャー → 戻る: Lock-On のカットの Blend In ではなく、シーケンスの Return Blend を使う。
 	{
 		FRig R;
 		const FACFCameraRequestHandle LockOn = R.Gameplay(10);
@@ -496,7 +496,7 @@ bool FACFSequenceInterruptTest::RunTest(const FString& Parameters)
 		}
 		PoseAt(*this, R.Step(), GameplayLoc, TEXT("back on lock-on"));
 
-		// The pending return blend never leaks into a later, unrelated transition.
+		// 予約した戻りブレンドが、後の関係の無いトランジションへ漏れることはない。
 		FACFCameraRequestParams Other;
 		Other.Priority = 20;
 		R.Director->AddRequest(R.Fixed(LocB), Other);
@@ -515,7 +515,7 @@ bool FACFSequenceLocalPlayersTest::RunTest(const FString& Parameters)
 	FRig P2;
 	P1.Gameplay();
 	P2.Gameplay();
-	UACFCameraSequence* Sequence = P1.NewSequence(); // one shared asset
+	UACFCameraSequence* Sequence = P1.NewSequence(); // 共有の Asset を1つ
 	P1.AddShot(Sequence, TEXT("A"), LocA, 1.f);
 	P1.AddShot(Sequence, TEXT("B"), LocB, 1.f);
 	const FACFCameraSequenceHandle H1 = P1.Director->PlaySequence(Sequence, FACFCameraSequenceParams());

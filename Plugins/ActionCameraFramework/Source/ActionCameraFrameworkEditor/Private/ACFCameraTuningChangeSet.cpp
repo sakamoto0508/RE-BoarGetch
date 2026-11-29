@@ -47,7 +47,7 @@ namespace ACFTuningChangeSetImpl
 			Change.NodeIndex, *Change.NodeClass.ToString(), *Change.Preset.GetAssetName());
 	}
 
-	/** "Damping.Time" -> the Damping member property of the node class. */
+	/** "Damping.Time" → ノードのクラスの Damping メンバーのプロパティ。 */
 	FProperty* FindMemberProperty(const UACFCameraNode& Node, FName Property)
 	{
 		FString Member = Property.ToString();
@@ -96,7 +96,7 @@ int32 FACFCameraTuningChangeSet::Capture(UACFCameraDirector& Director, FACFCamer
 				Change->Parameter = Parameter;
 				Change->Property = Value.Property;
 				Change->bScalar = Value.bScalar;
-				Change->BaseValue = Value.OriginalValue; // the asset when this request's tuning is first seen
+				Change->BaseValue = Value.OriginalValue; // この要求の調整を最初に見たときの Asset の値
 			}
 			Change->SourceLabel = SourceLabel;
 			Change->Value = Value.Value;
@@ -148,7 +148,7 @@ FACFCameraTuningChangeSet::FStatus FACFCameraTuningChangeSet::Evaluate(const FCh
 	}
 	if (const UPackage* Package = Asset->GetPackage(); Package == GetTransientPackage() || Package->HasAnyFlags(RF_Transient) || Package->HasAnyPackageFlags(PKG_InMemoryOnly))
 	{
-		// Phase 7B: a request on a runtime copy (e.g. a preset duplicated by game code) has no asset to apply to or save.
+		// 実行時のコピー（例: ゲームのコードが複製したプリセット）に対する要求には、適用・保存できる Asset が無い。
 		return Conflict(FString::Printf(TEXT("%s is not a preset asset on disk (a transient / runtime copy): it cannot be applied or saved. Request the preset asset itself to tune it"),
 			*Change.Preset.ToString()));
 	}
@@ -247,8 +247,8 @@ FACFCameraTuningChangeSet::FReport FACFCameraTuningChangeSet::Check() const
 		}
 	}
 
-	// Validation of the candidates: a transient copy of each asset with its pending values written, owned by this function
-	// only (destroyed before it returns). The asset itself is not touched.
+	// 候補の検証: 各 Asset の一時的なコピーに保留中の値を書いたもの。この関数だけが持ち、戻る前に破棄する。
+	// Asset 自体には触れない。
 	for (const TPair<FSoftObjectPath, TArray<const FChange*>>& Entry : PendingByAsset)
 	{
 		const UACFCameraPreset* Asset = ResolvePreset(Entry.Key);
@@ -273,7 +273,7 @@ FACFCameraTuningChangeSet::FReport FACFCameraTuningChangeSet::Check() const
 		for (FACFCameraPresetIssue& Issue : Issues)
 		{
 			Issue.Message = FText::Format(LOCTEXT("IssueOfAsset", "{0}: {1}"), FText::FromString(Asset->GetName()), Issue.ToText());
-			Issue.Preset = Asset; // the candidate and its nodes are gone after this function
+			Issue.Preset = Asset; // この関数の後、候補とそのノードは無くなる
 			Issue.Node = nullptr;
 			Report.NumErrors += Issue.Severity == EACFCameraPresetIssueSeverity::Error ? 1 : 0;
 			Report.NumWarnings += Issue.Severity == EACFCameraPresetIssueSeverity::Warning ? 1 : 0;
@@ -319,7 +319,7 @@ FACFCameraTuningChangeSet::FReport FACFCameraTuningChangeSet::Apply(bool bConfir
 		return Report;
 	}
 
-	// Collect what to write first (Evaluate reads the assets, which change below).
+	// 先に書くものを集める（Evaluate は Asset を読むが、Asset は下で変わるため）。
 	TArray<const FChange*> ToWrite;
 	for (const FChange& Change : Changes)
 	{
@@ -342,7 +342,7 @@ FACFCameraTuningChangeSet::FReport FACFCameraTuningChangeSet::Apply(bool bConfir
 				Asset->Modify();
 				Touched.Add(Asset);
 			}
-			// The node is an instanced subobject: it is recorded on its own (Modify of the preset does not cover it).
+			// ノードは Instanced のサブオブジェクトなので、それ単独で記録する（プリセットの Modify では含まれない）。
 			Node->SetFlags(RF_Transactional);
 			FProperty* Member = FindMemberProperty(*Node, Change->Property);
 			Node->PreEditChange(Member); // Modify()
@@ -399,7 +399,7 @@ bool FACFCameraTuningChangeSet::SavePackage(UPackage& Package, FString& OutError
 	FSavePackageArgs Args;
 	Args.TopLevelFlags = RF_Public | RF_Standalone;
 	Args.SaveFlags = SAVE_NoError;
-	Args.Error = GWarn; // the default (GError) would be fatal on failure
+	Args.Error = GWarn; // 既定（GError）では、失敗が致命的になるため
 	const FSavePackageResultStruct Result = UPackage::Save(&Package, Asset, *Filename, Args);
 	if (Result.Result != ESavePackageResult::Success)
 	{

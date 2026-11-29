@@ -1,4 +1,4 @@
-// Phase 7D: the ACF.Transition.* console commands (README 33 章「コマンド」). Not in Shipping.
+// ACF.Transition.* のコンソールコマンド（README「コマンド」の章）。Shipping には入らない。
 
 #if !UE_BUILD_SHIPPING
 
@@ -30,7 +30,7 @@ namespace ACFTransitionCommands
 		return Effect;
 	}
 
-	/** ACF.Transition.Play <ID|Name> [Both|Close|Open] [Duration] [Hold seconds] */
+	/** ACF.Transition.Play <ID|Name> [Both|Close|Open] [Duration] [Hold seconds] で、演出を1つ再生する。 */
 	static void Play(const TArray<FString>& Args, UWorld* World)
 	{
 		UACFTransitionSubsystem* S = Get(World);
@@ -70,7 +70,7 @@ namespace ACFTransitionCommands
 		UE_LOG(LogACFTransition, Display, TEXT("ACF.Transition.Play %02d %s (%s)"), (int32)Effect, *ACFTransition::GetEffectInfo(Effect).Name, *Mode);
 	}
 
-	/** ACF.Transition.PreviewAll [Duration] [FirstId] [LastId]: close + open of each effect, queued. */
+	/** ACF.Transition.PreviewAll [Duration] [FirstId] [LastId]: 各演出の Close と Open を順にキューへ入れて再生する。 */
 	static void PreviewAll(const TArray<FString>& Args, UWorld* World)
 	{
 		UACFTransitionSubsystem* S = Get(World);
@@ -117,7 +117,7 @@ namespace ACFTransitionCommands
 		S->PlayLevelTransition(ACFTransition::MakeDefaultSettings(C, EACFTransitionPhase::Close), ACFTransition::MakeDefaultSettings(O, EACFTransitionPhase::Open), FACFTransitionOptions(), FName(*Args[0]), FString());
 	}
 
-	/** ACF.Transition.Still <ID|Name> <Coverage 0..1> [Close|Open]: one frozen frame (screenshots, GPU cost). */
+	/** ACF.Transition.Still <ID|Name> <Coverage 0..1> [Close|Open]: 止めた1フレームを表示する（スクリーンショット・GPU 負荷の計測用）。 */
 	static void Still(const TArray<FString>& Args, UWorld* World)
 	{
 		UACFTransitionSubsystem* S = Get(World);

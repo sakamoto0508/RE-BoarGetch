@@ -23,7 +23,7 @@
 #include "Tests/AutomationCommon.h"
 #include "UObject/StrongObjectPtr.h"
 
-/** Phase 7A-1: runtime camera tuning (ACFCameraTuning.h, README 24 章). Director level, fixed DeltaTime. */
+/** 実行時のカメラの調整（ACFCameraTuning.h、README の調整の章）のテスト。Director の階層で、DeltaTime は固定。 */
 namespace ACFTuningTests
 {
 	using namespace ACFTests;
@@ -46,7 +46,7 @@ namespace ACFTuningTests
 		return Node;
 	}
 
-	/** Follow (offset -300, 0, 150, no damping) + FOV-only Fixed Pose (90) + Collision: one node for each parameter. */
+	/** Follow（オフセット -300, 0, 150、Damping なし）+ FOV だけの Fixed Pose（90）+ Collision: パラメータごとにノードを1つ。 */
 	inline UACFCameraPreset* MakeFollowPreset()
 	{
 		UACFCameraPreset* Preset = MakePreset();
@@ -90,7 +90,7 @@ namespace ACFTuningTests
 		return A.Location == B.Location && A.Rotation == B.Rotation && A.FieldOfView == B.FieldOfView;
 	}
 
-	/** Steps with an explicit World (collision needs one). */
+	/** World を明示して進める（Collision には World が要る）。 */
 	struct FWorldStepper
 	{
 		uint64 Frame = 9000000;
@@ -187,14 +187,14 @@ bool FACFTuningEffectTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Asset: offset (-300, 0, 150), FOV 90"), Pose.Location.Equals(FVector(-300.0, 0.0, 150.0), 1e-3) && Pose.FieldOfView == 90.f);
 	TestEqual(TEXT("Start"), Director->StartTuning(Handle), EResult::Ok);
 
-	// Offset and FOV: the next update uses them (Follow without damping, FOV-only Fixed Pose).
+	// オフセットと FOV: 次の更新がそれを使う（Damping なしの Follow、FOV だけの Fixed Pose）。
 	Director->SetTuningValue(Handle, EParam::CameraOffset, FVector(-500.0, 0.0, 200.0));
 	Director->SetTuningValue(Handle, EParam::FieldOfView, FVector(60.0, 0.0, 0.0));
 	Pose = Driver.Step(Director.Get(), 1 / 60.f).Pose;
 	TestTrue(FString::Printf(TEXT("Offset applied (%s)"), *Pose.Location.ToString()), Pose.Location.Equals(FVector(-500.0, 0.0, 200.0), 1e-3));
 	TestEqual(TEXT("FOV applied"), Pose.FieldOfView, 60.f);
 
-	// Damping: a constant-velocity target is trailed by Velocity x DampingTime per axis (the damping model of the Follow node).
+	// Damping: 一定速度の対象は、各軸で Velocity x DampingTime だけ遅れて追われる（Follow ノードの Damping の考え方）。
 	const double Speed = 600.0;
 	auto Run = [&](int32 Frames)
 	{
@@ -203,14 +203,14 @@ bool FACFTuningEffectTest::RunTest(const FString& Parameters)
 			Target->SetWorldLocation(Target->GetComponentLocation() + FVector(Speed / 60.0, 0.0, 0.0));
 			Pose = Driver.Step(Director.Get(), 1 / 60.f).Pose;
 		}
-		return Target->GetComponentLocation().X + (-500.0) - Pose.Location.X; // extra trail behind the offset
+		return Target->GetComponentLocation().X + (-500.0) - Pose.Location.X; // オフセットの後ろへの追加の遅れ
 	};
 	TestTrue(TEXT("No damping: no trail"), FMath::IsNearlyEqual(Run(60), 0.0, 1e-3));
 	TestEqual(TEXT("Set damping X = 0.5 s"), Director->SetTuningValue(Handle, EParam::FollowDamping, FVector(0.5, 0.0, 0.0)), EResult::Ok);
 	const double Trail = Run(300);
 	TestTrue(FString::Printf(TEXT("Damping applied: trail %.2f cm = speed x 0.5 s = 300"), Trail), FMath::IsNearlyEqual(Trail, Speed * 0.5, 1.0));
 
-	// Reset one value, then all.
+	// 値を1つ戻し、次に全て戻す。
 	TestEqual(TEXT("Reset FOV"), Director->ResetTuningValue(Handle, EParam::FieldOfView), EResult::Ok);
 	Pose = Driver.Step(Director.Get(), 1 / 60.f).Pose;
 	TestEqual(TEXT("FOV back to the asset value"), Pose.FieldOfView, 90.f);
@@ -234,7 +234,7 @@ bool FACFTuningCollisionTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	UWorld* World = Wrapper.GetTestWorld();
-	// Wall 300 cm behind the pivot (face at X = -290), the orbit wants the camera 600 cm behind.
+	// ピボットの 300 cm 後ろに壁（面は X = -290）。軌道はカメラを 600 cm 後ろに置こうとする。
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	AActor* Wall = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform(FVector(-300.0, 0.0, 0.0)), SpawnParams);
@@ -289,8 +289,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFTuningStateTest, "ActionCameraFramework.Tun
 bool FACFTuningStateTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFTuningTests;
-	// Two directors fed exactly the same: B is never tuned (the reference). Orbit with input and pivot damping (state: orbit
-	// angles, damping history), a Lock-On request blending in over it (state: lock point, arm, blend), an effect running.
+	// 全く同じように入力した2つの Director: B は決して調整しない（基準）。入力とピボットの Damping つきの Orbit（状態: 軌道の角度、
+	// Damping の履歴）、その上にブレンドインする Lock-On の要求（状態: ロックの点、アーム、ブレンド）、動いているエフェクト。
 	TStrongObjectPtr<UACFCameraPreset> OrbitPreset(MakePreset());
 	UACFCameraNode_OrbitalFollow* Orbit = AddNode<UACFCameraNode_OrbitalFollow>(OrbitPreset.Get());
 	Orbit->InitialRotation = EACFCameraOrbitInitialRotation::Fixed;
@@ -341,7 +341,7 @@ bool FACFTuningStateTest::RunTest(const FString& Parameters)
 
 	LockA = A->AddRequest(LockPreset.Get(), FollowParams(Player.Get(), Enemy.Get()));
 	LockB = B->AddRequest(LockPreset.Get(), FollowParams(Player.Get(), Enemy.Get()));
-	Step(20, true); // mid-blend (1 s)
+	Step(20, true); // ブレンドの途中（1 秒）
 	TestTrue(TEXT("Blending into Lock-On: still identical"), bSame && A->GetLastResult().bIsBlending);
 	TestEqual(TEXT("Start tuning the Lock-On request mid-blend"), A->StartTuning(LockA), EResult::Ok);
 	Step(80, true);
@@ -351,15 +351,15 @@ bool FACFTuningStateTest::RunTest(const FString& Parameters)
 	Step(30, true);
 	TestTrue(TEXT("Bit-identical across Stop as well"), bSame);
 
-	// A value change keeps the rest of the state: the shoulder offset moves the camera by exactly the rotated difference,
-	// the rotation (orbit angles, damping) stays the reference one.
+	// 値を変えても残りの状態は保つ: 肩越しのオフセットは、回した差の分だけちょうどカメラを動かし、回転（軌道の角度、Damping）は
+	// 基準のものと同じまま。
 	A->RemoveRequest(LockA, nullptr, true);
 	B->RemoveRequest(LockB, nullptr, true);
-	A->StopAllEffects(true); // the punch rotation would otherwise be part of the compared rotation
+	A->StopAllEffects(true); // そうしないと、パンチの回転が比べる回転に入ってしまう
 	B->StopAllEffects(true);
 	Step(5, false);
 	A->StartTuning(OrbitA);
-	A->SetTuningValue(OrbitA, EParam::CameraOffset, FVector(0.0, 90.0, 20.0)); // +50 to the right
+	A->SetTuningValue(OrbitA, EParam::CameraOffset, FVector(0.0, 90.0, 20.0)); // 右へ +50
 	DriverA.Step(A.Get(), 1 / 60.f);
 	DriverB.Step(B.Get(), 1 / 60.f);
 	const FACFCameraPose PA = A->GetLastResult().Pose;
@@ -414,15 +414,15 @@ bool FACFTuningInvalidTest::RunTest(const FString& Parameters)
 	Director->StartTuning(Other);
 	TestEqual(TEXT("Preset without Collision: radius has no node"), Director->SetTuningValue(Other, EParam::CollisionRadius, FVector(10.0, 0.0, 0.0)), EResult::NoNode);
 	TestEqual(TEXT("Follow only: FOV has no node"), Director->SetTuningValue(Other, EParam::FieldOfView, FVector(60.0, 0.0, 0.0)), EResult::NoNode);
-	// The removed active request is retired until the next evaluation starts the transition away from it; its session
-	// follows the entry, so it is gone one evaluation later.
+	// 外した有効な要求は、次の評価がそこから離れるトランジションを始めるまで、解放されたものとして残る。そのセッションは記録に
+	// 従うので、評価1回の後に消える。
 	Director->RemoveRequest(Other, nullptr, false);
 	Driver.Step(Director.Get(), 1 / 60.f);
 	Driver.Step(Director.Get(), 1 / 60.f);
 	TestEqual(TEXT("Removed request: its session ends"), Director->GetNumTunedRequests(), 1);
 	TestEqual(TEXT("Removed request: Set says NoRequest"), Director->SetTuningValue(Other, EParam::CameraOffset, FVector::ZeroVector), EResult::NoRequest);
 
-	// The asset Fixed Pose with Override Field Of View off has no tunable FOV.
+	// Override Field Of View がオフの Asset の Fixed Pose には、調整できる FOV が無い。
 	UACFCameraNode_FixedPose* Lens = NewObject<UACFCameraNode_FixedPose>(NoCollision.Get());
 	Lens->bOverrideFieldOfView = false;
 	NoCollision->Nodes.Add(Lens);
@@ -484,14 +484,14 @@ bool FACFTuningLifetimeTest::RunTest(const FString& Parameters)
 	CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
 	TestTrue(TEXT("World changed: the copy is released"), WeakCopy.Get(true) == nullptr);
 
-	// A destroyed World ends it too.
+	// World の破棄でも終わる。
 	Director->StartTuning(Handle);
 	Stepper.Step(Director.Get(), Second.GetTestWorld());
 	Second.DestroyTestWorld(/*bForceGarbageCollect*/ true);
 	Stepper.Step(Director.Get(), nullptr);
 	TestEqual(TEXT("Destroyed World: tuning ended"), Director->GetNumTunedRequests(), 0);
 
-	// The request ends: the session (and the copy) go with it, after the request's blend-out.
+	// 要求が終わる: その Blend Out の後で、セッション（とコピー）も一緒に消える。
 	Director->StartTuning(Handle);
 	Stepper.Step(Director.Get(), First.GetTestWorld());
 	WeakCopy = const_cast<UACFCameraPreset*>(Director->GetRequestPreset(Handle));
@@ -538,7 +538,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFTuningProfilerTest, "ActionCameraFramework.
 bool FACFTuningProfilerTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFTuningTests;
-	// 7A-2 will show tuning next to the B-1 profiler: the per-node records of a tuned rig are the same as of the asset rig.
+	// Editor の調整パネルは調整を Profiler の隣に表示する: 調整した Rig のノードごとの記録は、Asset の Rig のものと同じ。
 	TStrongObjectPtr<UACFCameraPreset> Preset(MakeFollowPreset());
 	TStrongObjectPtr<USceneComponent> Target(MakeTarget(FVector::ZeroVector));
 	TStrongObjectPtr<UACFCameraDirector> Director(NewObject<UACFCameraDirector>());
@@ -624,7 +624,7 @@ bool FACFTuningFovOnlyFixedPoseTest::RunTest(const FString& Parameters)
 	{
 		const EBase Base = static_cast<EBase>(BaseIndex);
 		const bool bConflict = Base == EBase::LockOnAdjustingFov;
-		const bool bUsesFov = Base == EBase::LockOn || Base == EBase::LockOnAdjustingFov; // Lock-On frames with the incoming FOV
+		const bool bUsesFov = Base == EBase::LockOn || Base == EBase::LockOnAdjustingFov; // Lock-On は入ってくる FOV で構図を作る
 		for (const bool bLensFirst : { true, false })
 		{
 			const FString Case = FString::Printf(TEXT("%s, lens %s"), BaseNames[BaseIndex], bLensFirst ? TEXT("first") : TEXT("last"));
@@ -658,8 +658,8 @@ bool FACFTuningFovOnlyFixedPoseTest::RunTest(const FString& Parameters)
 				Driver->Upstream.FieldOfView = 90.f;
 				Driver->bHasControlRotation = true;
 			}
-			DriverC.Upstream.FieldOfView = 75.f; // the UE camera itself at the lens FOV
-			bool bBEqualsA = true; // location and rotation, every frame
+			DriverC.Upstream.FieldOfView = 75.f; // UE のカメラ自体をレンズの FOV に
+			bool bBEqualsA = true; // 毎フレーム、位置と回転
 			bool bBEqualsC = true;
 			FACFCameraPose LastA, LastB, LastC;
 			auto Run = [&](int32 From, int32 To)
@@ -681,7 +681,7 @@ bool FACFTuningFovOnlyFixedPoseTest::RunTest(const FString& Parameters)
 				const FString P = Case + TEXT(", ") + Phase;
 				if (bConflict)
 				{
-					// Same stage: the list order decides. Lens first -> Lock-On runs later and its FOV is shown.
+					// 同じ段: 一覧の順が決める。レンズが先 → Lock-On が後で動き、その FOV が表示される。
 					TestEqual(P + TEXT(": FOV of the node evaluated last"), LastB.FieldOfView, bLensFirst ? LastA.FieldOfView : LensFov);
 					TestFalse(P + TEXT(": Lock-On sets its own FOV"), FMath::IsNearlyEqual(LastA.FieldOfView, 90.f));
 					return;
@@ -699,7 +699,7 @@ bool FACFTuningFovOnlyFixedPoseTest::RunTest(const FString& Parameters)
 				}
 				if (bUsesFov)
 				{
-					// Lock-On composes with the FOV it receives: with the lens last it composes for 90 and is shown at the lens FOV.
+					// Lock-On は受け取った FOV で構図を作る: レンズが最後なら、90 で構図を作り、レンズの FOV で表示される。
 					TestEqual(P + TEXT(": Lock-On framing follows the lens only when the lens runs first"), bBEqualsC, bLensFirst);
 				}
 			};

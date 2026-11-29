@@ -9,13 +9,13 @@
 #define LOCTEXT_NAMESPACE "ActionCameraFrameworkEditor"
 
 /**
- * Editor module for Action Camera Framework (README 13 章 / 23 章 / 25 章).
+ * Action Camera Framework の Editor モジュール（README の調整・検証の章）。
  *
- * - The "ACF Camera Tuning" tab (Phase 7A-2, Window > Developer Tools > Debug): edits the camera of a PIE player through
- *   the runtime tuning API (ACFCameraTuning.h). Editor only; the runtime modules do not depend on it.
- * - Presets and sequences are authored with the standard Data Asset editor and checked by UACFCameraPreset::IsDataValid /
- *   UACFCameraSequence::IsDataValid (shared implementation in ACFCameraPresetValidation, runtime module, WITH_EDITOR only).
- * - The tests that need editor-only modules (Data Validation, Asset Registry, PIE).
+ * - 「ACF Camera Tuning」タブ（Window > Developer Tools > Debug）: 実行時の調整 API（ACFCameraTuning.h）を通して、PIE の
+ *   プレイヤーのカメラを編集する。Editor 専用で、Runtime のモジュールはこれに依存しない。
+ * - プリセットとシーケンスは標準の Data Asset エディタで作り、UACFCameraPreset::IsDataValid / UACFCameraSequence::IsDataValid
+ *   で確認する（実装は Runtime モジュールの ACFCameraPresetValidation で共有し、WITH_EDITOR のときだけ）。
+ * - Editor 専用のモジュールが必要なテスト（Data Validation、Asset Registry、PIE）。
  */
 class FActionCameraFrameworkEditorModule : public IModuleInterface
 {
@@ -26,7 +26,7 @@ public:
 	{
 		if (!FSlateApplication::IsInitialized())
 		{
-			return; // commandlets: no UI
+			return; // Slate が無い（コマンドレットなど）ときは UI を登録しない
 		}
 		FGlobalTabmanager::Get()->RegisterNomadTabSpawner(TuningTabName, FOnSpawnTab::CreateStatic(&FActionCameraFrameworkEditorModule::SpawnTuningTab))
 			.SetDisplayName(LOCTEXT("TuningTab", "ACF Camera Tuning"))

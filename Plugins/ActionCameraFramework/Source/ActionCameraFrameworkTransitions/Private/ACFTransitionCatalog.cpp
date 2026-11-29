@@ -11,7 +11,7 @@ namespace ACFTransition
 		using C = EACFTransitionCategory;
 		using EZ = EACFTransitionEasing;
 
-		/** One row of the catalog: identity + default look. */
+		/** カタログの1行。演出の識別情報と既定の見た目。 */
 		struct FRow
 		{
 			int32 Id;
@@ -34,7 +34,7 @@ namespace ACFTransition
 		const FLinearColor Black(0.f, 0.f, 0.f);
 		const FLinearColor White(1.f, 1.f, 1.f);
 
-		// Defaults tuned in the Transition Preview (README 33 章). Colours are linear.
+		// 既定値は Transition Preview で調整したもの。色はリニア。
 		const FRow Rows[NumEffects] = {
 			{ 1, TEXT("Black Fade"), C::Fade, false, false, TEXT("Uniform fade to the colour."), 0.6f, EZ::EaseInOut, Black, White, 0, 1, 1, 0, false },
 			{ 2, TEXT("White Flash"), C::Fade, false, false, TEXT("Over-exposed flash: the centre whites out first with a warm glare."), 0.35f, EZ::EaseIn, White, FLinearColor(1.f, 0.8f, 0.5f), 0, 1, 1, 0, false },
@@ -145,7 +145,7 @@ namespace ACFTransition
 		S.Effect = Effect;
 		S.Duration = Row.Duration;
 		S.Easing = Row.Easing;
-		// An ease-in close reads as an ease-out open (and back), so the open default mirrors it.
+		// イーズインの Close は、逆向きに見るとイーズアウトの Open になる（逆も同じ）。そのため Open の既定値は Close を反転させる。
 		if (Phase == EACFTransitionPhase::Open)
 		{
 			if (Row.Easing == EZ::EaseIn) { S.Easing = EZ::EaseOut; }
@@ -160,7 +160,7 @@ namespace ACFTransition
 		S.bReverse = Row.bReverse;
 		if (Effect == EACFTransitionEffect::LumaDissolve || Effect == EACFTransitionEffect::QuickCrossDissolve)
 		{
-			// Acquire the outgoing frame shortly before the cut, then spend the longer phase revealing the new scene.
+			// カットの少し前に、切り替わる前の画面を取得する。その後、長いほうの段階で新しい画面を見せる。
 			S.Duration = Phase == EACFTransitionPhase::Close ? 0.14f : Row.Duration;
 			if (Effect == EACFTransitionEffect::QuickCrossDissolve && Phase == EACFTransitionPhase::Open)
 			{

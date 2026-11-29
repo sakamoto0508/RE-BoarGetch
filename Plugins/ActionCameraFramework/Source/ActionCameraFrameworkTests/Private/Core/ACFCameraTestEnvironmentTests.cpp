@@ -11,9 +11,9 @@
 #include "GameFramework/PlayerController.h"
 
 /**
- * Phase 6B / B-9: the test environment itself. The scenario runners rely on FGlobalStateGuard to restore what a test
- * changed (also when it aborts), and on local-player teardown to unbind the subsystem from the static World delegates.
- * Game process only (a real game World): README 22 章.
+ * テスト環境そのもののテスト。シナリオの実行は、テストが変えたもの（中止したときも）を戻す FGlobalStateGuard と、静的な World の
+ * Delegate からサブシステムを外すローカルプレイヤーの片付けに頼っている。ゲームのプロセスだけ（実際のゲームの World）: README の
+ * テスト環境の章。
  */
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFTestEnvironmentGlobalStateTest, "ActionCameraFramework.TestEnvironment.GlobalStateIsRestored",
@@ -64,12 +64,12 @@ bool FACFTestEnvironmentGlobalStateTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Time dilation restored"), World->GetWorldSettings()->TimeDilation, DilationBefore);
 	TestEqual(TEXT("A second restore does nothing"), Guard.Restore().Num(), 0);
 
-	// Diagnostics of the real player start from zero for each scenario.
+	// 実際のプレイヤーの診断は、シナリオごとに 0 から始まる。
 	const APlayerController* PC = World->GetFirstPlayerController();
 	UACFCameraSubsystem* Acf = PC && PC->GetLocalPlayer() ? PC->GetLocalPlayer()->GetSubsystem<UACFCameraSubsystem>() : nullptr;
 	if (TestNotNull(TEXT("ACF subsystem of the local player"), Acf))
 	{
-		BeginScenario(*Acf); // from zero, so the report below is occurrence 1 and logs exactly once
+		BeginScenario(*Acf); // 0 からなので、下の報告は1回目で、ちょうど1回ログに出る
 		AddExpectedMessagePlain(TEXT("B9EnvironmentProbe"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
 		Acf->GetDirector()->GetHealth().Report(EACFCameraHealthIssue::InvalidTarget, NAME_None, TEXT("B9EnvironmentProbe"), TEXT("none"));
 		TestTrue(TEXT("Reported"), Acf->GetHealthDiagnostics().TotalIssues > 0);
@@ -101,8 +101,8 @@ bool FACFTestEnvironmentDelegatesTest::RunTest(const FString& Parameters)
 	TestNotNull(TEXT("Its ACF subsystem"), Acf);
 	TestTrue(TEXT("While the player exists: bound to OnWorldTickStart"), FWorldDelegates::OnWorldTickStart.IsBoundToObject(Acf));
 	TestTrue(TEXT("While the player exists: bound to OnWorldPostActorTick"), FWorldDelegates::OnWorldPostActorTick.IsBoundToObject(Acf));
-	ACFTestEnvironment::RemoveLocalPlayer(Extra); // also its pawn (Phase 7A-2)
-	// Only the address is compared: the subsystem object may already be pending kill.
+	ACFTestEnvironment::RemoveLocalPlayer(Extra); // その Pawn も
+	// アドレスだけを比べる: サブシステムのオブジェクトは既に破棄待ちかもしれない。
 	TestFalse(TEXT("After removing the player: OnWorldTickStart unbound"), FWorldDelegates::OnWorldTickStart.IsBoundToObject(Acf));
 	TestFalse(TEXT("After removing the player: OnWorldPostActorTick unbound"), FWorldDelegates::OnWorldPostActorTick.IsBoundToObject(Acf));
 	return true;
@@ -110,11 +110,10 @@ bool FACFTestEnvironmentDelegatesTest::RunTest(const FString& Parameters)
 
 
 /**
- * Phase 7A-2: a local player a test adds must not leave its pawn behind. UGameInstance::RemoveLocalPlayer destroys the
- * player's controller but not the pawn the game mode spawned for it; that pawn stayed at the player start and blocked the
- * camera (ACF collision and the UE spring arm) of .Samples.LockOnAndGroupOnTestMap after .Profiler.PauseAndLocalPlayers
- * with the host GameMode. ACFTestEnvironment::RemoveLocalPlayer removes both, and FGlobalStateGuard reports and removes a
- * local player or pawn a scenario left behind.
+ * テストが足したローカルプレイヤーは、Pawn を残してはいけない。UGameInstance::RemoveLocalPlayer はプレイヤーの Controller を破棄するが、
+ * GameMode がそのためにスポーンした Pawn は破棄しない: その Pawn がプレイヤースタートに残り、ホストの GameMode での
+ * .Profiler.PauseAndLocalPlayers の後の .Samples.LockOnAndGroupOnTestMap のカメラ（ACF の Collision と UE の Spring Arm）を遮っていた。
+ * ACFTestEnvironment::RemoveLocalPlayer は両方を外し、FGlobalStateGuard はシナリオが残したローカルプレイヤー・Pawn を報告して外す。
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFTestEnvironmentExtraPlayerPawnTest, "ActionCameraFramework.TestEnvironment.ExtraLocalPlayerLeavesNoPawn",
 	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -142,7 +141,7 @@ bool FACFTestEnvironmentExtraPlayerPawnTest::RunTest(const FString& Parameters)
 	ExpectHostWidgetErrorForExtraLocalPlayers(*this);
 	FString Error;
 
-	// 1. The engine call alone (what the tests did before): the guard names what stayed and removes it.
+	// Engine の呼び出しだけ（以前テストがしていたこと）: ガードは残ったものの名前を挙げて外す。
 	{
 		FGlobalStateGuard Guard;
 		Guard.Capture(World);
@@ -163,7 +162,7 @@ bool FACFTestEnvironmentExtraPlayerPawnTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Guard: pawns back to the start"), CountPawns(), PawnsBefore);
 	}
 
-	// 2. The guard also removes a local player that was not removed at all (e.g. a test that timed out).
+	// ガードは、全く外されなかったローカルプレイヤー（例: タイムアウトしたテスト）も外す。
 	{
 		FGlobalStateGuard Guard;
 		Guard.Capture(World);
@@ -176,7 +175,7 @@ bool FACFTestEnvironmentExtraPlayerPawnTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Guard: pawns back to the start"), CountPawns(), PawnsBefore);
 	}
 
-	// 3. The helper the tests use now removes the player and its pawn.
+	// テストが今使う補助関数は、プレイヤーとその Pawn を外す。
 	{
 		ULocalPlayer* Extra = GameInstance->CreateLocalPlayer(FPlatformUserId::CreateFromInternalId(10), Error, true);
 		APawn* Pawn = Extra && Extra->PlayerController ? Extra->PlayerController->GetPawn() : nullptr;

@@ -17,14 +17,14 @@
 #include "UObject/StrongObjectPtr.h"
 
 /**
- * Phase B (README 24 章「イベントの配信」): OnCameraSequenceEvent listeners that call the sequence API, in a real game World
- * (the PlayerCameraManager evaluates ACF every frame). Each case was written to fail on the code before the fix:
- *  - a listener's Play / Finish / Cancel re-entered FlushSequenceEvents, which reset and refilled the array the outer
- *    broadcast was iterating (ensure "Array has changed during ranged-for iteration", events lost / sent twice / out of
- *    order, and a dangling element when the array grew);
- *  - events made by the evaluation were broadcast inside the camera manager's update (the camera cache of the frame
- *    was not written yet).
- * The sequence event is a dynamic delegate only (no native one); it is bound from C++ the way a Blueprint binds it.
+ * シーケンスの API を呼ぶ OnCameraSequenceEvent の受け取り側のテスト（README「イベントの配信」の章）。実際のゲームの World
+ * （PlayerCameraManager が毎フレーム ACF を評価する）で行う。各ケースは直す前のコードで失敗するように書いた:
+ *  - 受け取り側の Play / Finish / Cancel が FlushSequenceEvents に再入し、外側の Broadcast が反復していた配列をリセットして埋め直して
+ *    いた（ensure「Array has changed during ranged-for iteration」、イベントが失われる・2回送られる・順が狂う、配列が増えたときの
+ *    指す先の無い要素）。
+ *  - 評価が作ったイベントが、PlayerCameraManager の更新の中で Broadcast されていた（そのフレームのカメラのキャッシュはまだ書かれて
+ *    いなかった）。
+ * シーケンスのイベントは Dynamic Delegate だけ（C++ のものは無い）。C++ から、Blueprint が結び付けるのと同じ方法で結び付ける。
  */
 namespace ACFSequenceReentry
 {
@@ -56,7 +56,7 @@ namespace ACFSequenceReentry
 		bool bInCameraUpdate;
 	};
 
-	/** Latent steps, one per frame (each returns true when done). */
+	/** フレームごとに1つの Latent の手順（それぞれ終わったら true を返す）。 */
 	class FSteps : public IAutomationLatentCommand
 	{
 	public:
@@ -119,8 +119,8 @@ namespace ACFSequenceReentry
 
 		UACFCameraSubsystem* S() const { return Acf.Get(); }
 
-		/** Inside the camera manager's update the camera cache still holds the previous frame (it is written at its end; its
-		 *  time stamp is the World time as a float). */
+		/** PlayerCameraManager の更新の中では、カメラのキャッシュはまだ前のフレームのもの（更新の最後に書かれる。その時刻は float の
+		 *  World の時間）。 */
 		bool InCameraUpdate() const
 		{
 			const APlayerCameraManager* M = PCM.Get();
@@ -193,7 +193,7 @@ namespace ACFSequenceReentry
 		}
 		bool Ended(FACFCameraSequenceHandle Handle) const { return Has(Handle, EACFCameraSequenceEventType::SequenceEnded); }
 
-		/** Every handle: shots end after they start and once, one SequenceEnded and nothing after it; never inside the camera update. */
+		/** 全てのハンドル: ショットは始まった後に1回だけ終わり、SequenceEnded は1回でその後は何も無い。カメラ更新の中では送らない。 */
 		void CheckContract(const TCHAR* What, bool bAllEnded)
 		{
 			int32 Problems = 0;
@@ -267,7 +267,7 @@ bool FACFSequenceReentryListenersTest::RunTest(const FString& Parameters)
 	Acf->OnCameraSequenceEvent.AddDynamic(Ctx->Second.Get(), &UACFCameraSequenceTestListener::OnSequenceEvent);
 
 	TArray<TFunction<bool()>> Steps;
-	// 1. The ShotStarted listener cancels the same sequence.
+	// ShotStarted の受け取り側が同じシーケンスを Cancel する。
 	Steps.Add([Raw]()
 	{
 		Raw->H[0] = Raw->Play(Raw->Seq(1, 5.f));
@@ -286,7 +286,7 @@ bool FACFSequenceReentryListenersTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("1: Cancel from ShotStarted"), Raw->R[0]);
 		TestEqual(TEXT("1: events"), Raw->Of(Raw->H[0]), FString(TEXT("ShotStarted0,ShotEnded0:Cancelled,SequenceEnded:Cancelled")));
 		TestFalse(TEXT("1: not playing"), Raw->S()->IsCameraSequencePlaying(Raw->H[0]));
-		// 2. The ShotEnded listener of shot 0 plays a new sequence (it replaces this one, whose shot 1 has started).
+		// ショット 0 の ShotEnded の受け取り側が新しいシーケンスを再生する（ショット 1 が始まったこのシーケンスを置き換える）。
 		Raw->H[1] = Raw->Play(Raw->Seq(2, 0.05f));
 		Raw->React = [Raw](const FACFCameraSequenceEvent& E)
 		{
@@ -306,7 +306,7 @@ bool FACFSequenceReentryListenersTest::RunTest(const FString& Parameters)
 		Raw->React = nullptr;
 		TestTrue(TEXT("2: Cancel from gameplay code"), Raw->Cancel(Raw->H[2]));
 		TestEqual(TEXT("2: gameplay Cancel is sent at once"), Raw->Of(Raw->H[2]), FString(TEXT("ShotStarted0,ShotEnded0:Cancelled,SequenceEnded:Cancelled")));
-		// 3. The SequenceEnded listener plays another sequence.
+		// SequenceEnded の受け取り側が別のシーケンスを再生する。
 		Raw->H[3] = Raw->Play(Raw->Seq(1, 0.05f));
 		Raw->React = [Raw](const FACFCameraSequenceEvent& E)
 		{
@@ -324,7 +324,7 @@ bool FACFSequenceReentryListenersTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("3: the next sequence started once"), Raw->Of(Raw->H[4]), FString(TEXT("ShotStarted0")));
 		Raw->React = nullptr;
 		Raw->Cancel(Raw->H[4]);
-		// 4. Several Finish / Cancel / Play in one listener, and a second end of the same playbacks.
+		// 1つの受け取り側で複数の Finish / Cancel / Play と、同じ再生の2回目の終わり。
 		Raw->H[5] = Raw->Play(Raw->Seq(1, 5.f), false);
 		Raw->H[6] = Raw->Play(Raw->Seq(1, 5.f), false);
 		Raw->bReacted = false;
@@ -359,7 +359,7 @@ bool FACFSequenceReentryListenersTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("4: played from the listener"), Raw->Of(Raw->H[8]), FString(TEXT("ShotStarted0")));
 		Raw->React = nullptr;
 		Raw->Cancel(Raw->H[8]);
-		// 5. The listener plays 64 sequences (each replaces the previous one): the queue grows (reallocates) while sent.
+		// 受け取り側が 64 のシーケンスを再生する（それぞれ前のものを置き換える）: 送っている間にキューが増える（確保し直す）。
 		Raw->H[9] = Raw->Play(Raw->Seq(1, 5.f));
 		Raw->bReacted = false;
 		Raw->React = [Raw](const FACFCameraSequenceEvent& E)
@@ -441,7 +441,7 @@ bool FACFSequenceReentryCameraUpdateTest::RunTest(const FString& Parameters)
 	Ctx->Test = this;
 	Ctx->World = World;
 	Ctx->Guard.Capture(World, {});
-	// A second local player: its camera subsystem is torn down while it has events of a camera update to send.
+	// 2人目のローカルプレイヤー: カメラ更新のイベントを送る前に、そのカメラのサブシステムが片付けられる。
 	APlayerController* PC2 = UGameplayStatics::CreatePlayer(World, -1, true);
 	ULocalPlayer* Player2 = PC2 ? PC2->GetLocalPlayer() : nullptr;
 	UACFCameraSubsystem* Acf2 = Player2 ? Player2->GetSubsystem<UACFCameraSubsystem>() : nullptr;
@@ -457,18 +457,18 @@ bool FACFSequenceReentryCameraUpdateTest::RunTest(const FString& Parameters)
 	Ctx->Listener->Callback = [Raw](const FACFCameraSequenceEvent& Event) { Raw->Events.Add({ Event.Sequence, Event.Type, Event.ShotIndex, Event.Reason, false }); };
 	Acf2->OnCameraSequenceEvent.AddDynamic(Ctx->Listener.Get(), &UACFCameraSequenceTestListener::OnSequenceEvent);
 	const FACFCameraSequenceHandle Handle = Ctx->Play(Ctx->Seq(1, 5.f));
-	// What the output modifier calls inside the camera manager's update: the shot starts here, its event waits.
+	// 出力の Modifier が PlayerCameraManager の更新の中で呼ぶもの: ショットはここで始まり、そのイベントは待つ。
 	FMinimalViewInfo View;
 	View.Location = FVector(0.0, 0.0, 200.0);
 	View.FOV = 90.f;
 	Acf2->EvaluateForOutput(1.f / 60.f, View);
 	TestTrue(TEXT("The shot started in the evaluation"), Acf2->IsCameraSequencePlaying(Handle) && Acf2->GetCameraSequenceState(Handle).ShotIndex == 0);
 	TestEqual(TEXT("No event is broadcast inside the camera update"), Ctx->Events.Num(), 0);
-	// The player goes (its subsystem deinitializes): the waiting events are dropped, never sent later.
+	// プレイヤーが消える（そのサブシステムが Deinitialize する）: 待っているイベントは捨てられ、後で送られることはない。
 	TWeakObjectPtr<UACFCameraSubsystem> Weak2 = Acf2;
 	ACFTestEnvironment::RemoveLocalPlayer(Player2);
 	TArray<TFunction<bool()>> Steps;
-	Steps.Add([Raw]() { return ++Raw->Frames >= 4; }); // a few frames: world ticks, post actor ticks
+	Steps.Add([Raw]() { return ++Raw->Frames >= 4; }); // 数フレーム: World の Tick、Post Actor Tick
 	Steps.Add([this, Raw]()
 	{
 		TestEqual(TEXT("No event after the subsystem was deinitialized"), Raw->Events.Num(), 0);
@@ -489,9 +489,8 @@ bool FACFSequenceReentryCameraUpdateTest::RunTest(const FString& Parameters)
 }
 
 
-// Phase D-3: split screen. Each local player has its own camera subsystem, queue and listeners; a listener of player 1
-// cancels player 2's sequence and plays another one there (a call into the other player's subsystem while player 1's
-// events are being sent).
+// 画面分割。各ローカルプレイヤーは自分のカメラのサブシステム・キュー・受け取り側を持つ。プレイヤー 1 の受け取り側が、プレイヤー 2 の
+// シーケンスを Cancel して、そこで別のものを再生する（プレイヤー 1 のイベントを送っている間に、もう一方のプレイヤーのサブシステムを呼ぶ）。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFSequenceReentrySplitScreenTest, "ActionCameraFramework.Sequence.Reentry.SplitScreenPlayers", ACFSequenceReentry::Flags)
 bool FACFSequenceReentrySplitScreenTest::RunTest(const FString& Parameters)
 {
@@ -538,7 +537,7 @@ bool FACFSequenceReentrySplitScreenTest::RunTest(const FString& Parameters)
 	{
 		R1->H[0] = R1->Play(R1->Seq(2, 0.05f, 0.05f));
 		R2->H[0] = R2->Play(R2->Seq(1, 5.f));
-		// Player 1's first shot: cancel player 2's sequence and start another one there.
+		// プレイヤー 1 の最初のショット: プレイヤー 2 のシーケンスを Cancel し、そこで別のものを始める。
 		R1->React = [R1, R2](const FACFCameraSequenceEvent& E)
 		{
 			if (E.Sequence == R1->H[0] && E.Type == EACFCameraSequenceEventType::ShotStarted && E.ShotIndex == 0)

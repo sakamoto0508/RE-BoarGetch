@@ -18,15 +18,15 @@ DEFINE_LOG_CATEGORY_STATIC(LogRetroRender, Log, All);
 
 namespace RetroRenderState
 {
-	// The component that drives each world. Weak pointers: stale entries are treated as free.
+	// Worldごとに、そのWorldを動かしているComponent。弱参照なので、破棄された担当は空きとして扱う。
 	TMap<TWeakObjectPtr<UWorld>, TWeakObjectPtr<URetroRenderComponent>>& Owners()
 	{
 		static TMap<TWeakObjectPtr<UWorld>, TWeakObjectPtr<URetroRenderComponent>> Map;
 		return Map;
 	}
 
-	// CVars are process-wide. Every requester keeps its own value; the newest live request wins and the value from
-	// before the first request is restored only when the last requester releases it.
+	// CVarはプロセス全体で共有される。要求元ごとに値を持ち、生きている最新の要求を適用する。
+	// 最初の要求より前の値は、最後の要求元が解除したときだけ戻す（複数のWorldが互いの値を戻さないため）。
 	struct FCVarEntry
 	{
 		FString Original;
@@ -113,7 +113,7 @@ void URetroRenderComponent::OnUnregister()
 void URetroRenderComponent::BeginPlay()
 {
 	Super::BeginPlay();
-	// Pipeline CVars need the game viewport, which exists by BeginPlay.
+	// パイプラインのCVarはゲームのViewportの大きさを使う。Viewportは登録時には無いことがあり、BeginPlayまでには用意される。
 	Apply();
 }
 
@@ -165,7 +165,7 @@ void URetroRenderComponent::Setup()
 	}
 	if (!Collection) UE_LOG(LogRetroRender, Warning, TEXT("MPC_Retro missing: geometry features (vertex snap, affine, texel snap) disabled."));
 	CurrentPreset = InitialPreset;
-	// One MID and one isolated blendable for the whole registration lifetime.
+	// 登録している間、MIDとBlendableは1つずつだけ使い回す（Levelの既存のVolumeには混ぜない）。
 	MID = UMaterialInstanceDynamic::Create(Base, this);
 	PostProcess = NewObject<UPostProcessComponent>(GetOwner(), NAME_None, RF_Transient | RF_DuplicateTransient | RF_TextExportTransient);
 	PostProcess->bUnbound = true;
@@ -179,7 +179,7 @@ void URetroRenderComponent::Setup()
 void URetroRenderComponent::Teardown()
 {
 	RestorePipeline();
-	// Back to the MPC defaults (0): patched materials render exactly as before.
+	// MPCを既定値（0）に戻し、処理を組み込んだMaterialを元どおりの見た目に戻す。
 	WriteCollections(nullptr);
 	if (PostProcess) PostProcess->DestroyComponent();
 	PostProcess = nullptr;
@@ -282,7 +282,7 @@ void URetroRenderComponent::Apply()
 	WriteCollections(&P);
 	MID->SetVectorParameterValue(TEXT("FogColor"), P.FogColor);
 
-	// Modern-look overrides live in our own blendable, so the level's volumes keep their values.
+	// 最近の見た目を切る上書きは自前のポストプロセスに持たせる。LevelのVolumeの値は変えない。
 	FPostProcessSettings& S = PostProcess->Settings;
 	const FWeightedBlendables Blendables = S.WeightedBlendables;
 	S = FPostProcessSettings();
@@ -303,7 +303,7 @@ void URetroRenderComponent::Apply()
 		S.bOverride_LocalExposureHighlightContrastScale = true; S.LocalExposureHighlightContrastScale = 1.f;
 		S.bOverride_LocalExposureShadowContrastScale = true; S.LocalExposureShadowContrastScale = 1.f;
 	}
-	// OFF removes the blendable from view evaluation: original PP/camera settings apply unchanged.
+	// OFFのときは描画の評価から外し、元のポストプロセスとカメラの設定がそのまま効くようにする。
 	PostProcess->BlendWeight = bActive ? 1.f : 0.f;
 	PostProcess->bEnabled = bActive;
 	ApplyPipeline(P, bActive);
@@ -311,7 +311,7 @@ void URetroRenderComponent::Apply()
 
 void URetroRenderComponent::ApplyPipeline(const FRetroRenderParameters& P, bool bActive)
 {
-	// Clouds: transient visibility only (no Modify(), nothing is saved).
+	// 雲は一時的な表示の切り替えだけにする（Modify()を呼ばず、Levelに保存されないように）。
 	if (bActive && P.bHideVolumetricClouds)
 	{
 		if (HiddenClouds.IsEmpty())
@@ -332,7 +332,7 @@ void URetroRenderComponent::ApplyPipeline(const FRetroRenderParameters& P, bool 
 		HiddenClouds.Reset();
 	}
 
-	// Global CVars: only from a game world, through the shared request stack (restored when released).
+	// 全体に効くCVarは、ゲームのWorldからだけ、共有の要求スタックを通して変える（解除時に戻る）。
 	if (!IsGameWorld()) return;
 	if (bActive && P.bDisableTemporalAA) SetCVar(TEXT("r.AntiAliasingMethod"), TEXT("0"));
 	else ReleaseCVar(TEXT("r.AntiAliasingMethod"));
@@ -342,7 +342,7 @@ void URetroRenderComponent::ApplyPipeline(const FRetroRenderParameters& P, bool 
 	const float LowResPercent = ViewSize.Y > 0 ? 100.f * FMath::Max(P.PixelResolutionY, 60.f) / ViewSize.Y : 100.f;
 	if (bActive && P.bLowResolutionRender && LowResPercent < 100.f)
 	{
-		// Viewports already at or below the virtual resolution keep the project's own settings.
+		// Viewportが仮想解像度以下なら、プロジェクトの設定のままにする（100%より大きく描かないため）。
 		SetCVar(TEXT("r.ScreenPercentage"), FString::SanitizeFloat(FMath::Max(LowResPercent, 10.f)));
 		SetCVar(TEXT("r.Upscale.Quality"), TEXT("0"));
 	}
@@ -365,7 +365,7 @@ void URetroRenderComponent::ReleaseCVar(const TCHAR* Name)
 
 void URetroRenderComponent::RestorePipeline()
 {
-	// Clouds back + every CVar request of this component released (other requesters keep theirs).
+	// 雲を戻し、このComponentのCVar要求を全て解除する（他の要求元の値は残る）。
 	FRetroRenderParameters Off;
 	ApplyPipeline(Off, false);
 	for (const TCHAR* Name : RetroRenderState::Managed) ReleaseCVar(Name);
@@ -381,14 +381,14 @@ void URetroRenderComponent::PostEditChangeProperty(FPropertyChangedEvent& Event)
 	{
 		UWorld* World = GetWorld();
 		if (!bPreviewInEditor) Teardown();
-		// Turning preview back on must rebuild the blendable; OnRegister is not guaranteed to run again here.
+		// プレビューを入れ直したらBlendableを作り直す。ここではOnRegisterが再び呼ばれるとは限らないため。
 		else if (IsRegistered() && World && World->WorldType == EWorldType::Editor) Setup();
 	}
 	Apply();
 }
 #endif
 
-// Runtime switching without UI: Retro.Preset PS1 / Retro.CRT 1 / Retro.Set VertexSnapStrength 0.5
+// UIを使わずに実行中に切り替えるコンソールコマンド：Retro.Preset PS1／Retro.CRT 1／Retro.Set VertexSnapStrength 0.5
 namespace RetroConsole
 {
 	template <typename F> void ForEach(UWorld* World, F&& Fn)

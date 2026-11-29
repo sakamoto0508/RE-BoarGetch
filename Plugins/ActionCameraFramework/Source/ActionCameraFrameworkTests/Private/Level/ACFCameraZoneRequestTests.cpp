@@ -13,9 +13,9 @@
 #include "UObject/StrongObjectPtr.h"
 
 /**
- * Phase 7C-1B: the zone camera request of one player (FACFCameraZoneRequestState, README 32 章) on a standalone director.
- * Every frame does what the zone subsystem does: the request state is updated first, then the camera evaluates (the
- * zone subsystem ticks before the camera update). The view rotation given to the state is the last evaluated pose.
+ * 1人のプレイヤーのゾーンのカメラの要求（FACFCameraZoneRequestState、README のカメラゾーンの章）を、単独の Director で確かめる。
+ * 毎フレーム、ゾーンのサブシステムと同じことをする: 先に要求の状態を更新し、その後でカメラを評価する（ゾーンのサブシステムは
+ * カメラ更新の前に Tick する）。状態に渡す視点の回転は、最後に評価した姿勢。
  */
 namespace ACFZoneRequestTests
 {
@@ -59,7 +59,7 @@ namespace ACFZoneRequestTests
 			Driver.ControlRotation = FRotator(-15.0, 0.0, 0.0);
 		}
 
-		/** An Orbital Follow camera (no assistance) starting at world yaw InitialYaw, pitch -15. */
+		/** ワールドの Yaw InitialYaw、Pitch -15 から始まる Orbital Follow のカメラ（補助なし）。 */
 		UACFCameraPreset* Orbit(EACFCameraOrbitInputSource Source, float InitialYaw)
 		{
 			UACFCameraPreset* Preset = NewObject<UACFCameraPreset>(GetTransientPackage(), NAME_None, RF_Transient);
@@ -79,7 +79,7 @@ namespace ACFZoneRequestTests
 			return Preset;
 		}
 
-		/** A zone (no World: only its camera settings are used here) with a fixed camera at Location, rotation (-10, 45). */
+		/** Location に、回転 (-10, 45) の固定のカメラを持つゾーン（World なし: ここではそのカメラの設定だけを使う）。 */
 		UACFCameraZoneComponent* Zone(const FVector& Location, float BlendIn, float BlendOut)
 		{
 			UACFCameraPreset* Preset = ACFTests::MakeFixedPreset(Location, 70.f);
@@ -95,13 +95,13 @@ namespace ACFZoneRequestTests
 			Zone->BlendIn = BlendIn > 0.f ? LinearBlend(BlendIn) : FACFCameraBlendSettings::MakeCut();
 			Zone->bOverrideBlendOut = true;
 			Zone->BlendOut = BlendOut > 0.f ? LinearBlend(BlendOut) : FACFCameraBlendSettings::MakeCut();
-			Zone->EnterRotation = EACFCameraZoneRotationHandoff::KeepView; // opt-in since 7C-2A: these tests check the handoff
+			Zone->EnterRotation = EACFCameraZoneRotationHandoff::KeepView; // 必要なときに選ぶもの。これらのテストは引き継ぎを確かめる
 			Zone->ExitRotation = EACFCameraZoneRotationHandoff::KeepView;
 			Keep.Emplace(Zone);
 			return Zone;
 		}
 
-		/** A game request (exploration: priority 0; Lock-On: 10) following the target. */
+		/** 対象を追うゲームの要求（探索: 優先度 0、Lock-On: 10）。 */
 		FACFCameraRequestHandle Game(UACFCameraPreset* Preset, int32 Priority, FName Name = NAME_None)
 		{
 			FACFCameraRequestParams Params;
@@ -139,7 +139,7 @@ namespace ACFZoneRequestTests
 			return Last;
 		}
 
-		/** One frame: zone update, then the camera. Returns the update's event. */
+		/** 1フレーム: ゾーンの更新、次にカメラ。更新のイベントを返す。 */
 		EACFCameraZoneRequestEvent Frame(UACFCameraZoneComponent* Selected)
 		{
 			const EACFCameraZoneRequestEvent Event = Update(Selected);
@@ -181,7 +181,7 @@ namespace ACFZoneRequestTests
 	}
 }
 
-// No zone -> A -> B -> no zone (exploration camera below), and the return to the UE camera when nothing is below.
+// ゾーン無し → A → B → ゾーン無し（下に探索用のカメラ）と、下に何も無いときの UE のカメラへの戻り。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneRequestEnterSwitchLeaveTest, "ActionCameraFramework.Zone.Requests.EnterSwitchLeave", ACFTests::Flags)
 bool FACFZoneRequestEnterSwitchLeaveTest::RunTest(const FString& Parameters)
 {
@@ -193,7 +193,7 @@ bool FACFZoneRequestEnterSwitchLeaveTest::RunTest(const FString& Parameters)
 	UACFCameraZoneComponent* A = R.Zone(LocA, 0.4f, 0.5f);
 	UACFCameraZoneComponent* B = R.Zone(LocB, 0.2f, 0.5f);
 
-	// No zone -> A: one request at the zone priority, A's Blend In.
+	// ゾーン無し → A: ゾーンの優先度で要求を1つ、A の Blend In。
 	ExpectEvent(*this, TEXT("Enter A"), R.Update(A), EACFCameraZoneRequestEvent::Requested);
 	const FACFCameraRequestHandle HandleA = R.State.GetHandle();
 	TestTrue(TEXT("A's request is the best one at once"), HandleA.IsValid() && R.Director->GetBestRequest() == HandleA);
@@ -206,7 +206,7 @@ bool FACFZoneRequestEnterSwitchLeaveTest::RunTest(const FString& Parameters)
 	ExpectEvent(*this, TEXT("Staying in A"), R.Update(A), EACFCameraZoneRequestEvent::None);
 	TestTrue(TEXT("Staying in A: the same request"), R.State.GetHandle() == HandleA);
 
-	// A -> B: B requested, A released; B's Blend In (not A's Blend Out).
+	// A → B: B を要求し、A を解放する。B の Blend In（A の Blend Out ではない）。
 	ExpectEvent(*this, TEXT("A to B"), R.Update(B), EACFCameraZoneRequestEvent::Switched);
 	const FACFCameraRequestHandle HandleB = R.State.GetHandle();
 	TestTrue(TEXT("B has a new request"), HandleB.IsValid() && HandleB != HandleA);
@@ -218,7 +218,7 @@ bool FACFZoneRequestEnterSwitchLeaveTest::RunTest(const FString& Parameters)
 	R.Frames(B, 3);
 	PoseAt(*this, TEXT("B on screen"), R.Last, LocB);
 
-	// B -> no zone: back to the exploration camera with B's Blend Out (return blend), its orbit set to B's view.
+	// B → ゾーン無し: B の Blend Out（戻りブレンド）で探索用のカメラへ戻り、その軌道を B の視点に合わせる。
 	ExpectEvent(*this, TEXT("Leave B"), R.Update(nullptr), EACFCameraZoneRequestEvent::Released);
 	TestFalse(TEXT("B's request released"), R.Director->HasRequest(HandleB));
 	TestFalse(TEXT("No zone request left"), R.State.GetHandle().IsValid());
@@ -233,7 +233,7 @@ bool FACFZoneRequestEnterSwitchLeaveTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(TEXT("... and pitch %.1f == -10"), R.Last.Pose.Rotation.Pitch), FMath::IsNearlyEqual(R.Last.Pose.Rotation.Pitch, -10.f, 0.5f));
 	ExpectEvent(*this, TEXT("No zone, no request"), R.Update(nullptr), EACFCameraZoneRequestEvent::None);
 
-	// Without any other request: zone -> no zone returns to the UE camera with the zone's Blend Out.
+	// 他の要求が何も無いとき: ゾーン → ゾーン無しは、ゾーンの Blend Out で UE のカメラへ戻る。
 	R.Director->RemoveRequest(Explore);
 	R.Frames(nullptr, 2);
 	TestEqual(TEXT("No request"), R.Director->GetNumRequests(), 0);
@@ -250,14 +250,14 @@ bool FACFZoneRequestEnterSwitchLeaveTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Rotation handoff: only the zone request (enter) or the request that takes over from the zone on screen (leave); the
-// Control Rotation exploration camera gets the control rotation; Use Camera Setting changes nothing.
+// 回転の引き継ぎ: ゾーンの要求（入るとき）か、画面のゾーンから引き継ぐ要求（離れるとき）にだけ行う。Control Rotation の探索用の
+// カメラは Control Rotation を受け取る。Use Camera Setting は何も変えない。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneRequestRotationTest, "ActionCameraFramework.Zone.Requests.RotationHandoff", ACFTests::Flags)
 bool FACFZoneRequestRotationTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFZoneRequestTests;
 	{
-		// Enter an orbit zone (its own initial yaw 90) from the exploration camera at yaw 0.
+		// Yaw 0 の探索用のカメラから、軌道のゾーン（自分の最初の Yaw は 90）に入る。
 		FRig R;
 		R.Game(R.Orbit(EACFCameraOrbitInputSource::CameraInput, 0.f), 0);
 		R.Frames(nullptr, 2);
@@ -272,7 +272,7 @@ bool FACFZoneRequestRotationTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("No control rotation change for camera-input cameras"), R.ControlRotationSets, 0);
 	}
 	{
-		// Control Rotation exploration camera: leaving gives the control rotation the zone's view; the orbit alone would not hold.
+		// Control Rotation の探索用のカメラ: 離れると Control Rotation にゾーンの視点が渡される。軌道だけでは保たれない。
 		FRig R;
 		const FACFCameraRequestHandle Explore = R.Game(R.Orbit(EACFCameraOrbitInputSource::ControlRotation, 0.f), 0);
 		R.Frames(nullptr, 2);
@@ -286,7 +286,7 @@ bool FACFZoneRequestRotationTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("Control rotation = the zone's view (%s)"), *R.Driver.ControlRotation.ToString()), YawDelta(R.Driver.ControlRotation.Yaw, 45.f) < 0.01f && FMath::IsNearlyEqual(R.Driver.ControlRotation.Pitch, -10.f, 0.01f));
 		TestTrue(FString::Printf(TEXT("The Control Rotation camera keeps the view (yaw %.1f == 45)"), R.Last.Pose.Rotation.Yaw), YawDelta(R.Last.Pose.Rotation.Yaw, 45.f) < 0.5f);
 
-		// Exit Rotation = Use Camera Setting: nothing is set, the exploration camera returns to its own rotation.
+		// Exit Rotation = Use Camera Setting: 何も設定されず、探索用のカメラは自分の回転に戻る。
 		R.Driver.ControlRotation = FRotator(-15.0, 0.0, 0.0);
 		UACFCameraZoneComponent* Own = R.Zone(LocA, 0.f, 0.f);
 		Own->ExitRotation = EACFCameraZoneRotationHandoff::UseCameraSetting;
@@ -298,8 +298,8 @@ bool FACFZoneRequestRotationTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Lock-On above the zone: the zone switches below it (A -> B) without changing the Lock-On camera; after the Lock-On the
-// camera returns to B. Leaving the zone under the Lock-On changes nothing on screen and no rotation.
+// ゾーンの上の Lock-On: ゾーンはその下で切り替わり（A → B）、Lock-On のカメラは変わらない。Lock-On の後、カメラは B へ戻る。
+// Lock-On の下でゾーンを離れても、画面も回転も変わらない。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneRequestLockOnTest, "ActionCameraFramework.Zone.Requests.LockOnAbove", ACFTests::Flags)
 bool FACFZoneRequestLockOnTest::RunTest(const FString& Parameters)
 {
@@ -328,13 +328,13 @@ bool FACFZoneRequestLockOnTest::RunTest(const FString& Parameters)
 	R.Frames(B, 3);
 	TestTrue(FString::Printf(TEXT("Lock-On rotation unchanged (%s)"), *R.Last.Pose.Rotation.ToString()), R.Last.Pose.Rotation.Equals(LockOnView, 0.1));
 
-	// The game releases the Lock-On: B (not A) takes over.
+	// ゲームが Lock-On を解放する: （A ではなく）B が引き継ぐ。
 	R.Director->RemoveRequest(LockOn, nullptr);
 	R.Frames(B, 6);
 	TestTrue(TEXT("After the Lock-On: B"), R.Last.ActiveRequest == HandleB);
 	PoseAt(*this, TEXT("B on screen"), R.Last, LocB);
 
-	// Lock-On again, then leave B below it: plain release, no rotation handoff to anything.
+	// もう一度 Lock-On し、その下で B を離れる: 普通の解放で、何にも回転を引き継がない。
 	LockOn = R.Game(LockOnPreset, 10, TEXT("LockOn"));
 	R.Frames(B, 2);
 	const FRotator LockOnView2 = R.Last.Pose.Rotation;
@@ -351,8 +351,8 @@ bool FACFZoneRequestLockOnTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// A finisher (priority 1000) while the zone changes: the finisher stays on screen; it returns to the new zone, or to the
-// exploration camera with the finisher's own return blend when the zone was left.
+// ゾーンが変わる間のフィニッシャー（優先度 1000）: フィニッシャーは画面に残る。新しいゾーンへ戻るか、ゾーンを離れていれば、
+// フィニッシャー自身の戻りブレンドで探索用のカメラへ戻る。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneRequestFinisherTest, "ActionCameraFramework.Zone.Requests.FinisherAbove", ACFTests::Flags)
 bool FACFZoneRequestFinisherTest::RunTest(const FString& Parameters)
 {
@@ -382,7 +382,7 @@ bool FACFZoneRequestFinisherTest::RunTest(const FString& Parameters)
 	R.Frames(B, 3);
 	PoseAt(*this, TEXT("B on screen"), R.Last, LocB);
 
-	// Leave the zone during a finisher: the zone request goes below it; the finisher returns with ITS return blend (0.2 s).
+	// フィニッシャーの間にゾーンを離れる: ゾーンの要求はその下で消える。フィニッシャーは自分の戻りブレンド（0.2 秒）で戻る。
 	Finisher = R.Director->PlayFinisherPreset(FinisherPreset, nullptr, nullptr, 0.5f, FACFCameraBlendSettings::MakeCut(), LinearBlend(0.2f), 1000);
 	R.Frames(B, 1);
 	ExpectEvent(*this, TEXT("Leave B during the finisher"), R.Update(nullptr), EACFCameraZoneRequestEvent::Released);
@@ -397,8 +397,8 @@ bool FACFZoneRequestFinisherTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// The zone's request disappears while the player stays: requested again after 1 s, then 2 s, 4 s (never every frame);
-// a request that lives for the max delay resets the delay; a zone without preset requests nothing and is not retried.
+// プレイヤーが留まっている間にゾーンの要求が消える: 1 秒、次に 2 秒、4 秒の後で要求し直す（毎フレームではない）。最大の待ち時間の
+// 間生きた要求は待ち時間を戻す。プリセットの無いゾーンは何も要求せず、やり直さない。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneRequestLostTest, "ActionCameraFramework.Zone.Requests.LostAndMissingPreset", ACFTests::Flags)
 bool FACFZoneRequestLostTest::RunTest(const FString& Parameters)
 {
@@ -411,7 +411,7 @@ bool FACFZoneRequestLostTest::RunTest(const FString& Parameters)
 	R.Frames(A, 2);
 	const FACFCameraRequestHandle First = R.State.GetHandle();
 
-	// Released by the game: lost, one retry after 1 s.
+	// ゲームが解放した: 失い、1 秒後に1回やり直す。
 	R.Director->RemoveRequest(First);
 	ExpectEvent(*this, TEXT("Lost"), R.Update(A), EACFCameraZoneRequestEvent::Lost);
 	TestTrue(TEXT("Waiting for a retry"), R.State.IsWaitingForRetry());
@@ -437,9 +437,9 @@ bool FACFZoneRequestLostTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(TEXT("After 1 s (%d frames of 0.1 s)"), Frames), Frames >= 10 && Frames <= 11);
 	TestTrue(TEXT("New request alive"), R.State.GetHandle().IsValid() && R.State.GetHandle() != First && R.Director->HasRequest(R.State.GetHandle()));
 
-	// Lost again at once (Release All Cameras): 2 s; then 4 s.
+	// すぐにまた失う（Release All Cameras）: 2 秒。その後 4 秒。
 	R.Director->RemoveAllRequests(false);
-	R.Game(ExplorePreset, 0, TEXT("Explore")); // the game requests its exploration camera again
+	R.Game(ExplorePreset, 0, TEXT("Explore")); // ゲームが探索用のカメラをもう一度要求する
 	ExpectEvent(*this, TEXT("Lost again"), R.Update(A), EACFCameraZoneRequestEvent::Lost);
 	TestEqual(TEXT("Second delay 2 s"), R.State.GetNextRetryTime() - R.Time, 2.0, 1e-6);
 	Frames = 0;
@@ -455,19 +455,19 @@ bool FACFZoneRequestLostTest::RunTest(const FString& Parameters)
 	RunUntilRetry(60);
 	TestEqual(TEXT("One request in 4 s"), Requests, 1);
 
-	// Alive for the max delay (8 s): the next loss starts from 1 s again.
+	// 最大の待ち時間（8 秒）の間生きた: 次に失ったときは、また 1 秒から始める。
 	R.Frames(A, 81);
 	TestEqual(TEXT("Loss count reset after 8 s alive"), R.State.GetNumLost(), 0);
 	R.Director->RemoveRequest(R.State.GetHandle());
 	ExpectEvent(*this, TEXT("Lost after a long life"), R.Update(A), EACFCameraZoneRequestEvent::Lost);
 	TestEqual(TEXT("Back to 1 s"), R.State.GetNextRetryTime() - R.Time, 1.0, 1e-6);
 
-	// Changing the selection while waiting: B is requested at once.
+	// 待っている間に選択を変える: すぐに B を要求する。
 	ExpectEvent(*this, TEXT("A (waiting) to B"), R.Update(B), EACFCameraZoneRequestEvent::Switched);
 	TestFalse(TEXT("Not waiting any more"), R.State.IsWaitingForRetry());
 	TestTrue(TEXT("B requested"), R.State.GetHandle().IsValid());
 
-	// A zone without preset: no request, one warning, no retry while it stays selected.
+	// プリセットの無いゾーン: 要求なし、警告1回、選んでいる間はやり直さない。
 	AddExpectedMessagePlain(TEXT("has no Camera Preset"), EAutomationExpectedMessageFlags::Contains, 1);
 	UACFCameraZoneComponent* Missing = R.Zone(nullptr, 0.f, 0.f);
 	const int32 Before = R.Director->GetNumRequests();
@@ -485,7 +485,7 @@ bool FACFZoneRequestLostTest::RunTest(const FString& Parameters)
 	R.Frames(nullptr, 1);
 	ExpectEvent(*this, TEXT("Enter it again"), R.Update(Missing), EACFCameraZoneRequestEvent::Failed);
 
-	// A retry delay of 0 in the settings is raised to the minimum: never a new request every frame.
+	// 設定のやり直しの待ち時間 0 は最小値に上げる: 毎フレーム新しい要求を出すことはない。
 	{
 		FRig Zero;
 		Zero.RetryDelay = 0.f;
@@ -497,7 +497,7 @@ bool FACFZoneRequestLostTest::RunTest(const FString& Parameters)
 		ExpectEvent(*this, TEXT("Not in the same frame"), Zero.Update(Z), EACFCameraZoneRequestEvent::None);
 	}
 
-	// Release (World end / player gone): nothing of the zone left.
+	// 解放（World の終了・プレイヤーの消滅）: ゾーンのものは何も残らない。
 	R.Frames(A, 2);
 	R.State.Release(R.Director.Get());
 	TestEqual(TEXT("Release: only the exploration request"), R.Director->GetNumRequests(), 1);
@@ -505,8 +505,8 @@ bool FACFZoneRequestLostTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Interruptions: A -> B in the middle of B's blend goes to C from the pose on screen (no pop); leaving during C's blend and
-// coming back during the return blend also continue from the pose on screen.
+// 中断: B のブレンドの途中の A → B は、画面の姿勢から C へ行く（飛ばない）。C のブレンドの途中で離れるのと、戻りブレンドの途中で
+// 戻ってくるのも、画面の姿勢から続ける。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneRequestInterruptTest, "ActionCameraFramework.Zone.Requests.InterruptedBlends", ACFTests::Flags)
 bool FACFZoneRequestInterruptTest::RunTest(const FString& Parameters)
 {
@@ -529,16 +529,16 @@ bool FACFZoneRequestInterruptTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(TEXT("C blends from the pose on screen (%s == %s)"), *R.Last.Pose.Location.ToString(), *Expected.ToString()), R.Last.Pose.Location.Equals(Expected, 1.0));
 	R.Frame(C);
 
-	// Leave during C's blend: return blend from the pose on screen.
+	// C のブレンドの途中で離れる: 画面の姿勢からの戻りブレンド。
 	Previous = R.Last.Pose.Location;
 	ExpectEvent(*this, TEXT("Leave mid-blend"), R.Update(nullptr), EACFCameraZoneRequestEvent::Released);
 	R.Step();
 	TestTrue(TEXT("Exploration active"), R.Last.ActiveRequest == Explore);
-	// One frame of the 0.4 s return blend: a quarter of the way to the exploration camera (within 400 cm of the target).
+	// 0.4 秒の戻りブレンドの1フレーム: 探索用のカメラまでの 4 分の 1（対象から 400 cm 以内）。
 	const double MaxStep = 0.25 * (FVector::Dist(Previous, R.Target->GetComponentLocation()) + 400.0) + 1.0;
 	TestTrue(FString::Printf(TEXT("No pop on leaving mid-blend (moved %.0f cm, at most %.0f)"), FVector::Dist(Previous, R.Last.Pose.Location), MaxStep), FVector::Dist(Previous, R.Last.Pose.Location) <= MaxStep);
 
-	// Back into A during the return blend.
+	// 戻りブレンドの途中で A へ戻る。
 	Previous = R.Last.Pose.Location;
 	ExpectEvent(*this, TEXT("Enter A mid return"), R.Update(A), EACFCameraZoneRequestEvent::Requested);
 	R.Step();
@@ -550,7 +550,7 @@ bool FACFZoneRequestInterruptTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// The priority contract: zone requests use the configured priority; a game request with the same priority is reported once.
+// 優先度の約束: ゾーンの要求は設定した優先度を使う。同じ優先度のゲームの要求は1回報告される。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFZoneRequestPriorityTest, "ActionCameraFramework.Zone.Requests.PriorityContract", ACFTests::Flags)
 bool FACFZoneRequestPriorityTest::RunTest(const FString& Parameters)
 {

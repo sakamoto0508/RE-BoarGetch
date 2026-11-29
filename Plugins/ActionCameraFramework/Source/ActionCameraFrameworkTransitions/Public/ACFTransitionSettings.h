@@ -15,52 +15,52 @@ public:
 
 	virtual FName GetCategoryName() const override { return TEXT("Plugins"); }
 
-	/** The material that draws the 42 effects (UI domain). The plugin's M_ACFTransition by default. */
+	/** 42 種類の演出を描く Material（UI ドメイン）。既定はプラグインの M_ACFTransition。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Rendering", meta = (AllowedClasses = "/Script/Engine.MaterialInterface"))
 	FSoftObjectPath TransitionMaterial;
 
-	/** Z order of the overlay in the game viewport (above the game's UMG). */
+	/** ゲームの Viewport でのオーバーレイの Z オーダー（ゲームの UMG より上）。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Rendering")
 	int32 OverlayZOrder = 10000;
 
-	/** Capture the screen for the effects that distort it (Cross Dissolve, Zoom Rush, ...). Off: they draw their
-	 *  procedural variant. The capture is taken once at the start of the Close (bCaptureOnGpu). */
+	/** 画面を歪める演出（Cross Dissolve、Zoom Rush など）のために画面をキャプチャするか。オフなら、それらは手続き的な見た目で
+	 *  描く。キャプチャは Close の開始時に1回だけ取る（bCaptureOnGpu）。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Rendering")
 	bool bCaptureScreen = true;
 
-	/** Copy the screen on the GPU when the frame is presented (no CPU read back, no game thread stall; the Close starts one or
-	 *  two frames later, when the copy is ready). Off, or when the copy is not possible (HDR / non-BGRA back buffer): the
-	 *  synchronous read back (a one-frame hitch, README 33 章「キャプチャ」). */
+	/** フレームを表示するときに GPU で画面をコピーするか（CPU への読み戻しもゲームスレッドの停止も無い。Close はコピーの準備が
+	 *  できる1〜2フレーム後に始まる）。オフのとき、またはコピーできないとき（HDR・BGRA 以外のバックバッファ）は、
+	 *  同期の読み戻しを使う（1フレームの引っかかり。README「キャプチャ」の章）。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Rendering")
 	bool bCaptureOnGpu = true;
 
-	/** Frames a Close waits for the GPU capture before it uses the read back instead. */
+	/** Close が GPU キャプチャを待つフレーム数。過ぎたら読み戻しを使う。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Rendering", meta = (ClampMin = "1", ClampMax = "30"))
 	int32 MaxCaptureWaitFrames = 6;
 
-	/** The read back capture is halved until it is at most this wide (memory / upload cost). The GPU copy keeps the viewport size. */
+	/** 読み戻しのキャプチャは、幅がこの値以下になるまで半分にする（メモリとアップロードの負荷のため）。GPU コピーは Viewport の大きさのまま。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Rendering", meta = (ClampMin = "256"))
 	int32 MaxCaptureWidth = 1920;
 
-	/** Frames that must be presented fully covered before Covered is sent (the game loads after it). */
+	/** Covered を送る前に、完全に覆った状態で表示しなければならないフレーム数（ゲームはその後でロードする）。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Level", meta = (ClampMin = "1", ClampMax = "10"))
 	int32 CoveredFrames = 2;
 
-	/** Frames the new world must tick and render after the load before the Open starts. */
+	/** ロードの後、Open を始める前に、新しい World が Tick と描画をしなければならないフレーム数。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Level", meta = (ClampMin = "1", ClampMax = "60"))
 	int32 WorldReadyFrames = 3;
 
-	/** Seconds a level transition may wait covered for the load or the ready signal (time spent inside a blocking
-	 *  load is not counted). Then it fails and opens. */
+	/** レベル遷移が、ロードや準備完了の合図を覆ったまま待てる秒数（ブロッキングロードの中で過ぎた時間は数えない）。
+	 *  過ぎたら失敗として画面を開く。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Level", meta = (ClampMin = "1"))
 	float LevelTimeoutSeconds = 30.f;
 
-	/** Standalone / packaged games: show a MoviePlayer loading screen (the covered colour and the loading text, drawn
-	 *  on the loading thread) during a blocking map load. Not in PIE. Off: the last covered frame stays on screen. */
+	/** スタンドアロン・パッケージ版のゲームで、ブロッキングのマップロード中に MoviePlayer のロード画面（覆う色とロード中の文字を、
+	 *  ロード用スレッドで描く）を出すか。PIE では出さない。オフなら、最後の覆ったフレームが画面に残る。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Level")
 	bool bUseMoviePlayerDuringLoad = false;
 
-	/** Longest frame step the animation takes (hitches and resumed loads do not skip the effect). */
+	/** アニメーションが1フレームで進める最大の時間（引っかかりやロードの再開で演出が飛ばないように）。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Rendering", meta = (ClampMin = "0.01", ClampMax = "1"))
 	float MaxDeltaSeconds = 0.1f;
 };

@@ -8,11 +8,10 @@
 class UACFCameraNode;
 
 /**
- * Shareable, designer-authored description of one camera ("virtual camera" in Cinemachine
- * terms): the rig node stack plus default blends.
+ * デザイナーが作る、共有できるカメラ1つの説明（Cinemachine でいう「バーチャルカメラ」）: Rig のノードの積み重ねと既定のブレンド。
  *
- * Contains configuration only. Runtime state lives in FACFCameraRigInstance, created per
- * request, so the same preset can safely drive several local players at once.
+ * 設定だけを持つ。実行時の状態は要求ごとに作る FACFCameraRigInstance にあるので、同じプリセットで複数のローカルプレイヤーを
+ * 同時に安全に動かせる。
  */
 UCLASS(BlueprintType, meta = (ToolTip = "通常TPSやロックオンなど、1つのカメラの動きと切り替えを設定します。Rig で構成ノードを編集します。"))
 class ACTIONCAMERAFRAMEWORK_API UACFCameraPreset : public UPrimaryDataAsset

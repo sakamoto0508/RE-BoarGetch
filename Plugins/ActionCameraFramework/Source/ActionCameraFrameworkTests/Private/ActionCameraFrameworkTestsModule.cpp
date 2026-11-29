@@ -1,5 +1,5 @@
 #include "Modules/ModuleManager.h"
 
-// Phase 6B / B-10: automation tests of Action Camera Framework (README 23 章). The tests register themselves when this
-// module loads (Editor, -game with the editor binary, Debug / Development game builds); the module has no runtime role.
+// Action Camera Framework の自動テスト（README のテストの章）。テストはこのモジュールが読み込まれたときに自分を登録する（Editor、
+// Editor のバイナリでの -game、Debug / Development のゲームのビルド）。このモジュールに実行時の役割は無い。
 IMPLEMENT_MODULE(FDefaultModuleImpl, ActionCameraFrameworkTests)

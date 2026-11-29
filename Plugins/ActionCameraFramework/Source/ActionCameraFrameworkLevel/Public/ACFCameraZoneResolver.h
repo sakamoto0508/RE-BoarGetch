@@ -3,62 +3,62 @@
 #include "CoreMinimal.h"
 
 /**
- * Phase 7C-1A: which Camera Zone a player is in (README 32 章). Plain data and pure functions, so the rules are tested
- * without a World. The zone subsystem builds one candidate per registered zone for each player and frame.
+ * プレイヤーがどのカメラゾーンにいるかを決める（README のカメラゾーンの章）。ただのデータと純粋な関数なので、World なしで
+ * 規則をテストできる。ゾーンのサブシステムは、プレイヤーとフレームごとに、登録されたゾーン1つにつき候補を1つ作る。
  */
 struct ACTIONCAMERAFRAMEWORKLEVEL_API FACFCameraZoneCandidate
 {
-	/** Zone Priority: higher wins. */
+	/** Zone Priority。高いほうが勝つ。 */
 	int32 Priority = 0;
-	/** World volume of the shape (cm^3): among equal priorities, the smaller (more specific) zone wins. */
+	/** 形のワールドでの体積（cm^3）。優先度が同じなら、小さい（より限定的な）ゾーンが勝つ。 */
 	double Volume = 0.0;
 	/**
-	 * Final tie-break (the component's path name): unique, and the same in every run of the same map. A view, not a copy
-	 * (7C-3B: copying the string allocated in every frame); the string must outlive the Resolve call.
+	 * 最後の決め手（Component のパス名）。一意で、同じマップならどの実行でも同じ。コピーではなく参照
+	 * （文字列をコピーすると毎フレーム確保が起きたため）。文字列は Resolve の呼び出しより長く生きていなければならない。
 	 */
 	FStringView StableKey;
-	/** The point (the pawn) is inside the shape. */
+	/** 点（Pawn）が形の中にある。 */
 	bool bInside = false;
-	/** The point is inside the shape grown by Exit Margin (only used for the current zone). */
+	/** 点が、形を Exit Margin 広げた中にある（今のゾーンにだけ使う）。 */
 	bool bInsideWithMargin = false;
-	/** The zone the player had selected before this update. */
+	/** この更新の前にプレイヤーが選んでいたゾーンか。 */
 	bool bCurrent = false;
-	/** Zone Enabled. A disabled zone is never selected (and is left at once, without the margin). */
+	/** Zone Enabled。無効なゾーンは選ばれない（Margin なしで、すぐに離れる）。 */
 	bool bEnabled = true;
 };
 
 namespace ACFCameraZoneResolver
 {
-	/** Relative tolerance under which two volumes count as equal (the next rule decides). */
+	/** 2つの体積を同じとみなす相対的な許容差（その場合は次の規則で決める）。 */
 	inline constexpr double VolumeTolerance = 1.0e-6;
 
 	/**
-	 * Can the candidate be selected: enabled, and inside its shape, or (spatial hysteresis) the current zone still inside
-	 * its shape grown by Exit Margin. Entering never uses the margin.
+	 * 候補を選べるか: 有効で、形の中にあるか、（空間のヒステリシス）今のゾーンで、形を Exit Margin 広げた中にまだあるか。
+	 * 入るときは Margin を使わない。
 	 */
 	ACTIONCAMERAFRAMEWORKLEVEL_API bool IsEligible(const FACFCameraZoneCandidate& Candidate);
 
 	/**
-	 * Does A win over B (both eligible). The order: higher Priority; then the current zone (a tie never switches away from
-	 * the zone the player is in); then the smaller volume; then the smaller StableKey. Strict: Beats(A, A) is false.
+	 * A が B に勝つか（どちらも選べるとき）。順序: 高い Priority、次に今のゾーン（同点なら、プレイヤーがいるゾーンから切り替えない）、
+	 * 次に小さい体積、次に小さい StableKey。厳密な比較なので Beats(A, A) は false。
 	 */
 	ACTIONCAMERAFRAMEWORKLEVEL_API bool Beats(const FACFCameraZoneCandidate& A, const FACFCameraZoneCandidate& B);
 
-	/** Index of the selected candidate, INDEX_NONE if none is eligible. Independent of the order of Candidates. */
+	/** 選ばれた候補の位置。選べる候補が無ければ INDEX_NONE。Candidates の順序には関係しない。 */
 	ACTIONCAMERAFRAMEWORKLEVEL_API int32 Resolve(TConstArrayView<FACFCameraZoneCandidate> Candidates);
 }
 
-/** Phase 7C-1A: point-in-shape tests of the zone shapes, in world units (transform, rotation and scale included). */
+/** ゾーンの形の点判定（ワールド単位。Transform・回転・スケールを含む）。 */
 namespace ACFCameraZoneGeometry
 {
 	/**
-	 * Box of BoxExtent (half size, unscaled) under Transform, grown by Margin cm on every side in world units. Scale
-	 * multiplies the extent per axis (negative scale counts as positive); a zero scale on an axis contains nothing.
+	 * Transform の下にある BoxExtent（半分の大きさ、スケール前）の箱を、ワールド単位で各面に Margin cm 広げたもの。スケールは
+	 * 軸ごとに Extent に掛ける（負のスケールは正として扱う）。スケールが 0 の軸があれば、何も含まない。
 	 */
 	ACTIONCAMERAFRAMEWORKLEVEL_API bool BoxContains(const FTransform& Transform, const FVector& BoxExtent, const FVector& Point, double Margin);
 	ACTIONCAMERAFRAMEWORKLEVEL_API double BoxVolume(const FTransform& Transform, const FVector& BoxExtent);
 
-	/** Sphere of ScaledRadius (world units, as USphereComponent::GetScaledSphereRadius) around Center, grown by Margin. */
+	/** Center を中心とする ScaledRadius（ワールド単位。USphereComponent::GetScaledSphereRadius と同じ）の球を Margin 広げたもの。 */
 	ACTIONCAMERAFRAMEWORKLEVEL_API bool SphereContains(const FVector& Center, double ScaledRadius, const FVector& Point, double Margin);
 	ACTIONCAMERAFRAMEWORKLEVEL_API double SphereVolume(double ScaledRadius);
 }

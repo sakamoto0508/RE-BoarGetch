@@ -31,7 +31,7 @@ namespace ACFSpiralOrbit
 
 void UACFCameraNode_SpiralOrbit::OnActivated(const FACFCameraNodeContext& Context, FInstancedStruct* RuntimeState) const
 {
-	// Every activation is a new spiral (a sequence shot starts a fresh request).
+	// 有効化のたびに新しい螺旋（シーケンスのショットは新しい要求を始める）。
 	ResetInterpolation(RuntimeState);
 }
 
@@ -85,16 +85,16 @@ void UACFCameraNode_SpiralOrbit::Evaluate(const FACFCameraNodeContext& Context, 
 	}
 	else if (!State->bStarted)
 	{
-		return; // Nothing to orbit yet.
+		return; // まだ回る対象が無い
 	}
-	// else: focus lost -> keep the last focus point and keep orbiting it.
+	// それ以外: 注視の対象を失った → 最後の注視点を保ち、その周りを回り続ける。
 
 	if (!State->bStarted)
 	{
 		float Yaw = StartAngleOffset;
 		if (StartMode == EACFCameraSpiralStart::ControlRotation && Context.Evaluation.bHasControlRotation)
 		{
-			// The gameplay camera sits behind the control rotation: start the orbit from that side so the cut is soft.
+			// ゲームプレイのカメラは Control Rotation の後ろにいる: そちらの側から軌道を始め、カットを柔らかくする。
 			Yaw += Context.Evaluation.ControlRotation.Yaw + 180.f;
 		}
 		else if (StartMode == EACFCameraSpiralStart::FollowTarget && bFollow)

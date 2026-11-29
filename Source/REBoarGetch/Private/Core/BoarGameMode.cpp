@@ -1,4 +1,5 @@
 #include "Core/BoarGameMode.h"
+#include "REBoarGetch.h"
 #include "Audio/BoarAudioManagerSubsystem.h"
 
 #include "Boar/BoarBase.h"
@@ -26,12 +27,16 @@
 #include "BoarSaveGame.h"
 #include "TimerManager.h"
 
+namespace
+{
+	/** 開始・終了演出の完了待ちTimeoutの下限（秒）。0以下だとTimerが即座に切れるため。 */
+	constexpr float MinStagePresentationTimeoutSeconds = 0.1f;
+}
+
 ABoarGameMode::ABoarGameMode()
 {
-	// プレイヤーコントローラーを指定
 	PlayerControllerClass = ABoarPlayerController::StaticClass();
 
-	// デフォルトポーンクラスを指定
 	DefaultPawnClass = ABoarPlayerCharacter::StaticClass();
 }
 
@@ -50,7 +55,6 @@ void ABoarGameMode::RecordCaptureOrder(const ABoarBase* Boar, bool bStartsNewCap
 	// （NetGadgetのbSuccessFeedbackPlayedThisUse）、同じ一振りの捕獲は判定窓の別フレームでも同じ番号になる。
 	if (bStartsNewCaptureUse || CaptureEventOrder == 0)
 		++CaptureEventOrder;
-	// 再捕獲は上書きで最新の使用番号へ更新する。
 	StageRunData.LastCaptureOrderByBoar.Add(Boar->BoarUniqueId, CaptureEventOrder);
 }
 
@@ -77,7 +81,6 @@ bool ABoarGameMode::ConfirmCapture(ABoarBase* Boar)
 	PendingCapturedBoars.Remove(Boar);
 	HandledCapturedBoars.Add(Boar);
 
-	// 捕獲成立時の演出や報酬付与をBoarCaptureResolutionに委譲する。
 	BoarCaptureResolution::Resolve(GetWorld(), Boar, StageRunData, HealPickupClass, HealItemDropChance);
 	RefreshHousedBoarCount();
 	return true;
@@ -88,11 +91,54 @@ void ABoarGameMode::RegisterPendingCapture(ABoarBase* Boar, bool bStartsNewCaptu
 	if (!IsValid(Boar) || !Boar->IsCaptured() || !CanAdvanceStage() || HandledCapturedBoars.Contains(Boar))
 		return;
 	// 演出ありの捕獲は、確定待ちに登録した時点が捕獲成功イベント（確定は演出後）。
-	bool bAlreadyPending = false;
-	PendingCapturedBoars.Add(Boar, &bAlreadyPending);
+	// 二重登録では期限を延ばさない（最初の登録から上限時間で必ず確定させる）。
+	if (PendingCapturedBoars.Contains(Boar))
+		return;
 
-	if (!bAlreadyPending)
-		RecordCaptureOrder(Boar, bStartsNewCaptureUse);
+	PendingCapturedBoars.Add(Boar, GetWorld()->GetTimeSeconds() + PendingCaptureTimeoutSeconds);
+	RecordCaptureOrder(Boar, bStartsNewCaptureUse);
+}
+
+void ABoarGameMode::ConfirmExpiredPendingCaptures(double Now)
+{
+	TArray<TWeakObjectPtr<ABoarBase>> Expired;
+
+	for (const TPair<TWeakObjectPtr<ABoarBase>, double>& Pending : PendingCapturedBoars)
+		if (Pending.Value <= Now)
+			Expired.Add(Pending.Key);
+
+	if (Expired.IsEmpty())
+		return;
+
+	UE_LOG(LogREBoarGetch, Warning, TEXT("[Capture] 捕獲演出から%.1f秒以内に完了通知が届かなかったため、%d体の捕獲を確定します。"),
+		PendingCaptureTimeoutSeconds, Expired.Num());
+	CompletePendingCaptures(Expired);
+}
+
+UCapturePresentationComponent* ABoarGameMode::FindCapturePresentation(const UWorld* World)
+{
+	const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	return PC ? PC->FindComponentByClass<UCapturePresentationComponent>() : nullptr;
+}
+
+void ABoarGameMode::BeginCaptureResolution(ABoarBase* Boar, bool bStartsNewCaptureUse)
+{
+	UWorld* World = Boar ? Boar->GetWorld() : nullptr;
+	if (!World)
+		return;
+
+	ABoarGameMode* Mode = World->GetAuthGameMode<ABoarGameMode>();
+	if (UCapturePresentationComponent* Presentation = FindCapturePresentation(World);
+		Presentation && Presentation->PresentCapturedBoar(Boar, bStartsNewCaptureUse))
+	{
+		if (Mode)
+			Mode->RegisterPendingCapture(Boar, bStartsNewCaptureUse);
+
+		return;
+	}
+
+	if (Mode)
+		Mode->HandleBoarCaptured(Boar, bStartsNewCaptureUse);
 }
 
 TArray<ABoarBase*> ABoarGameMode::CompletePendingCaptures(const TArray<TWeakObjectPtr<ABoarBase>>& Boars)
@@ -101,10 +147,9 @@ TArray<ABoarBase*> ABoarGameMode::CompletePendingCaptures(const TArray<TWeakObje
 
 	for (const TWeakObjectPtr<ABoarBase>& Boar : Boars)
 	{
-		// 確定待ちに無いもの（破棄済み・確定済み・未登録）は確定しない。
 		if (PendingCapturedBoars.Remove(Boar) == 0)
 			continue;
-		// 先に確定した捕獲でClear要求が立つと、以降はCanAdvanceStage()で確定されない（従来どおり）。
+		// この一振りの途中で目標に達したら、その時点の収容数を守るため以降の捕獲確定を止める。
 		if (ConfirmCapture(Boar.Get()))
 			Confirmed.Add(Boar.Get());
 	}
@@ -160,7 +205,7 @@ void ABoarGameMode::StartPlay()
 	}
 
 	bStageInitializationComplete = true;
-	UE_LOG(LogTemp, Log, TEXT("[StageInit] 準備中: 初期化完了"));
+	UE_LOG(LogREBoarGetch, Log, TEXT("[StageInit] 準備中: 初期化完了"));
 	WorldTickEndHandle = FWorldDelegates::OnWorldTickEnd.AddUObject(this, &ABoarGameMode::HandleWorldTickEnd);
 
 	if (bWaitForStageIntroduction && StageConfig)
@@ -168,7 +213,7 @@ void ABoarGameMode::StartPlay()
 		// 完了通知が同期で返る場合にも解除できるよう、BPイベントより先に監視を開始する。
 		GetWorldTimerManager().SetTimer(IntroductionTimeoutHandle, this,
 			&ABoarGameMode::HandleIntroductionTimeout,
-			FMath::Max(0.1f, StageIntroductionTimeoutSeconds), false);
+			FMath::Max(MinStagePresentationTimeoutSeconds, StageIntroductionTimeoutSeconds), false);
 		OnStageIntroductionRequested();
 	}
 	else
@@ -177,13 +222,13 @@ void ABoarGameMode::StartPlay()
 
 bool ABoarGameMode::PrepareStage()
 {
-	UE_LOG(LogTemp, Log, TEXT("[StageInit] 1/4 設定と進行データを検証"));
+	UE_LOG(LogREBoarGetch, Log, TEXT("[StageInit] 1/4 設定と進行データを検証"));
 
 	if (!ValidateStageSetup())
 		return false;
 
 	SetStageActorsStopped(true);
-	UE_LOG(LogTemp, Log, TEXT("[StageInit] 2/4 設定されたActorをSpawn"));
+	UE_LOG(LogREBoarGetch, Log, TEXT("[StageInit] 2/4 設定されたActorをSpawn"));
 
 	// 生成方法はBoarStageSpawnerへ委譲し、GameModeは順序と成否だけを判断します。
 	const UBoarGameInstance* Instance = GetGameInstance<UBoarGameInstance>();
@@ -193,12 +238,12 @@ bool ABoarGameMode::PrepareStage()
 			Instance ? Instance->GetProgress() : nullptr))
 		return FailInitialization(NSLOCTEXT("StageInit", "SpawnFailed", "ステージの配置を準備できませんでした。"));
 
-	UE_LOG(LogTemp, Log, TEXT("[StageInit] 3/4 檻・Boar・PlayerのHP・装備構成を初期化"));
+	UE_LOG(LogREBoarGetch, Log, TEXT("[StageInit] 3/4 檻・Boar・PlayerのHP・装備構成を初期化"));
 
 	if (!InitializeStageActors())
 		return false;
 
-	UE_LOG(LogTemp, Log, TEXT("[StageInit] 4/4 BeginPlayと導入演出の準備完了"));
+	UE_LOG(LogREBoarGetch, Log, TEXT("[StageInit] 4/4 BeginPlayと導入演出の準備完了"));
 	return true;
 }
 
@@ -258,19 +303,18 @@ bool ABoarGameMode::InitializeStageActors()
 bool ABoarGameMode::FailInitialization(const FText& Reason)
 {
 	InitializationError = Reason;
-	UE_LOG(LogTemp, Error, TEXT("[StageInit] %s"), *Reason.ToString());
+	UE_LOG(LogREBoarGetch, Error, TEXT("[StageInit] %s"), *Reason.ToString());
 	return false;
 }
 
 void ABoarGameMode::EvaluateStageClearCondition()
 {
-	// 通知済み、またはステージ設定未登録の場合はクリア判定を行わない。
 	if (bStageClearRequested || StageConfig == nullptr)
 		return;
 
 	const int32 TargetCaptureCount = StageConfig->TargetCaptureCount;
 
-	// 目標値0以下は判定無効。正数の場合のみ到達数と比較する。
+	// 目標未設定の検証マップが開始直後にクリアしないよう、0以下は判定を無効にする。
 	if (TargetCaptureCount <= 0 || CapturedBoarCount < TargetCaptureCount)
 		return;
 
@@ -281,6 +325,13 @@ void ABoarGameMode::HandlePlayerDeath(ABoarPlayerCharacter* PlayerCharacter)
 {
 	(void)PlayerCharacter;
 	RequestGameOver();
+}
+
+bool ABoarGameMode::IsStageProgressAllowed(const UObject* WorldContextObject)
+{
+	const UWorld* World = WorldContextObject ? WorldContextObject->GetWorld() : nullptr;
+	const ABoarGameMode* Mode = World ? World->GetAuthGameMode<ABoarGameMode>() : nullptr;
+	return !Mode || Mode->CanAdvanceStage();
 }
 
 void ABoarGameMode::RefreshHousedBoarCount()
@@ -324,6 +375,9 @@ void ABoarGameMode::HandleWorldTickEnd(UWorld* World, ELevelTick TickType, float
 	if (StageState == EBoarStageState::Playing)
 		StageRunData.ClearTimeSeconds += DeltaSeconds;
 
+	if (!PendingCapturedBoars.IsEmpty())
+		ConfirmExpiredPendingCaptures(World->GetTimeSeconds());
+
 	ResolveStageEnd();
 }
 
@@ -334,19 +388,19 @@ void ABoarGameMode::ResolveStageEnd()
 	if (Next == StageState)
 		return;
 
+	// 捕獲演出の中断から確定処理に戻っても、勝敗決定後の収容数を変えないよう先に状態を確定する。
 	StageState = Next;
 
 	if (bWaitForStageEndPresentation)
 	{
+		// BPから同期で完了通知が来てもタイマーが残らないよう、演出イベントより先に予約する。
 		GetWorldTimerManager().SetTimer(EndPresentationTimeoutHandle, this,
 			&ABoarGameMode::HandleEndPresentationTimeout,
-			FMath::Max(0.1f, StageEndPresentationTimeoutSeconds), false);
+			FMath::Max(MinStagePresentationTimeoutSeconds, StageEndPresentationTimeoutSeconds), false);
 	}
 
-	if (auto* PC = GetWorld()->GetFirstPlayerController())
-		if (auto* Presentation = PC->FindComponentByClass<UCapturePresentationComponent>())
-			Presentation->CancelPresentation();
-	// StageStateを変えた後なので、上の中断で確定されなかった捕獲は確定しないまま破棄する。
+	if (UCapturePresentationComponent* Presentation = FindCapturePresentation(GetWorld()))
+		Presentation->CancelPresentation();
 	PendingCapturedBoars.Reset();
 	SetStageActorsStopped(true);
 
@@ -391,7 +445,7 @@ bool ABoarGameMode::RetryClearSave()
 	{
 		UBoarGameInstance* Instance = GetGameInstance<UBoarGameInstance>();
 		bClearSaveSucceeded = Instance && Instance->CommitClearedRun(StageRunData);
-		if (!bClearSaveSucceeded) UE_LOG(LogTemp, Error,
+		if (!bClearSaveSucceeded) UE_LOG(LogREBoarGetch, Error,
 			TEXT(
 				"[Stage] Clear save pending. Configure BoarGameInstance / StageId or retry saving."
 			));
@@ -399,6 +453,11 @@ bool ABoarGameMode::RetryClearSave()
 
 	if (bClearSaveSucceeded && bEndPresentationCompleted)
 		CompleteStageEndPresentation();
+
+	// Result表示後の再試行で保存できた場合は、Resultの警告を消して通常の操作へ戻す。
+	if (bClearSaveSucceeded && bEndUIShown)
+		if (auto* PC = Cast<ABoarPlayerController>(GetWorld()->GetFirstPlayerController()))
+			PC->HandleClearSaveRecovered();
 
 	return bClearSaveSucceeded;
 }
@@ -418,7 +477,7 @@ void ABoarGameMode::CompleteStageIntroduction()
 	if (StageConfig && StageConfig->StageBGM)
 		if (auto* Audio = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBoarAudioManagerSubsystem>() : nullptr)
 			Audio->ApplyLevelBGM(this, StageConfig->StageBGM, StageConfig->StageBGMFadeInSeconds, 0.0f, true);
-	UE_LOG(LogTemp, Log, TEXT("[StageInit] プレイ中: ステージ進行を有効化"));
+	UE_LOG(LogREBoarGetch, Log, TEXT("[StageInit] プレイ中: ステージ進行を有効化"));
 	RefreshHousedBoarCount();
 }
 
@@ -430,7 +489,8 @@ void ABoarGameMode::CompleteStageEndPresentation()
 	GetWorldTimerManager().ClearTimer(EndPresentationTimeoutHandle);
 	bEndPresentationCompleted = true;
 
-	if (bEndUIShown || (StageState == EBoarStageState::Cleared && !bClearSaveSucceeded))
+	// S-1：保存に失敗してもResultは出す。警告と再試行・保存せず戻るの操作はResult側が持つ。
+	if (bEndUIShown)
 		return;
 
 	ABoarPlayerController* PC = Cast<ABoarPlayerController>(GetWorld()->GetFirstPlayerController());
@@ -440,7 +500,16 @@ void ABoarGameMode::CompleteStageEndPresentation()
 	bEndUIShown = true;
 
 	if (StageState == EBoarStageState::Cleared)
-		PC->HandleStageCleared(StageRunData, StageConfig->TargetCaptureCount);
+	{
+		// 保存前の段階で失敗するとNEW判定が固定されていない。表示のために固定済み扱いにする（NEWは空のまま、保存もしない）。
+		if (!StageRunData.bResultFrozen)
+		{
+			UE_LOG(LogREBoarGetch, Error, TEXT("[Stage] Clear結果を確定できなかったため、NEW表示なしでResultを出します（保存は失敗扱い）。"));
+			StageRunData.bResultFrozen = true;
+		}
+
+		PC->HandleStageCleared(StageRunData, StageConfig->TargetCaptureCount, bClearSaveSucceeded);
+	}
 	else
 		PC->HandleStageGameOver();
 }
@@ -450,7 +519,7 @@ void ABoarGameMode::HandleIntroductionTimeout()
 	if (!bStageInitializationComplete || StageState != EBoarStageState::Preparing)
 		return;
 
-	UE_LOG(LogTemp, Warning, TEXT("[Stage] 導入演出がタイムアウトしたため、ゲームを続行します。"));
+	UE_LOG(LogREBoarGetch, Warning, TEXT("[Stage] 導入演出がタイムアウトしたため、ゲームを続行します。"));
 	OnStagePresentationTimedOut(true);
 	CompleteStageIntroduction();
 }
@@ -461,7 +530,7 @@ void ABoarGameMode::HandleEndPresentationTimeout()
 		EBoarStageState::GameOver))
 		return;
 
-	UE_LOG(LogTemp, Warning, TEXT("[Stage] 終了演出がタイムアウトしたため、終了UIへ進みます。"));
+	UE_LOG(LogREBoarGetch, Warning, TEXT("[Stage] 終了演出がタイムアウトしたため、終了UIへ進みます。"));
 	OnStagePresentationTimedOut(false);
 	CompleteStageEndPresentation();
 }
@@ -517,6 +586,12 @@ void ABoarGameMode::SetStageActorsStopped(bool bStopped)
 	for (TActorIterator<ACage> It(GetWorld()); It; ++It)
 		It->SetStageStopped(bStopped);
 
+	// Cooldownの正本は各PawnのGadgetComponent。装備していないガジェットのCooldownも一緒に止める。
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+		if (UGadgetComponent* Gadgets = It->FindComponentByClass<UGadgetComponent>())
+			Gadgets->SetCooldownsStopped(bStopped);
+
+	// Componentを持たない所有者のガジェットは、従来どおりActor自身のTimerを止める。
 	for (TActorIterator<AGadgetBase> It(GetWorld()); It; ++It)
 		It->SetStageStopped(bStopped);
 }

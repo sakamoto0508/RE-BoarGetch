@@ -24,7 +24,7 @@ namespace ACFShotAnchor
 
 void UACFCameraNode_ShotAnchor::OnActivated(const FACFCameraNodeContext& Context, FInstancedStruct* RuntimeState) const
 {
-	// Every activation is a new shot: a fixed shot captures its frame again, a dynamic one snaps.
+	// 有効化のたびに新しいショット: 固定のショットはフレームを取り直し、動的なショットは一気に合わせる。
 	ResetInterpolation(RuntimeState);
 }
 
@@ -117,7 +117,7 @@ void UACFCameraNode_ShotAnchor::Evaluate(const FACFCameraNodeContext& Context, F
 			State->PivotActor = PivotActor;
 			State->bHasFrame = true;
 		}
-		// else: targets lost -> keep the last frame (if any).
+		// それ以外: 対象を失った → 最後のフレームを保つ（あれば）。
 	}
 	if (!State->bHasFrame)
 	{

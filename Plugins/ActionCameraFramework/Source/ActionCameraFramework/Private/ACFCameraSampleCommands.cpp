@@ -1,8 +1,8 @@
-// Sample console commands (ACF.Sample.*) for the manual checks of README 9 章 and the .Samples.* tests. They use the
-// sample content in /ActionCameraFramework/Samples (presets, effect presets, sequences, the test map L_ACFCameraTest),
-// referenced by path only: without that content they log a warning and do nothing.
-// Phase 6B / B-10: split from ACFCameraDebugCommands.cpp (ACF.Debug.* / ACF.Profile.* stay there). Compiled only when
-// ACF_WITH_SAMPLE_COMMANDS is 1 (default: every configuration except Shipping); README 23 章.
+// README のサンプルの章の手動確認と、.Samples.* のテストのためのサンプルのコンソールコマンド（ACF.Sample.*）。/ActionCameraFramework/Samples
+// のサンプルのコンテンツ（プリセット、エフェクトのプリセット、シーケンス、テスト用のマップ L_ACFCameraTest）を、パスでだけ参照する:
+// そのコンテンツが無ければ警告を出して何もしない。
+// ACFCameraDebugCommands.cpp から分けた（ACF.Debug.* / ACF.Profile.* はそちらに残る）。ACF_WITH_SAMPLE_COMMANDS が 1 のときだけ
+// コンパイルする（既定: Shipping 以外の全ての構成）。README のサンプルの章。
 #include "ACFCameraDirector.h"
 #include "ACFCameraPreset.h"
 #include "ACFCameraSubsystem.h"
@@ -59,12 +59,12 @@ namespace ACFSamples
 	}
 
 	// ---------------------------------------------------------------------------------------------
-	// Manual verification helpers (see README "手動確認"). Presets live in /ActionCameraFramework/Samples.
+	// 手動確認の補助（README の「手動確認」を参照）。プリセットは /ActionCameraFramework/Samples にある。
 	//   ACF.Sample.Use <Follow|ThirdPerson|FreeLook|Composer> [BlendSeconds=0.6] [Live=1]
 	//   ACF.Sample.Release [BlendSeconds=0.6]
 	//   ACF.Sample.Shake [Scale=1]
-	//   ACF.Sample.Teleport [Distance=3000]     (moves the pawn forward; auto teleport detection)
-	//   ACF.Sample.Guard <0|1>                   (toggle the output collision guard)
+	//   ACF.Sample.Teleport [Distance=3000]     （Pawn を前へ動かす。テレポートの自動検出）
+	//   ACF.Sample.Guard <0|1>                   （出力の Collision のガードを切り替える）
 
 	static FACFCameraRequestHandle GSampleHandle;
 
@@ -102,7 +102,7 @@ namespace ACFSamples
 		Params.bOverrideBlendIn = true;
 		Params.BlendIn = SampleBlend(ArgOr(Args, 1, 0.6f), ArgOr(Args, 2, 1.f) != 0.f);
 		Params.DebugName = *FString::Printf(TEXT("Sample_%s"), *Name);
-		// Request the new one before releasing the old one so the switch is a camera-to-camera blend.
+		// カメラからカメラへのブレンドで切り替えるため、古い要求を解放する前に新しい要求を出す。
 		const FACFCameraRequestHandle Previous = GSampleHandle;
 		GSampleHandle = Subsystem->RequestCamera(Preset, Params);
 		FACFCameraRequestHandle ToRelease = Previous;
@@ -158,15 +158,14 @@ namespace ACFSamples
 		TEXT("Enable / disable the output collision guard: <0|1>"), FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&SampleGuard));
 
 	// ---------------------------------------------------------------------------------------------
-	// Phase 7B feel check (README 31 章). Movement Assistance needs Input Source = Camera Input, and nothing in the sample
-	// map feeds Add Camera Input / Set Camera Input Rate. This command requests the persistent preset DA_ACFSample_Assist
-	// itself (ThirdPerson's nodes with the Orbital Follow on Camera Input + Movement Assistance; the CVar
-	// ACF.Sample.AssistPreset overrides the path) and forwards the player's raw right stick (rate) and mouse (delta) to ACF
-	// every frame, keeping the control rotation on the ACF camera so movement stays camera-relative. Because the request
-	// runs on the asset, values tuned in the Camera Tuning panel go to that asset with the usual 7A-3 flow (Changes > Check >
-	// Apply to Asset > Save Asset). The toggles (Off, Heading, RealTime) never write the asset: they change the request's
-	// tuning copy (tuning starts for it), so they are never saved and Stop Tuning (discard) drops them with the rest.
-	// Sample code only: it is not an input feature of ACF (a game feeds its own input, README 30 章).
+	// カメラ補助の手触りの確認（README のカメラ補助の章）。Movement Assistance には Input Source = Camera Input が必要だが、サンプルのマップには
+	// Add Camera Input / Set Camera Input Rate に入力を渡すものが無い。このコマンドは常設のプリセット DA_ACFSample_Assist そのもの
+	// （ThirdPerson のノードで、Orbital Follow が Camera Input + Movement Assistance。CVar ACF.Sample.AssistPreset でパスを上書きできる）を
+	// 要求し、プレイヤーの素の右スティック（速さ）とマウス（差分）を毎フレーム ACF へ渡す。移動がカメラ基準のままになるよう、
+	// Control Rotation は ACF のカメラに合わせ続ける。要求が Asset そのもので動くので、Camera Tuning パネルで調整した値は、いつもの流れ
+	// （Changes > Check > Apply to Asset > Save Asset）でその Asset に入る。切り替え（Off、Heading、RealTime）は Asset に書かない:
+	// 要求の調整用のコピーを変える（そのために調整を始める）ので、保存されることはなく、Stop Tuning（捨てる）で他と一緒に消える。
+	// サンプルのコードでしかない: ACF の入力の機能ではない（ゲームは自分の入力を渡す。README の入力の章）。
 	//   ACF.Sample.Assist On [Facing|Movement] | Off | Heading <Facing|Movement> | RealTime <0|1>
 	//   ACF.Sample.Assist Drift <stick units> | Stick <deg/s> | Mouse <deg/count> | Nudge <yaw deg> | Release
 
@@ -192,7 +191,7 @@ namespace ACFSamples
 		return GAssist.Hook.IsValid() && Subsystem && Subsystem->IsCameraRequestAlive(GSampleHandle);
 	}
 
-	/** The Orbital Follow of the preset the assist request runs on now (the asset, or its tuning copy). */
+	/** 補助の要求が今動いているプリセット（Asset か、その調整用のコピー）の Orbital Follow。 */
 	static const UACFCameraNode_OrbitalFollow* AssistCurrentOrbit()
 	{
 		UACFCameraSubsystem* Subsystem = GAssist.Subsystem.Get();
@@ -208,9 +207,9 @@ namespace ACFSamples
 	}
 
 	/**
-	 * Applies a toggle to the assist request's tuning copy, never to the asset: tuning starts for the request if it is not
-	 * tuned yet (the 7A runtime override), and the copy is changed. Only numbers go through the change set, so a toggle is
-	 * never applied to the asset; Stop Tuning (discard) drops it.
+	 * 切り替えを、補助の要求の調整用のコピーにだけ適用する（Asset には適用しない）: 要求がまだ調整中でなければ調整を始め
+	 * （実行時の上書き）、コピーを変える。変更の記録を通るのは数値だけなので、切り替えが Asset に適用されることはなく、
+	 * Stop Tuning（捨てる）で消える。
 	 */
 	template <typename TFunc>
 	static bool AssistOverride(const TCHAR* What, TFunc&& Func)
@@ -256,14 +255,14 @@ namespace ACFSamples
 		{
 			return;
 		}
-		// Right stick: a per-second rate (the engine's axis dead zone applies; Drift adds a constant offset for the drift check). Keys by
-		// name: no InputCore link dependency for sample code.
+		// 右スティック: 1秒あたりの速さ（Engine の軸の Dead Zone が掛かる。Drift はドリフトの確認のために一定のオフセットを足す）。キーは
+		// 名前で指定する: サンプルのコードのために InputCore へのリンクの依存を作らない。
 		const FVector2D Stick(PC->GetInputAnalogKeyState(FKey(FName(TEXT("Gamepad_RightX")))) + GAssist.Drift, PC->GetInputAnalogKeyState(FKey(FName(TEXT("Gamepad_RightY")))));
 		if (!Stick.IsZero())
 		{
 			Subsystem.SetCameraInputRate(Stick * GAssist.StickDegreesPerSecond);
 		}
-		// Mouse: this frame's counts, a displacement.
+		// マウス: このフレームのカウント。移動量。
 		float MouseX = 0.f;
 		float MouseY = 0.f;
 		PC->GetInputMouseDelta(MouseX, MouseY);
@@ -271,7 +270,7 @@ namespace ACFSamples
 		{
 			Subsystem.AddCameraInput(FVector2D(MouseX, MouseY) * GAssist.MouseDegreesPerCount);
 		}
-		// Movement input of the pawn is relative to the control rotation: keep it on the camera ACF shows.
+		// Pawn の移動の入力は Control Rotation 基準なので、ACF が見せているカメラに合わせ続ける。
 		if (Subsystem.IsActiveCamera(GSampleHandle))
 		{
 			const FRotator Camera = Subsystem.GetLastEvaluationResult().Pose.Rotation;
@@ -290,7 +289,7 @@ namespace ACFSamples
 		GAssist.Asset.Reset();
 	}
 
-	/** Requests the assist preset asset itself (no copy) and starts forwarding the input. */
+	/** 補助のプリセットの Asset そのもの（コピーではない）を要求し、入力を渡し始める。 */
 	static bool AssistRequest(UWorld* World)
 	{
 		UACFCameraSubsystem* Subsystem = FindSubsystem(World);
@@ -335,7 +334,7 @@ namespace ACFSamples
 		const UACFCameraNode_OrbitalFollow* Current = AssistCurrentOrbit();
 		if (Current && Current->RecenterHeading == Value)
 		{
-			return; // already so: nothing to override
+			return; // 既にそうなっている: 上書きするものは無い
 		}
 		AssistOverride(*FString::Printf(TEXT("Heading %s"), *UEnum::GetValueAsString(Value)), [Value](UACFCameraNode_OrbitalFollow& Orbit) { Orbit.RecenterHeading = Value; });
 	}
@@ -357,7 +356,7 @@ namespace ACFSamples
 		auto Arg = [&Args](int32 Index, const TCHAR* Default) { return Args.IsValidIndex(Index) ? Args[Index] : FString(Default); };
 		if (Kind.Equals(TEXT("On"), ESearchCase::IgnoreCase) || Kind.Equals(TEXT("Off"), ESearchCase::IgnoreCase))
 		{
-			// The same request across Off / On (its tuned values stay); the first On / Off requests the asset.
+			// Off / On をまたいで同じ要求を使う（調整した値は残る）。最初の On / Off で Asset を要求する。
 			if (!AssistAlive() && !AssistRequest(World))
 			{
 				return;
@@ -410,7 +409,7 @@ namespace ACFSamples
 		{
 			if (UACFCameraSubsystem* Subsystem = GAssist.Subsystem.Get())
 			{
-				Subsystem->AddCameraInput(FVector2D(ArgOr(Args, 1, 30.f), 0.f)); // one delta, also while paused
+				Subsystem->AddCameraInput(FVector2D(ArgOr(Args, 1, 30.f), 0.f)); // 差分1回。Pause 中も
 				UE_LOG(LogActionCamera, Display, TEXT("ACF.Sample.Assist Nudge %.1f deg"), ArgOr(Args, 1, 30.f));
 			}
 		}
@@ -464,7 +463,7 @@ namespace ACFSamples
 		}
 		else if (Kind == TEXT("Motion"))
 		{
-			// Toggle Speed FOV + Roll driven by the pawn.
+			// Pawn に動かされる Speed FOV + Roll を切り替える。
 			if (Subsystem->IsCameraEffectActive(GMotionHandle))
 			{
 				Subsystem->StopCameraEffect(GMotionHandle, false);
@@ -494,10 +493,10 @@ namespace ACFSamples
 namespace ACFSamples
 {
 	// ---------------------------------------------------------------------------------------------
-	// Phase 4A manual verification (README "手動確認"). Enemies are the actors tagged ACFEnemy in L_ACFCameraTest.
-	//   ACF.Sample.LockOn [Index]                 lock on (or switch to) enemy Index (default: next one)
-	//   ACF.Sample.LockOff [BlendSeconds=0.5]     release (control rotation is aligned to the camera first)
-	//   ACF.Sample.Enemy <Circle|Teleport|Kill> [Value]   act on the locked enemy
+	// Lock-On の手動確認（README の「手動確認」）。敵は L_ACFCameraTest の ACFEnemy の Tag が付いた Actor。
+	//   ACF.Sample.LockOn [Index]                 敵 Index に Lock-On する（または切り替える。既定: 次の敵）
+	//   ACF.Sample.LockOff [BlendSeconds=0.5]     解放する（先に Control Rotation をカメラに合わせる）
+	//   ACF.Sample.Enemy <Circle|Teleport|Kill> [Value]   ロックしている敵に何かをする
 	//   ACF.Sample.Group <Use|Add|Remove|Weight|Radius|Release> [Index] [Value]
 
 	static FACFCameraRequestHandle GLockOnHandle;
@@ -539,7 +538,7 @@ namespace ACFSamples
 		GLockedEnemy = Enemy;
 		if (Subsystem->IsCameraRequestAlive(GLockOnHandle))
 		{
-			// Gameplay switches the target; the camera only glides to it.
+			// ゲームプレイが対象を切り替える。カメラはそこへなめらかに移るだけ。
 			Subsystem->SetCameraLockOnActor(GLockOnHandle, Enemy);
 			UE_LOG(LogActionCamera, Display, TEXT("ACF.Sample.LockOn switch -> %s"), *Enemy->GetActorNameOrLabel());
 			return;
@@ -550,7 +549,7 @@ namespace ACFSamples
 			return;
 		}
 		FACFCameraRequestParams Params;
-		Params.Priority = 10; // above the exploration camera (ACF.Sample.Use, priority 0)
+		Params.Priority = 10; // 探索用のカメラ（ACF.Sample.Use、優先度 0）より上
 		Params.FollowTarget.Actor = PC->GetPawn();
 		Params.LookAtTarget.Actor = Enemy;
 		Params.bReleaseWhenLookAtTargetLost = true;
@@ -561,8 +560,8 @@ namespace ACFSamples
 
 	static void AlignControlRotationToCamera(UACFCameraSubsystem* Subsystem, APlayerController* PC)
 	{
-		// Sample-side gameplay choice: keep facing where the ACF camera looked, so the exploration camera
-		// (Input Source = Control Rotation) does not swing back to the old control rotation.
+		// サンプル側のゲームプレイの選択: ACF のカメラが見ていた方を向き続け、探索用のカメラ（Input Source = Control Rotation）が
+		// 古い Control Rotation へ振り戻らないようにする。
 		const FRotator Aim = Subsystem->GetAimCameraPose().Rotation;
 		PC->SetControlRotation(FRotator(Aim.Pitch, Aim.Yaw, 0.f));
 	}
@@ -722,11 +721,11 @@ namespace ACFSamples
 namespace ACFSamples
 {
 	// ---------------------------------------------------------------------------------------------
-	// Phase 4B manual verification (README "手動確認").
-	//   ACF.Sample.Combat <On [Intensity=1]|Off>      gameplay-side combat state (focus = locked enemy, if any)
-	//   ACF.Sample.Goto <Start|Wall|Pillars|Corridor>  moves the pawn to a test spot
-	//   ACF.Sample.Enemy Patrol                       (toggle) the locked enemy walks around the pillar row
-	//   ACF.Debug.Solver <0|1>                        (cvar) bypass the constraint solver for comparison
+	// 戦闘・制約の手動確認（README の「手動確認」）。
+	//   ACF.Sample.Combat <On [Intensity=1]|Off>      ゲームプレイ側の戦闘の状態（注視はロックしている敵。いれば）
+	//   ACF.Sample.Goto <Start|Wall|Pillars|Corridor>  Pawn をテスト用の場所へ動かす
+	//   ACF.Sample.Enemy Patrol                       （切り替え）ロックしている敵が柱の列の周りを歩く
+	//   ACF.Debug.Solver <0|1>                        （CVar）比較のため Constraint Solver を迂回する
 
 	static void SampleCombat(const TArray<FString>& Args, UWorld* World)
 	{
@@ -761,11 +760,11 @@ namespace ACFSamples
 		struct FSpot { const TCHAR* Name; FVector Location; float Yaw; };
 		static const FSpot Spots[] = {
 			{ TEXT("Start"), FVector(0, 0, 120), 0.f },
-			{ TEXT("Wall"), FVector(590, -150, 120), 180.f },     // back to the wall, Enemy_0 in front
-			{ TEXT("Pillars"), FVector(-200, -1200, 120), 180.f }, // facing the pillar row (Enemy_4 behind it)
-			{ TEXT("Corridor"), FVector(-600, 1500, 120), 0.f },  // inside the corridor, Enemy_5 at its far end
-			{ TEXT("Finisher"), FVector(1150, -1500, 120), 0.f }, // open ground, Enemy_6 3.5 m ahead (Phase 4C)
-			{ TEXT("CorridorFinisher"), FVector(350, 1500, 120), 0.f }, // in the corridor, Enemy_5 3 m ahead (fallback shots)
+			{ TEXT("Wall"), FVector(590, -150, 120), 180.f },     // 壁を背に、Enemy_0 が前
+			{ TEXT("Pillars"), FVector(-200, -1200, 120), 180.f }, // 柱の列を向く（Enemy_4 はその後ろ）
+			{ TEXT("Corridor"), FVector(-600, 1500, 120), 0.f },  // 通路の中、Enemy_5 がその奥
+			{ TEXT("Finisher"), FVector(1150, -1500, 120), 0.f }, // 開けた地面、Enemy_6 が 3.5 m 前
+			{ TEXT("CorridorFinisher"), FVector(350, 1500, 120), 0.f }, // 通路の中、Enemy_5 が 3 m 前（代わりのショット）
 		};
 		for (const FSpot& Spot : Spots)
 		{
@@ -797,7 +796,7 @@ namespace ACFSamples
 			UE_LOG(LogActionCamera, Warning, TEXT("ACF.Sample.Enemy Patrol: lock on to an enemy first."));
 			return;
 		}
-		// Ellipse around the pillar row (pillars at X = -600, Y = -1600 / -1200 / -800).
+		// 柱の列の周りの楕円（柱は X = -600、Y = -1600 / -1200 / -800）。
 		float Angle = 0.f;
 		GCircleTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakEnemy, Angle](float DeltaTime) mutable
 		{
@@ -832,13 +831,13 @@ namespace ACFSamples
 namespace ACFSamples
 {
 	// ---------------------------------------------------------------------------------------------
-	// Phase 4C manual verification (README "手動確認"). The game side (attack / montage) is simulated by commands.
-	//   ACF.Sample.Finisher Play [EnemyIndex] [PlayRate]   DA_ACFSample_FinisherSequence on the locked / given / nearest enemy
-	//   ACF.Sample.Finisher Preset [Seconds=0]             single-preset finisher (Shot_Approach); 0 = until Finish
+	// フィニッシャーの手動確認（README の「手動確認」）。ゲーム側（攻撃・モンタージュ）はコマンドで真似る。
+	//   ACF.Sample.Finisher Play [EnemyIndex] [PlayRate]   ロックしている・指定した・一番近い敵で DA_ACFSample_FinisherSequence を再生する
+	//   ACF.Sample.Finisher Preset [Seconds=0]             プリセット1つのフィニッシャー（Shot_Approach）。0 = Finish まで
 	//   ACF.Sample.Finisher <Advance|Hold|Release|Finish|Cancel|Status>
 	//   ACF.Sample.Finisher Jump <ShotName>                 Approach / Strike / Overhead
-	//   ACF.Sample.Finisher Rate <PlayRate>                 like a montage play-rate change
-	//   ACF.Sample.Finisher Notify <Advance|Hold|Release|Finish|Cancel>   same route as the anim notifies (by actor)
+	//   ACF.Sample.Finisher Rate <PlayRate>                 モンタージュの再生速度の変更と同じ
+	//   ACF.Sample.Finisher Notify <Advance|Hold|Release|Finish|Cancel>   Anim Notify と同じ経路（Actor で指定）
 
 	static FACFCameraSequenceHandle GFinisherHandle;
 

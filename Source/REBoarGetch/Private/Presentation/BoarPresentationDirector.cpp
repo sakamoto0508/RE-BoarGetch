@@ -1,8 +1,9 @@
 #include "Presentation/BoarPresentationDirector.h"
+#include "REBoarGetch.h"
+#include "Presentation/BoarPresentationTiming.h"
 #include "Audio/BoarAudioManagerSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
-#include "Kismet/GameplayStatics.h"
 #include "Player/BoarPlayerCharacter.h"
 #include "Player/BoarPlayerController.h"
 
@@ -26,7 +27,7 @@ void ABoarPresentationDirector::FinishPresentation()
 		return;
 
 	bFinished = true;
-	UE_LOG(LogTemp, Log, TEXT("[Presentation] %s 終了（%.2f秒）"), *GetClass()->GetName(), Age);
+	UE_LOG(LogREBoarGetch, Log, TEXT("[Presentation] %s 終了（%.2f秒）"), *GetClass()->GetName(), Age);
 	OnFinished.ExecuteIfBound();
 }
 
@@ -73,12 +74,8 @@ void ABoarPresentationDirector::Tick(float DeltaSeconds)
 	const double Now = GetWorld()->GetRealTimeSeconds();
 
 	// ヒッチやブレークポイントで大きく飛んでも、演出が1フレームで進みすぎないよう0.1秒で打ち切る。
-	const float Dt = FMath::Clamp(float(Now - LastRealTime), 0.f, .1f);
+	const float Dt = FMath::Clamp(float(Now - LastRealTime), 0.f, BoarPresentationTiming::MaxFrameDeltaTime);
 	LastRealTime = Now;
 	Age += Dt;
-
-	// ヒットストップ中もBPのDelay / Timelineが実時間で進むよう、Global Time Dilationを打ち消します。
-	constexpr float MinTimeDilation = .0001f; // 0除算防止
-	CustomTimeDilation = 1.f / FMath::Max(UGameplayStatics::GetGlobalTimeDilation(this), MinTimeDilation);
 	TickPresentation(Dt);
 }

@@ -4,24 +4,24 @@
 #include "ACFCameraTypes.h"
 
 /**
- * Phase 6B / B-4: camera output and internal state health (NaN / Inf / invalid FOV / invalid delta time ...).
+ * カメラの出力と内部の状態の健全性（NaN / Inf / 無効な FOV / 無効な経過時間など）。
  *
- * Where invalid values are stopped (one place each, not in every node):
- *   - Target transforms: FACFCameraTarget::Resolve treats a non-finite / non-normalizable transform as "not resolved this
- *     frame" (Hold Last Known keeps the last valid one), so no node stores it in its damping / lookahead state.
- *   - Evaluation context (Director::Evaluate): delta time, UE camera (upstream) pose and control rotation.
- *   - Runtime commands (camera input, orbit rotation, Blend From Pose, blend / suppression times): rejected.
- *   - Node outputs (RigInstance::RunNodes): a node that turns a valid pose invalid is rejected for the invalid
- *     components (the pose before the node is kept) and its interpolation state is reset (location / rotation only).
- *   - Effects, the request blend and the final result (Director): effects are reverted, the final pose falls back to the
- *     last known good pose of the same World / PlayerController, else the UE camera, else ACF writes nothing (weight 0).
- * Every detection is counted and reported (LogActionCamera warning at the 1st, 10th, 100th ... occurrence per issue).
+ * 無効な値を止める場所（全てのノードではなく、それぞれ1か所）:
+ *   - 対象の Transform: FACFCameraTarget::Resolve は、有限でない・正規化できない Transform を「このフレームは解決できない」として扱う
+ *     （Hold Last Known は最後の有効なものを保つ）ので、どのノードもそれを Damping・先読みの状態に保存しない。
+ *   - 評価の状況（Director::Evaluate）: 経過時間、UE のカメラ（上流）の姿勢、Control Rotation。
+ *   - 実行時の命令（カメラの入力、軌道の回転、Blend From Pose、ブレンド・抑制の時間）: 拒否する。
+ *   - ノードの出力（RigInstance::RunNodes）: 有効な姿勢を無効にしたノードは、無効な成分を拒否し（ノードより前の姿勢を保つ）、
+ *     その補間の状態をリセットする（位置・回転だけ）。
+ *   - エフェクト、要求のブレンド、最終の結果（Director）: エフェクトは元に戻し、最終の姿勢は同じ World / PlayerController の最後の
+ *     正常な姿勢、無ければ UE のカメラに戻し、それも無ければ ACF は何も書かない（Weight 0）。
+ * 見つけたものは全て数えて報告する（問題ごとに 1、10、100 … 回目に LogActionCamera の警告）。
  */
 namespace ACFCameraValidation
 {
-	/** UE 5.8 builds the projection from Max(0.001, FOV) (CameraStackTypes.cpp); 180 degrees and above have no valid projection. */
+	/** UE 5.8 は Max(0.001, FOV) から投影を作る（CameraStackTypes.cpp）。180 度以上には有効な投影が無い。 */
 	constexpr float MinFieldOfView = 0.001f;
-	constexpr float MaxFieldOfView = 180.f; // exclusive
+	constexpr float MaxFieldOfView = 180.f; // この値を含まない
 
 	inline bool IsFinite(const FVector& V) { return FMath::IsFinite(V.X) && FMath::IsFinite(V.Y) && FMath::IsFinite(V.Z); }
 	inline bool IsFinite(const FVector2D& V) { return FMath::IsFinite(V.X) && FMath::IsFinite(V.Y); }
@@ -41,7 +41,7 @@ namespace ACFCameraValidation
 	}
 }
 
-/** What was invalid (one counter each). */
+/** 何が無効だったか（それぞれに数が1つ）。 */
 enum class EACFCameraHealthIssue : uint8
 {
 	InvalidTarget,
@@ -60,9 +60,9 @@ enum class EACFCameraHealthIssue : uint8
 ACTIONCAMERAFRAMEWORK_API const TCHAR* LexToString(EACFCameraHealthIssue Issue);
 
 /**
- * Health counters of one director (= one local player). Reporting never allocates on valid input (only when an issue
- * is reported). While a director evaluates, it is the "active" sink, so code without access to the director
- * (FACFCameraTarget::Resolve, RigInstance) can report into it. Game thread only.
+ * Director 1つ（= ローカルプレイヤー1人）の健全性の数。有効な入力では、報告のためにメモリを確保しない（問題を報告したときだけ）。
+ * Director が評価している間はそれが「有効な」報告先になるので、Director にアクセスできないコード（FACFCameraTarget::Resolve、
+ * RigInstance）もそこへ報告できる。ゲームスレッドのみ。
  */
 class ACTIONCAMERAFRAMEWORK_API FACFCameraHealth
 {
@@ -74,23 +74,28 @@ public:
 	FACFCameraHealthDiagnostics GetDiagnostics() const;
 	int32 GetCount(EACFCameraHealthIssue Issue) const { return Counts[static_cast<int32>(Issue)]; }
 
-	/** Owner description for logs (local player / director name). */
+	/** ログのための持ち主の説明（ローカルプレイヤー・Director の名前）。 */
 	FString OwnerName;
-	/** Request whose rig is being evaluated (set by the director). */
+	/** Rig を評価している要求（Director が設定する）。 */
 	FACFCameraRequestHandle CurrentRequest;
+	/** 評価している Engine のフレーム（Director が設定する）。 */
 	uint64 CurrentFrame = 0;
 
-	/** Makes Health the active sink for the scope (nested scopes restore the previous one). */
+	/** スコープの間 Health を有効な報告先にする（入れ子のスコープは前のものを戻す）。 */
 	struct FActiveScope
 	{
 		explicit FActiveScope(FACFCameraHealth* Health);
 		~FActiveScope();
+		/** スコープに入る前の報告先（抜けるときに戻す）。 */
 		FACFCameraHealth* Previous;
 	};
 
 private:
 	int32 Counts[static_cast<int32>(EACFCameraHealthIssue::Num)] = {};
+	/** 見つけた問題の合計。 */
 	int32 Total = 0;
+	/** 最後の問題の説明。 */
 	FString LastIssue;
+	/** 最後の問題が起きた Engine のフレーム。 */
 	uint64 LastIssueFrame = 0;
 };

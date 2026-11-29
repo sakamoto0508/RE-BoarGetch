@@ -10,94 +10,108 @@ class UACFCameraPreset;
 class UPackage;
 
 /**
- * Phase 7A-3: tuned values waiting to be applied to their preset assets (README 26 章).
+ * 調整した値のうち、プリセットの Asset への適用を待っているもの（README の調整の章）。
  *
- * Method B: during PIE only a CHANGE SET is kept (what changed, from which value, to which value; never the tuning copy).
- * Writing the shared asset is a separate, explicit step that is refused while a play session runs, so a running request
- * never sees its asset change under it and the editor transaction never lands in the PIE undo window (UE resets the whole
- * undo history at PIE end when it holds a PIE object, and sets an undo barrier at PIE start).
+ * PIE 中は変更の記録（何が・どの値から・どの値へ変わったか。調整用のコピーは持たない）だけを持つ。共有の Asset への書き込みは
+ * 別の明示的な手順で、プレイ中は拒否する。こうして、実行中の要求が足元で Asset の変更を見ることも、Editor のトランザクションが
+ * PIE の Undo の範囲に入ることもないようにする（UE は、Undo の履歴に PIE のオブジェクトがあると PIE の終了時に履歴を全て消し、
+ * PIE の開始時に Undo の境界を置く）。
  *
- *   Capture  (read-only runtime tuning API, a few times per second while the panel is open, and at PIE end)
- *   Check    (conflicts with the asset as it is now + Preset Validation on a transient candidate copy)
- *   Apply    (one FScopedTransaction: Modify / write / PostEditChangeProperty / MarkPackageDirty; one Undo reverts it)
- *   Save     (only the packages of applied changes, to disk; a failure is reported, the package stays dirty)
+ *   Capture  （読み取り専用の実行時の調整 API。パネルを開いている間は1秒に数回、PIE の終了時にも）
+ *   Check    （今の Asset との競合と、一時的な候補のコピーへの Preset Validation）
+ *   Apply    （1つの FScopedTransaction: Modify / 書き込み / PostEditChangeProperty / MarkPackageDirty。1回の Undo で戻る）
+ *   Save     （適用した変更のパッケージだけをディスクへ。失敗は報告し、パッケージは未保存のまま）
  *
- * Holds no object reference: assets by path, players and requests by labels / handles. Nothing here runs in game builds.
+ * オブジェクトの参照は持たない。Asset はパスで、プレイヤーと要求はラベル・ハンドルで持つ。ゲームのビルドでは何も動かない。
  */
 class FACFCameraTuningChangeSet
 {
 public:
-	/** One tunable value of one node of one asset, as tuned by one request of one player. */
+	/** あるプレイヤーのある要求が調整した、ある Asset のあるノードの、調整できる値1つ。 */
 	struct FChange
 	{
-		/** Who tuned it: "PIE 0 / Player 0 / ACFRequest#12 (DebugName)"; SourceKey identifies the request of that play session. */
+		/** 誰が調整したか。そのプレイセッションの要求を識別するキー。 */
 		FString SourceKey;
+		/** 表示用の調整元の名前（例: "PIE 0 / Player 0 / ACFRequest#12 (DebugName)"）。 */
 		FString SourceLabel;
-		/** The shared preset asset (the original, never the tuning copy). */
+		/** 共有のプリセットの Asset（元のもので、調整用のコピーではない）。 */
 		FSoftObjectPath Preset;
-		/** Node identity, re-checked before every write: index, class, object name, and the whole node layout. */
+		/** ノードの識別情報。書き込みの前に毎回確かめる: 位置、クラス、オブジェクト名、ノード全体の並び。 */
 		int32 NodeIndex = INDEX_NONE;
+		/** ノードのクラス。 */
 		FName NodeClass;
+		/** ノードのオブジェクト名。 */
 		FName NodeName;
+		/** プリセットの全ノードのクラスの並び。 */
 		TArray<FName> Layout;
+		/** 調整したパラメータ。 */
 		EACFCameraTuningParameter Parameter = EACFCameraTuningParameter::FollowDamping;
+		/** パラメータに対応するノードのプロパティ名。 */
 		FName Property;
+		/** スカラー値か（false ならベクトル）。 */
 		bool bScalar = false;
-		/** The asset value when this request's tuning was first seen (the base the tuned value was made from). */
+		/** この要求の調整を最初に見たときの Asset の値（調整した値の元になった値）。 */
 		FVector BaseValue = FVector::ZeroVector;
-		/** The tuned value. */
+		/** 調整した値。 */
 		FVector Value = FVector::ZeroVector;
-		/** Included in Apply (the user can leave a player's / request's changes out). */
+		/** Apply に含めるか（ユーザーはプレイヤー・要求ごとに変更を外せる）。 */
 		bool bInclude = true;
 
 		bool IsChanged() const { return Value != BaseValue; }
 	};
 
-	/** What a change is, judged against the asset as it is NOW (so Undo / Redo / external edits are reflected). */
+	/** 変更がどういう状態か。今の Asset に対して判断する（Undo / Redo や外部での編集が反映されるように）。 */
 	enum class EState : uint8
 	{
-		Unchanged,  // tuned value == base: nothing to apply
-		Pending,    // asset still at the base value: Apply would write it
-		Applied,    // asset already at the tuned value (by Apply or otherwise)
-		Conflict,   // asset / node / layout no longer what the change was made from, or another player tuned it differently
+		Unchanged,  // 調整した値 == 元の値: 適用するものは無い
+		Pending,    // Asset はまだ元の値: Apply すると書き込む
+		Applied,    // Asset は既に調整した値（Apply によるか、他の方法で）
+		Conflict,   // Asset・ノード・並びが変更を作ったときと違う、または別のプレイヤーが違う値に調整した
 	};
 
+	/** 変更1つの、今の Asset に対する状態。 */
 	struct FStatus
 	{
+		/** 状態。 */
 		EState State = EState::Unchanged;
-		/** Why it conflicts (empty otherwise). */
+		/** 競合の理由（競合していなければ空）。 */
 		FString Reason;
-		/** The asset's current value (when readable). */
+		/** Asset の今の値（読めるとき）。 */
 		FVector AssetValue = FVector::ZeroVector;
-		/** Applied and its package has unsaved changes. */
+		/** 適用済みで、そのパッケージに未保存の変更があるか。 */
 		bool bUnsaved = false;
 	};
 
-	/** Result of Check / Apply / Save. bOk = the operation did (or would do) what was asked. */
+	/** Check / Apply / Save の結果。bOk = 頼まれたことをした（またはするはずである）。 */
 	struct FReport
 	{
+		/** 処理が成功したか。 */
 		bool bOk = false;
+		/** 結果の説明。 */
 		FString Message;
+		/** 競合の説明。 */
 		TArray<FString> Conflicts;
-		/** Preset Validation of the candidate assets (the asset with the changes applied, on a transient copy). */
+		/** 候補の Asset（変更を適用したものの一時的なコピー）の Preset Validation の結果。 */
 		TArray<FACFCameraPresetIssue> Issues;
+		/** 検証のエラーの数。 */
 		int32 NumErrors = 0;
+		/** 検証の警告の数。 */
 		int32 NumWarnings = 0;
+		/** 検証の情報の数。 */
 		int32 NumInfos = 0;
-		/** Changes written (Apply) / packages saved (Save). */
+		/** 書き込んだ変更の数（Apply）・保存したパッケージの数（Save）。 */
 		int32 NumDone = 0;
-		/** Packages that still have unsaved changes after the operation. */
+		/** 処理の後も未保存の変更が残るパッケージ。 */
 		TArray<FString> UnsavedPackages;
 	};
 
 	/**
-	 * Records the tuned values of one tuned request (read-only: GetRequestNodes / GetTuningValue). New entries take the
-	 * asset value of the moment as their base; existing ones only update the tuned value. Returns the number of changed
-	 * values of that request.
+	 * 調整中の要求1つの調整した値を記録する（読み取り専用: GetRequestNodes / GetTuningValue）。新しい項目はその時点の Asset の値を
+	 * 元の値にし、既にある項目は調整した値だけを更新する。その要求の変わった値の数を返す。
 	 */
 	int32 Capture(UACFCameraDirector& Director, FACFCameraRequestHandle Handle, const FString& SourceKey, const FString& SourceLabel);
 
-	/** Forgets one request's changes (Stop = discard) / everything. Never touches an asset. */
+	/** 要求1つの変更を忘れる（Stop = 捨てる）／全て忘れる。Asset には触れない。 */
 	void Discard(const FString& SourceKey);
 	void Clear() { Changes.Reset(); }
 
@@ -107,29 +121,29 @@ public:
 	int32 CountState(EState State, bool bIncludedOnly) const;
 	bool HasUnsavedApplied() const;
 
-	/** Conflicts + validation of what Apply would write. Changes nothing. */
+	/** Apply が書くものの競合と検証。何も変えない。 */
 	FReport Check() const;
 
 	/**
-	 * Writes the included Pending changes to their assets as one editor transaction. Refused (nothing written) while a play
-	 * session runs, without pending changes, with any conflict, with a validation error, or with warnings unless
-	 * bConfirmWarnings.
+	 * 含める Pending の変更を、1つの Editor のトランザクションで Asset に書く。プレイセッション中、保留中の変更が無いとき、
+	 * 競合があるとき、検証エラーがあるとき、bConfirmWarnings でない限り警告があるときは拒否する（何も書かない）。
 	 */
 	FReport Apply(bool bConfirmWarnings);
 
-	/** Saves the packages of applied changes that have unsaved edits (only those packages). */
+	/** 適用した変更のうち、未保存の編集があるパッケージ（そのパッケージだけ）を保存する。 */
 	FReport Save();
 
-	/** For the tests: whether a play session blocks Apply (GEditor->PlayWorld). */
+	/** テスト用: プレイセッションが Apply を止めるか（GEditor->PlayWorld）。 */
 	static bool IsPlaySessionRunning();
 
-	/** Saves one package to its file; false with the reason (read-only file, not an asset, save error). */
+	/** パッケージ1つをファイルに保存する。失敗したら理由とともに false（読み取り専用のファイル、Asset ではない、保存エラー）。 */
 	static bool SavePackage(UPackage& Package, FString& OutError);
 
 private:
 	FChange* Find(const FString& SourceKey, const FSoftObjectPath& Preset, int32 NodeIndex, EACFCameraTuningParameter Parameter);
-	/** The live checks of one change against its asset (layout, node, parameter, value) and the other players' changes. */
+	/** 変更1つの、Asset（並び、ノード、パラメータ、値）と他のプレイヤーの変更に対するその場の確認。 */
 	FStatus Evaluate(const FChange& Change) const;
 
+	/** 記録している変更。 */
 	TArray<FChange> Changes;
 };

@@ -9,69 +9,93 @@ class UACFCameraDirector;
 struct FACFCameraEvaluationContext;
 
 /**
- * Runtime state of one sequence playback (one handle). Owned by the director of one local player.
+ * シーケンスの再生1つ（ハンドル1つ）の実行時の状態。1人のローカルプレイヤーの Director が持つ。
  *
- * Ownership: the playback owns AT MOST ONE camera request (its current shot) and the effects its shots started.
- * A shot switch adds the next shot's request first and then removes the previous one (which the director keeps
- * alive only as the live source of the blend), and releases the previous shot's Shot-lifetime effects. Ending the
- * playback removes its request (with the return / cancel blend) and stops every effect it still owns.
+ * 所有: 再生はカメラの要求を最大1つ（今のショット）と、そのショットが始めたエフェクトを持つ。ショットの切り替えは、先に次の
+ * ショットの要求を追加してから前の要求を外し（Director はブレンドの生きている元としてだけそれを生かしておく）、前のショットの
+ * Shot の寿命のエフェクトを解放する。再生を終えると、その要求を外し（戻り・Cancel のブレンドで）、まだ持っている全ての
+ * エフェクトを止める。
  */
 USTRUCT()
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraSequencePlayback
 {
 	GENERATED_BODY()
 
+	/** 再生が持つエフェクト1つ。 */
 	struct FOwnedEffect
 	{
+		/** エフェクトのハンドル。 */
 		FACFCameraEffectHandle Handle;
+		/** エフェクトの寿命。 */
 		EACFCameraShotEffectLifetime Lifetime = EACFCameraShotEffectLifetime::Shot;
 	};
 
+	/** この再生のハンドル。 */
 	FACFCameraSequenceHandle Handle;
 
+	/** 再生しているシーケンス（共有され、変わらない）。 */
 	UPROPERTY()
 	TObjectPtr<const UACFCameraSequence> Sequence = nullptr;
 
+	/** 再生ごとのパラメータ。 */
 	UPROPERTY()
 	FACFCameraSequenceParams Params;
 
-	/** Current shot (started), INDEX_NONE before the first camera update. */
+	/** 今のショット（開始済み）。最初のカメラ更新の前は INDEX_NONE。 */
 	int32 ShotIndex = INDEX_NONE;
+	/** 今のショットで過ぎたシーケンスの時間（秒）。 */
 	float ShotTime = 0.f;
+	/** 再生が始まってからのシーケンスの時間（秒）。 */
 	float SequenceTime = 0.f;
+	/** シーケンスの時間の倍率。 */
 	float PlayRate = 1.f;
+	/** Hold の数（0 より大きい間はショットの時間を止める）。 */
 	int32 HoldCount = 0;
+	/** 最初のショットを始めたか。 */
 	bool bStarted = false;
+	/** 今のショットが Fallback Preset を使っているか。 */
 	bool bUsingFallback = false;
+	/** 次のカメラ更新で Advance を適用するか。 */
 	bool bPendingAdvance = false;
+	/** 次のカメラ更新で飛ぶショットの位置（INDEX_NONE なら無し）。 */
 	int32 PendingJump = INDEX_NONE;
+	/** 今のショットのカメラの要求。 */
 	FACFCameraRequestHandle Request;
+	/** 攻撃側が割り当てられていたか（破棄を検出するため）。 */
 	bool bTracksAttacker = false;
+	/** 対象が割り当てられていたか（破棄を検出するため）。 */
 	bool bTracksTarget = false;
+	/** Instigator が割り当てられていたか（破棄を検出するため）。 */
 	bool bTracksInstigator = false;
+	/** 再生が持っているエフェクト。 */
 	TArray<FOwnedEffect> Effects;
 };
 
-/** Result of evaluating a camera once without time (shot feasibility probe). */
+/** カメラを時間なしで1回評価した結果（ショットが収まるかの試し）。 */
 struct FACFCameraProbeResult
 {
-	/** Pose before / after the PostBlend stage (Collision). */
+	/** PostBlend の段（Collision）の前の姿勢。 */
 	FACFCameraPose DesiredPose;
+	/** PostBlend の段（Collision）の後の姿勢。 */
 	FACFCameraPose Pose;
+	/** Collision の制約があるか。 */
 	bool bHasConstraint = false;
+	/** Collision のピボット（ワールド座標）。 */
 	FVector Pivot = FVector::ZeroVector;
+	/** Collision のチャンネル。 */
 	ECollisionChannel Channel = ECC_Camera;
+	/** Collision で無視する Actor（その試しの間だけ有効）。 */
 	TArray<const AActor*, TInlineAllocator<4>> IgnoredActors;
 };
 
 /**
- * Plays camera sequences for one local player on top of the director's camera requests and effects (no separate
- * camera manager). Ticked by UACFCameraDirector::Evaluate inside its once-per-frame guard, before the active request
- * is chosen, so a shot switch is visible in the same frame and time advances exactly once per frame.
+ * 1人のローカルプレイヤーのカメラのシーケンスを、Director のカメラの要求とエフェクトの上で再生する（別の PlayerCameraManager は
+ * 使わない）。UACFCameraDirector::Evaluate が、1フレーム1回のガードの中で、有効な要求を選ぶ前に進める。そのためショットの切り替えは
+ * 同じフレームに見え、時間はちょうど1フレームに1回進む。
  *
- * Time: sequence time = camera DeltaTime (game time: global time dilation included, nothing while the world is
- * paused) x PlayRate x attacker Custom Time Dilation (optional). It is NOT read from a montage: shots that must match
- * the animation should end on events (anim notifies), with Duration as a timeout. See README 3 章 "Camera Sequence / Finisher" and 4 章.
+ * 時間: シーケンスの時間 = カメラの DeltaTime（ゲーム時間: 全体の Time Dilation を含み、World の Pause 中は進まない）x PlayRate x
+ * 攻撃側の Custom Time Dilation（任意）。モンタージュからは読まない: アニメーションに合わせなければならないショットは、イベント
+ * （Anim Notify）で終え、Duration はタイムアウトにする。README の「Camera Sequence / Finisher」の章を参照。
  */
 USTRUCT()
 struct ACTIONCAMERAFRAMEWORK_API FACFCameraSequencePlayer
@@ -81,15 +105,15 @@ struct ACTIONCAMERAFRAMEWORK_API FACFCameraSequencePlayer
 	FACFCameraSequenceHandle Play(UACFCameraDirector& Director, const UACFCameraSequence* Sequence, const FACFCameraSequenceParams& Params);
 
 	/**
-	 * Applies a command. Advance / Jump are latched and applied by the next camera update (several Advance events in
-	 * one frame advance once; the last Jump wins). Hold / Release / Finish / Cancel apply immediately.
+	 * 命令を適用する。Advance / Jump は記録しておき、次のカメラ更新で適用する（1フレームに Advance が何回来ても1回だけ進み、
+	 * 最後の Jump が勝つ）。Hold / Release / Finish / Cancel はすぐに適用する。
 	 */
 	bool SendCommand(UACFCameraDirector& Director, FACFCameraSequenceHandle Handle, EACFCameraSequenceCommand Command, FName ShotName = NAME_None);
 
-	/** Jump by index (INDEX_NONE / out of range = rejected). */
+	/** 位置で飛ぶ（INDEX_NONE・範囲外なら拒否する）。 */
 	bool JumpToShot(FACFCameraSequenceHandle Handle, int32 ShotIndex);
 
-	/** Sends Command to every playback whose attacker or target is Actor (null = all). Returns how many received it. */
+	/** 攻撃側か対象が Actor である全ての再生に Command を送る（null なら全て）。受け取った数を返す。 */
 	int32 SendCommandToActor(UACFCameraDirector& Director, const AActor* Actor, EACFCameraSequenceCommand Command, FName ShotName = NAME_None);
 
 	bool SetPlayRate(FACFCameraSequenceHandle Handle, float PlayRate);
@@ -106,13 +130,13 @@ struct ACTIONCAMERAFRAMEWORK_API FACFCameraSequencePlayer
 	}
 	const FACFCameraSequencePlayback* FindPlayback(FACFCameraSequenceHandle Handle) const { return Find(Handle); }
 
-	/** Ends every playback (reason Cancelled). */
+	/** 全ての再生を終える（理由は Cancelled）。 */
 	void StopAll(UACFCameraDirector& Director, bool bImmediate);
 
-	/** Once per frame, from the director's Evaluate (before the active request is chosen). */
+	/** 1フレームに1回、Director の Evaluate から（有効な要求を選ぶ前に）呼ばれる。 */
 	void Tick(UACFCameraDirector& Director, const FACFCameraEvaluationContext& Context);
 
-	/** Notifications since the last call (the subsystem broadcasts them outside the camera update). */
+	/** 前回の呼び出しからの通知（サブシステムがカメラ更新の外で Broadcast する）。 */
 	void ConsumeEvents(TArray<FACFCameraSequenceEvent>& Out);
 	bool HasEvents() const { return Events.Num() > 0; }
 
@@ -122,7 +146,7 @@ private:
 	int32 FindIndex(FACFCameraSequenceHandle Handle) const;
 
 	void TickPlayback(UACFCameraDirector& Director, int32 Index, const FACFCameraEvaluationContext& Context);
-	/** Starts shot Index, passing through shots fully covered by Carry / skipped as infeasible. False if the playback ended. */
+	/** Index のショットを始める。Carry で完全に覆われるショット・収まらずに飛ばすショットは通り過ぎる。再生が終わったら false。 */
 	bool BeginShotChain(UACFCameraDirector& Director, int32 PlaybackIndex, int32 ShotIndex, float Carry, const FACFCameraEvaluationContext& Context);
 	bool StartShot(UACFCameraDirector& Director, FACFCameraSequencePlayback& Playback, int32 ShotIndex, float Carry, const FACFCameraEvaluationContext& Context, bool& bOutInfeasible);
 	void EndCurrentShot(UACFCameraDirector& Director, FACFCameraSequencePlayback& Playback, EACFCameraSequenceEndReason Reason);
@@ -131,9 +155,12 @@ private:
 	bool IsShotFeasible(UACFCameraDirector& Director, const FACFCameraSequencePlayback& Playback, const FACFCameraShot& Shot, const FACFCameraRequestParams& ShotParams, const FACFCameraEvaluationContext& Context) const;
 	void PushEvent(const FACFCameraSequencePlayback& Playback, EACFCameraSequenceEventType Type, int32 ShotIndex, EACFCameraSequenceEndReason Reason, bool bFallback = false);
 
+	/** このプレイヤーの再生。 */
 	UPROPERTY()
 	TArray<FACFCameraSequencePlayback> Playbacks;
 
+	/** まだ渡していない通知。 */
 	TArray<FACFCameraSequenceEvent> Events;
+	/** Tick している最中か（再入を防ぐため）。 */
 	bool bTicking = false;
 };

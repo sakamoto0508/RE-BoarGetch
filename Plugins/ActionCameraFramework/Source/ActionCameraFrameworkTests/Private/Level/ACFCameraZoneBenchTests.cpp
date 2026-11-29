@@ -16,18 +16,18 @@
 #include "UObject/StrongObjectPtr.h"
 
 /**
- * Phase 7C-3B: cost of the Camera Zone frame driver (UACFCameraZoneSubsystem::Tick) with 0 / 10 / 50 / 100 / 250 / 500 zones
- * and 1 / 2 local players (README 32 章 "性能"). NOT a regression test: it runs only with -ACFProfile (the profile context)
- * and writes Saved/ACFProfile/7C3B_Zones.md. It fails only if a steady frame allocates.
+ * カメラゾーンのフレーム処理（UACFCameraZoneSubsystem::Tick）の、0 / 10 / 50 / 100 / 250 / 500 個のゾーンと 1 / 2 人のローカル
+ * プレイヤーでの負荷（README のカメラゾーンの章「性能」）。回帰テストではない: -ACFProfile のとき（profile のコンテキスト）だけ動き、
+ * 結果を Saved/ACFProfile/ に書く。安定したフレームが確保したときだけ失敗する。
  *
- * The real players' pawns are moved into a grid of box zones far below the map; the subsystem's Tick is called directly (no
- * engine frame in between), so each sample is exactly one zone update of every player. Scenarios:
- *   Inside  - every pawn inside 2-3 overlapping zones, the selection and the zone request unchanged (the normal frame);
- *   Outside - every pawn outside all zones (every shape tested, no candidate);
- *   Walking - the first pawn walks 6 cm per frame across the grid (selection / request changes happen sometimes).
- * Timing: 1500 measured updates after 60 warm-up updates, FPlatformTime::Cycles64 around Tick, the zone cost counters
- * (geometry / resolver / request, UACFCameraZoneSubsystem::SetCostRecording) in a separate pass. Allocations: 300 updates with
- * the ACF allocation counter (FACFCameraAllocationCounter) under a profiler scope.
+ * 実際のプレイヤーの Pawn を、マップのずっと下にある箱のゾーンの格子に入れる。サブシステムの Tick を直接呼ぶ（間に Engine のフレーム
+ * は無い）ので、各標本はちょうど全てのプレイヤーのゾーンの更新1回分。シナリオ:
+ *   Inside  - 全ての Pawn が2〜3個の重なったゾーンの中にいて、選択とゾーンの要求は変わらない（普通のフレーム）
+ *   Outside - 全ての Pawn が全てのゾーンの外（全ての形を判定し、候補は無い）
+ *   Walking - 最初の Pawn が格子を1フレームに 6 cm ずつ歩く（選択・要求の変化がときどき起きる）
+ * 時間: 60 回の暖機の後に 1500 回の更新を計り、Tick の周りで FPlatformTime::Cycles64。ゾーンの負荷の数（形・Resolver・要求、
+ * UACFCameraZoneSubsystem::SetCostRecording）は別の回で。確保: Profiler のスコープの下で、ACF の確保の数え方
+ * （FACFCameraAllocationCounter）で 300 回の更新。
  */
 namespace ACFZoneBench
 {
@@ -57,7 +57,7 @@ namespace ACFZoneBench
 		return Origin + FVector((Index % Columns) * Cell, (Index / Columns) * Cell, 0.0);
 	}
 
-	/** N zones: one per cell, half extent 450..700 cm (neighbours overlap), priorities 0..2. */
+	/** N 個のゾーン: 1マスに1つ、半分の Extent は 450..700 cm（隣と重なる）、優先度は 0..2。 */
 	static void SpawnZones(UWorld* World, int32 Count, UACFCameraPreset* Preset, TArray<TWeakObjectPtr<AActor>>& Out)
 	{
 		FRandomStream Random(7300 + Count);
@@ -82,7 +82,7 @@ bool FACFZoneBenchTest::RunTest(const FString& Parameters)
 	using namespace ACFZoneBench;
 	if (!FParse::Param(FCommandLine::Get(), TEXT("ACFProfile")))
 	{
-		AddInfo(TEXT("Skipped: Phase 7C-3B measurement, run with -ACFProfile."));
+		AddInfo(TEXT("Skipped: camera zone measurement, run with -ACFProfile."));
 		return true;
 	}
 	UWorld* World = ACFTestEnvironment::FindGameWorld();
@@ -94,7 +94,7 @@ bool FACFZoneBenchTest::RunTest(const FString& Parameters)
 		return true;
 	}
 	ACFTestEnvironment::ExpectHostWidgetErrorForExtraLocalPlayers(*this);
-	const int32 BaseZones = Zones->GetNumZones(); // the sample zones of L_ACFCameraTest, far from the grid
+	const int32 BaseZones = Zones->GetNumZones(); // L_ACFCameraTest のサンプルのゾーン。格子から遠い
 	TStrongObjectPtr<UACFCameraPreset> Preset(ACFTests::MakeFixedPreset(Origin + FVector(0.0, 0.0, 1500.0), 70.f));
 	const bool bCounter = FACFCameraAllocationCounter::Install();
 	FACFCameraProfiler Profiler;
@@ -137,17 +137,17 @@ bool FACFZoneBenchTest::RunTest(const FString& Parameters)
 				{
 					for (int32 P = 0; P < Pawns.Num(); ++P)
 					{
-						FVector Where = bInside && Count > 0 ? CellCenter(FMath::Min(P * 7 + 1, Count - 1)) + FVector(Cell * 0.5, 0.0, 0.0) // between two cells: overlaps
+						FVector Where = bInside && Count > 0 ? CellCenter(FMath::Min(P * 7 + 1, Count - 1)) + FVector(Cell * 0.5, 0.0, 0.0) // 2つのマスの間: 重なっている
 							: Origin + FVector(-5000.0, -5000.0 - P * 1000.0, 0.0);
 						if (bWalking && P == 0)
 						{
-							Where = Origin + FVector(-600.0 + Step * 6.0, Cell * 0.5, 0.0); // 6 cm per frame along the first row
+							Where = Origin + FVector(-600.0 + Step * 6.0, Cell * 0.5, 0.0); // 最初の行に沿って1フレームに 6 cm
 						}
 						Pawns[P]->SetActorLocation(Where, false, nullptr, ETeleportType::TeleportPhysics);
 					}
 				};
 				int32 Step = 0;
-				for (int32 I = 0; I < 60; ++I) // warm up: the first update after a move is a teleport, requests are made
+				for (int32 I = 0; I < 60; ++I) // 暖機: 移動の後の最初の更新はテレポートで、要求が出る
 				{
 					Place(Step++);
 					Zones->Tick(Dt);
@@ -166,7 +166,7 @@ bool FACFZoneBenchTest::RunTest(const FString& Parameters)
 				Row.Zones = Count;
 				Row.Scenario = Scenario;
 				Row.TickUs = FACFCameraProfileStats::Compute(Us);
-				// Breakdown pass (the counters add their own Cycles64 calls: not used for the totals above).
+				// 内訳の回（数えるものが自分の Cycles64 の呼び出しを足すので、上の合計には使わない）。
 				Zones->SetCostRecording(true);
 				for (int32 I = 0; I < 500; ++I)
 				{
@@ -213,7 +213,7 @@ bool FACFZoneBenchTest::RunTest(const FString& Parameters)
 		}
 	}
 
-	// Back: pawns where they were, the second player removed, the zone requests released by one more update.
+	// 戻す: Pawn を元の場所に、2人目のプレイヤーを外し、もう1回の更新でゾーンの要求を解放する。
 	for (const FSaved& S : Saved)
 	{
 		if (S.Pawn.IsValid())
@@ -235,13 +235,13 @@ bool FACFZoneBenchTest::RunTest(const FString& Parameters)
 		Table += FString::Printf(TEXT("| %d | %d | %s | %.2f | %.2f | %.2f | %.2f | %.2f | %.2f | %.0f | %.1f | %s |\n"), R.Players, R.Zones, *R.Scenario, R.TickUs.Median, R.TickUs.P95, R.TickUs.Max,
 			R.GeometryUs, R.ResolverUs, R.RequestUs, R.ZonesTested, R.Candidates, R.bCountedAllocations ? *FString::FromInt(R.Allocations) : TEXT("-"));
 	}
-	const FString Text = FString::Printf(TEXT("# Phase 7C-3B: Camera Zone frame driver cost\n\n")
+	const FString Text = FString::Printf(TEXT("# Camera Zone frame driver cost\n\n")
 		TEXT("Environment: %s, map %s, %s. Development editor binary (not Shipping). UACFCameraZoneSubsystem::Tick called directly; 1500 measured updates per row after 60 warm-up updates; ")
 		TEXT("breakdown from 500 more updates with the cost counters (per player update); allocations from 300 updates with the ACF allocation counter. The %d sample zones of the map are registered too (far away).\n\n")
 		TEXT("| players | zones | scenario | Tick p50 us | p95 | max | geometry us / update | resolver us | request us | zones tested / update | candidates / update | allocations (300 updates) |\n")
 		TEXT("|---|---|---|---|---|---|---|---|---|---|---|---|\n%s"),
 		GIsEditor ? TEXT("editor") : TEXT("-game"), *World->GetMapName(), FApp::CanEverRender() ? TEXT("rendering") : TEXT("-NullRHI"), BaseZones, *Table);
-	FFileHelper::SaveStringToFile(Text, *(FPaths::ProjectSavedDir() / TEXT("ACFProfile") / TEXT("7C3B_Zones.md")));
+	FFileHelper::SaveStringToFile(Text, *(FPaths::ProjectSavedDir() / TEXT("ACFProfile") / TEXT("Zone_Cost.md")));
 	AddInfo(Text);
 	return true;
 }

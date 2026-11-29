@@ -11,10 +11,9 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
 	int32, CurrentCount,
 	int32, TargetCount);
 
-/**
- * ゲームのルール全体を管理します。
- * 現在収容数、挑戦中記録、フレーム終端の終了判定、保存と演出の順序を管理します。
- */
+// ゲームのルール全体を管理します。
+// 現在収容数、挑戦中記録、フレーム終端の終了判定、保存と演出の順序を管理します。
+/** ステージの開始、捕獲確定、勝敗判定、結果の保存を管理する。 */
 UCLASS()
 class REBOARGETCH_API ABoarGameMode : public AGameModeBase
 {
@@ -24,9 +23,8 @@ public:
 	/** このゲームで使用するPlayerControllerとデフォルトPawnを設定します。 */
 	ABoarGameMode();
 
-	/** 捕獲成功時の共通後処理（檻送致/カウント/ドロップ）を実行します。 */
+	/** 捕獲を確定し、収容と報酬を処理する。bStartsNewCaptureUseがfalseの場合は直前の捕獲と同じ使用順を記録する。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Game")
-	/** bStartsNewCaptureUse：この捕獲がGadget使用（アミの一振り）の最初の捕獲成功か。falseなら直前と同じ使用として同順位にします。 */
 	void HandleBoarCaptured(class ABoarBase* Boar, bool bStartsNewCaptureUse = true);
 
 	/**
@@ -51,7 +49,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "REBoarGetch|Game")
 	int32 GetCapturedBoarCount() const { return CapturedBoarCount; }
 
-	/** 現在のステージ設定を返します。 */
 	UFUNCTION(BlueprintPure, Category = "REBoarGetch|Stage")
 	class UStageConfig* GetStageConfig() const { return StageConfig; }
 
@@ -64,6 +61,18 @@ public:
 	/** Clear要求後のダメージ・解放を即時遮断します。GameOver要求だけでは同フレームClearを妨げません。 */
 	UFUNCTION(BlueprintPure, Category = "REBoarGetch|Stage")
 	bool CanAdvanceStage() const { return StageState == EBoarStageState::Playing && !bStageClearRequested; }
+	/**
+	 * WorldContextのWorldでStageが進行中（CanAdvanceStage）かを返します。ABoarGameModeがないWorld（Lobby・施設・
+	 * テスト用World）では、進行を止める理由がないためtrueです。各Actor・ComponentはGameModeを個別に探さずこれを使います。
+	 */
+	static bool IsStageProgressAllowed(const UObject* WorldContextObject);
+
+	/**
+	 * 捕獲状態になったBoarを、捕獲演出を再生できれば確定待ちに、できなければ即時確定にします。
+	 * Gameplay（Boar）が演出を直接探さないための窓口です。ABoarGameModeが無いWorld（施設の練習用Boarなど）でも演出は再生し、
+	 * その場合は確定（収容・記録）を行いません。BoarはCaptureComponentで捕獲状態になってから呼んでください。
+	 */
+	static void BeginCaptureResolution(class ABoarBase* Boar, bool bStartsNewCaptureUse);
 	UFUNCTION(BlueprintPure, Category = "REBoarGetch|Stage")
 	EBoarStageState GetStageState() const { return StageState; }
 	UFUNCTION(BlueprintPure, Category = "REBoarGetch|Stage")
@@ -75,10 +84,12 @@ public:
 	/** 任意の開始演出を実装した場合、完了時に呼びます。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Stage")
 	void CompleteStageIntroduction();
-	/** 演出を待つ設定時に呼びます。Clearは保存成功後だけResultへ進みます。 */
+	/**
+	 * 演出を待つ設定時に呼びます。Clearは保存に失敗してもResultへ進み、Result上で警告と再試行を出します（S-1、2026-11-27決定）。
+	 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Stage")
 	void CompleteStageEndPresentation();
-	/** 保存失敗から再試行する入口です。失敗時UIの見た目は固定しません。 */
+	/** Clear時の保存を再試行します。Result表示後に成功した場合は、Resultの警告を消すよう通知します。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Stage")
 	bool RetryClearSave();
 	bool RecordSpecialCoin(FName CoinId);
@@ -86,7 +97,7 @@ public:
 	FText GetInitializationError() const { return InitializationError; }
 
 protected:
-	/** Stage開始時にStageConfigのSpawn EntryからBoarを生成します。 */
+	/** ActorのBeginPlay前に必要なステージ依存を初期化する。 */
 	virtual void StartPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	UFUNCTION(BlueprintImplementableEvent, Category = "REBoarGetch|Stage")
@@ -94,7 +105,7 @@ protected:
 	/** 独自演出の通知欠落時に呼びます。BPは自身のカメラ・Widget等を解除できます。進行再開はC++が保証します。 */
 	UFUNCTION(BlueprintImplementableEvent, Category = "REBoarGetch|Stage")
 	void OnStagePresentationTimedOut(bool bIntroduction);
-	/** ステージを準備できなかった場合でも、C++側の復帰用UIを使える。 */
+	/** ステージの準備に失敗した際、失敗理由をBlueprintへ通知する。 */
 	UFUNCTION(BlueprintImplementableEvent, Category = "REBoarGetch|Stage")
 	void OnStageInitializationFailed(const FText& Reason);
 
@@ -123,33 +134,43 @@ private:
 	bool ValidateStageSetup();
 	bool InitializeStageActors();
 	bool FailInitialization(const FText& Reason);
+	/** ステージ初期化の実行を試みたか。 */
 	bool bStartupAttempted = false;
 
+	/** 初期化失敗時に復帰画面へ渡す理由。 */
 	UPROPERTY(Transient)
 	FText InitializationError;
 
+	/** ステージ開始に必要な初期化を完了したか。 */
 	bool bStageInitializationComplete = false;
 	void HandleWorldTickEnd(UWorld* World, ELevelTick TickType, float DeltaSeconds);
 	void ResolveStageEnd();
 	void SetStageActorsStopped(bool bStopped);
+	/** フレーム終端の終了判定の購読を解除するハンドル。 */
 	FDelegateHandle WorldTickEndHandle;
+	/** 現在のステージ進行状態。 */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "REBoarGetch|Stage", meta = (AllowPrivateAccess = "true"))
 	EBoarStageState StageState = EBoarStageState::Preparing;
 
+	/** 今回の挑戦の時間・捕獲・取得結果の正本。 */
 	UPROPERTY(Transient)
 	FStageRunData StageRunData;
 
 	/** 未確定の演出時間は固定せず、BPから完了通知を受けられます。未設定は従来どおり即開始します。 */
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Stage|Presentation")
 	bool bWaitForStageIntroduction = false;
+	/** 終了UIを表示する前に演出完了通知を待つか。 */
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Stage|Presentation")
 	bool bWaitForStageEndPresentation = false;
 	/** 独自BP演出の最大待機時間です。完了通知が欠落しても進行を再開します。 */
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Stage|Presentation", meta = (ClampMin = "0.1", Units = "s"))
 	float StageIntroductionTimeoutSeconds = 30.f;
+	/** 終了演出から通知が届かない場合の待機上限（秒）。 */
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Stage|Presentation", meta = (ClampMin = "0.1", Units = "s"))
 	float StageEndPresentationTimeoutSeconds = 30.f;
+	/** 開始演出の待機を取り消すためのタイマー。 */
 	FTimerHandle IntroductionTimeoutHandle;
+	/** 終了演出の待機を取り消すためのタイマー。 */
 	FTimerHandle EndPresentationTimeoutHandle;
 	void HandleIntroductionTimeout();
 	void HandleEndPresentationTimeout();
@@ -159,14 +180,31 @@ private:
 	/** GameOver時にPlayerControllerのGameOverPresentation（ダウン・カメラ後退・警告UI）を再生してからGameOver UIへ進みます。 */
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Stage|Presentation")
 	bool bUseGameOverPresentation = true;
+	/** フレーム終端の判定にGameOver要求が届いているか。 */
 	bool bGameOverRequested = false;
+	/** クリア時の進行データの保存が成功したか。 */
 	bool bClearSaveSucceeded = false;
+	/** 終了演出の完了を受理済みか。 */
 	bool bEndPresentationCompleted = false;
+	/** 終了結果の画面を表示済みか。 */
 	bool bEndUIShown = false;
 	/** 確定済みの捕獲（二重確定防止）。解放されたBoarは再集計時に外れます。 */
 	TSet<TWeakObjectPtr<class ABoarBase>> HandledCapturedBoars;
-	/** 捕獲状態だが演出完了まで確定を保留しているBoar。HandledCapturedBoarsと同時には入りません。 */
-	TSet<TWeakObjectPtr<class ABoarBase>> PendingCapturedBoars;
+	/**
+	 * 捕獲状態だが演出完了まで確定を保留しているBoarと、確定の期限（ゲーム時間・秒）。HandledCapturedBoarsと同時には入りません。
+	 * 期限を過ぎても演出から完了通知が来なければ、GameModeが確定します（演出の不具合で捕獲を失わないため）。
+	 */
+	TMap<TWeakObjectPtr<class ABoarBase>, double> PendingCapturedBoars;
+	/**
+	 * 確定待ちの上限時間（ゲーム時間・秒）。Pause中は進みません。捕獲演出が確定を通知する時間（Hit Stop＋Slow＋Dissolve＋
+	 * Transfer Finish、現在約0.85秒）より十分長くしてください。短いと演出の途中で確定し、Cageへの受信演出が出ません。
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Capture", meta = (ClampMin = "0.5", Units = "s"))
+	float PendingCaptureTimeoutSeconds = 3.f;
+	/** 期限を過ぎた確定待ちを確定します。NowはWorldのゲーム時間（秒）。 */
+	void ConfirmExpiredPendingCaptures(double Now);
+	/** WorldのPlayerControllerが持つ捕獲演出Component。無ければnullptr。 */
+	static class UCapturePresentationComponent* FindCapturePresentation(const UWorld* World);
 	/** コインの見た目・Overlapを持つ既存BPを指定します。未設定では生成しません。 */
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Stage|Spawn")
 	TSubclassOf<class ASpecialCoin> SpecialCoinClass;
@@ -178,7 +216,7 @@ private:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|Stage", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<class UStageConfig> StageConfig;
 
-	/** 捕獲時に回復ピックアップを出す確率です。 */
+	/** 捕獲時に回復ピックアップを出す確率（0～1）。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|Capture", meta = (AllowPrivateAccess = "true", ClampMin = "0.0", ClampMax = "1.0"))
 	float HealItemDropChance = 0.3f;
 

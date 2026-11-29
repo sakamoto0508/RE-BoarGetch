@@ -15,12 +15,12 @@
 #endif
 
 /**
- * Phase 7B-1 / 7B-2: Orbital Follow movement assistance (7B-2: input activity, real-time input rate, tuning) (Recenter Heading Movement Direction) and Suppress Camera Assistance,
- * director level and deterministic (fixed steps, the target is a scene component moved by the test). README 29 章.
+ * Orbital Follow の移動の補助（入力の強さ、実時間の入力の速さ、調整を含む）（Recenter Heading Movement Direction）と Suppress Camera
+ * Assistance のテスト。Director の階層で決定的に行う（固定の歩幅で、対象はテストが動かす Scene Component）。README のカメラ補助の章。
  *
- * Default rig: camera yaw 0 (looking along +X, the camera behind at -X), Recenter Delay 0.5 s, Recenter Time 0.3 s,
- * Start / Stop 150 / 75 cm/s, Required Movement Duration 0.3 s, Backward Exclusion 45 deg, dead zone 0, max 90 deg/s, no
- * rotation damping, no pitch recentering. The target's velocity is smoothed by its tracking (Lookahead Smoothing 0.25 s).
+ * 既定の Rig: カメラの Yaw 0（+X を見て、カメラは -X の後ろ）、Recenter Delay 0.5 秒、Recenter Time 0.3 秒、Start / Stop 150 / 75 cm/s、
+ * Required Movement Duration 0.3 秒、Backward Exclusion 45 度、Dead Zone 0、最大 90 deg/s、回転の Damping なし、Pitch の Recenter なし。
+ * 対象の速度は追跡でなめらかにする（Lookahead Smoothing 0.25 秒）。
  */
 namespace ACFAssistTests
 {
@@ -55,7 +55,7 @@ namespace ACFAssistTests
 		O.MaxAssistanceYawSpeed = 90.f;
 	}
 
-	/** One director, one Orbital Follow request following a moving scene component. */
+	/** 動く Scene Component を追う、Director 1つと Orbital Follow の要求1つ。 */
 	struct FRig
 	{
 		TStrongObjectPtr<UACFCameraDirector> Director;
@@ -116,7 +116,7 @@ namespace ACFAssistTests
 			}
 		}
 
-		/** Steps until Predicate holds (max MaxFrames); returns the number of steps taken, INDEX_NONE if never. */
+		/** Predicate が成り立つまで進める（最大 MaxFrames）。進めた回数を返し、成り立たなければ INDEX_NONE。 */
 		int32 StepUntil(float Dt, int32 MaxFrames, TFunctionRef<bool()> Predicate)
 		{
 			for (int32 I = 1; I <= MaxFrames; ++I)
@@ -161,14 +161,14 @@ bool FACFAssistManualInputTest::RunTest(const FString& Parameters)
 	R.Run(0.2f, Dt60);
 	TestTrue(FString::Printf(TEXT("Turning towards the movement (%s)"), *Describe(R)), R.Yaw() > 5.f && R.Yaw() < 85.f && R.Reason() == EACFCameraAssistanceReason::None);
 
-	// One frame of mouse input: exactly the input, no assistance step on top.
+	// 1フレームのマウスの入力: 入力の分だけで、その上に補助の1歩は無い。
 	const float Before = R.Yaw();
 	R.Director->AddCameraInput(FVector2D(-5.0, 0.0));
 	R.Step(Dt60);
 	TestTrue(FString::Printf(TEXT("Input frame: yaw moved by the input only (%.4f -> %.4f)"), Before, R.Yaw()), FMath::IsNearlyEqual(Delta(R.Yaw(), Before), -5.f, 1e-3f));
 	TestTrue(TEXT("Input frame: Suppressed / Manual Input"), R.State() == EACFCameraAssistanceState::Suppressed && R.Reason() == EACFCameraAssistanceReason::ManualInput);
 
-	// After the input: Recenter Delay (0.5 s = 30 frames) again; the movement duration already ran (overlapping waits).
+	// 入力の後: また Recenter Delay（0.5 秒 = 30 フレーム）。移動の時間は既に過ぎている（待ちは重なる）。
 	const float Held = R.Yaw();
 	bool bHeld = true;
 	const int32 Resume = R.StepUntil(Dt60, 120, [&]
@@ -179,7 +179,7 @@ bool FACFAssistManualInputTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Yaw held while waiting after input"), bHeld);
 	TestTrue(FString::Printf(TEXT("Resumes after Recenter Delay only (%d frames, expected 30)"), Resume), Resume >= 29 && Resume <= 31);
 
-	// Held stick (rate input every frame): the assistance never turns, the camera follows the rate exactly.
+	// スティックを倒し続ける（毎フレームの速さの入力）: 補助は回さず、カメラは速さの分だけ正確に動く。
 	bool bOnlyInput = true;
 	for (int32 I = 0; I < 60; ++I)
 	{
@@ -200,7 +200,7 @@ bool FACFAssistStartConditionsTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFAssistTests;
 	FRig R([](UACFCameraNode_OrbitalFollow& O) { O.bRecenterWhenIdle = true; O.InitialYaw = 0.f; });
-	R.Director->SetOrbitRotation(R.Handle, FRotator(-15.f, 40.f, 0.f), true); // away from every heading used below
+	R.Director->SetOrbitRotation(R.Handle, FRotator(-15.f, 40.f, 0.f), true); // 下で使うどの向きからも離しておく
 	R.Step(Dt60);
 	R.Run(0.2f, Dt60);
 	TestTrue(FString::Printf(TEXT("Standing, 0.2 s: waiting for Recenter Delay (%s)"), *Describe(R)), R.Reason() == EACFCameraAssistanceReason::RecenterDelay);
@@ -208,7 +208,7 @@ bool FACFAssistStartConditionsTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(TEXT("Standing, 1.2 s: waiting for movement (%s)"), *Describe(R)), R.State() == EACFCameraAssistanceState::Waiting && R.Reason() == EACFCameraAssistanceReason::BelowSpeed);
 	TestTrue(TEXT("Standing: no recenter even with Recenter When Idle (assistance decides)"), FMath::IsNearlyEqual(R.Yaw(), 40.f, 1e-4f));
 
-	// Start moving at 400 cm/s along 0 deg: moving once the smoothed speed passes 150, assisting 0.3 s later.
+	// 0 度の方向へ 400 cm/s で動き始める: なめらかにした速さが 150 を超えると移動中になり、その 0.3 秒後に補助する。
 	R.Velocity = Heading(0.f, 400.f);
 	int32 MovingFrame = INDEX_NONE;
 	int32 AssistFrame = INDEX_NONE;
@@ -230,14 +230,14 @@ bool FACFAssistStartConditionsTest::RunTest(const FString& Parameters)
 			bStill &= FMath::IsNearlyEqual(R.Yaw(), 40.f, 1e-4f);
 		}
 	}
-	// 400 (1 - exp(-t / 0.25)) >= 150 at t = 0.1175 s: frame 8. The duration (18 frames) then decides.
+	// 400 (1 - exp(-t / 0.25)) >= 150 となるのは t = 0.1175 秒: 8 フレーム目。その後は時間（18 フレーム）が決める。
 	TestTrue(FString::Printf(TEXT("Moving from frame %d (expected 8)"), MovingFrame), MovingFrame >= 7 && MovingFrame <= 9);
 	TestTrue(FString::Printf(TEXT("Assisting %d frames after moving (expected 18)"), AssistFrame - MovingFrame), AssistFrame - MovingFrame >= 17 && AssistFrame - MovingFrame <= 19);
 	TestTrue(TEXT("No rotation before the start"), bStill);
 	R.Step(Dt60);
 	TestTrue(TEXT("Turns towards the heading once assisting"), R.Yaw() < 40.f);
 
-	// Longer Recenter Delay than the movement duration: the delay decides (the waits overlap, they do not add up).
+	// Recenter Delay を移動の時間より長くする: Delay が決める（待ちは重なり、足し合わされない）。
 	FRig L([](UACFCameraNode_OrbitalFollow& O) { O.RecenterDelay = 1.0f; O.RequiredMovementDuration = 0.3f; });
 	L.Director->SetOrbitRotation(L.Handle, FRotator(-15.f, 40.f, 0.f), true);
 	L.Velocity = Heading(0.f, 400.f);
@@ -258,7 +258,7 @@ bool FACFAssistHysteresisTest::RunTest(const FString& Parameters)
 		R.Velocity = Heading(90.f, 300.f);
 		R.Run(1.5f, Dt60);
 		TestTrue(FString::Printf(TEXT("300 cm/s: moving (%s)"), *Describe(R)), R.Debug().AssistanceMovementTime > 0.f);
-		R.Velocity = Heading(90.f, 100.f); // between Stop (75) and Start (150)
+		R.Velocity = Heading(90.f, 100.f); // Stop（75）と Start（150）の間
 		R.Run(2.0f, Dt60);
 		TestTrue(FString::Printf(TEXT("100 cm/s after moving: still moving (%s)"), *Describe(R)), R.Debug().AssistanceMovementTime > 3.f && R.Assisting());
 		R.Velocity = Heading(90.f, 50.f);
@@ -269,7 +269,7 @@ bool FACFAssistHysteresisTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("100 cm/s from standing: not moving (below Start) (%s)"), *Describe(R)), R.Reason() == EACFCameraAssistanceReason::BelowSpeed);
 	}
 
-	// Speed hovering around the start threshold (raw 140 / 160 alternating, smoothed ~150 +/- 0.3).
+	// 開始のしきい値の辺りを行き来する速さ（素の値は 140 / 160 を交互に、なめらかにすると約 150 +/- 0.3）。
 	auto CountStarts = [](float Stop)
 	{
 		FRig R([Stop](UACFCameraNode_OrbitalFollow& O) { O.StopSpeedThreshold = Stop; });
@@ -319,7 +319,7 @@ bool FACFAssistBackwardTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("Heading %.0f: one direction, no overshoot"), H), bMonotonic);
 	}
 
-	// Aligned with 90, then the player reverses (-90 = towards the camera): the camera holds.
+	// 90 に合わせた後、プレイヤーが逆に向く（-90 = カメラの方）: カメラは保つ。
 	FRig R;
 	R.Velocity = Heading(90.f, 400.f);
 	R.Run(4.f, Dt60);
@@ -328,7 +328,7 @@ bool FACFAssistBackwardTest::RunTest(const FString& Parameters)
 	float MaxChange = 0.f;
 	R.Run(3.f, Dt60, [&](int32) { MaxChange = FMath::Max(MaxChange, FMath::Abs(Delta(R.Yaw(), Aligned))); });
 	TestTrue(FString::Printf(TEXT("Reversal: no 180 degree swing (max change %.4f, %s)"), MaxChange, *Describe(R)), MaxChange < 0.01f);
-	// A 90 degree turn from there is a normal turn again.
+	// そこから 90 度曲がるのは、また普通の曲がり。
 	R.Velocity = Heading(0.f, 400.f);
 	R.Run(4.f, Dt60);
 	TestTrue(FString::Printf(TEXT("Then a 90 degree turn is followed (%s)"), *Describe(R)), FMath::Abs(Delta(R.Yaw(), 0.f)) < 0.5f);
@@ -394,7 +394,7 @@ bool FACFAssistMaxSpeedTest::RunTest(const FString& Parameters)
 				ArrivedFrame = (ArrivedFrame == INDEX_NONE && FMath::Abs(Delta(R.Yaw(), 90.f)) < 0.5f) ? I : ArrivedFrame;
 			}
 			TestTrue(FString::Printf(TEXT("Damping %.1f, dt %.4f: per-frame yaw %.4f <= %.4f (90 deg/s)"), Damping, Dt, MaxStep, 90.f * Dt), MaxStep <= 90.f * Dt + 1e-3f);
-			const float Seconds = (ArrivedFrame - StartFrame + 1) * Dt; // the first assisting frame already turns
+			const float Seconds = (ArrivedFrame - StartFrame + 1) * Dt; // 補助の最初のフレームで既に回る
 			TestTrue(FString::Printf(TEXT("Damping %.1f, dt %.4f: arrives (%.3f s; without damping about 1 s at the limit)"), Damping, Dt, Seconds),
 				ArrivedFrame != INDEX_NONE && Seconds >= 0.95f && (Damping > 0.f || Seconds <= 1.0f + Dt * 2.f));
 		}
@@ -409,7 +409,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFAssistFrameRateTest, "ActionCameraFramework
 bool FACFAssistFrameRateTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFAssistTests;
-	const float Times[] = { 0.8f, 1.0f, 1.5f, 2.0f, 3.0f }; // multiples of 1/30 s
+	const float Times[] = { 0.8f, 1.0f, 1.5f, 2.0f, 3.0f }; // 1/30 秒の倍数
 	constexpr int32 NumTimes = UE_ARRAY_COUNT(Times);
 	TArray<TArray<float>> Yaws;
 	for (const float Dt : { 1.f / 30.f, 1.f / 60.f, 1.f / 120.f })
@@ -436,7 +436,7 @@ bool FACFAssistFrameRateTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("t = %.2f s: yaw 30 / 60 / 120 fps = %.2f / %.2f / %.2f (spread %.2f <= 4)"), Times[I], Yaws[0][I], Yaws[1][I], Yaws[2][I], Spread), Spread <= 4.f);
 	}
 
-	// Hitch in the middle of a turn: bounded by Max * dt, same direction, never past the heading.
+	// 曲がっている途中の引っかかり: Max * dt に収まり、同じ向きで、向きを行き過ぎない。
 	FRig R;
 	R.Velocity = Heading(100.f, 400.f);
 	R.StepUntil(Dt60, 600, [&R] { return R.Assisting(); });
@@ -465,7 +465,7 @@ bool FACFAssistPauseTest::RunTest(const FString& Parameters)
 	const float Moving = R.Debug().AssistanceMovementTime;
 	for (int32 I = 0; I < 300; ++I)
 	{
-		R.Step(0.f); // paused: new frames, zero delta
+		R.Step(0.f); // Pause 中: 新しいフレームだが差分は 0
 	}
 	TestTrue(FString::Printf(TEXT("Paused 300 frames: waits unchanged (%.4f / %.4f -> %.4f / %.4f)"), Wait, Moving, R.Debug().AssistanceWaitTime, R.Debug().AssistanceMovementTime),
 		R.Debug().AssistanceWaitTime == Wait && R.Debug().AssistanceMovementTime == Moving);
@@ -480,15 +480,15 @@ bool FACFAssistPauseTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Paused while turning: yaw frozen"), R.Yaw(), Turning);
 	TestTrue(TEXT("Paused while turning: still Assisting (state kept)"), R.Assisting());
 
-	// Time dilation 0.5 at 60 fps = 1/120 s of game time per frame: the assistance follows game time.
+	// 60 fps での Time Dilation 0.5 = フレームあたり 1/120 秒のゲーム時間: 補助はゲーム時間に従う。
 	FRig Normal;
 	FRig Slow;
 	Normal.Velocity = Heading(90.f, 400.f);
-	Slow.Velocity = Heading(90.f, 400.f); // cm per game second: the dilated delta moves it half as far per frame
+	Slow.Velocity = Heading(90.f, 400.f); // ゲームの1秒あたりの cm: Dilation を掛けた差分で、1フレームの移動は半分になる
 	Normal.Run(1.5f, Dt60);
-	Slow.Run(0.75f, Dt60 * 0.5f); // 90 frames = 1.5 s of real time at 60 fps, 0.75 s of game time
+	Slow.Run(0.75f, Dt60 * 0.5f); // 90 フレーム = 60 fps で実時間 1.5 秒、ゲーム時間 0.75 秒
 	TestTrue(FString::Printf(TEXT("Dilated: after 1.5 s of real time the turn is behind (%.2f < %.2f)"), Slow.Yaw(), Normal.Yaw()), Slow.Yaw() < Normal.Yaw() - 5.f);
-	Slow.Run(0.75f, Dt60 * 0.5f); // 180 frames = 3 s real = 1.5 s game
+	Slow.Run(0.75f, Dt60 * 0.5f); // 180 フレーム = 実時間 3 秒 = ゲーム時間 1.5 秒
 	FRig Normal120;
 	Normal120.Velocity = Heading(90.f, 400.f);
 	Normal120.Run(1.5f, 1.f / 120.f);
@@ -497,7 +497,7 @@ bool FACFAssistPauseTest::RunTest(const FString& Parameters)
 }
 
 // -------------------------------------------------------------------------------------------------
-// Target Facing（補助なし）は従来と同じ: 補助の設定値を変えても姿勢はビット単位で同じ。Phase 2 の式とも一致する。
+// Target Facing（補助なし）は従来と同じ: 補助の設定値を変えても姿勢はビット単位で同じ。従来の Recenter の式とも一致する。
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFAssistTargetFacingCompatTest, "ActionCameraFramework.Assistance.TargetFacingBitwiseCompatible", ACFTests::Flags)
 bool FACFAssistTargetFacingCompatTest::RunTest(const FString& Parameters)
@@ -549,7 +549,7 @@ bool FACFAssistTargetFacingCompatTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Assistance settings without Enable Movement Assistance change nothing (bitwise, 600 frames x 2 presets)"), Mismatches, 0);
 	TestTrue(TEXT("The recenter did turn the camera (the comparison is not trivial)"), FMath::Abs(Delta(A.Yaw(), 120.f + 10.f)) < 2.f);
 
-	// Phase 2 reference: the formula of the recenter before 7B-1 (goal += shortest(home - goal) * (1 - exp(-dt / T))).
+	// 基準: 補助を入れる前の Recenter の式（goal += shortest(home - goal) * (1 - exp(-dt / T))）。
 	FRig D([](UACFCameraNode_OrbitalFollow& O)
 	{
 		O.bEnableMovementAssistance = false;
@@ -558,10 +558,10 @@ bool FACFAssistTargetFacingCompatTest::RunTest(const FString& Parameters)
 		O.InitialRotation = EACFCameraOrbitInitialRotation::BehindTarget;
 		O.InitialYaw = 0.f;
 	});
-	D.Step(Dt60); // initialized: goal yaw 0, TimeSinceInput 0
+	D.Step(Dt60); // 初期化済み: 目標の Yaw 0、TimeSinceInput 0
 	D.Target->SetWorldRotation(FRotator(0.f, 90.f, 0.f));
 	float Goal = 0.f;
-	float TimeSinceInput = Dt60; // the initializing evaluation already counted one frame without input
+	float TimeSinceInput = Dt60; // 初期化の評価で、入力の無い1フレームを既に数えている
 	float MaxError = 0.f;
 	for (int32 I = 0; I < 180; ++I)
 	{
@@ -574,7 +574,7 @@ bool FACFAssistTargetFacingCompatTest::RunTest(const FString& Parameters)
 		Goal = FRotator::NormalizeAxis(Goal);
 		MaxError = FMath::Max(MaxError, FMath::Abs(Delta(D.Yaw(), Goal)));
 	}
-	TestTrue(FString::Printf(TEXT("Target Facing matches the Phase 2 formula (max error %.6f deg)"), MaxError), MaxError < 1e-3f);
+	TestTrue(FString::Printf(TEXT("Target Facing matches the idle recenter formula (max error %.6f deg)"), MaxError), MaxError < 1e-3f);
 	return true;
 }
 
@@ -609,7 +609,7 @@ bool FACFAssistFollowTargetYawTest::RunTest(const FString& Parameters)
 		});
 		R.Target->SetWorldRotation(FRotator(0.f, 30.f, 0.f));
 		R.Step(Dt60);
-		R.Director->SetOrbitRotation(R.Handle, FRotator(-15.f, 90.f, 0.f), true); // 60 deg off the target's back
+		R.Director->SetOrbitRotation(R.Handle, FRotator(-15.f, 90.f, 0.f), true); // 対象の背中から 60 度ずらす
 		R.Step(Dt60);
 		TestTrue(FString::Printf(TEXT("Explicit rotation frame: Suppressed / Explicit Rotation (%s)"), *Describe(R)), R.Reason() == EACFCameraAssistanceReason::ExplicitRotation);
 		TestTrue(TEXT("Explicit rotation applied"), FMath::IsNearlyEqual(R.Yaw(), 90.f, 1e-3f));
@@ -636,7 +636,7 @@ bool FACFAssistTeleportTest::RunTest(const FString& Parameters)
 	R.StepUntil(Dt60, 600, [&R] { return R.Assisting(); });
 	R.Run(0.1f, Dt60);
 	float Before = R.Yaw();
-	R.Target->SetWorldLocation(R.Target->GetComponentLocation() + FVector(-5000.0, 0.0, 0.0)); // detected (> 1000 cm)
+	R.Target->SetWorldLocation(R.Target->GetComponentLocation() + FVector(-5000.0, 0.0, 0.0)); // 検出される（> 1000 cm）
 	R.Step(Dt60);
 	TestTrue(FString::Printf(TEXT("Teleport frame: no step towards the jump (%.4f -> %.4f), waits restarted (%s)"), Before, R.Yaw(), *Describe(R)),
 		FMath::IsNearlyEqual(R.Yaw(), Before, 1e-4f) && R.Reason() == EACFCameraAssistanceReason::RecenterDelay && R.Debug().AssistanceMovementTime == 0.f);
@@ -648,7 +648,7 @@ bool FACFAssistTeleportTest::RunTest(const FString& Parameters)
 	R.Step(Dt60);
 	TestTrue(FString::Printf(TEXT("NotifyTeleport: waits restarted (%s)"), *Describe(R)), R.Reason() == EACFCameraAssistanceReason::RecenterDelay && FMath::IsNearlyEqual(R.Yaw(), Before, 1e-4f));
 
-	// Invalid delta times are evaluated as zero time by the director: nothing advances.
+	// 無効な経過時間は Director が時間 0 として評価する: 何も進まない。
 	R.Run(1.f, Dt60);
 	const float Wait = R.Debug().AssistanceWaitTime;
 	Before = R.Yaw();
@@ -659,14 +659,14 @@ bool FACFAssistTeleportTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("NaN / negative / infinite delta time: no advance, yaw finite and unchanged"),
 		R.Debug().AssistanceWaitTime == Wait && R.Yaw() == Before && FMath::IsFinite(R.Yaw()));
 
-	// A tiny delta time with a big (non-teleport) move: a huge but finite speed. The step stays below Max * dt.
+	// とても小さな経過時間で大きな（テレポートではない）移動: とても大きいが有限の速さ。1歩は Max * dt より小さいまま。
 	Before = R.Yaw();
 	R.Target->SetWorldLocation(R.Target->GetComponentLocation() + FVector(-900.0, 0.0, 0.0));
 	R.Step(1e-6f);
 	TestTrue(FString::Printf(TEXT("Tiny dt with a 9 m move: speed %.3g finite, step %.6f <= %.6f"), R.Debug().AssistanceMovementSpeed, FMath::Abs(Delta(R.Yaw(), Before)), 90.f * 1e-6f),
 		FMath::IsFinite(R.Debug().AssistanceMovementSpeed) && FMath::Abs(Delta(R.Yaw(), Before)) <= 90.f * 1e-6f + 1e-4f);
 
-	// Non-finite / zero settings: disabled, nothing invalid in the pose.
+	// 有限でない・0 の設定: 無効になり、姿勢に無効なものは入らない。
 	for (const float Bad : { NAN, 0.f, -10.f })
 	{
 		FRig S([Bad](UACFCameraNode_OrbitalFollow& O) { O.MaxAssistanceYawSpeed = Bad; });
@@ -724,7 +724,7 @@ bool FACFAssistSuppressionTest::RunTest(const FString& Parameters)
 	const int32 Resume = R.StepUntil(Dt60, 120, [&R] { return R.Assisting(); });
 	TestTrue(FString::Printf(TEXT("Released: waits again (%d frames, expected 30)"), Resume), Resume >= 29 && Resume <= 31);
 
-	// A destroyed source releases by itself (next evaluation); a new object is never mistaken for it.
+	// 破棄された止め元は自分で解除される（次の評価で）。新しいオブジェクトがそれと取り違えられることはない。
 	{
 		USceneComponent* Temp = NewObject<USceneComponent>(GetTransientPackage(), NAME_None, RF_Transient);
 		D->SuppressAssistance(Temp);
@@ -737,7 +737,7 @@ bool FACFAssistSuppressionTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("A new object (possibly at the same address) is not the old source"), D->ReleaseAssistanceSuppression(Fresh));
 	}
 
-	// World: a source of another World is dropped when the camera evaluates in a new World; destroying the World releases.
+	// World: カメラが新しい World で評価すると、別の World の止め元は外れる。World を破棄すると解除される。
 	{
 		FTestWorldWrapper WorldA;
 		FTestWorldWrapper WorldB;
@@ -786,7 +786,7 @@ bool FACFAssistRequestsTest::RunTest(const FString& Parameters)
 	R.Run(0.1f, Dt60);
 	const float Hidden = R.Yaw();
 
-	// A higher request (Lock-On / Finisher like) hides the orbit for 2 s while the player keeps moving.
+	// プレイヤーが動き続ける間、より上の要求（Lock-On・フィニッシャーのようなもの）が 2 秒間軌道を隠す。
 	TStrongObjectPtr<UACFCameraPreset> Fixed(MakeFixedPreset(FVector(0.0, 0.0, 500.0), 70.f));
 	FACFCameraRequestParams High;
 	High.Priority = 10;
@@ -800,7 +800,7 @@ bool FACFAssistRequestsTest::RunTest(const FString& Parameters)
 	const int32 Resume = R.StepUntil(Dt60, 120, [&R] { return R.Assisting(); });
 	TestTrue(FString::Printf(TEXT("Resumes after the waits (%d frames)"), Resume), Resume >= 29 && Resume <= 31);
 
-	// External view target (Sequencer camera cut): evaluated in the background, not assisted; the waits restart afterwards.
+	// 外部の ViewTarget（Sequencer の Camera Cut）: 裏で評価されるが補助されず、その後で待ちをやり直す。
 	R.Run(0.1f, Dt60);
 	float Held = R.Yaw();
 	R.Driver.bOutputBypassed = true;
@@ -811,7 +811,7 @@ bool FACFAssistRequestsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Back on screen: waiting from the start"), R.Reason() == EACFCameraAssistanceReason::RecenterDelay);
 	R.Run(1.f, Dt60);
 
-	// Suppress Output (another system owns the view): the same.
+	// Suppress Output（別のシステムが視点を持つ）: 同じ。
 	TStrongObjectPtr<USceneComponent> Owner(NewObject<USceneComponent>(GetTransientPackage(), NAME_None, RF_Transient));
 	Held = R.Yaw();
 	R.Director->SuppressOutput(Owner.Get(), 0.f);
@@ -821,7 +821,7 @@ bool FACFAssistRequestsTest::RunTest(const FString& Parameters)
 	R.Step(Dt60);
 	TestTrue(TEXT("Output back: waiting from the start"), R.Reason() == EACFCameraAssistanceReason::RecenterDelay);
 
-	// Released with a live blend out: the outgoing rig keeps evaluating but is not in control (no assistance).
+	// 生きている Blend Out で解放した: 出ていく Rig は評価され続けるが、画面は握っていない（補助なし）。
 	R.Run(1.f, Dt60);
 	R.Preset->DefaultBlendOut = Linear(1.f);
 	R.Preset->DefaultBlendOut.Source = EACFCameraBlendSource::Live;
@@ -835,7 +835,7 @@ bool FACFAssistRequestsTest::RunTest(const FString& Parameters)
 
 #if WITH_EDITOR
 // -------------------------------------------------------------------------------------------------
-// Preset Validation（B-8）: 補助の不正値と組み合わせ。既定値では何も出さない。
+// Preset Validation: 補助の不正値と組み合わせ。既定値では何も出さない。
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFAssistValidationTest, "ActionCameraFramework.PresetValidation.MovementAssistance", ACFTests::Flags)
 bool FACFAssistValidationTest::RunTest(const FString& Parameters)
@@ -891,26 +891,26 @@ bool FACFAssistValidationTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Control Rotation input"), Has(Issues(On([](UACFCameraNode_OrbitalFollow& O) { O.InputSource = EACFCameraOrbitInputSource::ControlRotation; })), TEXT("ACF.Assist.ControlRotationInput")));
 	TestTrue(TEXT("Movement Direction + Follow Target Yaw"), Has(Issues(On([](UACFCameraNode_OrbitalFollow& O) { O.RecenterHeading = EACFCameraRecenterHeading::MovementDirection; O.bFollowTargetYaw = true; })), TEXT("ACF.Assist.FollowTargetYaw")));
 	TestTrue(TEXT("Movement Direction without assistance"), Has(Issues([](UACFCameraNode_OrbitalFollow& O) { O.bRecenterWhenIdle = true; O.RecenterHeading = EACFCameraRecenterHeading::MovementDirection; }), TEXT("ACF.Assist.HeadingNeedsAssistance")));
-	// Phase 7B-2: Input Activity Threshold (deg/s, noise level).
-	TestTrue(TEXT("7B-2: negative input threshold"), Has(Issues(On([](UACFCameraNode_OrbitalFollow& O) { O.InputActivityThreshold = -1.f; })), TEXT("ACF.Param.OutOfRange"), TEXT("InputActivityThreshold")));
-	TestTrue(TEXT("7B-2: NaN input threshold: error"), Has(Issues(On([](UACFCameraNode_OrbitalFollow& O) { O.InputActivityThreshold = NAN; })), TEXT("ACF.Param.NonFinite"), TEXT("InputActivityThreshold"), ESeverity::Error));
-	TestTrue(TEXT("7B-2: threshold above noise level"), Has(Issues(On([](UACFCameraNode_OrbitalFollow& O) { O.InputActivityThreshold = 45.f; })), TEXT("ACF.Assist.InputThresholdHigh"), TEXT("InputActivityThreshold")));
-	TestFalse(TEXT("7B-2: threshold 30 is still accepted"), Has(Issues(On([](UACFCameraNode_OrbitalFollow& O) { O.InputActivityThreshold = 30.f; })), TEXT("ACF.Assist.InputThresholdHigh")));
-	TestFalse(TEXT("7B-2: high threshold without assistance: unused, not reported"), Has(Issues([](UACFCameraNode_OrbitalFollow& O) { O.InputActivityThreshold = 45.f; }), TEXT("ACF.Assist.InputThresholdHigh")));
-	TestFalse(TEXT("7B-2: negative threshold with Control Rotation input: unused, not reported"),
+	// Input Activity Threshold（deg/s、ノイズの水準）。
+	TestTrue(TEXT("Negative input threshold"), Has(Issues(On([](UACFCameraNode_OrbitalFollow& O) { O.InputActivityThreshold = -1.f; })), TEXT("ACF.Param.OutOfRange"), TEXT("InputActivityThreshold")));
+	TestTrue(TEXT("NaN input threshold: error"), Has(Issues(On([](UACFCameraNode_OrbitalFollow& O) { O.InputActivityThreshold = NAN; })), TEXT("ACF.Param.NonFinite"), TEXT("InputActivityThreshold"), ESeverity::Error));
+	TestTrue(TEXT("Threshold above noise level"), Has(Issues(On([](UACFCameraNode_OrbitalFollow& O) { O.InputActivityThreshold = 45.f; })), TEXT("ACF.Assist.InputThresholdHigh"), TEXT("InputActivityThreshold")));
+	TestFalse(TEXT("Threshold 30 is still accepted"), Has(Issues(On([](UACFCameraNode_OrbitalFollow& O) { O.InputActivityThreshold = 30.f; })), TEXT("ACF.Assist.InputThresholdHigh")));
+	TestFalse(TEXT("High threshold without assistance: unused, not reported"), Has(Issues([](UACFCameraNode_OrbitalFollow& O) { O.InputActivityThreshold = 45.f; }), TEXT("ACF.Assist.InputThresholdHigh")));
+	TestFalse(TEXT("Negative threshold with Control Rotation input: unused, not reported"),
 		Has(Issues(On([](UACFCameraNode_OrbitalFollow& O) { O.InputSource = EACFCameraOrbitInputSource::ControlRotation; O.InputActivityThreshold = -1.f; })), TEXT("ACF.Param.OutOfRange"), TEXT("InputActivityThreshold")));
 	return true;
 }
 #endif
 
 // =================================================================================================
-// Phase 7B-2: camera input and the assistance (Input Activity Threshold, README 29 章). Noise never blocks the assistance,
-// clear input stops it in the same frame, the wait restarts at the last input frame. Mouse deltas (displacements per
-// frame) and stick rates (per second) are measured in one unit (deg/s after Sensitivity) at every frame rate.
+// カメラの入力と補助（Input Activity Threshold、README のカメラ補助の章）。ノイズは補助を止めず、はっきりした入力は同じフレームで
+// 止め、待ちは最後の入力のフレームでやり直す。マウスの差分（フレームごとの移動量）とスティックの速さ（1秒あたり）は、どの
+// フレームレートでも1つの単位（Sensitivity を掛けた後の deg/s）で測る。
 
 namespace ACFAssistTests
 {
-	/** Moves sideways (heading 90) until the assistance turns the camera. */
+	/** 補助がカメラを回すまで、横（向き 90）へ動く。 */
 	inline bool StartAssisting(FRig& R, float Dt)
 	{
 		R.Velocity = Heading(90.f, 400.f);
@@ -924,8 +924,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFAssistInputNoiseTest, "ActionCameraFramewor
 bool FACFAssistInputNoiseTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFAssistTests;
-	// Stick drift (2 deg/s) every frame and mouse jitter (+-0.1 deg every third frame: at most 2.5 deg/s over the window)
-	// from the start. Threshold 5 (default): the assistance starts and turns anyway. Threshold 0 (7B-1): it never does.
+	// 最初から、スティックのドリフト（2 deg/s）を毎フレーム、マウスの揺れ（3フレームごとに +-0.1 度: 窓の中で最大 2.5 deg/s）。
+	// しきい値 5（既定）: 補助は始まり、それでも回す。しきい値 0: 決して回さない。
 	for (const float Threshold : { 5.f, 0.f })
 	{
 		FRig R([Threshold](UACFCameraNode_OrbitalFollow& O) { O.InputActivityThreshold = Threshold; });
@@ -954,12 +954,12 @@ bool FACFAssistInputNoiseTest::RunTest(const FString& Parameters)
 		}
 		else
 		{
-			TestEqual(TEXT("Threshold 0 (Phase 7B-1): every frame with input is manual input"), ManualFrames, 180);
+			TestEqual(TEXT("Threshold 0: every frame with input is manual input"), ManualFrames, 180);
 			TestEqual(TEXT("Threshold 0: never assists"), AssistFrames, 0);
 		}
 	}
 
-	// The noise still turns the camera (ACF has no dead zone: that is the game's input): standing, 1 s of 2 deg/s drift.
+	// ノイズもカメラを回す（ACF に Dead Zone は無い: それはゲームの入力の仕事）: 立ったまま、2 deg/s のドリフトを 1 秒。
 	{
 		FRig R;
 		for (int32 I = 0; I < 60; ++I)
@@ -971,7 +971,7 @@ bool FACFAssistInputNoiseTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Standing: waiting for movement, not manual input"), R.Reason() == EACFCameraAssistanceReason::BelowSpeed);
 	}
 
-	// Priority: while ACF is not on screen (output bypassed) noise reports View Not Shown, clear input Manual Input (above it).
+	// 優先度: ACF が画面に出ていない間（出力をバイパス）、ノイズは View Not Shown、はっきりした入力は Manual Input（それより上）を報告する。
 	{
 		FRig R;
 		R.Driver.bOutputBypassed = true;
@@ -1014,7 +1014,7 @@ bool FACFAssistInputStopResumeTest::RunTest(const FString& Parameters)
 				Resume != INDEX_NONE && FMath::Abs(Resume - Expected) <= 1);
 		};
 
-		// Stick at 10 deg/s (twice the threshold): manual input in the same frame, the camera moves by the input only.
+		// 10 deg/s のスティック（しきい値の2倍）: 同じフレームで手動の入力になり、カメラは入力の分だけ動く。
 		float Before = R.Yaw();
 		R.Director->SetCameraInputRate(FVector2D(10.0, 0.0));
 		R.Step(Dt);
@@ -1022,7 +1022,7 @@ bool FACFAssistInputStopResumeTest::RunTest(const FString& Parameters)
 			IsManual(R) && FMath::IsNearlyEqual(Delta(R.Yaw(), Before), 10.f * Dt, 1e-3f));
 		CheckResume(TEXT("stick"));
 
-		// One mouse delta of 1 deg (10 deg/s over the window at every frame rate): the same.
+		// 1 度のマウスの差分1回（どのフレームレートでも窓の中で 10 deg/s）: 同じ。
 		Before = R.Yaw();
 		R.Director->AddCameraInput(FVector2D(1.0, 0.0));
 		R.Step(Dt);
@@ -1030,7 +1030,7 @@ bool FACFAssistInputStopResumeTest::RunTest(const FString& Parameters)
 			IsManual(R) && FMath::IsNearlyEqual(Delta(R.Yaw(), Before), 1.f, 1e-3f));
 		CheckResume(TEXT("mouse"));
 
-		// Held stick for 1 s: never assists while it lasts, then the same wait.
+		// スティックを 1 秒倒し続ける: その間は決して補助せず、その後は同じ待ち。
 		bool bNeverAssisted = true;
 		for (int32 I = 0; I < FMath::RoundToInt(Fps); ++I)
 		{
@@ -1051,7 +1051,7 @@ bool FACFAssistInputFrameRateTest::RunTest(const FString& Parameters)
 	for (const float Fps : { 30.f, 60.f, 120.f, 240.f })
 	{
 		const float Dt = 1.f / Fps;
-		// One jitter count of 0.3 deg weighs 3 deg/s at every frame rate (not 0.3 / Dt): never manual input.
+		// 0.3 度の揺れ1回は、どのフレームレートでも 3 deg/s の重み（0.3 / Dt ではない）: 手動の入力にはならない。
 		{
 			FRig R;
 			StartAssisting(R, Dt);
@@ -1060,8 +1060,8 @@ bool FACFAssistInputFrameRateTest::RunTest(const FString& Parameters)
 			TestTrue(FString::Printf(TEXT("%.0f fps: one jitter count is 3 deg/s (%.4f) and not manual (%s)"), Fps, R.Debug().AssistanceInputActivity, *Describe(R)),
 				FMath::IsNearlyEqual(R.Debug().AssistanceInputActivity, 3.f, 1e-3f) && R.Assisting());
 		}
-		// A slow steady mouse turn of 3 deg/s, delivered as per-frame deltas: below the threshold at every frame rate.
-		// A steady 20 deg/s turn: manual input within 0.05 s and on every frame after that.
+		// フレームごとの差分で渡す、3 deg/s のゆっくりした一定のマウスの回転: どのフレームレートでもしきい値より下。
+		// 20 deg/s の一定の回転: 0.05 秒以内に手動の入力になり、その後の全てのフレームでもそう。
 		for (const float Speed : { 3.f, 20.f })
 		{
 			FRig R;
@@ -1093,8 +1093,8 @@ bool FACFAssistInputFrameRateTest::RunTest(const FString& Parameters)
 		}
 	}
 
-	// Mouse reports at 125 Hz while rendering at 240 fps (frames without a delta between reports): a continuous slow turn
-	// (20 deg/s) never lets the assistance resume while it lasts, and the wait restarts at the last report.
+	// 240 fps で描画しながら 125 Hz でマウスが報告する（報告の間に差分の無いフレームがある）: 続くゆっくりした回転（20 deg/s）は、
+	// 続く間は補助を再開させず、待ちは最後の報告でやり直す。
 	{
 		const float Dt = 1.f / 240.f;
 		FRig R;
@@ -1127,8 +1127,8 @@ bool FACFAssistInputDevicesTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFAssistTests;
 	{
-		FRig R; // standing: nothing but the input turns the camera
-		// Stick held, then the player switches to the mouse: the rate is per frame (not kept), so no stale stick input.
+		FRig R; // 立ったまま: 入力だけがカメラを回す
+		// スティックを倒した後、プレイヤーがマウスに持ち替える: 速さはフレームごと（保たない）なので、古いスティックの入力は残らない。
 		for (int32 I = 0; I < 30; ++I)
 		{
 			R.Director->SetCameraInputRate(FVector2D(30.0, 0.0));
@@ -1138,7 +1138,7 @@ bool FACFAssistInputDevicesTest::RunTest(const FString& Parameters)
 		R.Director->AddCameraInput(FVector2D(2.0, 0.0));
 		R.Step(Dt60);
 		TestTrue(FString::Printf(TEXT("Switch to mouse: exactly the delta (%.4f)"), Delta(R.Yaw(), Before)), FMath::IsNearlyEqual(Delta(R.Yaw(), Before), 2.f, 1e-4f));
-		// Both in one frame (a player touching both): delta + rate x dt, measured as the larger activity.
+		// 1つのフレームに両方（両方に触れているプレイヤー）: 差分 + 速さ x dt で、大きいほうの強さとして測る。
 		Before = R.Yaw();
 		R.Director->AddCameraInput(FVector2D(0.1, 0.0));
 		R.Director->SetCameraInputRate(FVector2D(30.0, 0.0));
@@ -1146,8 +1146,8 @@ bool FACFAssistInputDevicesTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Both devices in one frame: summed"), FMath::IsNearlyEqual(Delta(R.Yaw(), Before), 0.1f + 30.f * Dt60, 1e-4f));
 		TestTrue(FString::Printf(TEXT("Both devices: activity is the stick's 30 deg/s (%.3f)"), R.Debug().AssistanceInputActivity), FMath::IsNearlyEqual(R.Debug().AssistanceInputActivity, 30.f, 1e-3f));
 	}
-	// The threshold is in degrees after Sensitivity (per-device sensitivity belongs to the game's input; ACF's applies to
-	// both): rate 3 is 3 deg/s at Sensitivity 1 (noise) and 6 deg/s at Sensitivity 2 (manual). Pitch and inverted axes count.
+	// しきい値は Sensitivity を掛けた後の degree（デバイスごとの感度はゲームの入力のもの。ACF のものは両方に掛かる）: 速さ 3 は、
+	// Sensitivity 1 なら 3 deg/s（ノイズ）、Sensitivity 2 なら 6 deg/s（手動）。Pitch と反転した軸も数える。
 	struct FCase { FVector2D Sensitivity; FVector2D Rate; bool bInvert; bool bManual; const TCHAR* Name; };
 	const FCase Cases[] = {
 		{ FVector2D(1.0, 1.0), FVector2D(3.0, 0.0), false, false, TEXT("rate 3, sensitivity 1") },
@@ -1171,7 +1171,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFAssistInputTimeDilationTest, "ActionCameraF
 bool FACFAssistInputTimeDilationTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFAssistTests;
-	// Slow motion 0.25: the camera's DeltaTime is game time (a quarter of the real 1/60 s).
+	// スローモーション 0.25: カメラの DeltaTime はゲーム時間（実際の 1/60 秒の4分の1）。
 	const float Dilation = 0.25f;
 	const float GameDt = Dilation / 60.f;
 	for (const bool bRealTime : { false, true })
@@ -1181,7 +1181,7 @@ bool FACFAssistInputTimeDilationTest::RunTest(const FString& Parameters)
 		float Before = R.Yaw();
 		R.Director->SetCameraInputRate(FVector2D(60.0, 0.0));
 		R.Step(GameDt);
-		const float Expected = bRealTime ? 1.f : 0.25f; // 60 deg/s x real 1/60 s, or x game 1/240 s
+		const float Expected = bRealTime ? 1.f : 0.25f; // 60 deg/s x 実時間 1/60 秒、または x ゲーム時間 1/240 秒
 		TestTrue(FString::Printf(TEXT("Real time %d: stick step %.4f (expected %.2f)"), bRealTime, Delta(R.Yaw(), Before), Expected),
 			FMath::IsNearlyEqual(Delta(R.Yaw(), Before), Expected, 1e-4f));
 		Before = R.Yaw();
@@ -1189,9 +1189,9 @@ bool FACFAssistInputTimeDilationTest::RunTest(const FString& Parameters)
 		R.Step(GameDt);
 		TestTrue(FString::Printf(TEXT("Real time %d: mouse delta never scaled by time"), bRealTime), FMath::IsNearlyEqual(Delta(R.Yaw(), Before), 2.f, 1e-4f));
 
-		// The mouse window runs in real time: 0.1 real s after a 0.3 deg count (6 game frames of 1/240 s = 6 real frames of
-		// 1/60 s at 0.25) it has decayed to 3 / e, whatever the dilation.
-		R.Step(GameDt * 10.f); // let the 2 deg delta fade
+		// マウスの窓は実時間で進む: 0.3 度のカウントの実時間 0.1 秒後（0.25 で 1/240 秒のゲームのフレーム6回 = 1/60 秒の実際のフレーム6回）に、
+		// Dilation に関係なく 3 / e まで減衰している。
+		R.Step(GameDt * 10.f); // 2 度の差分を消えさせる
 		R.Run(1.f, GameDt);
 		R.Director->AddCameraInput(FVector2D(0.3, 0.0));
 		R.Step(GameDt);
@@ -1201,14 +1201,14 @@ bool FACFAssistInputTimeDilationTest::RunTest(const FString& Parameters)
 		}
 		TestTrue(FString::Printf(TEXT("Real time %d: mouse activity decays in real time (%.4f, expected %.4f)"), bRealTime, R.Debug().AssistanceInputActivity, 3.f * FMath::Exp(-1.f)),
 			FMath::IsNearlyEqual(R.Debug().AssistanceInputActivity, 3.f * FMath::Exp(-1.f), 1e-3f));
-		// The stick rate is compared as it is (deg/s): 10 is manual input in slow motion too.
+		// スティックの速さはそのまま（deg/s）比べる: スローモーションでも 10 は手動の入力。
 		StartAssisting(R, GameDt);
 		R.Director->SetCameraInputRate(FVector2D(10.0, 0.0));
 		R.Step(GameDt);
 		TestTrue(FString::Printf(TEXT("Real time %d: stick 10 deg/s is manual input in slow motion"), bRealTime), IsManual(R));
 	}
 
-	// Invalid dilation from a caller (0, NaN, negative) is 1: no division by zero, nothing invalid in the pose.
+	// 呼び出し元からの無効な Dilation（0、NaN、負）は 1: 0 で割らず、姿勢に無効なものは入らない。
 	for (const float Bad : { 0.f, NAN, -1.f })
 	{
 		FRig R([](UACFCameraNode_OrbitalFollow& O) { O.bInputRateIgnoresTimeDilation = true; });
@@ -1219,7 +1219,7 @@ bool FACFAssistInputTimeDilationTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("Dilation %f: treated as 1 (step %.4f)"), Bad, Delta(R.Yaw(), Before)), FMath::IsNearlyEqual(Delta(R.Yaw(), Before), 1.f, 1e-4f));
 	}
 
-	// Dilation 1 with Real Time on is bitwise the default path.
+	// Real Time をオンにした Dilation 1 は、既定の経路とビット単位で同じ。
 	{
 		FRig A;
 		FRig B([](UACFCameraNode_OrbitalFollow& O) { O.bInputRateIgnoresTimeDilation = true; });
@@ -1251,7 +1251,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFAssistInputCompatTest, "ActionCameraFramewo
 bool FACFAssistInputCompatTest::RunTest(const FString& Parameters)
 {
 	using namespace ACFAssistTests;
-	// Without Movement Assistance the threshold changes nothing (the idle recenter of Phase 2 still stops on any input).
+	// Movement Assistance が無ければ、しきい値は何も変えない（従来の入力の無いときの Recenter は、どんな入力でも止まる）。
 	{
 		auto Configure = [](float Threshold)
 		{
@@ -1270,7 +1270,7 @@ bool FACFAssistInputCompatTest::RunTest(const FString& Parameters)
 		bool bSame = true;
 		for (int32 I = 0; I < 400; ++I)
 		{
-			const FVector2D Rate(Random.FRandRange(-3.f, 3.f), 0.0); // drift-sized input: below either threshold
+			const FVector2D Rate(Random.FRandRange(-3.f, 3.f), 0.0); // ドリフトくらいの入力: どちらのしきい値よりも下
 			for (FRig* R : { &A, &B })
 			{
 				if (I % 100 < 30)
@@ -1285,7 +1285,7 @@ bool FACFAssistInputCompatTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("Assistance off: no input row in the debugger"), A.Debug().bHasAssistanceInput);
 	}
 
-	// Two local players (two directors): one player's input never stops the other's assistance.
+	// 2人のローカルプレイヤー（2つの Director）: 一方のプレイヤーの入力が、他方の補助を止めることはない。
 	{
 		FRig P1;
 		FRig P2;
@@ -1307,8 +1307,7 @@ bool FACFAssistInputCompatTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Runtime Tuning of the recenter / assistance values (Phase 7B-2): the rows exist where the node uses them, take effect on
-// the next update, are validated, reset, and never write the asset.
+// Recenter・補助の値の実行時の調整: 行はノードがそれを使うところにあり、次の更新から効き、検証され、戻せ、Asset には書かない。
 #if ACF_WITH_RUNTIME_TUNING
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFAssistTuningTest, "ActionCameraFramework.Tuning.MovementAssistanceParameters", ACFTests::Flags)
 bool FACFAssistTuningTest::RunTest(const FString& Parameters)
@@ -1346,12 +1345,12 @@ bool FACFAssistTuningTest::RunTest(const FString& Parameters)
 	FRig R;
 	TestEqual(TEXT("Start tuning"), R.Director->StartTuning(R.Handle), EResult::Ok);
 	StartAssisting(R, Dt60);
-	// Threshold 0 through tuning: the same drift now is manual input.
+	// 調整でしきい値を 0 に: 同じドリフトが今度は手動の入力になる。
 	TestEqual(TEXT("Set Input Activity Threshold 0"), R.Director->SetTuningValue(R.Handle, EParam::AssistInputThreshold, FVector(0.0)), EResult::Ok);
 	R.Director->SetCameraInputRate(FVector2D(2.0, 0.0));
 	R.Step(Dt60);
 	TestTrue(TEXT("Tuned threshold takes effect on the next update"), IsManual(R));
-	// Max yaw speed 20 deg/s: the assistance turns at most 20 x dt per frame (heading 90 from a camera turned back to 0).
+	// 最大の Yaw の速さ 20 deg/s: 補助は1フレームに最大 20 x dt だけ回す（0 に戻したカメラから向き 90 へ）。
 	TestEqual(TEXT("Set Max Assistance Yaw Speed 20"), R.Director->SetTuningValue(R.Handle, EParam::AssistMaxYawSpeed, FVector(20.0)), EResult::Ok);
 	R.Director->SetOrbitRotation(R.Handle, FRotator(-15.f, 0.f, 0.f), true);
 	R.Step(Dt60);
@@ -1362,7 +1361,7 @@ bool FACFAssistTuningTest::RunTest(const FString& Parameters)
 		Previous = R.Yaw();
 	});
 	TestTrue(FString::Printf(TEXT("Tuned max yaw speed: largest step %.4f <= 20 / 60"), MaxStep), MaxStep > 0.f && MaxStep <= 20.f * Dt60 + 1e-4f);
-	// Invalid values change nothing.
+	// 無効な値は何も変えない。
 	TestEqual(TEXT("Backward Exclusion 200 rejected"), R.Director->SetTuningValue(R.Handle, EParam::AssistBackwardExclusion, FVector(200.0)), EResult::InvalidValue);
 	TestEqual(TEXT("Max yaw speed 0 rejected"), R.Director->SetTuningValue(R.Handle, EParam::AssistMaxYawSpeed, FVector(0.0)), EResult::InvalidValue);
 	TestEqual(TEXT("Negative threshold rejected"), R.Director->SetTuningValue(R.Handle, EParam::AssistInputThreshold, FVector(-1.0)), EResult::InvalidValue);
@@ -1373,7 +1372,7 @@ bool FACFAssistTuningTest::RunTest(const FString& Parameters)
 	FACFCameraTuningValue Value;
 	TestEqual(TEXT("Read back"), R.Director->GetTuningValue(R.Handle, EParam::AssistMaxYawSpeed, INDEX_NONE, Value), EResult::Ok);
 	TestTrue(TEXT("Read back: 20 (asset 90), scalar, property name"), Value.Value.X == 20.0 && Value.OriginalValue.X == 90.0 && Value.bScalar && Value.Property == FName(TEXT("MaxAssistanceYawSpeed")));
-	// Reset: the noise no longer blocks.
+	// Reset: ノイズはもう止めない。
 	TestEqual(TEXT("Reset all"), R.Director->ResetAllTuningValues(R.Handle), EResult::Ok);
 	R.Director->SetCameraInputRate(FVector2D(2.0, 0.0));
 	R.Step(Dt60);

@@ -1,4 +1,5 @@
 #include "Cage/Cage.h"
+#include "REBoarGetch.h"
 #include "Audio/BoarAudioManagerSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Cage/CageVisualComponent.h"
@@ -23,6 +24,7 @@ ACage::ACage()
 
 	CapturedBoarArea = CreateDefaultSubobject<UBoxComponent>(TEXT("CapturedBoarArea"));
 	CapturedBoarArea->SetupAttachment(SceneRoot);
+	// 既定の収容範囲（cm）。中心を床から100cm上げ、幅400×奥行400×高さ200の箱にする。檻ごとの大きさはBP／配置側で調整する。
 	CapturedBoarArea->SetRelativeLocation(FVector(0.0f, 0.0f, 100.0f));
 	CapturedBoarArea->SetBoxExtent(FVector(200.0f, 200.0f, 100.0f));
 	CapturedBoarArea->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -48,18 +50,17 @@ void ACage::InitializeForStage()
 	CurrentHp = MaxHp;
 	bIsDestroyed = false;
 	OnHealthChanged.Broadcast(CurrentHp, MaxHp);
-	UE_LOG(LogTemp, Log, TEXT("[StageInit] 檻の準備完了: %s"), *GetName());
+	UE_LOG(LogREBoarGetch, Log, TEXT("[StageInit] 檻の準備完了: %s"), *GetName());
 }
 
 void ACage::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	// レベル移動やActor削除時に、残っているタイマーを停止する。
+	// Level遷移やActor破棄後に再出現処理が発火しないよう、予約を解除する。
 	GetWorldTimerManager().ClearTimer(RespawnTimerHandle);
 
 	Super::EndPlay(EndPlayReason);
 }
 
-//捕獲したイノシシを檻に追加する。檻の位置にイノシシを移動させる。
 void ACage::CollectBoar(ABoarBase* Boar)
 {
 	if (Boar == nullptr)
@@ -83,18 +84,16 @@ void ACage::CollectBoar(ABoarBase* Boar)
 		return !IsValid(CapturedBoar);
 	});
 
-	// AddUniqueは同じイノシシが既に配列に存在する場合、重複して追加せず、既存要素のインデックスを返す。
 	const int32 SlotIndex = CapturedBoars.AddUnique(Boar);
 	Boar->OnDestroyed.AddUniqueDynamic(this, &ACage::HandleHousedBoarDestroyed);
 
-	// 配列上の位置に対応する収容座標へイノシシを移動させる。
-	// TeleportPhysicsを指定することで、物理速度による移動ではなく 指定した座標へ即座に配置する。
+	// 捕獲地点から檻までの座標差が物理速度に反映されないよう、TeleportPhysicsで配置する。
 	Boar->SetActorLocation(
 		GetCapturedBoarLocation(SlotIndex, Boar),
 		false,
 		nullptr,
 		ETeleportType::TeleportPhysics);
-	UE_LOG(LogTemp, Log, TEXT("[Cage] Collected %s Total=%d"), *GetNameSafe(Boar), CapturedBoars.Num());
+	UE_LOG(LogREBoarGetch, Log, TEXT("[Cage] Collected %s Total=%d"), *GetNameSafe(Boar), CapturedBoars.Num());
 	NotifyHousedCountChanged();
 }
 
@@ -131,7 +130,6 @@ FVector ACage::GetCapturedBoarLocation(int32 SlotIndex, const ABoarBase* Boar) c
 		* (-AreaExtent.Z + CapsuleHalfHeight + CapturedBoarFloorOffset);
 }
 
-//檻へのダメージ。イノシシが呼び出す関数。
 void ACage::ApplyDamage(float Damage)
 {
 	ApplyDamageInternal(Damage, nullptr, FVector::ZeroVector);
@@ -152,7 +150,7 @@ bool ACage::ApplyDamageInternal(float Damage, const FVector* HitLocation, const 
 	const float PreviousRatio = CurrentHp / FMath::Max(MaxHp, 1.0f);
 	CurrentHp = FMath::Clamp(CurrentHp - Damage, 0.0f, MaxHp);
 	OnHealthChanged.Broadcast(CurrentHp, MaxHp);
-	UE_LOG(LogTemp, Log, TEXT("[Cage] %s Damage %.0f -> HP %.0f/%.0f"), *GetName(), Damage, CurrentHp, MaxHp);
+	UE_LOG(LogREBoarGetch, Log, TEXT("[Cage] %s Damage %.0f -> HP %.0f/%.0f"), *GetName(), Damage, CurrentHp, MaxHp);
 
 	// 命中音は攻撃が通った時だけ。危険域の警告はしきい値をまたいだ時と、再警告間隔ごとに限る。
 	PlayCageSound(HitSound, false);
@@ -179,7 +177,6 @@ bool ACage::ApplyDamageInternal(float Damage, const FVector* HitLocation, const 
 	return true;
 }
 
-//檻が破壊された時に呼ばれる処理。破壊された檻に捕まっていたイノシシを解放する。
 void ACage::DestroyCage()
 {
 	if (!CanAdvance() || bIsDestroyed)
@@ -194,13 +191,12 @@ void ACage::DestroyCage()
 	if (Presentation)
 		Presentation->PlayBreakVFX();
 
-	// Actor自体はDestroyせず、非表示にして当たり判定を停止する。
-	// Destroy()すると、このActor自身から復活処理を呼べなくなる。
+	// 同じActorで再出現するため、破壊中は表示・衝突・Tickだけを停止する。
 	SetActorHiddenInGame(true);
 	SetActorEnableCollision(false);
 	SetActorTickEnabled(false);
 
-	// 解放通知が収容配列を更新するため、先にコピーして空にします。
+	// 解放時の通知から再集計されても収容数が残らないよう、反復前に元の配列を空にする。
 	const TArray<TObjectPtr<ABoarBase>> ReleasedBoars = CapturedBoars;
 	CapturedBoars.Empty();
 
@@ -218,20 +214,16 @@ void ACage::DestroyCage()
 
 	NotifyHousedCountChanged();
 
-	// RespawnDelay秒後にRespawnCageを1回だけ呼び出す。
-	// このタイマーはゲーム時間を基準に進むため、
-	// 通常のポーズ中は停止し、スローモーション中は遅く進む。
+	// 待機を0秒にできるよう、正の待機時間だけをゲーム時間のタイマーに渡す。
 	if (RespawnDelay <= 0.0f)
 	{
 		RespawnCage();
 		return;
 	}
 
-	// 再出現タイマーを開始
 	GetWorldTimerManager().SetTimer(RespawnTimerHandle, this, &ACage::RespawnCage, RespawnDelay, false);
 }
 
-//檻が再出現する処理。一定時間後に呼ばれる。
 void ACage::RespawnCage()
 {
 	if (!CanAdvance() || !bIsDestroyed)
@@ -245,12 +237,10 @@ void ACage::RespawnCage()
 	OnRespawned.Broadcast();
 	PlayCageSound(RestoredSound, true);
 
-	//まず、見た目を復活。
 	SetActorHiddenInGame(false);
 	SetActorEnableCollision(true);
 	SetActorTickEnabled(true);
 
-	// 実行済みタイマーのハンドルを明示的にクリアする。
 	GetWorldTimerManager().ClearTimer(RespawnTimerHandle);
 }
 
@@ -269,8 +259,7 @@ void ACage::PlayCageSound(USoundBase* Sound, bool bAs2D) const
 
 bool ACage::CanAdvance() const
 {
-	const ABoarGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ABoarGameMode>() : nullptr;
-	return !bStageStopped && (!Mode || Mode->CanAdvanceStage());
+	return !bStageStopped && ABoarGameMode::IsStageProgressAllowed(this);
 }
 
 int32 ACage::GetCapturedBoarCount() const

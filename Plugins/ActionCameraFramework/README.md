@@ -637,7 +637,7 @@ ViewTarget の CameraComponent / SpringArm         → UE カメラ（Upstream�
   - `ACF.Profile.Clear`: 記録を消します。
   - `ACF.Profile.Allocations 1` → 操作 → `ACF.Profile.Sites [N]`: ACF の計測区間内のアロケーションの回数・サイズ・発生元を調べます（計測専用。評価が数倍遅くなります）。
 - **Unreal Insights**: `-trace=cpu` で起動すると、`ACF_Evaluate` などの区間と Node のクラス名のイベントが見られます（Shipping でも残るのはこのイベントだけ）。
-- **基準値の計測**: サンプルマップで `-ACFProfile` を付けて `ActionCameraFramework.Profile.Scenarios` を実行すると、8 つのシナリオの統計を `Saved/ACFProfile/B1_Results.md` に書きます。手順と結果は `Docs/Phase6B_B1_Measurement.md`。
+- **基準値の計測**: サンプルマップで `-ACFProfile` を付けて `ActionCameraFramework.Profile.Scenarios` を実行すると、8 つのシナリオの統計を `Saved/ACFProfile/Scenario_Results.md` に書きます。手順と結果は `Docs/Phase6B_B1_Measurement.md`。
 - 計測は出力を変えません（記録 ON / OFF で出力が一致することをテストで確認）。記録やコマンドは Shipping ではコンパイルされません。
 
 ## 9. 手動確認（Editor で実際に見る）
@@ -2159,8 +2159,8 @@ Blueprint: `Suppress ACF Camera Assistance` / `Release ACF Camera Assistance Sup
   | 補助 ON・追従中 | 1.456 | +0.055 | 0 |
   | 補助 ON・手動入力で抑制中 | 1.442 | +0.041 | 0 |
 
-  追従中でも 1 評価あたり約 0.05 µs（B-1 のシナリオの合計 40〜70 µs の 0.1 % 程度）で、アロケーションはありません。結果は `Saved/ACFProfile/7B1_Assistance.md`。
-- B-1 の計測は、各シナリオの 1 回目の実行の姿勢を `Saved/ACFProfile/B1_<シナリオ>_pose.csv` にも書くようにしました（ビルド間の比較用。ACF の計測区間の外で書くので、計測値には入りません）。
+  追従中でも 1 評価あたり約 0.05 µs（B-1 のシナリオの合計 40〜70 µs の 0.1 % 程度）で、アロケーションはありません。結果は `Saved/ACFProfile/Assistance_Cost.md`。
+- B-1 の計測は、各シナリオの 1 回目の実行の姿勢を `Saved/ACFProfile/Scenario_<シナリオ>_pose.csv` にも書くようにしました（ビルド間の比較用。ACF の計測区間の外で書くので、計測値には入りません）。
 
 ### 残る制限
 
@@ -2307,7 +2307,7 @@ Blueprint: `Suppress ACF Camera Assistance` / `Release ACF Camera Assistance Sup
   | 補助 ON・ノイズ入力中（追従は続く。7B-2） | 1.529 | +0.129 | 0 |
   | 補助 ON・マウス入力で抑制中（7B-2） | 1.459 | +0.059 | 0 |
 
-  入力の判定（`Exp` 1 回と 2 つのベクトルの長さ）を含めても、1 評価あたりの補助の分は 0.13 µs 以下（B-1 のシナリオの合計 80〜160 µs の 0.1 % 程度）で、アロケーションはありません。7B-1 の同じ計測（追従中 +0.055）との差は数十 ns で、ラウンド間の揺れ（max は中央値より 0.4〜1.0 µs 大きい）と同程度です。結果は `Saved/ACFProfile/7B2_Assistance.md`。全回帰の profile コンテキストの中で同じテストを流すと、他のテストの直後で全体が約 4 倍遅く出ます（差の傾向は同じ）。単独の実行の値を載せています。
+  入力の判定（`Exp` 1 回と 2 つのベクトルの長さ）を含めても、1 評価あたりの補助の分は 0.13 µs 以下（B-1 のシナリオの合計 80〜160 µs の 0.1 % 程度）で、アロケーションはありません。7B-1 の同じ計測（追従中 +0.055）との差は数十 ns で、ラウンド間の揺れ（max は中央値より 0.4〜1.0 µs 大きい）と同程度です。結果は `Saved/ACFProfile/Assistance_Cost.md`。全回帰の profile コンテキストの中で同じテストを流すと、他のテストの直後で全体が約 4 倍遅く出ます（差の傾向は同じ）。単独の実行の値を載せています。
 
 ### 残る制限
 
@@ -2585,7 +2585,7 @@ Zone Subsystem（Get World Subsystem > ACFCameraZoneSubsystem）の Blueprint �
 
 ### 性能（7C-3B）
 
-**計測**: `ActionCameraFramework.Profile.Zones`（`-ACFProfile` のときだけ実行。`Saved/ACFProfile/7C3B_Zones.md` に表を書く）。地図の下の格子に N 個の Box Zone（1 マス 1000 cm、半分の大きさ 450〜700 cm で隣と重なる、Priority 0〜2、回転 0〜45°）を置き、実際のプレイヤーの Pawn を動かして `UACFCameraZoneSubsystem::Tick` を直接 1500 回（準備 60 回の後）呼び、1 回ごとの時間を測りました。内訳（形の判定・Resolver・要求）は Zone Subsystem の計測カウンタ（`SetCostRecording`、開発ビルドだけ）で別に 500 回、確保の回数は ACF の確保カウンタ（`FACFCameraAllocationCounter`、27 章の Profiler と同じ）で 300 回。
+**計測**: `ActionCameraFramework.Profile.Zones`（`-ACFProfile` のときだけ実行。`Saved/ACFProfile/Zone_Cost.md` に表を書く）。地図の下の格子に N 個の Box Zone（1 マス 1000 cm、半分の大きさ 450〜700 cm で隣と重なる、Priority 0〜2、回転 0〜45°）を置き、実際のプレイヤーの Pawn を動かして `UACFCameraZoneSubsystem::Tick` を直接 1500 回（準備 60 回の後）呼び、1 回ごとの時間を測りました。内訳（形の判定・Resolver・要求）は Zone Subsystem の計測カウンタ（`SetCostRecording`、開発ビルドだけ）で別に 500 回、確保の回数は ACF の確保カウンタ（`FACFCameraAllocationCounter`、27 章の Profiler と同じ）で 300 回。
 
 - 環境: Development ビルドの Editor のバイナリを `-game` で（**Shipping ではない**）。2 つ: (a) `--context profile`（テストマップ、描画あり、ホストの GameMode）、(b) `--context game` 相当（空のマップ、`-NullRHI`）。PIE（Editor）では計測していません。ノート PC 1 台、2026-11-14。
 - シナリオ: Inside = 各 Pawn が 2〜3 個の重なった Zone の中で止まっている（選択と要求が変わらない普段のフレーム）、Outside = すべての Zone の外、Walking = 1 人目が毎フレーム 6 cm 歩いて格子を横切る（ときどき選択・要求が変わる）。

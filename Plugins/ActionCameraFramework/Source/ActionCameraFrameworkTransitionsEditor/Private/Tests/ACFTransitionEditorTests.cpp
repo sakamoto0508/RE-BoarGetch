@@ -14,7 +14,7 @@
 #include "ToolMenus.h"
 #include "UObject/Package.h"
 
-/** Phase 7D: the Transition Preview tab and level transitions in PIE (README 33 章「検証」). Editor context. */
+/** Transition Preview タブと、PIE でのレベル遷移のテスト（README「検証」の章）。Editor コンテキストで動かす。 */
 namespace ACFTransitionEditorTests
 {
 	constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
@@ -51,7 +51,7 @@ bool FACFTransitionPreviewPanelTest::RunTest(const FString&)
 			TestEqual(*FString::Printf(TEXT("%02d effect parameter"), Id), FMath::RoundToInt(Value), Id);
 		}
 	}
-	// Changing a setting and playing again uses it.
+	// 設定を変えてもう一度再生すると、その設定が使われる。
 	Panel->SelectEffect(EACFTransitionEffect::SpiralClose);
 	Panel->GetSettings()->Close.Duration = 0.1f;
 	Panel->Play(true, false);
@@ -78,7 +78,7 @@ namespace ACFTransitionPieTravel
 	{
 		FAutomationTestBase* Test = nullptr;
 		FACFTransitionHandle Handle;
-		TArray<TPair<FACFTransitionHandle, EACFTransitionEvent>> Events; // all handles: Started is sent before PlayLevelTransition returns
+		TArray<TPair<FACFTransitionHandle, EACFTransitionEvent>> Events; // 全てのハンドル分。Started は PlayLevelTransition が戻る前に送られる
 		FDelegateHandle Binding;
 		TWeakObjectPtr<UACFTransitionSubsystem> S;
 		int32 Step = 0;

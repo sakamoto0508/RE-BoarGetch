@@ -17,7 +17,7 @@
 
 namespace ACFSequence
 {
-	/** Process-wide so a stale handle never controls a newer playback (even of another player). */
+	/** プロセス全体で共有する。古いハンドルが新しい再生を操作しないように（別のプレイヤーのものでも）。 */
 	static int32 GNextSequenceId = 0;
 
 	static int32 AllocateId()
@@ -64,12 +64,12 @@ namespace ACFSequence
 		{
 			return;
 		}
-		// Keep the weak pointer even if the actor is already gone, so nodes see a "lost" target (not "unset").
+		// Actor が既に無くても弱参照は残す。ノードが「未設定」ではなく「失った」対象として扱えるように。
 		Out.Actor = Role == EACFCameraShotRole::Attacker ? Playback.Params.Attacker : Playback.Params.Target;
 		Out.SocketName = Socket;
 	}
 
-	/** Effects already finished on their own are dropped (keeps the owned list short; no allocation). */
+	/** 既に自分で終わったエフェクトを外す（持っている一覧を短く保つ。確保はしない）。 */
 	static void PruneEffects(UACFCameraDirector& Director, FACFCameraSequencePlayback& Playback)
 	{
 		Playback.Effects.RemoveAll([&Director](const FACFCameraSequencePlayback::FOwnedEffect& Effect)
@@ -80,7 +80,7 @@ namespace ACFSequence
 }
 
 // -------------------------------------------------------------------------------------------------
-// Sequence asset validation
+// シーケンスの Asset の検証
 
 #if WITH_EDITOR
 EDataValidationResult UACFCameraSequence::IsDataValid(FDataValidationContext& Context) const
@@ -110,7 +110,7 @@ EDataValidationResult UACFCameraSequence::IsDataValid(FDataValidationContext& Co
 		}
 		auto HasCollision = [](const UACFCameraPreset* Preset)
 		{
-			return !Preset || ACFCameraPresetValidation::HasCollision(Preset); // a missing preset is reported above
+			return !Preset || ACFCameraPresetValidation::HasCollision(Preset); // プリセットが無いことは上で報告している
 		};
 		if (!HasCollision(Shot.Preset) || !HasCollision(Shot.Fallback.FallbackPreset))
 		{
@@ -120,7 +120,7 @@ EDataValidationResult UACFCameraSequence::IsDataValid(FDataValidationContext& Co
 		{
 			Context.AddWarning(FText::Format(LOCTEXT("NoTimeout", "Shot {0} waits for an event without a timeout; a missing anim notify leaves the camera on this shot until Finish / Cancel."), Index));
 		}
-		// B-8: preset transitions this sequence blends through. Notes only: the missing Collision itself is the warning above.
+		// このシーケンスがブレンドで通るプリセットの間のトランジション。注意だけ: Collision が無いこと自体は上の警告。
 		if (Index > 0 && !Shot.BlendIn.IsCut())
 		{
 			TArray<FACFCameraPresetIssue> Transition;
@@ -149,7 +149,7 @@ FACFCameraSequenceHandle FACFCameraSequencePlayer::Play(UACFCameraDirector& Dire
 	{
 		for (int32 Index = Playbacks.Num() - 1; Index >= 0; --Index)
 		{
-			// The new playback takes over directly: no return blend for the replaced one.
+			// 新しい再生がそのまま引き継ぐ: 置き換えられた再生には戻りブレンドを使わない。
 			EndPlayback(Director, Index, EACFCameraSequenceEndReason::Replaced, nullptr, false);
 		}
 	}
@@ -162,8 +162,8 @@ FACFCameraSequenceHandle FACFCameraSequencePlayer::Play(UACFCameraDirector& Dire
 	Playback.bTracksAttacker = !Params.Attacker.IsExplicitlyNull();
 	Playback.bTracksTarget = !Params.Target.IsExplicitlyNull();
 	Playback.bTracksInstigator = !Params.Instigator.IsExplicitlyNull();
-	// The first shot starts on the next camera update (it needs the frame's context for the fallback probe), which
-	// for a call from gameplay / an anim notify is the camera update of the same frame.
+	// 最初のショットは次のカメラ更新で始まる（代わりの試しにそのフレームの状況が必要なため）。ゲームプレイや Anim Notify からの
+	// 呼び出しなら、それは同じフレームのカメラ更新になる。
 	ACFSequence::Log(FString::Printf(TEXT("PlaySequence %s '%s' attacker=%s target=%s"), *Playback.Handle.ToString(),
 		*GetNameSafe(Sequence), *GetNameSafe(Params.Attacker.Get()), *GetNameSafe(Params.Target.Get())));
 	return Playback.Handle;
@@ -182,7 +182,7 @@ bool FACFCameraSequencePlayer::SendCommand(UACFCameraDirector& Director, FACFCam
 	case EACFCameraSequenceCommand::AdvanceShot:
 		if (Playback.PendingJump == INDEX_NONE)
 		{
-			Playback.bPendingAdvance = true; // several in one frame collapse into one
+			Playback.bPendingAdvance = true; // 1フレームに何回来ても1回にまとめる
 		}
 		return true;
 	case EACFCameraSequenceCommand::JumpToShot:
@@ -218,14 +218,14 @@ bool FACFCameraSequencePlayer::JumpToShot(FACFCameraSequenceHandle Handle, int32
 	{
 		return false;
 	}
-	Playback->PendingJump = ShotIndex; // last one wins
+	Playback->PendingJump = ShotIndex; // 最後のものが勝つ
 	Playback->bPendingAdvance = false;
 	return true;
 }
 
 int32 FACFCameraSequencePlayer::SendCommandToActor(UACFCameraDirector& Director, const AActor* Actor, EACFCameraSequenceCommand Command, FName ShotName)
 {
-	// Collect first: Finish / Cancel remove playbacks.
+	// 先に集める: Finish / Cancel は再生を外すため。
 	TArray<FACFCameraSequenceHandle, TInlineAllocator<4>> Matches;
 	for (const FACFCameraSequencePlayback& Playback : Playbacks)
 	{
@@ -271,7 +271,7 @@ bool FACFCameraSequencePlayer::GetState(const UACFCameraDirector& Director, FACF
 	OutState.bHeld = Playback->HoldCount > 0;
 	OutState.bUsingFallback = Playback->bUsingFallback;
 	OutState.ShotRequest = Playback->Request;
-	// Phase 5A: 出力抑制・出力バイパス中（Sequencer などが画面を握っている）は「握っていない」扱い。
+	// 出力抑制・出力バイパス中（Sequencer などが画面を握っている）は「握っていない」扱い。
 	OutState.bInControl = Playback->Request.IsValid() && Director.GetActiveRequest() == Playback->Request && !Director.IsViewOwnedExternally();
 	OutState.NumOwnedEffects = Playback->Effects.Num();
 	if (Shots.IsValidIndex(Playback->ShotIndex))
@@ -296,7 +296,7 @@ void FACFCameraSequencePlayer::StopAll(UACFCameraDirector& Director, bool bImmed
 void FACFCameraSequencePlayer::ConsumeEvents(TArray<FACFCameraSequenceEvent>& Out)
 {
 	Out.Reset();
-	Out.Append(Events); // both arrays keep their allocation
+	Out.Append(Events); // どちらの配列も確保を保つ
 	Events.Reset();
 }
 
@@ -326,7 +326,7 @@ void FACFCameraSequencePlayer::TickPlayback(UACFCameraDirector& Director, int32 
 		return;
 	}
 
-	// 1. Ownership checks: our request released by somebody else, owner / actors destroyed.
+	// 所有の確認: 自分の要求が誰か他に解放された、持ち主・Actor が破棄された。
 	if (Playback.Request.IsValid() && !Director.HasRequest(Playback.Request))
 	{
 		EndPlayback(Director, Index, EACFCameraSequenceEndReason::RequestLost, nullptr, false);
@@ -346,7 +346,7 @@ void FACFCameraSequencePlayer::TickPlayback(UACFCameraDirector& Director, int32 
 		return;
 	}
 
-	// 2. First shot / latched events.
+	// 最初のショット・記録したイベント。
 	if (!Playback.bStarted)
 	{
 		Playback.bStarted = true;
@@ -357,7 +357,7 @@ void FACFCameraSequencePlayer::TickPlayback(UACFCameraDirector& Director, int32 
 			return;
 		}
 	}
-	// Latched events (an Advance sent before the first camera update applies right after the first shot started).
+	// 記録したイベント（最初のカメラ更新の前に送られた Advance は、最初のショットが始まった直後に適用する）。
 	if (Playbacks[Index].PendingJump != INDEX_NONE)
 	{
 		const int32 Target = Playback.PendingJump;
@@ -379,9 +379,9 @@ void FACFCameraSequencePlayer::TickPlayback(UACFCameraDirector& Director, int32 
 		}
 	}
 
-	// 3. Interruption by a higher priority camera.
+	// より優先度の高いカメラによる中断。
 	FACFCameraSequencePlayback& Live = Playbacks[Index];
-	// Phase 5A: 外部（Sequencer の Camera Cut、出力抑制）に画面を奪われた場合も、同じ Interrupt Policy に従う。
+	// 外部（Sequencer の Camera Cut、出力抑制）に画面を奪われた場合も、同じ Interrupt Policy に従う。
 	const bool bInControl = Director.GetBestRequest() == Live.Request && !Context.bOutputBypassed && !Director.IsOutputSuppressed();
 	if (!bInControl && Sequence->InterruptPolicy == EACFCameraSequenceInterruptPolicy::Cancel)
 	{
@@ -389,7 +389,7 @@ void FACFCameraSequencePlayer::TickPlayback(UACFCameraDirector& Director, int32 
 		return;
 	}
 
-	// 4. Time (game time; frozen while paused / held / interrupted with Pause).
+	// 時間（ゲーム時間。Pause 中・Hold 中・Pause で中断されている間は止まる）。
 	float Rate = Live.PlayRate;
 	if (Sequence->bUseAttackerTimeDilation)
 	{
@@ -405,7 +405,7 @@ void FACFCameraSequencePlayer::TickPlayback(UACFCameraDirector& Director, int32 
 	Live.ShotTime += Step;
 	Live.SequenceTime += Step;
 
-	// 5. Shots ending on their own (time-out). Overflow carries into the next shot so timing does not drift.
+	// 自分で終わるショット（時間切れ）。あふれた分は次のショットへ持ち越すので、タイミングがずれない。
 	const TArray<FACFCameraShot>& Shots = Sequence->Shots;
 	if (Shots.IsValidIndex(Live.ShotIndex))
 	{
@@ -425,14 +425,14 @@ bool FACFCameraSequencePlayer::BeginShotChain(UACFCameraDirector& Director, int3
 	FACFCameraSequencePlayback& Playback = Playbacks[PlaybackIndex];
 	const TArray<FACFCameraShot>& Shots = ACFSequence::Shots(Playback);
 	int32 Index = FMath::Max(ShotIndex, 0);
-	// Bounded: every iteration moves to the next shot.
+	// 回数に上限がある: 毎回の繰り返しで次のショットへ進む。
 	while (Index < Shots.Num())
 	{
 		const FACFCameraShot& Shot = Shots[Index];
 		const bool bTimed = Shot.AdvanceMode == EACFCameraShotAdvanceMode::Duration || Shot.Duration > 0.f;
 		if (bTimed && Carry >= Shot.Duration)
 		{
-			// A long frame (hitch) covered this whole shot: report it without creating its camera.
+			// 長いフレーム（引っかかり）がこのショット全体を覆った: そのカメラを作らずに報告する。
 			Playback.ShotIndex = Index;
 			PushEvent(Playback, EACFCameraSequenceEventType::ShotStarted, Index, EACFCameraSequenceEndReason::None);
 			PushEvent(Playback, EACFCameraSequenceEventType::ShotEnded, Index, EACFCameraSequenceEndReason::Completed);
@@ -445,13 +445,13 @@ bool FACFCameraSequencePlayer::BeginShotChain(UACFCameraDirector& Director, int3
 		{
 			return true;
 		}
-		// Skipped (infeasible / no preset): report and continue with the next shot.
+		// 飛ばした（収まらない・プリセットが無い）: 報告して次のショットへ進む。
 		PushEvent(Playback, EACFCameraSequenceEventType::ShotStarted, Index, EACFCameraSequenceEndReason::None);
 		PushEvent(Playback, EACFCameraSequenceEventType::ShotEnded, Index, EACFCameraSequenceEndReason::Infeasible);
 		Carry = 0.f;
 		++Index;
 	}
-	// Past the last shot: the playback is complete (its last shot already reported its end).
+	// 最後のショットを過ぎた: 再生は完了（最後のショットは既に自分の終了を報告している）。
 	const UACFCameraSequence* Sequence = Playback.Sequence;
 	EndPlayback(Director, PlaybackIndex, EACFCameraSequenceEndReason::Completed, Sequence ? &Sequence->ReturnBlend : nullptr, false, /*bShotEnded*/ true);
 	return false;
@@ -486,7 +486,7 @@ bool FACFCameraSequencePlayer::StartShot(UACFCameraDirector& Director, FACFCamer
 		}
 	}
 
-	// New shot first, then the previous one goes (it stays alive only as the live source of the blend).
+	// 先に新しいショット、その後で前のショットを外す（前のショットはブレンドの生きている元としてだけ残る）。
 	const FACFCameraRequestHandle Previous = Playback.Request;
 	Playback.Request = Director.AddRequest(Preset, ShotParams);
 	if (Previous.IsValid())
@@ -497,7 +497,7 @@ bool FACFCameraSequencePlayer::StartShot(UACFCameraDirector& Director, FACFCamer
 	Playback.ShotTime = FMath::Max(Carry, 0.f);
 	Playback.bUsingFallback = bFallback;
 
-	// Effects owned by the playback.
+	// 再生が持つエフェクト。
 	ACFSequence::PruneEffects(Director, Playback);
 	for (const FACFCameraShotEffect& Effect : Shot.Effects)
 	{
@@ -528,7 +528,7 @@ void FACFCameraSequencePlayer::EndCurrentShot(UACFCameraDirector& Director, FACF
 	{
 		return;
 	}
-	// Shot-lifetime effects are released (they fade out with their own release time).
+	// Shot の寿命のエフェクトを解放する（それぞれの Release の時間でフェードアウトする）。
 	for (int32 Index = Playback.Effects.Num() - 1; Index >= 0; --Index)
 	{
 		if (Playback.Effects[Index].Lifetime == EACFCameraShotEffectLifetime::Shot)
@@ -549,8 +549,8 @@ void FACFCameraSequencePlayer::EndPlayback(UACFCameraDirector& Director, int32 I
 	{
 		PushEvent(Playback, EACFCameraSequenceEventType::ShotEnded, Playback.ShotIndex, Reason);
 	}
-	// No effect outlives the playback: everything still owned is released (or cut on cancel). Fire-and-forget
-	// one-shots finish on their own unless the playback is cut.
+	// 再生より長く残るエフェクトは無い: まだ持っているものは全て解放する（Cancel ならカットする）。撃ちっぱなしの単発のものは、
+	// 再生がカットされない限り自分で終わる。
 	for (const FACFCameraSequencePlayback::FOwnedEffect& Effect : Playback.Effects)
 	{
 		if (bCutEffects || Effect.Lifetime != EACFCameraShotEffectLifetime::FireAndForget)
@@ -560,7 +560,7 @@ void FACFCameraSequencePlayer::EndPlayback(UACFCameraDirector& Director, int32 I
 	}
 	if (Playback.Request.IsValid())
 	{
-		// The return blend applies whatever camera takes over (lock-on, gameplay camera or the UE camera).
+		// 戻りブレンドは、どのカメラが引き継いでも使う（Lock-On、ゲームプレイのカメラ、UE のカメラ）。
 		Director.RemoveRequest(Playback.Request, ReturnBlend, /*bOverrideAnyReturn*/ ReturnBlend != nullptr);
 	}
 	ACFSequence::Log(FString::Printf(TEXT("%s ended (%s)"), *Playback.Handle.ToString(), *UEnum::GetValueAsString(Reason)));
@@ -615,11 +615,11 @@ FACFCameraRequestParams FACFCameraSequencePlayer::MakeShotParams(const FACFCamer
 bool FACFCameraSequencePlayer::IsShotFeasible(UACFCameraDirector& Director, const FACFCameraSequencePlayback& Playback, const FACFCameraShot& Shot, const FACFCameraRequestParams& ShotParams, const FACFCameraEvaluationContext& Context) const
 {
 	FACFCameraRequestParams ProbeParams = ShotParams;
-	ProbeParams.bEnableDeoccluder = false; // judge the staged composition itself
+	ProbeParams.bEnableDeoccluder = false; // 作り込んだ構図そのものを判断する
 	FACFCameraProbeResult Probe;
 	if (!Director.ProbeCamera(Shot.Preset, ProbeParams, Context, Probe) || !Probe.bHasConstraint)
 	{
-		return true; // nothing to judge (no world / no Collision node)
+		return true; // 判断するものが無い（World も Collision ノードも無い）
 	}
 	const double Desired = FVector::Dist(Probe.Pivot, Probe.DesiredPose.Location);
 	const double Actual = FVector::Dist(Probe.Pivot, Probe.Pose.Location);

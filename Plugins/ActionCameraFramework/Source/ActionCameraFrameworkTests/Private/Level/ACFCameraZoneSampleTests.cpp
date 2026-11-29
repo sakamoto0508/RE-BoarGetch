@@ -10,10 +10,10 @@
 #include "EngineUtils.h"
 
 /**
- * Phase 7C-3A: the Camera Zone sample of L_ACFCameraTest in the real game (samples / samples-host contexts; skipped on other
- * maps). The pawn WALKS (moves a little every frame, never a teleport) from the entrance through the plaza, the corridor
- * (higher priority, Enter Delay) and back, under the sample Lock-On, through the sample Level Sequence, into the alcove (priority
- * 2 inside the plaza, Keep View); the real camera follows the zone requests. README 32 章 "サンプル".
+ * 実際のゲームでの L_ACFCameraTest のカメラゾーンのサンプル（samples / samples-host のコンテキスト。他のマップでは飛ばす）。Pawn は
+ * 入口から広場、通路（より高い優先度、Enter Delay）を通って戻り、サンプルの Lock-On の下、サンプルの Level Sequence を通って、
+ * 小部屋（広場の中の優先度 2、Keep View）へ歩く（毎フレーム少しずつ動き、テレポートはしない）。実際のカメラがゾーンの要求に従う。
+ * README のカメラゾーンの章「サンプル」。
  */
 namespace ACFZoneSampleTests
 {
@@ -21,7 +21,7 @@ namespace ACFZoneSampleTests
 	const FVector Entrance(-1800.0, 2900.0, 0.0);
 	const FVector PlazaPoint(-2600.0, 3300.0, 0.0);
 	const FVector CorridorPoint(-3000.0, 2400.0, 0.0);
-	// Around the corridor's north wall (x -3800..-2400 at y 2570): through its open east end.
+	// 通路の北の壁の周り（y 2570 で x -3800..-2400）: その開いた東の端を通る。
 	const FVector CorridorGateNorth(-2250.0, 3000.0, 0.0);
 	const FVector CorridorGate(-2250.0, 2400.0, 0.0);
 	const FVector AlcovePoint(-3450.0, 3400.0, 0.0);
@@ -44,7 +44,7 @@ namespace ACFZoneSampleTests
 		bool bSawPending = false;
 		bool bSawBypass = false;
 		int32 MaxZoneRequests = 0;
-		/** The rendered view while the plaza camera was in control (the last one seen). */
+		/** 広場のカメラが画面を握っていた間の、描画された視点（最後に見たもの）。 */
 		FRotator LastPlazaView = FRotator::ZeroRotator;
 		double Yaw() const { return Controller->PlayerCameraManager->GetCameraRotation().Yaw; }
 
@@ -63,7 +63,7 @@ namespace ACFZoneSampleTests
 			return Infos.FilterByPredicate([](const FACFCameraRequestInfo& Info) { return Info.DebugName.ToString().StartsWith(TEXT("Zone ")); }).Num();
 		}
 
-		/** Walks the pawn towards Target (XY, at 500 cm/s of game time) and watches the zone state; true when arrived. */
+		/** Pawn を Target の方へ歩かせ（XY、ゲーム時間で 500 cm/s）、ゾーンの状態を見る。着いたら true。 */
 		bool WalkTo(const FVector& Target)
 		{
 			APawn* P = Pawn();
@@ -213,7 +213,7 @@ bool FACFZoneSampleTest::RunTest(const FString& Parameters)
 	TArray<FStep> Steps;
 	Steps.Add([](FFlow& F)
 	{
-		GEngine->Exec(F.World.Get(), TEXT("ACF.Sample.Zone Go")); // the entrance, outside the zones (a teleport)
+		GEngine->Exec(F.World.Get(), TEXT("ACF.Sample.Zone Go")); // 入口。ゾーンの外（テレポート）
 		return true;
 	});
 	Steps.Add([](FFlow& F) { return F.Wait(0.2); });
@@ -223,7 +223,7 @@ bool FACFZoneSampleTest::RunTest(const FString& Parameters)
 		F.bSawBlend = false;
 		return true;
 	});
-	// Walk into the plaza: its camera blends in (1 s).
+	// 広場へ歩いて入る: そのカメラがブレンドで入る（1 秒）。
 	Steps.Add([](FFlow& F) { return F.WalkTo(PlazaPoint); });
 	Steps.Add([](FFlow& F) { return F.Wait(1.3); });
 	Steps.Add([](FFlow& F)
@@ -235,7 +235,7 @@ bool FACFZoneSampleTest::RunTest(const FString& Parameters)
 		F.bSawBlend = false;
 		return true;
 	});
-	// Into the corridor (priority 1 inside the plaza, Enter Delay 0.2 s), through its open east end.
+	// 通路へ（広場の中の優先度 1、Enter Delay 0.2 秒）、その開いた東の端を通って。
 	Steps.Add([](FFlow& F) { return F.WalkTo(CorridorGateNorth); });
 	Steps.Add([](FFlow& F) { return F.WalkTo(CorridorGate); });
 	Steps.Add([](FFlow& F) { return F.WalkTo(CorridorPoint); });
@@ -245,7 +245,7 @@ bool FACFZoneSampleTest::RunTest(const FString& Parameters)
 		F.Test->TestTrue(TEXT("Corridor selected (higher priority inside the plaza)"), F.Is(TEXT("Corridor")));
 		F.Test->TestTrue(TEXT("The change waited for the Enter Delay (pending seen)"), F.bSawPending);
 		F.Test->TestTrue(TEXT("Corridor camera in control, blended"), F.Result().ActiveRequest == F.ZoneRequest() && F.bSawBlend);
-		// The sample Lock-On on the zone enemy, then walk back to the plaza under it.
+		// ゾーンの敵へのサンプルの Lock-On、その下で広場へ歩いて戻る。
 		GEngine->Exec(F.World.Get(), TEXT("ACF.Sample.LockOn 7"));
 		return true;
 	});
@@ -270,7 +270,7 @@ bool FACFZoneSampleTest::RunTest(const FString& Parameters)
 	Steps.Add([](FFlow& F)
 	{
 		F.Test->TestTrue(TEXT("After the Lock-On: the plaza camera in control"), F.Result().ActiveRequest == F.ZoneRequest());
-		// The sample Level Sequence (camera cuts take the screen), then back to the zone camera.
+		// サンプルの Level Sequence（Camera Cut が画面を取る）、その後ゾーンのカメラへ戻る。
 		F.bSawBypass = false;
 		GEngine->Exec(F.World.Get(), TEXT("ACF.Sample.Sequencer Play Blend 2"));
 		return true;
@@ -290,7 +290,7 @@ bool FACFZoneSampleTest::RunTest(const FString& Parameters)
 		F.Test->TestTrue(TEXT("... on screen with full weight"), FMath::IsNearlyEqual(R.Weight, 1.f, 1e-3f));
 		return true;
 	});
-	// The alcove: priority 2 inside the plaza; Enter Delay 0.5 s.
+	// 小部屋: 広場の中の優先度 2。Enter Delay 0.5 秒。
 	Steps.Add([](FFlow& F) { return F.WalkTo(AlcovePoint); });
 	Steps.Add([](FFlow& F) { return F.Wait(1.5); });
 	Steps.Add([](FFlow& F)
@@ -298,11 +298,11 @@ bool FACFZoneSampleTest::RunTest(const FString& Parameters)
 		F.Test->TestTrue(TEXT("Alcove selected (higher priority inside the plaza)"), F.Is(TEXT("Alcove")));
 		F.Test->TestTrue(TEXT("Alcove camera in control"), F.Result().ActiveRequest == F.ZoneRequest());
 		F.Test->TestEqual(TEXT("Never more than one zone request"), F.MaxZoneRequests, 1);
-		// Keep View (the sample alcove): its close orbit starts from the plaza camera's view.
+		// Keep View（サンプルの小部屋）: その近い軌道は広場のカメラの視点から始まる。
 		F.Test->TestTrue(FString::Printf(TEXT("Keep View: alcove yaw %.1f == plaza view yaw %.1f"), F.Yaw(), F.LastPlazaView.Yaw), FMath::Abs(FRotator::NormalizeAxis(F.Yaw() - F.LastPlazaView.Yaw)) < 3.0);
 		return true;
 	});
-	// Use Camera Setting: the alcove orbit starts from its preset's Initial Rotation (the UE camera, here yaw 0).
+	// Use Camera Setting: 小部屋の軌道はそのプリセットの Initial Rotation（UE のカメラ。ここでは Yaw 0）から始まる。
 	Steps.Add([](FFlow& F) { return F.WalkTo(PlazaPoint); });
 	Steps.Add([](FFlow& F) { return F.Wait(1.2); });
 	Steps.Add([](FFlow& F)
@@ -319,7 +319,7 @@ bool FACFZoneSampleTest::RunTest(const FString& Parameters)
 		F.Test->TestTrue(TEXT("Alcove again"), F.Is(TEXT("Alcove")));
 		F.Test->TestTrue(FString::Printf(TEXT("Use Camera Setting: alcove yaw %.1f is not the plaza view yaw %.1f"), F.Yaw(), F.LastPlazaView.Yaw), FMath::Abs(FRotator::NormalizeAxis(F.Yaw() - F.LastPlazaView.Yaw)) > 20.0);
 		GEngine->Exec(F.World.Get(), TEXT("ACF.Sample.Zone KeepView On"));
-		// Teleport (ACF.Sample.Zone Go: NotifyTeleport) into the corridor: selected at once, a cut.
+		// 通路へのテレポート（ACF.Sample.Zone Go: NotifyTeleport）: すぐに選ばれ、カット。
 		GEngine->Exec(F.World.Get(), TEXT("ACF.Sample.Zone Go Corridor"));
 		return true;
 	});
@@ -328,7 +328,7 @@ bool FACFZoneSampleTest::RunTest(const FString& Parameters)
 	{
 		F.Test->TestTrue(TEXT("Teleport: corridor at once (no Enter Delay)"), F.Is(TEXT("Corridor")) && F.Result().ActiveRequest == F.ZoneRequest());
 		F.Test->TestFalse(TEXT("Teleport: a cut (not the corridor's 0.8 s blend)"), F.Result().bIsBlending);
-		// Back to the start (a teleport out of the zones): the zone request goes.
+		// 始めへ戻る（ゾーンの外へのテレポート）: ゾーンの要求は消える。
 		F.Pawn()->TeleportTo(F.StartLocation, F.StartRotation);
 		return true;
 	});

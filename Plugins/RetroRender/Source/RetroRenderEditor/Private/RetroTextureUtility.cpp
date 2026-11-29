@@ -4,8 +4,8 @@
 #include "UObject/MetaData.h"
 #include "UObject/Package.h"
 
-// Original settings live in the texture package metadata, so Revert works across sessions.
-// Source art is never modified: MaxTextureSize / Filter / MipGen only change the cooked/derived data.
+// 元の設定はTextureのPackageのメタデータに残すので、Editorを再起動した後でも元に戻せる。
+// 元の画像は変更しない。MaxTextureSize・Filter・MipGenが変えるのは、クック後・派生データだけ。
 namespace RetroTextureUtility
 {
 	static const TCHAR* OriginalKey = TEXT("RetroRender.OriginalTextureSettings");

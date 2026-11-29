@@ -1,9 +1,9 @@
-// Development-only console commands for exercising ACF without any project content.
+// プロジェクトのコンテンツなしで ACF を試すための、Development 専用のコンソールコマンド。
 //   ACF.Debug.PushFixed X Y Z Pitch Yaw Roll FOV [Priority] [BlendSeconds]
 //   ACF.Debug.ReleaseLast [BlendSeconds]
 //   ACF.Debug.ReleaseAll [Immediate(0/1)]
 //   ACF.Debug.Dump
-// They act on the first local player of the world the command runs in.
+// コマンドを実行した World の最初のローカルプレイヤーに対して働く。
 
 #include "ACFCameraDirector.h"
 #include "ACFCameraPreset.h"
@@ -71,7 +71,7 @@ namespace ACFDebug
 			return;
 		}
 
-		// Transient preset; kept alive by the director's request entry while the request exists.
+		// 一時的なプリセット。要求がある間、Director の要求の記録が生かし続ける。
 		UACFCameraPreset* Preset = NewObject<UACFCameraPreset>(GetTransientPackage(), MakeUniqueObjectName(GetTransientPackage(), UACFCameraPreset::StaticClass(), TEXT("ACFDebugFixedPreset")), RF_Transient);
 		UACFCameraNode_FixedPose* Node = NewObject<UACFCameraNode_FixedPose>(Preset);
 		Node->Location = FVector(ArgOr(Args, 0, 0.f), ArgOr(Args, 1, 0.f), ArgOr(Args, 2, 0.f));
@@ -131,7 +131,7 @@ namespace ACFDebug
 		const APlayerController* PC = World->GetFirstPlayerController();
 		if (const APlayerCameraManager* PCM = PC ? PC->PlayerCameraManager.Get() : nullptr)
 		{
-			// What UE will actually render (camera cache filled at the end of UpdateCamera).
+			// UE が実際に描画するもの（UpdateCamera の最後に埋められるカメラのキャッシュ）。
 			UE_LOG(LogActionCamera, Display, TEXT("ACF.Debug.Dump PCM=%s viewtarget=%s camera loc=%s rot=%s fov=%.3f"),
 				*PCM->GetName(), *GetNameSafe(PCM->GetViewTarget()),
 				*PCM->GetCameraLocation().ToString(), *PCM->GetCameraRotation().ToString(), PCM->GetFOVAngle());
@@ -155,11 +155,11 @@ namespace ACFDebug
 namespace ACFDebug
 {
 	// ---------------------------------------------------------------------------------------------
-	// Phase 6B / B-1 profiler (README "計測"). Recording itself is switched by the cvar ACF.Profile 0/1.
-	//   ACF.Profile.Report [Name]       summary per local player (+ all players per frame) to the log, CSV to Saved/ACFProfile/
-	//   ACF.Profile.Clear               drops the recorded frames
-	//   ACF.Profile.Allocations <0|1>   counts game-thread allocations inside ACF scopes (installs the counting allocator once)
-	//   ACF.Profile.Sites [N]           call stacks of the allocations counted so far
+	// Profiler（README の「計測」）。記録そのものは CVar ACF.Profile 0/1 で切り替える。
+	//   ACF.Profile.Report [Name]       ローカルプレイヤーごとの要約（+ フレームごとの全プレイヤー）をログへ、CSV を Saved/ACFProfile/ へ
+	//   ACF.Profile.Clear               記録したフレームを捨てる
+	//   ACF.Profile.Allocations <0|1>   ACF のスコープの中のゲームスレッドの確保を数える（数えるアロケータを1回だけ入れる）
+	//   ACF.Profile.Sites [N]           これまでに数えた確保の呼び出し履歴
 
 	static void ForEachDirector(UWorld* World, TFunctionRef<void(int32 PlayerIndex, UACFCameraDirector& Director)> Visit)
 	{
@@ -232,7 +232,7 @@ namespace ACFDebug
 	static void ProfileSites(const TArray<FString>& Args, UWorld* World)
 	{
 		const bool bWasCounting = FACFCameraAllocationCounter::IsCounting();
-		FACFCameraAllocationCounter::SetCounting(false); // symbolizing allocates
+		FACFCameraAllocationCounter::SetCounting(false); // シンボルへの変換はメモリを確保するため
 		TArray<FACFCameraAllocationCounter::FSite> Sites;
 		uint32 Overflow = 0;
 		FACFCameraAllocationCounter::GetSites(Sites, Overflow);
@@ -258,7 +258,7 @@ namespace ACFDebug
 	static FAutoConsoleCommandWithWorldAndArgs GProfileSitesCmd(TEXT("ACF.Profile.Sites"),
 		TEXT("[N] Logs the call stacks of the allocations counted by ACF.Profile.Allocations."), FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&ProfileSites));
 
-	// Phase 6B / B-4: health counters per local player (the warnings themselves are logged at the 1st, 10th, 100th ... occurrence).
+	// ローカルプレイヤーごとの健全性の数（警告そのものは 1、10、100 … 回目にログに出る）。
 	static void HealthReport(const TArray<FString>& Args, UWorld* World)
 	{
 		ForEachDirector(World, [](int32 PlayerIndex, UACFCameraDirector& Director)

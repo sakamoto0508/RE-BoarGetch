@@ -27,7 +27,7 @@ namespace ACFCameraZoneValidationImpl
 {
 	using ESeverity = EACFCameraPresetIssueSeverity;
 
-	/** Seconds above which a delay is most likely a typo (a player would wonder why nothing happens). */
+	/** これを超える待ち時間（秒）は、ほぼ打ち間違い（プレイヤーは何も起きない理由が分からない）。 */
 	constexpr float LongDelay = 10.f;
 
 	static void Add(TArray<FACFCameraZoneIssue>& Out, ESeverity Severity, const TCHAR* Id, FText Message)
@@ -97,7 +97,7 @@ namespace ACFCameraZoneValidationImpl
 		}
 	}
 
-	/** World bounds of the zone's shape (false without one). */
+	/** ゾーンの形のワールドでの Bounds（形が無ければ false）。 */
 	static bool ShapeBounds(const UACFCameraZoneComponent& Zone, FBox& Out)
 	{
 		const UShapeComponent* Shape = Zone.GetShapeComponent();
@@ -116,7 +116,7 @@ void ACFCameraZoneValidation::ValidateZone(const UACFCameraZoneComponent& Zone, 
 	const AActor* Owner = Zone.GetOwner();
 	if (Zone.IsTemplate() || !Owner)
 	{
-		return; // a Blueprint's component template: the shape and the other zones exist only in a level
+		return; // Blueprint の Component のテンプレート: 形と他のゾーンはレベルの中にしか無い
 	}
 
 	// Shape.
@@ -171,7 +171,7 @@ void ACFCameraZoneValidation::ValidateZone(const UACFCameraZoneComponent& Zone, 
 		Add(Out, ESeverity::Info, TEXT("ACF.Zone.KeepViewControlRotation"), LOCTEXT("KeepViewControlRotation", "Keep View with a camera driven by the Control Rotation: entering the zone sets the player's control rotation to the view (the movement direction of most games follows it)."));
 	}
 
-	// Timing and margin.
+	// 待ち時間と Margin。
 	ValidateSeconds(Out, Zone.EnterDelay, TEXT("Enter Delay"));
 	ValidateSeconds(Out, Zone.ExitDelay, TEXT("Exit Delay"));
 	if (!FMath::IsFinite(Zone.ExitMargin) || Zone.ExitMargin < 0.f)
@@ -194,7 +194,7 @@ void ACFCameraZoneValidation::ValidateOverlaps(const UACFCameraZoneComponent& Zo
 		return;
 	}
 	const double Volume = Zone.GetZoneVolume();
-	const FString Key = Zone.GetPathName(); // the resolver's final tie-break (GetStableKey is set at BeginPlay)
+	const FString Key = Zone.GetPathName(); // Resolver の最後の決め手（GetStableKey は BeginPlay で決まる）
 	for (TObjectIterator<UACFCameraZoneComponent> It; It; ++It)
 	{
 		const UACFCameraZoneComponent* Other = *It;

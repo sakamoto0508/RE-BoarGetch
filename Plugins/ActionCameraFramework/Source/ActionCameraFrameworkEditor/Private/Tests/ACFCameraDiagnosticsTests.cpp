@@ -26,13 +26,13 @@
 #include "Tests/AutomationEditorCommon.h"
 #include "UObject/StrongObjectPtr.h"
 
-/** Phase 7A-4: the Profiler / Debugger / Composition views of the tuning panel (README 27 章). */
+/** 調整パネルの Profiler / Debugger / Composition のビューのテスト（README の診断の章）。 */
 namespace ACFDiagnosticsTests
 {
 	constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
 	using FDiag = FACFCameraDiagnosticsModel;
 
-	/** Follow (offset) + Collision: one sweep per evaluation when a World is given. */
+	/** Follow（オフセット）と Collision: World を渡すと、評価ごとに Sweep を1回行う。 */
 	inline UACFCameraPreset* MakePreset(float BlendIn = 0.f)
 	{
 		UACFCameraPreset* Preset = NewObject<UACFCameraPreset>(GetTransientPackage(), NAME_None, RF_Transient);
@@ -50,7 +50,7 @@ namespace ACFDiagnosticsTests
 		return Preset;
 	}
 
-	/** A standalone director (a "player") stepped with the editor World, so its Collision really sweeps. */
+	/** Editor の World で進める単独の Director（「プレイヤー」）。Collision が本当に Sweep する。 */
 	struct FPlayer
 	{
 		TStrongObjectPtr<UACFCameraDirector> Director;
@@ -65,7 +65,7 @@ namespace ACFDiagnosticsTests
 			Director.Reset(NewObject<UACFCameraDirector>());
 			Target.Reset(NewObject<USceneComponent>(GetTransientPackage(), NAME_None, RF_Transient));
 			Target->SetMobility(EComponentMobility::Movable);
-			Target->SetWorldLocation(FVector(0.0, 0.0, 20000.0)); // far above the editor level: sweeps without hits
+			Target->SetWorldLocation(FVector(0.0, 0.0, 20000.0)); // Editor のレベルのはるか上: 何にも当たらずに Sweep する
 			Preset.Reset(MakePreset());
 			FACFCameraRequestParams Params;
 			Params.FollowTarget.Component = Target.Get();
@@ -95,7 +95,7 @@ namespace ACFDiagnosticsTests
 	};
 }
 
-// 2, 3, 4, 5, 6: the statistics of the right player, node times, sweep counts, Start / Stop / Reset, mixed periods.
+// 正しいプレイヤーの統計、ノードの時間、Sweep の回数、Start / Stop / Reset、変更が混ざった期間。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFDiagnosticsProfilerTest, "ActionCameraFramework.Editor.Diagnostics.ProfilerStartStopResetAndPlayers", ACFDiagnosticsTests::Flags)
 bool FACFDiagnosticsProfilerTest::RunTest(const FString& Parameters)
 {
@@ -120,7 +120,7 @@ bool FACFDiagnosticsProfilerTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("2. A and B differ (A 30 or 31 frames, B 56 or 57)"), PA.Summary.NumFrames >= 30 && PA.Summary.NumFrames <= 31
 		&& DiagB.UpdateProfile().Summary.NumFrames >= 56 && DiagB.GetProfile().FirstFrame > 900000);
 
-	// 3. Node CPU time: one row per node class of the preset, measured every frame.
+	// ノードの CPU 時間: プリセットのノードのクラスごとに1行で、毎フレーム計る。
 	TArray<FName> Classes;
 	for (const FDiag::FNodeRow& Row : PA.Nodes)
 	{
@@ -133,17 +133,17 @@ bool FACFDiagnosticsProfilerTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("3. Sorted by time, highest first"), PA.Nodes.Num() == 2 && PA.Nodes[0].Us.Mean >= PA.Nodes[1].Us.Mean);
 	TestFalse(TEXT("The heaviest section / node is named"), PA.Hotspot.IsEmpty());
 
-	// 4. Queries: the Collision node sweeps once per evaluation, nothing else queries (no PCM: no output guard).
+	// 問い合わせ: Collision ノードは評価ごとに1回 Sweep し、他は何も問い合わせない（PCM が無いので出力のガードも無い）。
 	const FACFCameraProfileStats& Sweeps = PA.Summary.QueriesByShape[static_cast<int32>(EACFCameraQueryShape::Sweep)];
 	TestEqual(TEXT("4. One sweep per frame (mean)"), Sweeps.Mean, 1.0);
 	TestEqual(TEXT("4. One sweep per frame (max)"), Sweeps.Max, 1.0);
 	TestEqual(TEXT("4. No line trace"), PA.Summary.QueriesByShape[static_cast<int32>(EACFCameraQueryShape::Line)].Max, 0.0);
 	TestEqual(TEXT("4. All by the Collision node"), PA.Summary.QueriesByPurpose[static_cast<int32>(EACFCameraQueryPurpose::Collision)].Mean, 1.0);
 	TestEqual(TEXT("4. No output guard"), PA.Summary.QueriesByPurpose[static_cast<int32>(EACFCameraQueryPurpose::OutputGuard)].Max, 0.0);
-	TestEqual(TEXT("Total = the B-1 summary of the same frames"), PA.Summary.TotalUs.Samples, PA.Summary.NumFrames);
+	TestEqual(TEXT("Total = the profiler summary of the same frames"), PA.Summary.TotalUs.Samples, PA.Summary.NumFrames);
 	TestTrue(TEXT("The period has game time"), FMath::IsNearlyEqual(PA.Seconds, PA.Summary.NumFrames / 60.0, 1e-3));
 
-	// A tuning change inside the period is flagged; Reset measures again (6).
+	// 期間の中の調整値の変更に印が付き、Reset で測り直す。
 	DiagA->NotifyTuningChanged();
 	A.Step(5);
 	TestTrue(TEXT("Mixed period flagged"), DiagA->UpdateProfile().bMixesTuningChange);
@@ -154,21 +154,21 @@ bool FACFDiagnosticsProfilerTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("6. After Reset: only the new frames"), DiagA->UpdateProfile().Summary.NumFrames, 7);
 	TestTrue(TEXT("6. Still recording"), DiagA->IsProfiling());
 
-	// Pause: the display freezes, the recording does not.
+	// Pause: 表示は止まるが、記録は止まらない。
 	DiagA->SetPaused(true);
 	A.Step(4);
 	TestEqual(TEXT("Paused: display frozen"), DiagA->UpdateProfile().Summary.NumFrames, 7);
 	TestEqual(TEXT("Paused: the profiler kept recording"), A.Director->GetProfiler().Num(), 11);
 	DiagA->SetPaused(false);
 
-	// 5. Stop: the last statistics stay, the director stops recording at its next evaluation.
+	// Stop: 最後の統計は残り、Director は次の評価で記録をやめる。
 	DiagA->StopProfiling();
 	TestEqual(TEXT("5. Stop: the last statistics stay"), DiagA->GetProfile().Summary.NumFrames, 11);
 	A.Step(1);
 	TestFalse(TEXT("5. Stop: A no longer records"), A.Director->GetProfiler().IsRecording());
 	TestTrue(TEXT("Stop of A does not touch B"), B.Director->GetProfiler().IsRecording());
 
-	// Closing the panel (destroying the model) gives the profiler back.
+	// パネルを閉じる（モデルを破棄する）と、Profiler を元に戻す。
 	DiagA->StartProfiling();
 	A.Step(2);
 	DiagA.Reset();
@@ -177,7 +177,7 @@ bool FACFDiagnosticsProfilerTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// 7, 8, 10: requests, blend, health, pose in the debugger view.
+// Debugger のビューの要求、ブレンド、健全性、姿勢。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFDiagnosticsDebuggerTest, "ActionCameraFramework.Editor.Diagnostics.DebuggerRequestsBlendHealth", ACFDiagnosticsTests::Flags)
 bool FACFDiagnosticsDebuggerTest::RunTest(const FString& Parameters)
 {
@@ -194,7 +194,7 @@ bool FACFDiagnosticsDebuggerTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Not blending"), View.Transition.bActive);
 	TestTrue(TEXT("No PCM: the screen is reported as unknown, not as ACF"), !View.bAcfOnScreen && View.OutputState.Contains(TEXT("not known")));
 
-	// 8. Switch to a higher request with a 0.5 s blend: the view follows.
+	// 0.5 秒のブレンドで、より上の要求に切り替える: ビューが追従する。
 	TStrongObjectPtr<UACFCameraPreset> Second(MakePreset(0.5f));
 	FACFCameraRequestParams Params;
 	Params.FollowTarget.Component = A.Target.Get();
@@ -225,8 +225,8 @@ bool FACFDiagnosticsDebuggerTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Phase 7B-1: the assistance rows show the state the node really has (mode, state, heading, target yaw, speed, waits,
-// suppression, reason), formatted by the panel from the plain values the node published.
+// 補助の行は、ノードが実際に持っている状態（モード、状態、向き、目標の Yaw、速さ、待ち、抑制、理由）を表示する。
+// ノードが公開した素の値を、パネルが整形する。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFDiagnosticsAssistanceTest, "ActionCameraFramework.Editor.Diagnostics.DebuggerShowsAssistance", ACFDiagnosticsTests::Flags)
 bool FACFDiagnosticsAssistanceTest::RunTest(const FString& Parameters)
 {
@@ -293,7 +293,7 @@ bool FACFDiagnosticsAssistanceTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Moving: target yaw row = the movement direction"), Row(View, TEXT("Target yaw")), FString(TEXT("90.00 deg")));
 	TestEqual(TEXT("Not suppressed"), Row(View, TEXT("Assistance suppression")), FString(TEXT("not suppressed")));
 
-	// Phase 7B-2: the input activity row (deg/s against Input Activity Threshold, default 5).
+	// 入力の強さの行（Input Activity Threshold、既定 5 に対する deg/s）。
 	Director->SetCameraInputRate(FVector2D(2.0, 0.0));
 	Step(1);
 	View = Matches(TEXT("Drift"));
@@ -304,7 +304,7 @@ bool FACFDiagnosticsAssistanceTest::RunTest(const FString& Parameters)
 	View = Matches(TEXT("Stick"));
 	TestEqual(TEXT("Stick: manual input"), Row(View, TEXT("Input activity")), FString(TEXT("12.0 / 5.0 deg/s (manual input)")));
 	TestTrue(TEXT("Stick: Manual Input reason"), Director->GetLastDebug().AssistanceReason == EACFCameraAssistanceReason::ManualInput);
-	Step(30); // back to assisting after Recenter Delay (0.3 s)
+	Step(30); // Recenter Delay（0.3 秒）の後で、補助に戻る
 
 	TStrongObjectPtr<USceneComponent> Source(NewObject<USceneComponent>(GetTransientPackage(), NAME_None, RF_Transient));
 	Director->SuppressAssistance(Source.Get());
@@ -314,14 +314,14 @@ bool FACFDiagnosticsAssistanceTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Suppression row"), Row(View, TEXT("Assistance suppression")), FString(TEXT("suppressed by 1 source(s)")));
 	Director->ReleaseAssistanceSuppression(Source.Get());
 
-	// A camera without recenter: one row says so.
+	// Recenter の無いカメラ: 1行でそう示す。
 	Orbit->bEnableMovementAssistance = false;
 	Step(1);
 	TestTrue(TEXT("No recenter: one 'none' row"), Row(Diag.ReadDebug(), TEXT("Assistance mode")).StartsWith(TEXT("none")));
 	return true;
 }
 
-// 11, 12: the projection the guides use, against ACF's own pinhole projection, for several viewport sizes / aspects.
+// ガイドが使う投影を、いくつかの Viewport の大きさ・縦横比について、ACF 自身のピンホールの投影と比べる。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFDiagnosticsProjectionTest, "ActionCameraFramework.Editor.Diagnostics.CompositionProjection", ACFDiagnosticsTests::Flags)
 bool FACFDiagnosticsProjectionTest::RunTest(const FString& Parameters)
 {
@@ -332,10 +332,10 @@ bool FACFDiagnosticsProjectionTest::RunTest(const FString& Parameters)
 	const FVector Points[] = { Location + Rotation.Vector() * 800.0, Location + Rotation.RotateVector(FVector(600.0, 150.0, -80.0)),
 		Location + Rotation.RotateVector(FVector(400.0, -380.0, 120.0)), Location + Rotation.RotateVector(FVector(300.0, 900.0, 0.0)),
 		Location + Rotation.RotateVector(FVector(-200.0, 0.0, 0.0)) };
-	const FIntPoint Sizes[] = { FIntPoint(1280, 720), FIntPoint(1920, 1080), FIntPoint(1024, 768), FIntPoint(640, 720) }; // 16:9, 16:9, 4:3, split screen half
+	const FIntPoint Sizes[] = { FIntPoint(1280, 720), FIntPoint(1920, 1080), FIntPoint(1024, 768), FIntPoint(640, 720) }; // 16:9、16:9、4:3、画面分割の半分
 	for (const FIntPoint& Size : Sizes)
 	{
-		// The renderer's matrices for a horizontal FOV (ULocalPlayer: MaintainXFOV).
+		// 水平の FOV に対するレンダラの行列（ULocalPlayer: MaintainXFOV）。
 		const float Aspect = static_cast<float>(Size.X) / Size.Y;
 		const float HalfFov = FMath::DegreesToRadians(Fov) * 0.5f;
 		const FMatrix ViewRotation = FInverseRotationMatrix(Rotation) * FMatrix(FPlane(0, 0, 1, 0), FPlane(1, 0, 0, 0), FPlane(0, 1, 0, 0), FPlane(0, 0, 0, 1));
@@ -367,8 +367,7 @@ bool FACFDiagnosticsProjectionTest::RunTest(const FString& Parameters)
 }
 
 // -------------------------------------------------------------------------------------------------------------------
-// 1, 9, 10, 12, 13, 14, 16: the real panel on the real PIE player (PCM, output guard, external view target, guides,
-// PIE end / restart, references released).
+// 実際の PIE のプレイヤーでの実際のパネル（PCM、出力のガード、外部の ViewTarget、ガイド、PIE の終了と再開、参照の解放）。
 
 namespace ACFDiagnosticsTests
 {
@@ -429,7 +428,7 @@ namespace ACFDiagnosticsTests
 		TArray<FPieStep> Steps;
 		Steps.Add([](FPie& P)
 		{
-			P.Panel->Refresh(); // auto-selects the only PIE world and its player
+			P.Panel->Refresh(); // PIE の World が1つだけなので、それとそのプレイヤーを自動で選ぶ
 			FACFCameraTuningPanelModel& Model = P.Panel->GetModel();
 			if (!Model.GetPlayer() || !Pcm(P) || !Model.ResolveDirector())
 			{
@@ -453,7 +452,7 @@ namespace ACFDiagnosticsTests
 		{
 			FACFCameraDiagnosticsModel& Diag = P.Panel->GetDiagnostics();
 			APlayerCameraManager* PCM = Pcm(P);
-			// 1. Profiler of the PIE player, through the Profiler view of the real panel.
+			// PIE のプレイヤーの Profiler を、実際のパネルの Profiler のビューで見る。
 			P.Panel->SetActiveView(SACFCameraTuningPanel::EView::Profiler);
 			const FACFCameraDiagnosticsModel::FProfileView& Profile = Diag.GetProfile();
 			const FString MapName = P.Panel->GetModel().GetWorld()->GetMapName();
@@ -463,7 +462,7 @@ namespace ACFDiagnosticsTests
 			P.Test->TestTrue(TEXT("4. Real PCM: the Collision node sweeps"), Profile.Summary.QueriesByPurpose[static_cast<int32>(EACFCameraQueryPurpose::Collision)].Mean >= 1.0);
 			P.Test->TestTrue(TEXT("The Profiler view shows the period"), P.Panel->GetProfilerText().Contains(TEXT("Period:")) && P.Panel->GetProfilerText().Contains(TEXT("Total camera evaluation")));
 
-			// 10. Debugger: ACF on screen, rendered pose = ACF pose (weight 1, no effects), FOV = PCM.
+			// Debugger: ACF が画面に出ていて、描画された姿勢 = ACF の姿勢（Weight 1、エフェクトなし）、FOV = PCM。
 			P.Panel->SetActiveView(SACFCameraTuningPanel::EView::Debugger);
 			const FACFCameraDiagnosticsModel::FDebugView Debug = Diag.ReadDebug();
 			P.Test->TestTrue(FString::Printf(TEXT("10. ACF on screen (%s)"), *Debug.OutputState), Debug.bAcfOnScreen);
@@ -473,7 +472,7 @@ namespace ACFDiagnosticsTests
 			P.Test->TestTrue(TEXT("10. Rendered FOV = ACF FOV"), FMath::IsNearlyEqual(Debug.RenderedFov, Debug.Result.Pose.FieldOfView, 0.01f));
 			P.Test->TestTrue(TEXT("The Debugger view names the request"), P.Panel->GetDebuggerText().Contains(TEXT("DiagPIE")));
 
-			// 12 (real viewport): the projection of the player's view, if the PIE viewport has a size.
+			// 実際の Viewport: PIE の Viewport に大きさがあれば、プレイヤーの視点の投影を確かめる。
 			P.Panel->SetActiveView(SACFCameraTuningPanel::EView::Composition);
 			const FACFCameraDiagnosticsModel::FCompositionView Composition = Diag.ReadComposition();
 			if (Composition.bValid)
@@ -490,7 +489,7 @@ namespace ACFDiagnosticsTests
 					P.Test->TestTrue(FString::Printf(TEXT("11. Real view: the pawn's projection (%.4f, %.4f) = ACF's pinhole projection x2 (%.4f, %.4f) with the PCM pose and the projection's FOV %.3f / aspect %.4f"),
 						PawnPoint->Ndc.X, PawnPoint->Ndc.Y, Screen.X * 2.0, Screen.Y * 2.0, Composition.ProjectionFov, Composition.ProjectionAspect), PawnPoint->Ndc.Equals(Screen * 2.0, 2e-3));
 				}
-				// The guides of the previous frames were drawn with the canvas's own SceneView (what was rendered): same place.
+				// 前のフレームのガイドは Canvas 自身の SceneView（描画されたもの）で描かれた: 同じ場所。
 				const TPair<FString, FVector2D>* Drawn = Diag.GetLastGuidePoints().FindByPredicate([](const TPair<FString, FVector2D>& Entry) { return Entry.Key == TEXT("Player pawn"); });
 				if (Diag.GetNumGuideDraws() > 0 && PawnPoint && Drawn)
 				{
@@ -511,7 +510,7 @@ namespace ACFDiagnosticsTests
 			}
 			Diag.SetGuidesVisible(true);
 
-			// 9. An external view target (what a Sequencer camera cut registers) is on screen: ACF is not.
+			// 外部の ViewTarget（Sequencer の Camera Cut が登録するもの）が画面に出ている: ACF は出ていない。
 			UWorld* World = P.Panel->GetModel().GetWorld();
 			ACameraActor* Camera = World->SpawnActor<ACameraActor>(PCM->GetCameraLocation() + FVector(0.0, 0.0, 300.0), FRotator(-40.0, 0.0, 0.0));
 			P.Camera = Camera;
@@ -571,7 +570,7 @@ bool FACFDiagnosticsPieTest::RunTest(const FString& Parameters)
 		After.Add([](FPie& P) { return !(GEditor && GEditor->PlayWorld); });
 		After.Add([](FPie& P)
 		{
-			// 13. PIE ended: the target, the profiling and the views are released.
+			// PIE が終わった: 対象、計測、ビューが解放される。
 			P.Panel->Refresh();
 			FACFCameraDiagnosticsModel& Diag = P.Panel->GetDiagnostics();
 			P.Test->TestFalse(TEXT("13. PIE ended: no profiling left"), Diag.IsProfiling() || Diag.GetProfile().bForcedByPanel);
@@ -587,7 +586,7 @@ bool FACFDiagnosticsPieTest::RunTest(const FString& Parameters)
 	TArray<FPieStep> Close;
 	Close.Add([](FPie& P)
 	{
-		// 14. Closing the panel: the guides are unregistered with it (no draw delegate is left behind).
+		// パネルを閉じる: ガイドの登録も一緒に外れる（描画の Delegate は残らない）。
 		TWeakPtr<SACFCameraTuningPanel> Weak = P.Panel;
 		P.Test->TestTrue(TEXT("Guides were on"), P.Panel->GetDiagnostics().AreGuidesVisible());
 		P.Panel.Reset();
@@ -598,8 +597,8 @@ bool FACFDiagnosticsPieTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// 15: the camera evaluation does not get slower with the panel open (any view), and the diagnostics are computed only for
-// the visible view, at the panel's rate. Prints the UI cost per refresh separately from the camera cost.
+// パネルを開いても（どのビューでも）カメラの評価は遅くならず、診断は表示しているビューの分だけ、パネルの頻度で計算される。
+// 更新1回あたりの UI の負荷を、カメラの負荷とは別に表示する。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACFDiagnosticsCostTest, "ActionCameraFramework.Editor.Diagnostics.CostOfTheViews", ACFDiagnosticsTests::Flags)
 bool FACFDiagnosticsCostTest::RunTest(const FString& Parameters)
 {
@@ -637,7 +636,7 @@ bool FACFDiagnosticsCostTest::RunTest(const FString& Parameters)
 			Panel->OnStartProfiling();
 		}
 		const int32 RefreshesBefore = Panel->GetNumDiagnosticsRefreshes();
-		const double Evaluation = TimeEvaluation(); // the panel is not refreshed by camera frames
+		const double Evaluation = TimeEvaluation(); // パネルはカメラのフレームでは更新されない
 		TestEqual(FString::Printf(TEXT("%s: camera frames do not refresh the panel"), Mode.Name), Panel->GetNumDiagnosticsRefreshes(), RefreshesBefore);
 		const double Start = FPlatformTime::Seconds();
 		for (int32 I = 0; I < 50; ++I)
@@ -649,12 +648,12 @@ bool FACFDiagnosticsCostTest::RunTest(const FString& Parameters)
 			Mode.View == SACFCameraTuningPanel::EView::Tuning ? 0 : 50);
 		AddInfo(FString::Printf(TEXT("%s: camera evaluation %.3f us / frame, panel refresh %.1f us / call (4 calls per second)"), Mode.Name, Evaluation, Refresh));
 	}
-	// The profile statistics themselves (Summarize over the ring buffer): measured alone, and throttled to 1 Hz in the panel.
-	A.Step(1100); // a full ring buffer
+	// 計測の統計そのもの（リングバッファ全体への Summarize）: 単独で計り、パネルでは 1 Hz に抑える。
+	A.Step(1100); // リングバッファを満たす
 	const int32 ComputationsBefore = Panel->GetNumProfileComputations();
 	for (int32 I = 0; I < 20; ++I)
 	{
-		Panel->Refresh(); // 20 quick refreshes: at most one recomputation (or two across a second boundary)
+		Panel->Refresh(); // 素早く 20 回更新しても、計算し直すのは最大1回（秒の境目をまたぐと2回）
 	}
 	TestTrue(TEXT("Profile statistics throttled to once per second"), Panel->GetNumProfileComputations() - ComputationsBefore <= 2);
 	const double StatsStart = FPlatformTime::Seconds();

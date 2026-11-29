@@ -53,7 +53,7 @@ namespace ACFTransitionParams
 
 static int32 GACFLiveViews = 0;
 
-/** The overlay: the material brush filling the widget and an optional text. Hit-test invisible unless input is locked. */
+/** オーバーレイ。Widget 全体を埋める Material の Brush と、任意の文字。入力をロックしていないときはヒットテストしない。 */
 class SACFTransitionOverlay : public SCompoundWidget
 {
 public:
@@ -131,7 +131,7 @@ public:
 		}
 	}
 
-	// Absorb clicks while input is locked (Visible).
+	// 入力をロックしている間（Visible）はクリックを吸収する。
 	virtual FReply OnMouseButtonDown(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
 	virtual FReply OnMouseButtonUp(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
 
@@ -233,7 +233,7 @@ void FACFTransitionView::Apply(const FACFTransitionSettings& Settings, EACFTrans
 		MID->SetScalarParameterValue(Reverse, Settings.bReverse ? -1.f : 1.f);
 		MID->SetScalarParameterValue(Origin, Settings.bFromCenter ? 1.f : 0.f);
 		MID->SetScalarParameterValue(UseSnapshot, Snapshot ? 1.f : 0.f);
-		// The 10-bit GPU copy is not an sRGB texture: the material decodes it.
+		// 10bit の GPU コピーは sRGB テクスチャではないので、Material がデコードする。
 		const UTextureRenderTarget2D* SnapshotTarget = Cast<UTextureRenderTarget2D>(Snapshot);
 		MID->SetScalarParameterValue(SnapshotEncoded, SnapshotTarget && !SnapshotTarget->IsSRGB() ? 1.f : 0.f);
 		MID->SetScalarParameterValue(UseOverlay, Settings.OverlayTexture ? 1.f : 0.f);
@@ -249,14 +249,14 @@ void FACFTransitionView::Apply(const FACFTransitionSettings& Settings, EACFTrans
 			MID->SetTextureParameterValue(OverlayTex, Settings.OverlayTexture);
 		}
 	}
-	// Slate blurs whatever is behind this overlay, including the live incoming scene during Open.
+	// Slate はこのオーバーレイの後ろにあるもの全てをぼかす（Open 中の、入ってくる新しい画面も含む）。
 	BackgroundBlurStrength = Settings.Effect == EACFTransitionEffect::FocusPull && Coverage < 1.f && FMath::IsFinite(Settings.Intensity)
 		? 16.f * FMath::Clamp(Settings.Intensity, 0.f, 2.f) * FMath::Clamp(Coverage, 0.f, 1.f) : 0.f;
 	if (Widget.IsValid())
 	{
 		Widget->SetBackgroundBlur(BackgroundBlurStrength);
 		const bool bCard = Settings.Effect == EACFTransitionEffect::StageCard;
-		// The text appears in the last fifth of the coverage (readable only once the screen is covered).
+		// 文字は Coverage の最後の 5 分の 1 で出す（画面が覆われてから読めるように）。
 		const float TextOpacity = FMath::Clamp((Coverage - 0.8f) / 0.2f, 0.f, 1.f);
 		Widget->SetText(Settings.LoadingText, TextOpacity, bCard);
 		Widget->SetBlockInput(bBlockInput);
@@ -284,8 +284,8 @@ void FACFTransitionView::AddReferencedObjects(FReferenceCollector& Collector)
 namespace ACFTransitionCapture
 {
 	static FACFTransitionView::FCaptureTiming GLastTiming;
-	static int32 GLiveGpuCaptures = 0; // game thread
-	static int32 GListeners = 0;       // game thread
+	static int32 GLiveGpuCaptures = 0; // ゲームスレッドでのみ使う
+	static int32 GListeners = 0;       // ゲームスレッドでのみ使う
 
 #if !UE_BUILD_SHIPPING
 	static TAutoConsoleVariable<int32> CVarFailCapture(TEXT("ACF.Transition.Debug.FailCapture"), 0,
@@ -295,7 +295,7 @@ namespace ACFTransitionCapture
 	static bool ForceFail() { return false; }
 #endif
 
-	/** The viewport widget's rectangle in its window's back buffer (pixels), as FSlateApplication::TakeScreenshot computes it. */
+	/** ウィンドウのバックバッファの中での、Viewport Widget の矩形（ピクセル）。FSlateApplication::TakeScreenshot と同じ計算。 */
 	static bool GetViewportRect(UGameViewportClient* ViewportClient, TSharedPtr<SWindow>& OutWindow, FIntRect& OutRect)
 	{
 		if (!ViewportClient || GUsingNullRHI || !FApp::CanEverRender() || !FSlateApplication::IsInitialized())
@@ -408,19 +408,19 @@ UTexture2D* FACFTransitionView::CaptureViewport(UGameViewportClient* ViewportCli
 	return Texture;
 }
 
-// ------------------------------------------------------------------------------------------------ GPU copy
+// ------------------------------------------------------------------------------------------------ GPU コピー
 
 struct FACFTransitionGpuCapture::FShared
 {
 	std::atomic<int32> State { static_cast<int32>(EState::Pending) };
-	const SWindow* Window = nullptr;   // compared only, never dereferenced on the render thread
+	const SWindow* Window = nullptr;   // 比較だけに使い、レンダースレッドで参照外しはしない
 	FIntRect Rect;
-	// Raw pointer, read on the render thread only inside the listener. The resource is released by a render command that
-	// the game thread queues when the GC destroys Target (UTexture::BeginDestroy -> ReleaseResource, FinishDestroy waits
-	// for it). Target is referenced by the FACFTransitionGpuCapture until the listener is removed, so that release command
-	// is always queued after every Slate draw command that can still call the listener: the render thread runs commands
-	// in order, so the listener never sees a released resource. The copy itself is recorded on the immediate command list
-	// before that release, and the RHI keeps a texture alive until the commands that use it have run.
+	// 生のポインタ。レンダースレッドでは受け取り側の中でだけ読む。リソースは、GC が Target を破棄するときにゲームスレッドが
+	// キューに入れるレンダーコマンドで解放される（UTexture::BeginDestroy → ReleaseResource、FinishDestroy はその完了を待つ）。
+	// 受け取り側を外すまで FACFTransitionGpuCapture が Target を参照するので、その解放コマンドは、受け取り側を呼ぶ可能性がある
+	// 全ての Slate の描画コマンドより必ず後にキューへ入る。レンダースレッドはコマンドを順に実行するので、受け取り側が
+	// 解放済みのリソースを見ることはない。コピー自体はその解放より前に Immediate Command List に記録され、
+	// RHI はテクスチャを使うコマンドが実行されるまでテクスチャを生かしておく。
 	FTextureRenderTargetResource* Resource = nullptr;
 };
 
@@ -434,9 +434,9 @@ TSharedPtr<FACFTransitionGpuCapture> FACFTransitionView::RequestGpuCapture(UGame
 	{
 		return nullptr;
 	}
-	// The copy keeps the back buffer's format: 8-bit BGRA (an sRGB texture, decoded by the sampler) or 10-bit A2B10G10R10
-	// (the UE 5 default, r.DefaultBackBufferPixelFormat 4; decoded by the material). HDR output and float back buffers are
-	// not sRGB-encoded: the read back is used.
+	// コピーはバックバッファの形式のまま: 8bit BGRA（sRGB テクスチャで、サンプラーがデコードする）か、10bit A2B10G10R10
+	// （UE 5 の既定、r.DefaultBackBufferPixelFormat 4。Material がデコードする）。HDR 出力と float のバックバッファは
+	// sRGB でエンコードされていないので、読み戻しを使う。
 	static const auto CVarBackBufferFormat = IConsoleManager::Get().FindTConsoleVariableDataInt(TEXT("r.DefaultBackBufferPixelFormat"));
 	static const auto CVarHDROutput = IConsoleManager::Get().FindTConsoleVariableDataInt(TEXT("r.HDR.EnableHDROutput"));
 	const EPixelFormat Format = CVarBackBufferFormat ? EDefaultBackBufferPixelFormat::Convert2PixelFormat(EDefaultBackBufferPixelFormat::FromInt(CVarBackBufferFormat->GetValueOnGameThread())) : PF_B8G8R8A8;
@@ -449,7 +449,7 @@ TSharedPtr<FACFTransitionGpuCapture> FACFTransitionView::RequestGpuCapture(UGame
 	Target->ClearColor = FLinearColor::Black;
 	Target->AddressX = TA_Clamp;
 	Target->AddressY = TA_Clamp;
-	// The bytes are copied as they are. 8-bit: an sRGB texture, like the read back texture of CaptureViewport (SRGB = true).
+	// バイトはそのままコピーする。8bit は、CaptureViewport の読み戻しテクスチャと同じく sRGB テクスチャ（SRGB = true）。
 	Target->InitCustomFormat(Rect.Width(), Rect.Height(), Format, /*bForceLinearGamma*/ Format != PF_B8G8R8A8);
 	Capture->Target = Target;
 	Capture->RequestFrame = GFrameCounter;
@@ -478,7 +478,7 @@ TSharedPtr<FACFTransitionGpuCapture> FACFTransitionView::RequestGpuCapture(UGame
 			const FIntRect& R = Shared->Rect;
 			if (!Dest)
 			{
-				return; // the render target is created on the render thread: the next frame
+				return; // Render Target はレンダースレッドで作られるので、次のフレームから
 			}
 			if (!BackBuffer || BackBuffer->GetFormat() != Dest->GetFormat()
 				|| R.Max.X > (int32)BackBuffer->GetSizeX() || R.Max.Y > (int32)BackBuffer->GetSizeY()
@@ -497,7 +497,7 @@ TSharedPtr<FACFTransitionGpuCapture> FACFTransitionView::RequestGpuCapture(UGame
 			Info.SourcePosition = FIntVector(R.Min.X, R.Min.Y, 0);
 			TransitionAndCopyTexture(RHICmdList, BackBuffer, Dest, Info);
 			int32 Expected = static_cast<int32>(FACFTransitionGpuCapture::EState::Pending);
-			Shared->State.compare_exchange_strong(Expected, static_cast<int32>(FACFTransitionGpuCapture::EState::Ready)); // stays Failed when cancelled meanwhile
+			Shared->State.compare_exchange_strong(Expected, static_cast<int32>(FACFTransitionGpuCapture::EState::Ready)); // その間に取り消されていたら Failed のまま
 		});
 	}
 	GLastTiming = FCaptureTiming();
@@ -552,8 +552,8 @@ uint64 FACFTransitionGpuCapture::GetFramesWaited() const
 
 void FACFTransitionGpuCapture::Cancel()
 {
-	// The listener holds only a weak pointer to Shared: after Remove (thread-safe delegate) a call that is already running
-	// on the render thread finishes with the resource that Target still keeps; later presents do not call it.
+	// 受け取り側は Shared の弱参照しか持たない。Remove（スレッドセーフな Delegate）の後、レンダースレッドで既に実行中の
+	// 呼び出しは、Target がまだ持っているリソースで終わる。その後の表示では呼ばれない。
 	if (Handle.IsValid())
 	{
 		if (FSlateApplication::IsInitialized() && FSlateApplication::Get().GetRenderer())
@@ -566,7 +566,7 @@ void FACFTransitionGpuCapture::Cancel()
 	if (Shared && Shared->State.load() == static_cast<int32>(EState::Pending))
 	{
 		int32 Expected = static_cast<int32>(EState::Pending);
-		Shared->State.compare_exchange_strong(Expected, static_cast<int32>(EState::Failed)); // a listener that has not started yet does not copy
+		Shared->State.compare_exchange_strong(Expected, static_cast<int32>(EState::Failed)); // まだ始まっていない受け取り側はコピーしない
 	}
 }
 
