@@ -70,6 +70,10 @@ try:
     mats = {k: unreal.load_asset(MAT_DIR + '/MI_HubGate_' + k) for k in ['White', 'Navy', 'Yellow', 'NeonBlue', 'PanelWhite', 'Screen']}
     mats['BluePanel'] = mi('MI_HubGate_BluePanel', FLAT, {'Base Color': (0.04, 0.22, 0.70)}, {'Roughness': 0.6})
     mats['LightPanel'] = mi('MI_HubGate_LightPanel', MAT_DIR + '/M_HubGate_Neon', {'NeonColor': (1.0, 0.96, 0.88)}, {'Intensity': 2.5})
+    if eal.does_asset_exist(MAT_DIR + '/MI_HubCeil_Light'):  # pendant diffusers (built by ue_apply_ceiling.py)
+        mats['CeilLight'] = unreal.load_asset(MAT_DIR + '/MI_HubCeil_Light')
+    if eal.does_asset_exist(MAT_DIR + '/MI_HubScreen_Display'):  # monitor faces (built by ue_apply_walls.py)
+        mats['ScreenUI'] = unreal.load_asset(MAT_DIR + '/MI_HubScreen_Display')
     rep['imports'] = {n: import_mesh(n, mats) for n in MESHES}
 
     unreal.EditorLoadingAndSavingUtils.load_map(LEVEL)
@@ -127,7 +131,7 @@ try:
         place('HubProp_CRT_Bed%s' % k, 'SM_HubProp_CRTTerminal', (bx, by, 12), round(math.degrees(math.atan2(-by, -bx))))
     for x in (-900, 900):
         for y in (-650, 650):
-            place('HubProp_CeilingLight_%d_%d' % (x, y), 'SM_HubProp_CeilingLight', (x, y, 1525), 0)
+            place('HubProp_CeilingLight_%d_%d' % (x, y), 'SM_HubProp_CeilingLight', (x, y, 1600), 0)
     place('HubFloor_Guides', 'SM_HubFloor_Guides', (0, 0, 0), 0, folder='Lobby_Visual/HubFloor')
 
     # lighting

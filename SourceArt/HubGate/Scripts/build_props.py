@@ -8,10 +8,12 @@ free-standing props and the ceiling light have the pivot at their bottom / top c
   SM_HubProp_CRTTerminal   free-standing CRT terminal on a pedestal (90 x 90 x 175)
   SM_HubProp_PowerUnit     wall energy unit with a glowing core and floor cables (120 x 75 x 260)
   SM_HubProp_Locker        three-door storage bank (240 x 72 x 232)
-  SM_HubProp_CeilingLight  hanging light unit, pivot on its top (420 x 140 x 24)
+  SM_HubProp_Bollard       conduit post dressing the boundary bollards (r 42 x 236), pivot on the floor centre
+  SM_HubProp_GateStation   stage gate control station beside the gate (180 x 260 x 528), front +X, pivot floor centre
+  SM_HubProp_CeilingLight  pendant light unit, pivot on the ceiling (408 x 126 x 103)
   SM_HubFloor_Guides       floor inlays from the plaza to the front / left / right, authored in world space
 All closed solids (no single planes except screens, light faces and floor inlays).
-Material slots: White, Navy, Yellow, NeonBlue, Screen, BluePanel, LightPanel.
+Material slots: White, Navy, Yellow, NeonBlue, Screen, BluePanel, LightPanel, CeilLight.
 """
 import bpy, os, sys, math
 
@@ -20,7 +22,7 @@ sys.path.insert(0, HERE)
 import build_gate as G
 
 G.COLORS.update({'PanelWhite': (0.72, 0.77, 0.84), 'Screen': (0.01, 0.06, 0.25), 'BluePanel': (0.04, 0.22, 0.70),
-                 'LightPanel': (1.0, 0.96, 0.88)})
+                 'LightPanel': (1.0, 0.96, 0.88), 'CeilLight': (0.96, 0.98, 1.0)})
 
 
 def box(mb, x0, x1, y0, y1, z0, z1, mat, bevel=0.0, front=None):
@@ -61,22 +63,183 @@ def crt(mb, x_back, yc, zc, w, h, d):
     box(mb, xf - 0.5, xf + 3, yc + w * 0.30, yc + w * 0.40, zc - h * 0.46, zc - h * 0.38, 'Yellow')
 
 
+def kick(mb, x1, y0, y1, h=14):
+    """Recessed navy plinth with a neon strip, like the wall skirting."""
+    box(mb, 0, x1 - 6, y0 + 4, y1 - 4, 0, h, 'Navy')
+    box(mb, x1 - 6, x1 - 4, y0 + 10, y1 - 10, h * 0.35, h * 0.65, 'NeonBlue')
+
+
+def lights(mb, x, yc, z, mats, step=12, s=4):
+    for i, m in enumerate(mats):
+        y = yc + (i - (len(mats) - 1) / 2) * step
+        box(mb, x, x + 1.5, y - s, y + s, z - s, z + s, m)
+
+
 def wall_console():
+    """Research workbench: cabinet desk with a raked keyboard deck, hutch with two CRTs, cable conduits."""
     mb = G.MB('SM_HubProp_WallConsole')
-    box(mb, 0, 85, -125, 125, 0, 12, 'Navy')
-    box(mb, 0, 90, -130, 130, 12, 95, 'White', bevel=5)
-    box(mb, 86, 95, -130, 130, 84, 95, 'Yellow')
-    G.hexa(mb, [(40, -125, 95), (92, -125, 95), (92, 125, 95), (40, 125, 95)],
-           [(40, -125, 112), (92, -125, 100), (92, 125, 100), (40, 125, 112)], 'Navy')
-    for i in range(6):
-        y = -105 + i * 36
-        box(mb, 55, 80, y, y + 26, 103, 109, 'Yellow' if i % 3 == 0 else 'NeonBlue')
-    box(mb, 0, 35, -130, 130, 95, 230, 'White', bevel=4)
-    box(mb, 0, 38, -134, 134, 230, 242, 'Navy')
+    kick(mb, 86, -130, 130)
+    box(mb, 0, 88, -130, 130, 14, 90, 'White', bevel=5)
+    for y0, y1 in ((-122, -8), (8, 122)):  # cabinet doors with a blue inset and a yellow pull
+        box(mb, 88, 90, y0, y1, 20, 84, 'White', bevel=1)
+        box(mb, 90, 91, y0 + 10, y1 - 10, 30, 62, 'BluePanel')
+        py = (y1 - 26, y1 - 10) if y0 < 0 else (y0 + 10, y0 + 26)
+        box(mb, 90, 93, py[0], py[1], 70, 75, 'Yellow')
+    box(mb, 0, 98, -134, 134, 90, 97, 'Navy', bevel=2)  # worktop
+    box(mb, 96, 100, -134, 134, 90, 97, 'Yellow')
+    G.hexa(mb, [(44, -112, 97), (90, -112, 97), (90, 112, 97), (44, 112, 97)],
+           [(44, -112, 112), (90, -112, 102), (90, 112, 102), (44, 112, 112)], 'Navy')
+    for r in range(2):  # two rows of keys on the raked deck
+        x0 = 54 + r * 18
+        z = 108.5 - r * 4
+        for i in range(8):
+            y = -96 + i * 24
+            m = 'Yellow' if (i + r) % 5 == 0 else ('NeonBlue' if (i + r) % 3 == 0 else 'White')
+            box(mb, x0, x0 + 12, y, y + 18, z, z + 3, m)
+    prism_z(mb, 70, 120, 10, 97, 104, 'Yellow', n=8)  # dial
+    prism_z(mb, 70, 120, 5, 104, 108, 'Navy', n=8)
+    # hutch: white body, navy crown with status lights, two CRTs, cable conduit on each side
+    box(mb, 0, 36, -130, 130, 97, 232, 'White', bevel=4)
+    box(mb, 0, 40, -134, 134, 232, 244, 'Navy', bevel=2)
+    lights(mb, 40, 95, 238, ['NeonBlue', 'NeonBlue', 'Yellow'])
     for yc in (-62, 62):
-        crt(mb, 35, yc, 155, 104, 84, 50)
-    box(mb, 0, 8, -150, -130, 0, 242, 'Navy')
-    box(mb, 0, 8, 130, 150, 0, 242, 'Navy')
+        crt(mb, 35, yc, 158, 104, 84, 50)
+    for s in (-1, 1):
+        box(mb, 0, 14, s * 140 - 8, s * 140 + 8, 0, 244, 'Navy', bevel=2)
+        box(mb, 14, 15, s * 140 - 2, s * 140 + 2, 30, 220, 'NeonBlue')
+    # desk clutter: a mug and two data cartridges
+    prism_z(mb, 80, -122, 6, 97, 109, 'White', n=8)
+    prism_z(mb, 80, -122, 6.3, 101, 104, 'Navy', n=8)
+    box(mb, 58, 80, 100, 116, 97, 101, 'BluePanel', bevel=1)
+    box(mb, 60, 78, 102, 114, 101, 105, 'Yellow', bevel=1)
+    return mb.finish()
+
+
+def power_unit():
+    """Energy cell: glowing octagonal core inside a white cage, hazard bands, floor cables."""
+    mb = G.MB('SM_HubProp_PowerUnit')
+    box(mb, 0, 10, -60, 60, 0, 260, 'Navy')
+    box(mb, 0, 72, -56, 56, 0, 22, 'Navy', bevel=4)
+    box(mb, 72, 74, -46, 46, 8, 14, 'NeonBlue')
+    box(mb, 0, 72, -54, 54, 22, 40, 'White', bevel=5)
+    box(mb, 0, 72, -54, 54, 220, 248, 'White', bevel=5)
+    for z0 in (40, 212):  # hazard bands: alternating yellow / navy blocks
+        for i in range(6):
+            y = -48 + i * 16
+            box(mb, 66, 74, y, y + 16, z0, z0 + 8, 'Yellow' if i % 2 == 0 else 'Navy')
+    box(mb, 0, 76, -58, 58, 248, 258, 'Navy', bevel=2)
+    prism_z(mb, 38, 0, 20, 48, 212, 'NeonBlue', n=8)
+    prism_z(mb, 38, 0, 26, 48, 58, 'Navy', n=8)
+    prism_z(mb, 38, 0, 26, 202, 212, 'Navy', n=8)
+    for a in (45, 135, 225, 315):  # cage bars
+        x, y = 38 + 30 * math.cos(math.radians(a)), 30 * math.sin(math.radians(a))
+        prism_z(mb, x, y, 4, 48, 212, 'White', n=6)
+    for z in (100, 160):
+        G.ring_xy(mb, 34, 28, z, z + 5, ('White', 'White', 'White'), cx=38)
+    # gauge on the top band
+    box(mb, 72, 74, -18, 18, 226, 242, 'Screen')
+    box(mb, 74, 75, -14, 4, 232, 236, 'NeonBlue')
+    # floor cables leaving both sides
+    for s in (-1, 1):
+        box(mb, 10, 30, min(s * 56, s * 70), max(s * 56, s * 70), 0, 12, 'Navy', bevel=2)
+        box(mb, 14, 26, min(s * 70, s * 96), max(s * 70, s * 96), 0, 6, 'Navy')
+    return mb.finish()
+
+
+def locker():
+    """Three-door storage bank: chamfered doors, vent slits, number plates, recessed pulls, hazard crown."""
+    mb = G.MB('SM_HubProp_Locker')
+    kick(mb, 66, -120, 120)
+    box(mb, 0, 68, -120, 120, 14, 220, 'White', bevel=4)
+    for i in range(3):
+        y0 = -116 + i * 79
+        y1 = y0 + 74
+        box(mb, 68, 72, y0, y1, 22, 214, 'White', bevel=2)
+        box(mb, 72, 73, y0 + 12, y1 - 12, 132, 200, 'BluePanel')
+        for k in range(4):
+            z = 146 + k * 13
+            box(mb, 73, 74, y0 + 20, y1 - 20, z, z + 5, 'Navy')
+        box(mb, 72, 73.5, y0 + 22, y1 - 22, 110, 124, 'White')  # number plate
+        box(mb, 73.5, 74, y0 + 32 - i * 4, y0 + 36 + i * 4, 113, 121, 'Navy')
+        box(mb, 72, 74, y1 - 16, y1 - 8, 74, 104, 'Navy')  # pull recess
+        box(mb, 74, 76, y1 - 14, y1 - 10, 78, 100, 'Yellow')
+        box(mb, 72, 73, y0 + 12, y1 - 12, 34, 60, 'BluePanel')
+        lights(mb, 73, y0 + 16, 206, ['NeonBlue' if i != 1 else 'Yellow'], s=3)
+    box(mb, 0, 72, -124, 124, 220, 230, 'Navy', bevel=2)
+    for i in range(12):
+        y = -120 + i * 20
+        box(mb, 70, 74, y, y + 20, 222, 228, 'Yellow' if i % 2 == 0 else 'Navy')
+    return mb.finish()
+
+
+def bollard():
+    """Conduit post that dresses the boundary bollards (r 42, 236 cm; pivot on the floor at the centre)."""
+    mb = G.MB('SM_HubProp_Bollard')
+    prism_z(mb, 0, 0, 42, 0, 16, 'Navy')
+    prism_z(mb, 0, 0, 36, 16, 26, 'Yellow')
+    prism_z(mb, 0, 0, 30, 26, 200, 'White')
+    for z in (60, 140):
+        prism_z(mb, 0, 0, 33, z, z + 10, 'Navy')
+    prism_z(mb, 0, 0, 31, 92, 108, 'NeonBlue')
+    prism_z(mb, 0, 0, 36, 200, 214, 'Navy')
+    prism_z(mb, 0, 0, 28, 214, 226, 'Yellow')
+    prism_z(mb, 0, 0, 14, 226, 236, 'NeonBlue')
+    return mb.finish()
+
+
+def gate_station():
+    """Stage gate control station (stands beside the stage gate; replaces the old primitive wing boxes).
+    Front +X, pivot on the floor at the footprint centre (180 deep x 260 wide x 480 high)."""
+    mb = G.MB('SM_HubProp_GateStation')
+    box(mb, -90, 90, -130, 130, 0, 20, 'Navy', bevel=4)
+    box(mb, 90, 92, -110, 110, 7, 13, 'NeonBlue')
+    box(mb, -80, 80, -120, 120, 20, 205, 'White', bevel=6)
+    # raked control desk with keys, a dial and a yellow lever
+    G.hexa(mb, [(80, -100, 112), (122, -100, 112), (122, 100, 112), (80, 100, 112)],
+           [(80, -100, 140), (122, -100, 124), (122, 100, 124), (80, 100, 140)], 'Navy')
+    box(mb, 80, 124, -104, 104, 100, 112, 'Yellow')
+    for r in range(2):
+        for i in range(6):
+            y = -86 + i * 22
+            m = 'NeonBlue' if (i + r) % 3 == 0 else ('Yellow' if (i + r) % 4 == 1 else 'White')
+            box(mb, 88 + r * 15, 98 + r * 15, y, y + 14, 136.5 - r * 6, 139.5 - r * 6, m)
+    prism_z(mb, 104, 72, 9, 124, 132, 'Yellow', n=8)
+    box(mb, 96, 104, -96, -88, 128, 168, 'White')
+    prism_z(mb, 100, -92, 8, 168, 178, 'Yellow', n=8)
+    for y0, y1 in ((-108, -6), (6, 108)):  # lower doors
+        box(mb, 80, 83, y0, y1, 30, 96, 'White', bevel=1)
+        box(mb, 83, 84, y0 + 12, y1 - 12, 40, 80, 'BluePanel')
+    # upper tower with a large monitor showing a planet and three stage dots
+    box(mb, -70, 70, -110, 110, 205, 440, 'White', bevel=6)
+    box(mb, 70, 76, -96, 96, 236, 414, 'Navy', bevel=2)
+    front_face(mb, 76.5, -84, 84, 248, 402, 'Screen')
+    xs = 77.2
+    ring = lambda r0, r1, cy, cz, sy=1.0, seg=20, mat='NeonBlue': [
+        mb.face([(xs, cy + r0 * sy * math.cos(a0), cz + r0 * math.sin(a0)), (xs, cy + r1 * sy * math.cos(a0), cz + r1 * math.sin(a0)),
+                 (xs, cy + r1 * sy * math.cos(a1), cz + r1 * math.sin(a1)), (xs, cy + r0 * sy * math.cos(a1), cz + r0 * math.sin(a1))],
+                mat, (1, 0, 0))
+        for a0, a1 in ((2 * math.pi * k / seg, 2 * math.pi * (k + 1) / seg) for k in range(seg))]
+    disc = [(xs, -20 + 34 * math.cos(2 * math.pi * k / 16), 338 + 34 * math.sin(2 * math.pi * k / 16)) for k in range(16)]
+    mb.face(disc, 'NeonBlue', (1, 0, 0))
+    ring(44, 50, -20, 338, sy=1.6, mat='Yellow')
+    for k, (y, z) in enumerate(((44, 372), (56, 330), (38, 290))):
+        sq = [(xs, y - 7, z - 7), (xs, y + 7, z - 7), (xs, y + 7, z + 7), (xs, y - 7, z + 7)]
+        mb.face(sq, 'Yellow' if k == 0 else 'NeonBlue', (1, 0, 0))
+    front_face(mb, xs, -72, 72, 262, 268, 'NeonBlue')
+    front_face(mb, xs + 0.2, -72, -10, 262, 268, 'Yellow')
+    # side ribs with neon lines
+    for s in (-1, 1):
+        box(mb, -50, 50, min(s * 110, s * 122), max(s * 110, s * 122), 220, 426, 'Navy', bevel=3)
+        box(mb, -30, 30, min(s * 122, s * 124), max(s * 122, s * 124), 240, 406, 'NeonBlue')
+    # roof: navy cap with a hazard band, beacon and antenna
+    box(mb, -84, 84, -124, 124, 440, 456, 'Navy', bevel=3)
+    for i in range(12):
+        y = -120 + i * 20
+        box(mb, 82, 86, y, y + 20, 444, 452, 'Yellow' if i % 2 == 0 else 'Navy')
+    prism_z(mb, 0, 60, 16, 456, 464, 'Yellow', n=8)
+    prism_z(mb, 0, 60, 11, 464, 482, 'NeonBlue', n=8)
+    prism_z(mb, -20, -70, 3, 456, 520, 'White', n=6)
+    prism_z(mb, -20, -70, 6, 520, 528, 'Yellow', n=6)
     return mb.finish()
 
 
@@ -91,44 +254,22 @@ def crt_terminal():
     return mb.finish()
 
 
-def power_unit():
-    mb = G.MB('SM_HubProp_PowerUnit')
-    box(mb, 0, 12, -60, 60, 0, 260, 'Navy')
-    box(mb, 12, 50, -50, 50, 20, 240, 'White', bevel=5)
-    box(mb, 50, 54, -50, 50, 32, 46, 'Yellow')
-    box(mb, 50, 54, -50, 50, 214, 228, 'Yellow')
-    box(mb, 46, 74, -24, 24, 52, 66, 'White')
-    box(mb, 46, 74, -24, 24, 194, 208, 'White')
-    prism_z(mb, 60, 0, 15, 66, 194, 'NeonBlue')
-    for y in (-34, 34):
-        box(mb, 50, 56, y - 6, y + 6, 70, 190, 'Navy')
-    for y in (-30, 30):
-        box(mb, 14, 36, y - 9, y + 9, 0, 22, 'Navy')
-    return mb.finish()
-
-
-def locker():
-    mb = G.MB('SM_HubProp_Locker')
-    box(mb, 0, 66, -120, 120, 0, 15, 'Navy')
-    box(mb, 0, 68, -120, 120, 15, 220, 'White', bevel=4)
-    for i in range(3):
-        y0 = -116 + i * 79
-        box(mb, 68, 71, y0, y0 + 74, 22, 214, 'White')
-        box(mb, 71, 72, y0 + 12, y0 + 62, 120, 200, 'BluePanel')
-        box(mb, 71, 72, y0 + 12, y0 + 62, 40, 70, 'BluePanel')
-        box(mb, 71, 76, y0 + 58, y0 + 66, 90, 120, 'Yellow')
-    box(mb, 0, 72, -124, 124, 220, 232, 'Navy')
-    return mb.finish()
-
-
 def ceiling_light():
+    """Pendant light under the ceiling (pivot on the ceiling, z 0): two rods with yellow clamps, a chamfered white
+    housing with neon side lines and yellow end caps, a luminous diffuser underneath (bottom z -102.5)."""
     mb = G.MB('SM_HubProp_CeilingLight')
-    box(mb, -70, 70, -210, 210, -24, 0, 'Navy')
-    mb.face([(-58, -196, -24.5), (58, -196, -24.5), (58, 196, -24.5), (-58, 196, -24.5)], 'LightPanel', (0, 0, -1))
-    for x in (-66, 63):
-        box(mb, x, x + 3, -206, 206, -26, -20, 'NeonBlue')
-    for y in (-150, 150):
-        box(mb, -8, 8, y - 8, y + 8, 0, 60, 'Navy')
+    for y in (-140, 140):
+        prism_z(mb, 0, y, 16, -5, 0, 'Navy', n=12)
+        prism_z(mb, 0, y, 3.5, -66, -5, 'White', n=8)
+        prism_z(mb, 0, y, 7, -74, -64, 'Yellow', n=12)
+    P = lambda u, x, z: (x, u, z)
+    G.extrude(mb, [(-62, -72), (62, -72), (62, -90), (50, -102), (-50, -102), (-62, -90)], P, -196, 196,
+              ['White', 'White', 'White', 'Navy', 'White', 'White'], caps='White')
+    mb.face([(-42, -186, -102.5), (42, -186, -102.5), (42, 186, -102.5), (-42, 186, -102.5)], 'CeilLight', (0, 0, -1))
+    for s in (-1, 1):
+        mb.face([(s * 62.5, -190, -84), (s * 62.5, 190, -84), (s * 62.5, 190, -78), (s * 62.5, -190, -78)], 'NeonBlue', (s, 0, 0))
+        y0, y1 = sorted((s * 192, s * 204))
+        box(mb, -56, 56, y0, y1, -100, -70, 'Yellow')
     return mb.finish()
 
 
@@ -177,7 +318,7 @@ def floor_guides():
     return mb.finish()
 
 
-BUILDERS = [wall_console, crt_terminal, power_unit, locker, ceiling_light, floor_guides]
+BUILDERS = [wall_console, crt_terminal, power_unit, locker, bollard, ceiling_light, floor_guides, gate_station]
 
 
 def main():
@@ -199,7 +340,7 @@ def main():
     out = os.path.join(G.ROOT, 'Screenshots', 'props')
     os.makedirs(out, exist_ok=True)
     from mathutils import Vector
-    for ob in made[:5]:
+    for ob in made[:5]:  # wall console, CRT terminal, power unit, locker, bollard
         for o in made:
             o.hide_render = o is not ob
         bb = [ob.matrix_world @ Vector(c) for c in ob.bound_box]

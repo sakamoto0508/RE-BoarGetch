@@ -1,6 +1,6 @@
 """Editor-viewport screenshots from fixed cameras (no PIE). Saves no assets.
 UnrealEditor.exe REBoarGetch.uproject -ExecutePythonScript=<this> -unattended -nosplash -RenderOffscreen -Windowed
-  -ResX=1600 -ResY=900 -NoSound -HubCapLevel=/Game/Level/L_Lobby_Redesign -HubCapTag=before [-HubCapSet=portal]
+  -ResX=1600 -ResY=900 -NoSound -HubCapLevel=/Game/Level/L_Lobby_Redesign -HubCapTag=before [-HubCapSet=archive|gadget|pilaster|upper|ceiling|routes|plaza|portal|wall|floor|props|gateside|practice]
 Writes SourceArt/HubGate/Screenshots/artpass/<tag>/<cam>.png and quits."""
 import os, time, traceback, unreal
 
@@ -23,8 +23,82 @@ PORTAL_CAMS = {  # -HubCapSet=portal: close views of the three gate portals
     'p3_gadget': ((0, -380, 300), 6, -90),
     'p4_archive_oblique': ((380, 480, 300), 6, 115),
 }
-if arg('HubCapSet', 'room') == 'portal':
-    CAMS = PORTAL_CAMS
+WALL_CAMS = {  # -HubCapSet=wall: wall kit close-ups (w1 matches the north-west corner review shot)
+    'w1_nw_corner': ((100, -650, 340), -10, -22),
+    'w1b_nw_corner': ((300, -800, 300), -8, -15),
+    'w2_west_monitor': ((700, -700, 420), -6, -90),
+    'w3_north_panels': ((900, 700, 360), -4, 0),
+}
+FLOOR_CAMS = {  # -HubCapSet=floor: floor tiles and the projector pads
+    'f1_nw_corner': ((100, -650, 340), -10, -22),
+    'f2_overview': ((-1650, -1350, 1250), -30, 38),
+    'f3_pad_sw': ((-850, -450, 280), -20, -135),
+    'f4_walkway': ((-1500, 300, 260), -14, -10),
+}
+PROP_CAMS = {  # -HubCapSet=props: wall-side props and the boundary posts
+    'q1_nw_corner': ((100, -650, 340), -10, -22),
+    'q2_west_console': ((600, -650, 260), -12, -54),
+    'q3_sw_locker': ((-850, -950, 230), -10, -125),
+    'q4_east_props': ((450, 900, 240), -10, 38),
+}
+GATESIDE_CAMS = {  # -HubCapSet=gateside: the stage gate and the stations beside it
+    'g1_gate_front': ((150, 0, 380), 2, 0),
+    'g2_gate_left': ((600, -1050, 300), -4, 30),
+    'g3_gate_right': ((600, 1050, 300), -4, -30),
+    'g4_gate_high': ((650, -750, 950), -22, 35),
+}
+PRACTICE_CAMS = {  # -HubCapSet=practice: the jump practice course between the Archive portal and the stage gate
+    'k1_course_plaza': ((150, 250, 300), -8, 38),
+    'k2_course_side': ((450, 600, 260), -6, 30),
+    'k3_course_high': ((250, 300, 950), -32, 42),
+}
+PLAZA_CAMS = {  # -HubCapSet=plaza: the central plaza around the hologram
+    'z1_plaza_entry': ((-1150, 0, 300), -12, 0),
+    'z2_plaza_oblique': ((-750, -850, 480), -26, 45),
+    'z3_plaza_high': ((-650, 0, 1300), -62, 0),
+    'z4_plaza_centre': ((-380, -280, 190), -8, 36),
+}
+ROUTE_CAMS = {  # -HubCapSet=routes: floor guidance from the entrance and the plaza to the three gates
+    'r1_entrance': ((-1650, 0, 260), -10, 0),
+    'r2_stage_route': ((350, -450, 260), -12, 35),
+    'r3_gadget_route': ((-450, -300, 300), -16, -40),
+    'r4_overview': ((-1650, -1350, 1250), -30, 38),
+}
+CEIL_CAMS = {  # -HubCapSet=ceiling: the ceiling, its light units and the upper walls
+    'e1_up_entry': ((-1500, 0, 250), 32, 0),
+    'e2_up_oblique': ((-1000, -1000, 300), 28, 40),
+    'e3_up_steep': ((-200, -500, 200), 62, 70),
+    'e4_room_wide': ((-1650, -1350, 700), 4, 38),
+}
+UPPER_CAMS = {  # -HubCapSet=upper: the upper wall band (clerestory) between the yellow band and the cornice
+    'u1_west_upper': ((300, 700, 650), 14, -90),
+    'u2_east_oblique': ((-900, -600, 600), 14, 50),
+    'u3_north_upper': ((-200, 0, 650), 12, 0),
+    'u4_room_wide': ((-1650, -1350, 700), 4, 38),
+}
+PILASTER_CAMS = {  # -HubCapSet=pilaster: the north / south walls where the old pilasters stood (y +-1180)
+    'v1_north': ((-200, 0, 650), 12, 0),
+    'v2_south': ((300, 0, 650), 12, 180),
+    'v3_north_low': ((900, 700, 320), 2, 20),
+}
+ARCHIVE_CAMS = {  # -HubCapSet=archive with -HubCapLevel=<archive level>: survey views of the Archive area
+    'a1_entry': ((-700, 0, 300), -8, 0),
+    'a2_overview': ((-760, -880, 640), -22, 38),
+    'a3_displays': ((-250, -350, 260), -4, 25),
+    'a4_back': ((850, 0, 500), -15, 180),
+    'a5_up': ((-400, 0, 200), 45, 0),
+}
+GADGET_CAMS = {  # -HubCapSet=gadget with -HubCapLevel=<gadget lab level>: survey views of the Gadget Lab area
+    'l1_entry': ((-1350, 0, 420), -10, 0),
+    'l2_overview': ((-1450, -1050, 1000), -28, 35),
+    'l3_testbay': ((400, -500, 300), -5, 20),
+    'l4_pods': ((-200, -300, 400), -8, 100),
+    'l5_back': ((1300, 0, 500), -12, 180),
+    'l6_portal': ((-200, 0, 520), -6, 180),
+    'l7_corner': ((200, 300, 350), 14, -40),
+}
+CAMS = {'archive': ARCHIVE_CAMS, 'gadget': GADGET_CAMS, 'pilaster': PILASTER_CAMS, 'upper': UPPER_CAMS, 'ceiling': CEIL_CAMS, 'routes': ROUTE_CAMS, 'plaza': PLAZA_CAMS, 'portal': PORTAL_CAMS, 'wall': WALL_CAMS, 'floor': FLOOR_CAMS, 'props': PROP_CAMS, 'gateside': GATESIDE_CAMS,
+        'practice': PRACTICE_CAMS}.get(arg('HubCapSet', 'room'), CAMS)
 ues = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
 LIB = getattr(unreal, 'RetroRenderEditorLibrary', None)
 state = {'gen': None, 'wait': 0, 'h': None, 'busy': False, 'deadline': time.monotonic() + 1200}

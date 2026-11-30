@@ -142,6 +142,20 @@ def hexa(mb, bot, topq, mat, top_mat=None):
         mb.poly([bot[i], bot[j], topq[j], topq[i]], mat, c)
 
 
+def extrude(mb, prof, P, u0, u1, mats, caps=None):
+    """Extrude a convex (a, b) profile from u0 to u1. P(u, a, b) -> UE point. mats: one name per profile edge (edge i
+    runs from prof[i] to prof[i + 1]) or a single name; caps: material of the two end faces (None leaves them open)."""
+    n = len(prof)
+    ms = list(mats) if isinstance(mats, (list, tuple)) else [mats] * n
+    inside = P((u0 + u1) / 2, sum(p[0] for p in prof) / n, sum(p[1] for p in prof) / n)
+    for i in range(n):
+        j = (i + 1) % n
+        mb.poly([P(u0, *prof[i]), P(u0, *prof[j]), P(u1, *prof[j]), P(u1, *prof[i])], ms[i], inside)
+    if caps:
+        mb.poly([P(u0, *p) for p in prof], caps, inside)
+        mb.poly([P(u1, *p) for p in prof], caps, inside)
+
+
 def octagon(r, cx=0.0, cy=0.0, rot=22.5):
     return [(cx + r * math.cos(math.radians(rot + 45 * i)), cy + r * math.sin(math.radians(rot + 45 * i))) for i in range(8)]
 
