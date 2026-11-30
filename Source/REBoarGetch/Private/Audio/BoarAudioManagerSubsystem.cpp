@@ -199,7 +199,33 @@ void UBoarAudioManagerSubsystem::PlayUISound(UObject* WorldContextObject, EBoarU
 
 void UBoarAudioManagerSubsystem::PlayPortalSound(UObject* WorldContextObject, EBoarPortalSound Sound)
 {
-	PlaySoundEffect2D(WorldContextObject, GetDefault<UBoarAudioSettings>()->GetPortalSound(Sound));
+	const UBoarAudioSettings* Settings = GetDefault<UBoarAudioSettings>();
+	USoundBase* SoundAsset = Settings->GetPortalSound(Sound);
+	if (Sound != EBoarPortalSound::Activate)
+	{
+		PlaySoundEffect2D(WorldContextObject, SoundAsset);
+		return;
+	}
+
+	if (!WorldContextObject || !SoundAsset)
+		return;
+
+	// 連続遷移では前の遷移音の残りだけを消し、新しい遷移の音と重ねない。
+	if (UAudioComponent* Previous = PortalActivateComponent.Get(); Previous && Previous->IsPlaying())
+		StopManagedSound(Previous, Settings->PortalActivateOverlapFadeOutSeconds);
+
+	// PlaySound2Dの音は所属Worldと一緒に破棄される。ACFは画面を覆い切った直後にOpenLevelするため、
+	// Close演出より長いActivate音は旧Worldの破棄で頭だけ鳴って切れていた。BGMと同じくLevel遷移をまたいで鳴らし、
+	// 鳴り終わったら自動破棄させる（Pause中も鳴るUI扱いの2D音である点はPlaySound2Dと同じ）。
+	const float BaseVolume = SoundGain(SoundAsset);
+	UAudioComponent* Component = UGameplayStatics::SpawnSound2D(
+		WorldContextObject, SoundAsset, MasterVolume * SoundEffectVolume * BaseVolume, 1.0f, 0.0f, nullptr,
+		/*bPersistAcrossLevelTransition*/ true, /*bAutoDestroy*/ true);
+	PortalActivateComponent = Component;
+
+	// 鳴っている間のSE音量変更も反映する。自動破棄後の登録はApplyManagedSoundEffectVolumeが取り除く。
+	if (Component)
+		ManagedSoundEffects.Add(Component, BaseVolume);
 }
 
 USoundAttenuation* UBoarAudioManagerSubsystem::ResolveWorldAttenuation(USoundAttenuation* Attenuation)

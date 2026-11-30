@@ -113,9 +113,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Portal")
 	TSoftObjectPtr<USoundBase> PortalInteractAccepted;
 
-	/** Level遷移演出の開始時（2D）。 */
+	/** Level遷移演出の開始時（2D）。旧Levelの破棄では止まらず、遷移先Levelでも最後まで鳴る。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Portal")
 	TSoftObjectPtr<USoundBase> PortalActivate;
+
+	/** 前のPortalActivateが鳴り終わる前に次の遷移が始まったとき、前の音を消すフェードアウト時間（秒、実時間。0で即停止）。 */
+	UPROPERTY(Config, EditAnywhere, Category = "Portal", meta = (ClampMin = "0.0", Units = "s"))
+	float PortalActivateOverlapFadeOutSeconds = 0.2f;
 
 	/** 遷移できない状態で操作されたとき（2D）。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Portal")

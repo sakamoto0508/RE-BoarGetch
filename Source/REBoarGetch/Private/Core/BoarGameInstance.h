@@ -27,6 +27,8 @@ public:
 	virtual void Init() override;
 	/** 起動時、進行データが無い・読めない場合はSpawn前に拒否できます。 */
 	bool IsProgressReady() const { return Progress && !bSaveLoadFailed; }
+	/** 起動時に読めないセーブを退避して新規で始めた場合の退避先スロット名。未退避、または新しい進行を保存した後は空。 */
+	const FString& GetUnreadableSaveBackupName() const { return UnreadableSaveBackupName; }
 	/** 読み取り用の確定済み進行です。 */
 	UFUNCTION(BlueprintPure)
 	const UBoarSaveGame* GetProgress() const { return Progress; }
@@ -85,11 +87,18 @@ private:
 	friend class FBoarHubPortalGadgetLabelTest;
 	bool SaveCandidate(UBoarSaveGame* Candidate);
 	void UpdateUnlockedGadgets(UBoarSaveGame* Candidate) const;
+	/**
+	 * 読めない既存セーブの生データを別スロットへ複製し、読み戻して一致を確認します。元のスロットは変更しません。
+	 * 成功時だけtrueを返し、UnreadableSaveBackupNameを設定します。既存の退避スロットは上書きしません。
+	 */
+	bool BackupUnreadableSave();
 	/** 読み込み済みの永続進行データの正本。保存成功時に差し替える。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UBoarSaveGame> Progress;
-	/** 既存セーブの読込失敗時は上書きを禁止します。 */
+	/** 既存セーブを読めず、退避もできなかったときにtrue。元のファイルを守るため全ての保存を禁止する。 */
 	bool bSaveLoadFailed = false;
+	/** 読めないセーブを退避したスロット名。Lobbyでの案内用で、新しい進行の保存に成功したら空にする。 */
+	FString UnreadableSaveBackupName;
 	/** 進行データを保存するスロット名。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Progress")
 	FString SaveSlotName = TEXT("REBoarGetch_Progress");

@@ -8,6 +8,8 @@
 #include "Core/BoarFacilityGameMode.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
+#include "PlatformFeatures.h"
+#include "SaveGameSystem.h"
 
 #if !UE_BUILD_SHIPPING
 namespace BoarSaveDebug
@@ -37,8 +39,45 @@ void UBoarGameInstance::Init()
 
 	UpdateUnlockedGadgets(Progress);
 
+	// 読めないセーブは同じ内容の退避コピーを確認できたときだけ新規の進行で上書きしてよい。
+	// 退避できなければ従来どおり保存を禁止し、元のファイルを守る。
 	if (bSaveLoadFailed)
-		UE_LOG(LogREBoarGetch, Error, TEXT("[Save] 既存のセーブを読み込めないため、上書き保存を無効にします。"));
+		bSaveLoadFailed = !BackupUnreadableSave();
+
+	if (bSaveLoadFailed)
+		UE_LOG(LogREBoarGetch, Error, TEXT("[Save] 既存のセーブを読み込めず退避もできないため、上書き保存を無効にします。"));
+}
+
+bool UBoarGameInstance::BackupUnreadableSave()
+{
+	// UGameplayStaticsと同じSaveGameSystemを使い、プラットフォームごとの保存先の違いに依存しない。
+	ISaveGameSystem* SaveSystem = IPlatformFeaturesModule::Get().GetSaveGameSystem();
+	TArray<uint8> RawData;
+	if (!SaveSystem || !SaveSystem->LoadGame(false, *SaveSlotName, SaveUserIndex, RawData))
+	{
+		UE_LOG(LogREBoarGetch, Error, TEXT("[Save] 読み込めないセーブ %s の中身を取得できないため、退避できません。"), *SaveSlotName);
+		return false;
+	}
+
+	// 既存の退避ファイルを上書きしないよう、使われていない名前になるまで連番を付ける。
+	const FString BaseName = FString::Printf(TEXT("%s_Unreadable_%s"), *SaveSlotName, *FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S")));
+	FString BackupName = BaseName;
+	for (int32 Suffix = 1; SaveSystem->DoesSaveGameExist(*BackupName, SaveUserIndex); ++Suffix)
+		BackupName = FString::Printf(TEXT("%s_%d"), *BaseName, Suffix);
+
+	// 書き込みの成功だけでは中身を保証できないため、読み戻して元と同じバイト列か確かめる。
+	TArray<uint8> Written;
+	if (!SaveSystem->SaveGame(false, *BackupName, SaveUserIndex, RawData)
+		|| !SaveSystem->LoadGame(false, *BackupName, SaveUserIndex, Written) || Written != RawData)
+	{
+		UE_LOG(LogREBoarGetch, Error, TEXT("[Save] 読み込めないセーブ %s を %s へ退避できませんでした。"), *SaveSlotName, *BackupName);
+		return false;
+	}
+
+	UnreadableSaveBackupName = BackupName;
+	UE_LOG(LogREBoarGetch, Warning, TEXT("[Save] 読み込めないセーブ %s を %s へ退避し、新しい進行で開始します（元の %s は次の保存で置き換わります）。"),
+		*SaveSlotName, *BackupName, *SaveSlotName);
+	return true;
 }
 
 bool UBoarGameInstance::SaveCandidate(UBoarSaveGame* Candidate)
@@ -58,6 +97,9 @@ bool UBoarGameInstance::SaveCandidate(UBoarSaveGame* Candidate)
 
 	const bool bNewUnlocks = !Progress || Candidate->UnlockedGadgetIds.Num() > Progress->UnlockedGadgetIds.Num();
 	Progress = Candidate;
+
+	// 新しい進行が元のスロットへ書けた時点で、退避の案内は役目を終える。
+	UnreadableSaveBackupName.Reset();
 
 	if (bNewUnlocks)
 	{

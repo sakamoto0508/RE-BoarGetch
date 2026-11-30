@@ -53,7 +53,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Audio", meta = (WorldContext = "WorldContextObject"))
 	void PlayUISound(UObject* WorldContextObject, EBoarUISound Sound);
 
-	/** Project Settings（REBoarGetch Audio）のPortal共通SEを2Dで再生します。未設定なら何もしません。 */
+	/**
+	 * Project Settings（REBoarGetch Audio）のPortal共通SEを2Dで再生します。未設定なら何もしません。
+	 * Activateは遷移の開始で鳴らす音のため、Level遷移で旧Worldが破棄されても止めず、遷移先で最後まで鳴らします。
+	 * 前のActivateが鳴っている間に再度呼ぶと、前の音をフェードアウトしてから新しい音を鳴らします（重複防止）。
+	 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Audio", meta = (WorldContext = "WorldContextObject"))
 	void PlayPortalSound(UObject* WorldContextObject, EBoarPortalSound Sound);
 
@@ -149,6 +153,9 @@ private:
 
 	/** Level / Stage BGMとして再生中か。音源側のLoopingが無効でも、最後まで再生したら頭から再生し直します（ジングルはループしない）。 */
 	bool bLoopCurrentBGM = false;
+
+	/** Level遷移をまたいで鳴っている直近のPortal Activate音。自動破棄されるため寿命は延ばさず、重複防止の停止にだけ使う。 */
+	TWeakObjectPtr<UAudioComponent> PortalActivateComponent;
 
 	/** SE音量の変更を反映する再生中Componentと、その個別音量倍率です。 */
 	TMap<TWeakObjectPtr<UAudioComponent>, float> ManagedSoundEffects;
