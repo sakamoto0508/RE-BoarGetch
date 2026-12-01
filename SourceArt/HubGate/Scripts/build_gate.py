@@ -200,14 +200,10 @@ def build_gate():
                 continue
             c = ((iy + oy) / 2, (iz + oz) / 2)
             box(mb, (-D - 4, c[0], c[1]), (12, 70, 46), 'Yellow')
-    # boar emblem on the top plate: navy head facing left, white tusk
-    head = BOAR_HEAD
+    # boar emblem on the top plate: the whole navy boar in side view, snout to the left, white tusk
     ey, ez = 0, 790
-    q = [(ey + y, ez + z) for y, z in head]
-    slab(mb, q, -D - 9, -D - 4, 'Navy')
-    tusk = [(ey - 46, ez - 14), (ey - 30, ez - 18), (ey - 50, ez - 36)]
-    slab(mb, tusk, -D - 12, -D - 9, 'White')
-    slab(mb, [(ey + 16, ez + 6), (ey + 26, ez + 6), (ey + 26, ez + 15), (ey + 16, ez + 15)], -D - 12, -D - 9, 'NeonBlue')
+    boar_icon(lambda pts, mat, layer: slab(mb, [(ey + u, ez + v) for u, v in pts], -D - 9 - 1.2 * layer, -D - 4, mat), 0.75,
+              {'body': 'Navy', 'snout': 'NeonBlue', 'ear': 'NeonBlue', 'eye': 'White', 'nostril': 'Navy', 'tusk': 'White'})
     # side buttresses: navy wedges with a white sloped cap, neon strip and yellow foot
     for s in (-1, 1):
         y0, y1 = s * 380, s * 560
@@ -240,6 +236,30 @@ def build_gate():
 
 BOAR_HEAD = [(-60, -14), (-48, 14), (-20, 26), (-6, 44), (8, 30), (36, 28), (58, 8), (54, -22), (24, -30), (-30, -26)]
 
+# Whole boar in side view, snout to the left (u right, v up; about 148 x 82 units, centre near the origin): a long
+# snout with a flat nose disc, a tusk curling up past the snout, a pointed ear, a bristly mane rising to the
+# shoulders, a lower rump with a small tail, and four short legs. Parts in drawing order (each sits above the last).
+BOAR_ICON = (
+    ('body', [(-70, 4), (-70, -8), (-58, -12), (-44, -16), (-30, -20), (-29, -40), (-20, -40), (-18, -24),
+              (-13, -24), (-12, -40), (-3, -40), (-2, -25), (32, -25), (34, -40), (43, -40), (45, -25), (49, -24),
+              (50, -40), (59, -40), (61, -20), (66, -6), (67, 4), (74, 10), (66, 9), (60, 14), (50, 20), (46, 30),
+              (40, 22), (34, 34), (28, 26), (20, 38), (14, 28), (6, 38), (0, 28), (-8, 28), (-12, 27), (-16, 42),
+              (-24, 22), (-40, 16), (-56, 10), (-64, 8)]),
+    ('snout', [(-74, 6), (-68, 6), (-66, -1), (-68, -10), (-74, -10)]),
+    ('ear', [(-16, 37), (-14, 27), (-21, 25)]),
+    ('eye', [(-40, 6), (-35, 6), (-35, 11), (-40, 11)]),
+    ('nostril', [(-72, 0), (-70, 0), (-70, -5), (-72, -5)]),
+    ('tusk', [(-57, -13), (-51, -11), (-54, 2), (-60, 14), (-65, 18), (-62, 5)]),
+)
+
+
+def boar_icon(draw, k, mats, mirror=False):
+    """Draw BOAR_ICON through draw(points_uv, material, layer): k scales it, mirror turns the snout to the right,
+    mats maps each part name to a material (a part missing from mats is skipped)."""
+    for layer, (part, pts) in enumerate(BOAR_ICON):
+        if part in mats:
+            draw([((-u if mirror else u) * k, v * k) for u, v in pts], mats[part], layer)
+
 
 def build_emblem():
     """Floor badge for the lobby plaza, flat in XY, pivot at its centre on the floor.
@@ -249,11 +269,9 @@ def build_emblem():
     ring_xy(mb, 150, 168, 0, 1.2, ('Yellow', 'Yellow', 'Yellow'))
     top(octagon(150), 'Navy', 0.8)
     ring_xy(mb, 132, 138, 0.8, 1.6, ('NeonBlue', 'NeonBlue', 'NeonBlue'))
-    k = 1.8
-    to_xy = lambda u, v: (v * k, u * k)
-    top([to_xy(u, v) for u, v in BOAR_HEAD], 'White', 1.6)
-    top([to_xy(-46, -14), to_xy(-30, -18), to_xy(-50, -36)], 'Yellow', 2.0)
-    top([to_xy(16, 6), to_xy(26, 6), to_xy(26, 15), to_xy(16, 15)], 'NeonBlue', 2.0)
+    # the whole boar in side view, snout to the badge's left
+    boar_icon(lambda pts, mat, layer: top([(v, u) for u, v in pts], mat, 1.6 + 0.2 * layer), 1.5,
+              {'body': 'White', 'snout': 'NeonBlue', 'ear': 'NeonBlue', 'eye': 'Navy', 'nostril': 'Navy', 'tusk': 'Yellow'})
     return mb.finish()
 
 

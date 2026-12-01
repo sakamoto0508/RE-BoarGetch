@@ -145,12 +145,10 @@ def vent(W, u0, u1, z0, z1, d, housing='Navy', slat='White'):
 def screen_ui(W, c):
     """Read-outs floating 1 cm in front of the screen face (screen spans c +-258, z 452..778)."""
     d = 78.2
-    k = 2.0
-    W.flat([(c - 130 + u * k, 650 + v * k) for u, v in G.BOAR_HEAD], d, 'NeonBlue')
-    hu, hz = lambda u: c - 130 + u * k, lambda v: 650 + v * k
-    W.flat([(hu(-30), hz(18)), (hu(-14), hz(18)), (hu(-14), hz(8)), (hu(-30), hz(8))], d + 0.2, 'Navy')  # eye
-    W.flat([(hu(-52), hz(-16)), (hu(-36), hz(-20)), (hu(-58), hz(-38))], d + 0.2, 'White')  # tusk
-    W.flat([(hu(10), hz(30)), (hu(30), hz(29)), (hu(22), hz(48))], d + 0.2, 'BluePanel')  # inner ear
+    # the whole boar in side view (record subject), snout to the left
+    G.boar_icon(lambda pts, mat, layer: W.flat([(c - 130 + u, 642 + v) for u, v in pts], d + 0.15 * layer, mat), 1.6,
+                {'body': 'NeonBlue', 'snout': 'PanelWhite', 'ear': 'BluePanel', 'eye': 'Navy', 'nostril': 'Navy',
+                 'tusk': 'Yellow'})
     for i, h in enumerate((70, 120, 95, 160, 135)):
         x = c + 40 + i * 34
         W.flat([(x, 520), (x + 22, 520), (x + 22, 520 + h), (x, 520 + h)], d, 'NeonBlue')

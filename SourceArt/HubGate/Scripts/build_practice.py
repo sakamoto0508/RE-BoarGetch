@@ -127,8 +127,9 @@ def build_block(name, wx, wy, h, n):
                 cx, cy = sx * (hx - 8), sy * (hy - 8)
                 cbox(mb, cx - 5, cx + 5, cy - 5, cy + 5, h, h + 34, 'White', 2)
                 cbox(mb, cx - 7, cx + 7, cy - 7, cy + 7, h + 34, h + 44, 'Yellow', 3)
-        k2 = 1.1  # boar emblem inside the target ring
-        flat_top(mb, [(u * k2, v * k2) for u, v in G.BOAR_HEAD], zt + 0.2, 'Yellow')
+        # boar emblem inside the target ring: the whole boar in side view
+        G.boar_icon(lambda pts, mat, layer: flat_top(mb, pts, zt + 0.2 + 0.15 * layer, mat), 0.9,
+                    {'body': 'Yellow', 'snout': 'White', 'ear': 'Navy', 'eye': 'Navy', 'nostril': 'Navy', 'tusk': 'White'})
     ob = mb.finish()
     # exact simple collision for the walkable body (plinth to top slab)
     me = bpy.data.meshes.new('UCX_' + name)

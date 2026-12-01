@@ -88,10 +88,10 @@ def screen(W, c, z0, z1, hw):
     W.cbox(c - hw - 8, c + hw + 8, 12, 18, z0 - 8, z1 + 8, 'Navy', 3)
     d = 18.4
     W.flat([(c - hw, z0), (c + hw, z0), (c + hw, z1), (c - hw, z1)], d, 'ScreenUI')
-    k = 0.8
     hx, hz = c - hw * 0.45, (z0 + z1) / 2 + 20
-    W.flat([(hx + u * k, hz + v * k) for u, v in G.BOAR_HEAD], d + 0.3, 'NeonBlue')
-    W.flat([(hx - 22 * k, hz + 6 * k), (hx - 12 * k, hz + 6 * k), (hx - 12 * k, hz + 14 * k), (hx - 22 * k, hz + 14 * k)], d + 0.5, 'Navy')
+    # the record's subject: the whole boar in side view, snout to the left
+    G.boar_icon(lambda pts, mat, layer: W.flat([(hx + u, hz + v) for u, v in pts], d + 0.3 + 0.1 * layer, mat), 0.65,
+                {'body': 'NeonBlue', 'snout': 'PanelWhite', 'ear': 'Navy', 'eye': 'Navy', 'nostril': 'Navy', 'tusk': 'Yellow'})
     W.flat([(c - hw + 20, z0 + 26), (c - 10, z0 + 26), (c - 10, z0 + 31), (c - hw + 20, z0 + 31)], d + 0.3, 'NeonBlue')
     W.flat([(c - hw + 20, z0 + 26), (c - hw + 80, z0 + 26), (c - hw + 80, z0 + 31), (c - hw + 20, z0 + 31)], d + 0.5, 'Yellow')
     for j, h in enumerate((50, 80, 64, 104, 88)):

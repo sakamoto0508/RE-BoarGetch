@@ -187,6 +187,23 @@ def bollard():
     return mb.finish()
 
 
+def text_on(draw, text, height, a, b, mat):
+    """Blender's built-in font as flat polygons: draw(points_ab, mat) once per filled triangle, the text centred on
+    (a, b) with its capitals about height cm tall."""
+    cu = bpy.data.curves.new('Txt', 'FONT')
+    cu.body, cu.size, cu.align_x, cu.align_y = text, height / 100.0 / 0.7, 'CENTER', 'CENTER'
+    ob = bpy.data.objects.new('Txt', cu)
+    bpy.context.scene.collection.objects.link(ob)
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = ob.evaluated_get(dg)
+    me = ev.to_mesh()
+    for p in me.polygons:
+        draw([(a + me.vertices[i].co.x * 100.0, b + me.vertices[i].co.y * 100.0) for i in p.vertices], mat)
+    ev.to_mesh_clear()
+    bpy.data.objects.remove(ob)
+    bpy.data.curves.remove(cu)
+
+
 def gate_station():
     """Stage gate control station (stands beside the stage gate; replaces the old primitive wing boxes).
     Front +X, pivot on the floor at the footprint centre (180 deep x 260 wide x 480 high)."""
@@ -209,7 +226,7 @@ def gate_station():
     for y0, y1 in ((-108, -6), (6, 108)):  # lower doors
         box(mb, 80, 83, y0, y1, 30, 96, 'White', bevel=1)
         box(mb, 83, 84, y0 + 12, y1 - 12, 40, 80, 'BluePanel')
-    # upper tower with a large monitor showing a planet and three stage dots
+    # upper tower with the mission monitor: "MISSION" title, the boar in a target reticle, and the stage row
     box(mb, -70, 70, -110, 110, 205, 440, 'White', bevel=6)
     box(mb, 70, 76, -96, 96, 236, 414, 'Navy', bevel=2)
     front_face(mb, 76.5, -84, 84, 248, 402, 'Screen')
@@ -219,14 +236,20 @@ def gate_station():
                  (xs, cy + r1 * sy * math.cos(a1), cz + r1 * math.sin(a1)), (xs, cy + r0 * sy * math.cos(a1), cz + r0 * math.sin(a1))],
                 mat, (1, 0, 0))
         for a0, a1 in ((2 * math.pi * k / seg, 2 * math.pi * (k + 1) / seg) for k in range(seg))]
-    disc = [(xs, -20 + 34 * math.cos(2 * math.pi * k / 16), 338 + 34 * math.sin(2 * math.pi * k / 16)) for k in range(16)]
-    mb.face(disc, 'NeonBlue', (1, 0, 0))
-    ring(44, 50, -20, 338, sy=1.6, mat='Yellow')
-    for k, (y, z) in enumerate(((44, 372), (56, 330), (38, 290))):
-        sq = [(xs, y - 7, z - 7), (xs, y + 7, z - 7), (xs, y + 7, z + 7), (xs, y - 7, z + 7)]
-        mb.face(sq, 'Yellow' if k == 0 else 'NeonBlue', (1, 0, 0))
-    front_face(mb, xs, -72, 72, 262, 268, 'NeonBlue')
-    front_face(mb, xs + 0.2, -72, -10, 262, 268, 'Yellow')
+    # screen coordinates as the player reads them: a to the right (-Y), b up
+    sp = lambda pts, mat, lift=0.0: mb.face([(xs + lift, -a, b) for a, b in pts], mat, (1, 0, 0))
+    text_on(lambda pts, mat: sp(pts, mat, 0.2), 'MISSION', 16.0, 0.0, 388.0, 'White')
+    cz = 326.0
+    ring(34, 38, 0.0, cz, mat='Yellow', seg=28)
+    for a0, a1, b0, b1 in ((-2.5, 2.5, cz + 40, cz + 50), (-2.5, 2.5, cz - 50, cz - 40), (40, 50, cz - 2.5, cz + 2.5), (-50, -40, cz - 2.5, cz + 2.5)):
+        sp([(a0, b0), (a1, b0), (a1, b1), (a0, b1)], 'Yellow')
+    G.boar_icon(lambda pts, mat, layer: sp([(u, cz + 1 + v) for u, v in pts], mat, 0.2 + 0.1 * layer), 0.38,
+                {'body': 'NeonBlue', 'snout': 'White', 'ear': 'BluePanel', 'eye': 'Navy', 'nostril': 'Navy', 'tusk': 'Yellow'})
+    text_on(lambda pts, mat: sp(pts, mat, 0.2), 'STAGE', 11.0, -34.0, 280.0, 'NeonBlue')
+    for k, a in enumerate((16, 38, 60)):
+        sp([(a - 7, 274), (a + 7, 274), (a + 7, 288), (a - 7, 288)], 'Yellow' if k == 0 else 'NeonBlue', 0.2)
+    sp([(-72, 262), (72, 262), (72, 268), (-72, 268)], 'NeonBlue')
+    sp([(-72, 262), (-10, 262), (-10, 268), (-72, 268)], 'Yellow', 0.2)
     # side ribs with neon lines
     for s in (-1, 1):
         box(mb, -50, 50, min(s * 110, s * 122), max(s * 110, s * 122), 220, 426, 'Navy', bevel=3)
@@ -305,9 +328,10 @@ def floor_guides():
             j = (i + 1) % 8
             flat([ring_i[i], ring_i[j], ring_o[j], ring_o[i]], 'NeonBlue', 9.5)
         if icon == 'boar':
-            k = 1.6  # head faces the plaza side; 'up' in the icon is +Y (away from the plaza)
-            flat([(u * k, pc + v * k) for u, v in G.BOAR_HEAD], 'White', 10.0)
-            flat([(-46 * k, pc - 14 * k), (-30 * k, pc - 18 * k), (-50 * k, pc - 36 * k)], 'Yellow', 10.5)
+            # the whole boar in side view; 'up' in the icon is +Y (away from the plaza)
+            G.boar_icon(lambda pts, mat, layer: flat([(u, pc + v) for u, v in pts], mat, 10.0 + 0.15 * layer), 1.8,
+                        {'body': 'White', 'snout': 'NeonBlue', 'ear': 'NeonBlue', 'eye': 'Navy', 'nostril': 'Navy',
+                         'tusk': 'Yellow'})
         else:
             # wrench: handle bar plus open jaw, read from the plaza
             ang = math.radians(45)

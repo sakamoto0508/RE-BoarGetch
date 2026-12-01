@@ -5,11 +5,15 @@ Creates / rebuilds:
   /Game/Lobby/Meshes/HubGates/SM_HubPortal_Field              arch plane (FBX/SM_HubPortal_Field.fbx)
 and points the PortalSurface component of the three redesign gate BPs at it
 (BP_StageEntrance_Stage01_Redesign, BP_Portal_ToGadgetLab_Redesign, BP_Portal_ToArchive_Redesign).
+-HubPortalMaterialOnly rebuilds only the master and the instance (the mesh and the gate BPs are left as they are).
 Gate frames, triggers and transition logic are not touched; the original BPs are not opened.
 
 The pattern is one Custom node driven by UV0 (the arch spans U/V 0..1, aspect 1.25):
-a deep blue body, arch mask + rim from the UV distance to the arch edge, a brighter base, slow scrolling grid with a few lit cells, horizontal rings
-drifting upward, one slow scanline, sparse drifting particles, a soft centre glow, a gentle pulse.
+a bright blue body, arch mask + rim from the UV distance to the arch edge, a brighter base, a fine scrolling grid
+(anti-aliased, about 23 cm cells on the stage gate) whose cells light up and flicker like pixels, data streams: in
+about two thirds of the grid columns a bright packet with a fading tail climbs cell by cell, so the field reads as the
+player being broken into data and sent upward; horizontal rings drifting upward, one scanline, sparse particles, a soft
+centre glow, a gentle pulse.
 Outside the node: Fresnel adds a little rim at grazing angles, Depth Fade softens where the field meets the gate.
 Writes Logs/ue_build_portal_material.json."""
 import os, json, traceback, unreal
@@ -20,10 +24,11 @@ MESH_DIR = '/Game/Lobby/Meshes/HubGates'
 eal, mel = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 # name: default (scalars) — the values the gates start with
-SCALARS = {'EmissiveStrength': 3.5, 'Opacity': 0.85, 'GridDensity': 8.0, 'GridScrollSpeed': 0.04, 'ScanlineSpeed': 0.06,
+SCALARS = {'EmissiveStrength': 5.0, 'Opacity': 0.85, 'GridDensity': 22.0, 'GridScrollSpeed': 0.04, 'ScanlineSpeed': 0.06,
            'ParticleDensity': 14.0, 'RimGlowStrength': 1.8, 'DepthFadeStrength': 10.0, 'DistortionAmount': 0.012,
-           'RingIntensity': 0.9, 'PulseSpeed': 0.35}
-BASE_COLOR = (0.08, 0.55, 1.0)
+           'RingIntensity': 0.9, 'PulseSpeed': 0.35, 'StreamIntensity': 1.3, 'StreamSpeed': 1.0, 'CellLightChance': 0.08}
+BASE_COLOR = (0.12, 0.65, 1.0)
+MATERIAL_ONLY = '-HubPortalMaterialOnly' in unreal.SystemLibrary.get_command_line()
 GATES = {  # BP: (field location z, yaw, scale) — opening bottom is 20 cm above each gate's floor pivot
     '/Game/BP/Lobby/BP_StageEntrance_Stage01_Redesign': (-130 + 20, 0, 1.0),
     '/Game/BP/Lobby/BP_Portal_ToGadgetLab_Redesign': (-140 + 20, -90, 0.8),
@@ -43,10 +48,20 @@ float2 cc = (q - float2(0.0, Aspect * 0.45)) * float2(1.0, 0.85);
 float core = exp(-dot(cc, cc) * 5.0);
 float2 gq = q * GridDensity + float2(0.0, -T * GridScroll);
 float2 g = abs(frac(gq) - 0.5);
-float gridLine = max(smoothstep(0.455, 0.5, g.x), smoothstep(0.455, 0.5, g.y));
+float2 lw = 0.05 + fwidth(gq);  // line half-width in cells, widened by the pixel footprint so the fine grid does not shimmer
+float2 gl = saturate(1.0 - (0.5 - g) / lw);
+float gridLine = max(gl.x, gl.y);
 float2 cell = floor(gq);
-float hc = frac(sin(dot(cell + floor(T * 0.25), float2(127.1, 311.7))) * 43758.5453);
-float holo = step(0.965, hc);
+// cells that light up and flicker like pixels
+float hc = frac(sin(dot(cell + floor(T * 2.0 + cell.x * 0.37), float2(127.1, 311.7))) * 43758.5453);
+float holo = step(1.0 - CellChance, hc) * (0.6 + 0.4 * sin(T * 9.0 + hc * 30.0));
+// data streams: a packet climbing each lit column cell by cell, with a fading tail below it
+float colH = frac(sin(cell.x * 91.7 + 3.1) * 43758.5453);
+float head = T * (3.0 + 5.0 * colH) * StreamSpeed + colH * 57.0;
+float dy = frac((head - cell.y) / 16.0) * 16.0;
+float stream = exp(-dy * 0.42) * step(0.33, colH);
+float inner = 1.0 - smoothstep(0.30, 0.5, max(g.x, g.y));
+stream *= inner;
 float s = frac(q.y / Aspect - T * ScanSpeed);
 float scan = exp(-pow((s - 0.03) / 0.012, 2.0));
 float rings = 0.0;
@@ -69,9 +84,9 @@ float pulse = 0.85 + 0.15 * sin(T * Pulse * 6.2831);
 float3 hi = lerp(Col, float3(1.0, 1.0, 1.0), 0.55);
 float bottom = exp(-p.y * 5.0);
 // a deep blue body (high alpha) so the bright room does not wash the field out; lines and light layers on top
-float3 emis = Col * (0.10 + 0.45 * core + 0.55 * gridLine + 0.6 * holo + 0.35 * bottom) * pulse
-            + hi * (rim * Rim + 1.4 * spark + 0.6 * scan + Ring * rings);
-float alpha = mask * saturate(0.62 + 0.15 * core + 0.2 * gridLine + 0.2 * holo + 0.3 * rim * Rim + spark + 0.2 * scan + 0.4 * Ring * rings);
+float3 emis = Col * (0.24 + 0.5 * core + 0.42 * gridLine + 0.8 * holo + 0.35 * bottom) * pulse
+            + hi * (rim * Rim + 1.4 * spark + 0.6 * scan + Ring * rings + Stream * stream);
+float alpha = mask * saturate(0.66 + 0.15 * core + 0.15 * gridLine + 0.25 * holo + 0.3 * rim * Rim + spark + 0.2 * scan + 0.4 * Ring * rings + 0.3 * stream);
 return float4(emis, alpha);
 '''
 rep = {}
@@ -108,7 +123,8 @@ def build_master():
                   output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT4)
     pins = [('UV', uv), ('T', tm), ('Col', col), ('Aspect', aspect), ('GridDensity', p['GridDensity']),
             ('GridScroll', p['GridScrollSpeed']), ('ScanSpeed', p['ScanlineSpeed']), ('PartDensity', p['ParticleDensity']),
-            ('Rim', p['RimGlowStrength']), ('Distortion', p['DistortionAmount']), ('Ring', p['RingIntensity']), ('Pulse', p['PulseSpeed'])]
+            ('Rim', p['RimGlowStrength']), ('Distortion', p['DistortionAmount']), ('Ring', p['RingIntensity']), ('Pulse', p['PulseSpeed']),
+            ('Stream', p['StreamIntensity']), ('StreamSpeed', p['StreamSpeed']), ('CellChance', p['CellLightChance'])]
     inputs = []
     for name, _ in pins:
         ci = unreal.CustomInput()
@@ -176,6 +192,10 @@ try:
     mel.update_material_instance(mi)
     eal.save_loaded_asset(mi)
     rep['params'] = {'vector': [str(x) for x in mel.get_vector_parameter_names(mi)], 'scalar': [str(x) for x in mel.get_scalar_parameter_names(mi)]}
+    assert eal.save_asset(MAT_DIR + '/M_HubPortal_Field', only_if_is_dirty=False)
+    assert eal.save_asset(MAT_DIR + '/MI_HubPortal_Field_Default', only_if_is_dirty=False)
+    if MATERIAL_ONLY:
+        raise StopIteration
     field = import_field()
     field.set_material(0, mi)
     field.get_editor_property('body_setup').set_editor_property('collision_trace_flag', unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX)
@@ -201,6 +221,9 @@ try:
         assert eal.save_loaded_asset(bp, False)
         rep['gates'][bp_path.split('/')[-1]] = {'before': before, 'z': z, 'yaw': yaw, 'scale': s}
     rep['ok'] = True
+except StopIteration:
+    rep['ok'] = True
+    rep['material_only'] = True
 except Exception:
     rep['error'] = traceback.format_exc()
 open(os.path.join(ROOT, 'Logs', 'ue_build_portal_material.json'), 'w').write(json.dumps(rep, indent=1))

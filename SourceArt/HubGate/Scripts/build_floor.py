@@ -5,8 +5,9 @@ The four sunken equipment beds (former gardens, 6 cm below the z 22 floor) becom
 Local UE axes, pivot on the floor at the pad centre (the actor sits at the bed centre, z 0):
   SM_HubFloor_ProjectorPad   octagonal deck, circumradius 300 cm, top z 30: white chamfered rim, navy deck with glowing
                              radial lines and an inner ring, yellow corner markers (scale per bed in UE)
-  SM_HubFloor_HoloEmitter    emitter on the deck centre: navy base, white collar, glowing lens, yellow bolts, and a
-                             data crystal floating at z 170 (keep unscaled)
+  SM_HubFloor_HoloEmitter    emitter on the deck centre: navy base, white collar, glowing lens, yellow bolts (keep unscaled)
+  SM_HubFloor_HoloBoar       what the pad projects: the game's own boar (SourceArt/Boar/UEExport/Boar_Mesh.fbx, rest
+                             pose, decimated) 130 cm long, snout to +X, floating from z 90 inside the beam — slot Holo
   SM_HubFloor_HoloBeam       open 16-sided light cone from the lens (r 48, z 48) to r 125 at z 235; UV0 U around,
                              V along the height (V 0 at the top in UE after the importer's flip) — slot Holo
 Material slots: White, Navy, Yellow, NeonBlue, PanelWhite, Holo. Writes FBX/SM_HubFloor_*.fbx, Blend/HubFloor.blend.
@@ -102,15 +103,59 @@ def build_emitter():
     for i in range(4):  # yellow bolts on the base shoulder
         a = math.radians(45 + 90 * i)
         G.box(mb, (math.cos(a) * 80, math.sin(a) * 80, 38), (10, 10, 6), 'Yellow')
-    # data crystal: elongated octahedron hovering above the lens
-    zc, h, w = 170, 34, 20
-    ring = [(w * math.cos(math.radians(45 * i)), w * math.sin(math.radians(45 * i)), zc) for i in range(0, 8, 2)]
-    top, bot = (0, 0, zc + h), (0, 0, zc - h)
-    for i in range(4):
-        j = (i + 1) % 4
-        mb.poly([ring[i], ring[j], top], 'NeonBlue', (0, 0, zc))
-        mb.poly([ring[j], ring[i], bot], 'NeonBlue', (0, 0, zc))
     return mb.finish()
+
+
+BOAR_FBX = os.path.join(os.path.dirname(G.ROOT), 'Boar', 'UEExport', 'Boar_Mesh.fbx')
+HOLO_LEN, HOLO_Z0, HOLO_KEEP = 130.0, 90.0, 0.3
+
+
+def build_holo_boar():
+    """The game's boar as a hologram figure: rest pose baked, decimated, snout to UE +X, one Holo slot."""
+    from mathutils import Matrix, Vector
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.fbx(filepath=BOAR_FBX)
+    new = [o for o in bpy.data.objects if o not in before]
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new('SM_HubFloor_HoloBoar')
+    import bmesh
+    bm = bmesh.new()
+    for o in new:
+        if o.type == 'MESH':
+            ev = o.evaluated_get(dg)
+            tmp = ev.to_mesh()
+            tmp.transform(o.matrix_world)
+            bm.from_mesh(tmp)
+            ev.to_mesh_clear()
+    for o in new:
+        bpy.data.objects.remove(o, do_unlink=True)
+    lo = Vector([min(v.co[i] for v in bm.verts) for i in range(3)])
+    hi = Vector([max(v.co[i] for v in bm.verts) for i in range(3)])
+    s = HOLO_LEN / 100.0 / max(hi.x - lo.x, hi.y - lo.y)
+    centre = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
+    # the source faces Blender -Y; +90 degrees about Z turns the snout to Blender +X (= UE +X)
+    M = Matrix.Translation((0, 0, HOLO_Z0 / 100.0)) @ Matrix.Rotation(math.radians(90), 4, 'Z') @ Matrix.Scale(s, 4) @ Matrix.Translation(-centre)
+    bmesh.ops.transform(bm, matrix=M, verts=bm.verts)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new('SM_HubFloor_HoloBoar', me)
+    bpy.context.scene.collection.objects.link(ob)
+    dec = ob.modifiers.new('Dec', 'DECIMATE')
+    dec.ratio = HOLO_KEEP
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.modifier_apply(modifier='Dec')
+    me = ob.data
+    me.materials.clear()
+    me.materials.append(G.material('Holo'))
+    for p in me.polygons:
+        p.material_index = 0
+    while me.uv_layers:
+        me.uv_layers.remove(me.uv_layers[0])
+    uv = me.uv_layers.new(name='UVMap')
+    for loop in me.loops:  # planar: U along the body, V up (the material works in world space)
+        co = me.vertices[loop.vertex_index].co
+        uv.data[loop.index].uv = (co.x / (HOLO_LEN / 100.0) + 0.5, co.z)
+    return ob
 
 
 def build_beam():
@@ -145,7 +190,7 @@ def build_beam():
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     G.setup_render()
-    for fn in (build_pad, build_emitter, build_beam):
+    for fn in (build_pad, build_emitter, build_beam, build_holo_boar):
         ob = fn()
         G.export_fbx(ob)
         tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
