@@ -137,7 +137,7 @@ class REBOARGETCH_API ABoarPlayerCharacter : public ACharacter
 public:
 
 	/** Component、カメラ、移動設定を含むプレイヤーの初期状態を構築します。 */
-	ABoarPlayerCharacter();
+	ABoarPlayerCharacter(const FObjectInitializer& ObjectInitializer);
 	/** GameModeが解決した依存先を受け取り、HPと装備を一度だけ準備します。 */
 	bool InitializeForPlay(const FBoarGadgetLoadoutContext& Context);
 	bool IsReadyForPlay() const { return bStageInitialized; }
@@ -611,6 +611,10 @@ private:
 	/** ジャンプ速度。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Movement",meta = (AllowPrivateAccess = "true"))
 	float JumpVelocity = 700.f;
+	
+	/** 上昇中にジャンプボタンを離したとき、上向き速度に掛ける倍率です（1で無効）。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Movement", meta = (AllowPrivateAccess = "true", ClampMin = "0.0", ClampMax = "1.0"))
+	float JumpCutMultiplier = 0.5f;
 
 	/** ジャンプ可能回数です（2で二段ジャンプ）。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Movement",meta = (AllowPrivateAccess = "true", ClampMin = "1"))

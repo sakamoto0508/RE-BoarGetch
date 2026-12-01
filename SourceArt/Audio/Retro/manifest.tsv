@@ -1,0 +1,38 @@
+UI/SFX_UI_Select.wav	0.29s	UI Select（カーソル移動）
+UI/SFX_UI_Confirm.wav	0.56s	UI Confirm（決定）
+UI/SFX_UI_Cancel.wav	0.49s	UI Cancel（キャンセル・戻る）
+UI/SFX_UI_Reject.wav	0.69s	UI Reject（操作不可・未解放）
+UI/SFX_UI_Open.wav	0.67s	UI Open（画面を開く）
+UI/SFX_UI_Close.wav	0.66s	UI Close（画面を閉じる）
+Player/SFX_Player_Footstep_Run_01.wav	0.24s	Player走り足音（Randomで3種）
+Player/SFX_Player_Footstep_Walk_01.wav	0.22s	Player歩き足音（Randomで3種）
+Player/SFX_Player_Footstep_Run_02.wav	0.24s	Player走り足音（Randomで3種）
+Player/SFX_Player_Footstep_Walk_02.wav	0.22s	Player歩き足音（Randomで3種）
+Player/SFX_Player_Footstep_Run_03.wav	0.24s	Player走り足音（Randomで3種）
+Player/SFX_Player_Footstep_Walk_03.wav	0.22s	Player歩き足音（Randomで3種）
+Player/SFX_Player_Jump.wav	0.59s	Player地上ジャンプ
+Player/SFX_Player_DoubleJump.wav	0.70s	Player二段ジャンプ
+Player/SFX_Player_Land.wav	0.46s	Player通常着地
+Player/SFX_Player_HardLand.wav	0.71s	Player高所からの強い着地
+Player/SFX_Player_DashStart.wav	0.58s	Playerダッシュ開始
+Player/SFX_Player_NetSwing.wav	0.63s	アミの振り（今のMotion-Swishの代替候補）
+Boar/SFX_Boar_Alert.wav	1.10s	Boarがプレイヤーを見つけた（警戒）
+Boar/SFX_Boar_Footstep_Walk_01.wav	0.28s	Boar歩き足音（Randomで3種）
+Boar/SFX_Boar_Footstep_Run_01.wav	0.28s	Boar走り足音（Randomで3種）
+Boar/SFX_Boar_Footstep_Walk_02.wav	0.27s	Boar歩き足音（Randomで3種）
+Boar/SFX_Boar_Footstep_Run_02.wav	0.29s	Boar走り足音（Randomで3種）
+Boar/SFX_Boar_Footstep_Walk_03.wav	0.28s	Boar歩き足音（Randomで3種）
+Boar/SFX_Boar_Footstep_Run_03.wav	0.30s	Boar走り足音（Randomで3種）
+Boar/SFX_Boar_EscapeStart.wav	0.79s	Boar逃走開始
+Boar/SFX_Boar_PivotStart.wav	0.49s	Boar逃走中の切り返し
+Boar/SFX_Boar_AttackTelegraph.wav	1.16s	Boar突進・檻攻撃の予兆（ため）
+Boar/SFX_Boar_ChargeStart.wav	0.74s	Boar突進開始
+Boar/SFX_Boar_ChargeEnd.wav	0.83s	Boar突進の終了（停止・衝突・後退開始）
+Boar/SFX_Boar_StaminaExhausted.wav	1.07s	Boarスタミナ切れ（捕獲チャンス）
+Boar/SFX_Boar_TiredLoop.wav	1.20s	LOOP	Boar疲労停止中のループ（Loopingを有効に）
+Boar/SFX_Boar_StaminaRecovered.wav	0.64s	Boarスタミナ回復（逃走再開）
+Capture/SFX_Capture_TransferToCage.wav	1.54s	捕獲したBoarが檻へ転送される
+Cage/SFX_Cage_BoarReceived.wav	0.80s	檻にBoarが入った（収容確定）
+Cage/SFX_Cage_BoarReleased.wav	0.84s	檻からBoarが逃げた
+Cage/SFX_Cage_Restored.wav	0.81s	檻の復旧
+Portal/SFX_Portal_InteractAccepted.wav	0.57s	Portalのインタラクト受付
