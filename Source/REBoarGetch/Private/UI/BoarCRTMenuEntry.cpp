@@ -28,6 +28,7 @@ void UBoarCRTMenuEntry::ResolveWidgets()
 	Frame = Cast<UImage>(Find(FrameWidgetName));
 	FocusGlow = Cast<UBoarCRTImage>(Find(FocusGlowWidgetName));
 	Marker = Find(MarkerWidgetName);
+	LockMarker = Find(LockMarkerWidgetName);
 
 	// ラベルはNamed Slotの中身（親画面が配置したもの）から探す。親のC++がボタンを名前で探せるよう、ボタンは親の木に置かれている。
 	Label = nullptr;
@@ -61,6 +62,12 @@ void UBoarCRTMenuEntry::SetSelected(bool bInSelected, bool bPlayFocusEffect)
 	}
 }
 
+void UBoarCRTMenuEntry::SetAvailable(bool bInAvailable)
+{
+	bAvailable = bInAvailable;
+	ApplyVisuals();
+}
+
 void UBoarCRTMenuEntry::ApplyVisuals()
 {
 	if (Frame)
@@ -79,8 +86,13 @@ void UBoarCRTMenuEntry::ApplyVisuals()
 	if (Label)
 	{
 		FLinearColor Color = bSelected ? SelectedLabelColor : NormalLabelColor;
-		Color.A *= bSelected ? 1.f : NormalLabelOpacity;
+		Color.A *= !bAvailable ? UnavailableLabelOpacity : bSelected ? 1.f : NormalLabelOpacity;
 		Label->SetColorAndOpacity(FSlateColor(Color));
+	}
+
+	if (LockMarker)
+	{
+		LockMarker->SetVisibility(bAvailable ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
 }
 

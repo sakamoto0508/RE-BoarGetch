@@ -146,6 +146,8 @@ try:
     have = {a.get_actor_label(): a for a in EA.get_all_level_actors()}
     rep['figures'] = []
     for i in range(4):
+        if 'HubFloor_Emitter%d' % i not in have:  # the north-west pad's projector made way for the athletic course
+            continue
         e = have['HubFloor_Emitter%d' % i].get_actor_location()
         yaw = math.degrees(math.atan2(-e.y, -e.x)) + 90.0  # snout along local +X: this turns its side to the room centre
         lab = 'HubFloor_HoloBoar%d' % i

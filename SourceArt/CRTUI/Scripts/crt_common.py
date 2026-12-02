@@ -9,7 +9,7 @@ ROOT = pathlib.Path(unreal.Paths.project_dir()).resolve()
 SRC = ROOT / 'SourceArt/CRTUI'
 DST = '/Game/UI/CRT'
 TEX_DST = DST + '/Textures'
-DELA = '/Game/InportAssets/Font/Dela_Gothic_One/DelaGothicOne-Regular_Font'
+DELA = '/Game/UI/Fonts/DelaGothicOne_Font'
 MPLUS = '/Game/UI/Fonts/MPLUS1p_Font'
 
 E = unreal.EditorAssetLibrary
@@ -133,7 +133,7 @@ def overlay(wbp, name, parent, pos, size, mask=None, intensity=1.0):
     return img
 
 
-def glow(wbp, name, parent, pos, size, material_path, with_screen=False, duration_scale=1.0):
+def glow(wbp, name, parent, pos, size, material_path, with_screen=False, duration_scale=1.0, mask=None):
     """発光（Pulseの間だけ描画）。with_screen=Trueなら親のCRT Screenの信号演出に合わせて光る。"""
     img = widget(wbp, unreal.BoarCRTImage, name, parent, pos, size)
     img.set_editor_property('use_level_overlay_material', False)
@@ -141,6 +141,9 @@ def glow(wbp, name, parent, pos, size, material_path, with_screen=False, duratio
     img.set_editor_property('collapse_when_idle', True)
     img.set_editor_property('pulse_with_screen_signal', with_screen)
     img.set_editor_property('glow_duration_scale', duration_scale)
+    if mask is not None:
+        # Materialの "Mask" を部品ごとに差し替える（同じ色のMIを複数の形で使い回すため）。
+        img.set_editor_property('mask_texture', mask)
     set_brush(img, unreal.load_asset(material_path), size)
     img.set_visibility(unreal.SlateVisibility.COLLAPSED)
     return img

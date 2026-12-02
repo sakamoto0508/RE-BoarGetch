@@ -38,6 +38,8 @@ struct FBoarLoadoutActionResult
 	bool bRefreshCandidates = false;
 	/** 編成操作の後に装備枠へフォーカスを戻すか。 */
 	bool bFocusSlots = false;
+	/** Gadget Labでガジェットの解放と保存に成功したか（演出のきっかけにだけ使います）。 */
+	bool bUnlocked = false;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnLoadoutViewChanged);

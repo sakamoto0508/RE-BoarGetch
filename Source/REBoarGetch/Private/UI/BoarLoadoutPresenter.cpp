@@ -197,6 +197,7 @@ FBoarLoadoutActionResult UBoarLoadoutPresenter::ChooseCandidate(int32 Index)
 	if (bLabContext && LabMode == 1)
 	{
 		const bool bOK = Def && Progress->UnlockGadgetInLab(Def->GadgetId);
+		Result.bUnlocked = bOK;
 		SetStatus(FText::FromString(bOK
 				? TEXT("解放・保存しました。Coinは消費しません。")
 				: TEXT("解放済み、必要Coin不足、または保存失敗です。")),

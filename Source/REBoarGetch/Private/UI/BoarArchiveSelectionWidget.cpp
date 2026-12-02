@@ -1,4 +1,5 @@
 #include "UI/BoarArchiveSelectionWidget.h"
+#include "UI/BoarCRTFeedbackLibrary.h"
 #include "REBoarGetch.h"
 #include "UI/BoarArchiveCard.h"
 #include "Blueprint/WidgetTree.h"
@@ -229,6 +230,9 @@ void UBoarArchiveSelectionWidget::RefreshDetail()
 
 	if (SetButton)
 		SetButton->SetIsEnabled(!Id.IsNone());
+
+	// 個体の切り替えを、記録パネルを横切る光で見せる（表示内容はこの関数のまま）。
+	UBoarCRTFeedbackLibrary::PlayCRTFeedback(this, CRTFeedbackTags::Select);
 }
 
 void UBoarArchiveSelectionWidget::SelectSlot(int32 Index)
@@ -270,6 +274,8 @@ void UBoarArchiveSelectionWidget::AssignBoar(FName Id)
 	PendingIds = GI->GetArchiveDisplayIds();
 	RefreshSlotRows();
 	SetStatus(LOCTEXT("Saved", "展示を更新・保存しました。"));
+	// 保存に成功した後だけ、展示枠の更新を光で見せる。
+	UBoarCRTFeedbackLibrary::PlayCRTFeedback(this, CRTFeedbackTags::Assign);
 }
 
 void UBoarArchiveSelectionWidget::Confirm()
@@ -279,7 +285,11 @@ void UBoarArchiveSelectionWidget::Confirm()
 }
 
 void UBoarArchiveSelectionWidget::RemoveBoar() { AssignBoar(NAME_None); }
-void UBoarArchiveSelectionWidget::Cancel() { OnClosed.Broadcast(); }
+void UBoarArchiveSelectionWidget::Cancel()
+{
+	UBoarCRTFeedbackLibrary::StopCRTFeedback(this);
+	OnClosed.Broadcast();
+}
 
 void UBoarArchiveSelectionWidget::FocusInitialChoice()
 {

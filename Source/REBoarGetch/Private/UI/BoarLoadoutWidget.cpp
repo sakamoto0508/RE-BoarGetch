@@ -1,4 +1,5 @@
 #include "UI/BoarLoadoutWidget.h"
+#include "UI/BoarCRTFeedbackLibrary.h"
 #include "UI/BoarLoadoutEntry.h"
 #include "UI/BoarLoadoutPresenter.h"
 #include "Blueprint/WidgetTree.h"
@@ -186,6 +187,10 @@ void UBoarLoadoutWidget::ChooseCandidate(int32 Index)
 	if (Result.bRefreshCandidates)
 		RebuildCandidates();
 
+	// 解放の成功（判定と保存はPresenter・Subsystemが済ませた後）だけを、ゴールドの発光で見せる。
+	if (Result.bUnlocked)
+		UBoarCRTFeedbackLibrary::PlayCRTFeedback(this, CRTFeedbackTags::Unlock);
+
 	if (Result.Status.IsEmpty())
 		return;
 
@@ -239,6 +244,9 @@ void UBoarLoadoutWidget::PreviewCandidate(int32 Index)
 
 void UBoarLoadoutWidget::ShowDetails(const FBoarLoadoutEntryViewData& Data)
 {
+	// 詳細の切り替えを、情報パネルを横切る光で見せる。表示内容はPresenterの値のまま。
+	UBoarCRTFeedbackLibrary::PlayCRTFeedback(this, CRTFeedbackTags::Select);
+
 	if (DetailName)
 		DetailName->SetText(Data.Name);
 
@@ -266,6 +274,7 @@ void UBoarLoadoutWidget::SetStatus(const FText& Text, bool bError)
 
 void UBoarLoadoutWidget::Close()
 {
+	UBoarCRTFeedbackLibrary::StopCRTFeedback(this);
 	OnClosed.Broadcast();
 }
 

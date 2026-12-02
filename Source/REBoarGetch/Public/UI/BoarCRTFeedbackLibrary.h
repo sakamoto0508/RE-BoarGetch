@@ -1,0 +1,41 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Kismet/BlueprintFunctionLibrary.h"
+#include "BoarCRTFeedbackLibrary.generated.h"
+
+class UUserWidget;
+
+/** 画面のC++からPlayCRTFeedbackへ送るタグ。WBPのFeedbackTagsと同じ名前にします。 */
+namespace CRTFeedbackTags
+{
+	/** 選択している項目・表示している情報が切り替わった。 */
+	inline const FName Select(TEXT("Select"));
+	/** 解放・登録などが成功した（ゴールドの発光に使います）。 */
+	inline const FName Unlock(TEXT("Unlock"));
+	/** 展示枠などへ設定した。 */
+	inline const FName Assign(TEXT("Assign"));
+}
+
+/**
+ * 画面の出来事（選択の切替・解放・展示の設定など）を、名前で指定したタグでCRT演出へ伝えるための関数です。
+ * 画面のC++はタグを送るだけで、どの部品をどう光らせるかはWBP上のUBoarCRTImage / UBoarCRTScreenのFeedbackTagsで決めます。
+ * Widget名をClass Defaultsへ書き並べる方式と違い、部品の改名や削除で演出だけが黙って止まることがありません。
+ */
+UCLASS()
+class REBOARGETCH_API UBoarCRTFeedbackLibrary : public UBlueprintFunctionLibrary
+{
+	GENERATED_BODY()
+
+public:
+	/**
+	 * Widget内でFeedbackTagsにTagを持つUBoarCRTScreenへ信号演出、UBoarCRTImageへ発光を、それぞれのFeedbackSignalで再生します。
+	 * Named Slotの中身も対象です。CRTがOFFなら何も光りません。反応した部品の数を返します（0なら演出部品が無い画面）。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|CRT")
+	static int32 PlayCRTFeedback(UUserWidget* Widget, FName Tag);
+
+	/** Widget内のCRT演出（再生中・待機中の信号と発光）をすべて止めます。画面を閉じるときに使います。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|CRT")
+	static void StopCRTFeedback(UUserWidget* Widget);
+};

@@ -56,6 +56,15 @@
 #include "UI/BoarResultWidget.h"
 #include "UI/BoarGameOverWidget.h"
 #include "UI/BoarCRTMenuEntry.h"
+#include "UI/BoarCRTFeedbackLibrary.h"
+#include "UI/BoarLoadoutEntry.h"
+#include "UI/BoarArchiveCard.h"
+#include "UI/BoarLobbyWidget.h"
+#include "UI/BoarStagePreviewActor.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "EngineUtils.h"
+#include "Stage/StageConfig.h"
+#include "Components/CanvasPanel.h"
 #include "Stage/StageRunData.h"
 
 namespace VerificationAnimationAccess
@@ -299,22 +308,215 @@ bool UBoarUIAuthoringLibrary::SetVerificationSelection(UUserWidget* Widget, int3
 
 	// 画面上の並び（上から順）で番号を付ける。
 	TArray<UBoarCRTMenuEntry*> Entries;
-	Widget->WidgetTree->ForEachWidget([&Entries](UWidget* Child)
+	TFunction<void(UUserWidget*)> Collect = [&Entries, &Collect](UUserWidget* Owner)
 	{
-		if (UBoarCRTMenuEntry* Entry = Cast<UBoarCRTMenuEntry>(Child))
-			Entries.Add(Entry);
-	});
-	Entries.Sort([](const UBoarCRTMenuEntry& A, const UBoarCRTMenuEntry& B)
+		Owner->WidgetTree->ForEachWidget([&Entries, &Collect](UWidget* Child)
+		{
+			if (UBoarCRTMenuEntry* Entry = Cast<UBoarCRTMenuEntry>(Child))
+				Entries.Add(Entry);
+			// 一覧の行（実行時に追加したUser Widget）の中にある項目も数える。
+			else if (UUserWidget* Row = Cast<UUserWidget>(Child); Row && Row->WidgetTree)
+				Collect(Row);
+		});
+	};
+	Collect(Widget);
+	// Canvasに置いた項目は画面の上から順、一覧（VerticalBoxなど）の行は並び順のまま。
+	Entries.StableSort([](const UBoarCRTMenuEntry& A, const UBoarCRTMenuEntry& B)
 	{
 		const UCanvasPanelSlot* SA = Cast<UCanvasPanelSlot>(A.Slot);
 		const UCanvasPanelSlot* SB = Cast<UCanvasPanelSlot>(B.Slot);
-		return (SA ? SA->GetPosition().Y : 0.0) < (SB ? SB->GetPosition().Y : 0.0);
+		return SA && SB && SA->GetPosition().Y < SB->GetPosition().Y;
 	});
 
 	for (int32 I = 0; I < Entries.Num(); ++I)
 		Entries[I]->SetSelected(I == Index, true);
 
 	return Entries.IsValidIndex(Index);
+}
+
+bool UBoarUIAuthoringLibrary::WrapWidgetInUserWidget(UObject* Object, FName WidgetName, TSubclassOf<UUserWidget> UserWidgetClass, FName WrapperName, FName SlotName)
+{
+	UWidgetBlueprint* WBP = Cast<UWidgetBlueprint>(Object);
+	if (!WBP || !WBP->WidgetTree || !UserWidgetClass || WrapperName.IsNone() || SlotName.IsNone())
+		return false;
+
+	if (UWidget* Existing = WBP->WidgetTree->FindWidget(WrapperName))
+		return Existing->IsA(UserWidgetClass);
+
+	UWidget* Target = WBP->WidgetTree->FindWidget(WidgetName);
+	UPanelWidget* Parent = Target ? Target->GetParent() : nullptr;
+	if (!Parent)
+		return false;
+
+	WBP->Modify();
+	Parent->Modify();
+	Target->Modify();
+	UUserWidget* Wrapper = WBP->WidgetTree->ConstructWidget<UUserWidget>(UserWidgetClass, WrapperName);
+
+	// 元のSlotをWrapperへ付け替えてから、Targetの古いSlot参照を外してNamed Slotへ入れる。
+	if (!Parent->ReplaceChildAt(Parent->GetChildIndex(Target), Wrapper))
+		return false;
+
+	Target->Slot = nullptr;
+	Wrapper->SetContentForSlot(SlotName, Target);
+	WBP->OnVariableAdded(WrapperName);
+	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(WBP);
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::GroupCanvasChildren(UObject* Object, const TArray<FName>& ChildNames, FName GroupName, FVector2D RectCenterOffset, FVector2D RectSize)
+{
+	UWidgetBlueprint* WBP = Cast<UWidgetBlueprint>(Object);
+	if (!WBP || !WBP->WidgetTree || ChildNames.IsEmpty() || GroupName.IsNone())
+		return false;
+
+	if (WBP->WidgetTree->FindWidget(GroupName))
+		return true;
+
+	TArray<UWidget*> Children;
+	UCanvasPanel* Parent = nullptr;
+	for (const FName Name : ChildNames)
+	{
+		UWidget* Child = WBP->WidgetTree->FindWidget(Name);
+		UCanvasPanelSlot* ChildSlot = Child ? Cast<UCanvasPanelSlot>(Child->Slot) : nullptr;
+		const FAnchors Anchors = ChildSlot ? ChildSlot->GetAnchors() : FAnchors();
+		// 中央Anchorの子だけを扱う（位置の付け替えを単純な平行移動にするため）。
+		if (!ChildSlot || !Anchors.Minimum.Equals(FVector2D(.5, .5)) || !Anchors.Maximum.Equals(FVector2D(.5, .5)))
+			return false;
+
+		UCanvasPanel* ChildParent = Cast<UCanvasPanel>(Child->GetParent());
+		if (Parent && ChildParent != Parent)
+			return false;
+
+		Parent = ChildParent;
+		Children.Add(Child);
+	}
+
+	WBP->Modify();
+	Parent->Modify();
+	UCanvasPanel* Group = WBP->WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), GroupName);
+	const int32 InsertIndex = Parent->GetChildIndex(Children[0]);
+	UCanvasPanelSlot* GroupSlot = Parent->AddChildToCanvas(Group);
+	Parent->ShiftChild(InsertIndex, Group);
+	GroupSlot->SetAnchors(FAnchors(.5f, .5f));
+	GroupSlot->SetAlignment(FVector2D::ZeroVector);
+	GroupSlot->SetPosition(RectCenterOffset);
+	GroupSlot->SetSize(RectSize);
+
+	// グループの中心から見た位置へ付け替えると、子の画面上の位置は変わらない。
+	const FVector2D GroupCenter = RectCenterOffset + RectSize * .5;
+	for (UWidget* Child : Children)
+	{
+		const UCanvasPanelSlot* OldSlot = Cast<UCanvasPanelSlot>(Child->Slot);
+		const FAnchorData Layout = OldSlot->GetLayout();
+		const bool bAutoSize = OldSlot->GetAutoSize();
+		const int32 ZOrder = OldSlot->GetZOrder();
+		Child->Modify();
+		Parent->RemoveChild(Child);
+		UCanvasPanelSlot* NewSlot = Group->AddChildToCanvas(Child);
+		FAnchorData NewLayout = Layout;
+		NewLayout.Offsets.Left -= GroupCenter.X;
+		NewLayout.Offsets.Top -= GroupCenter.Y;
+		NewSlot->SetLayout(NewLayout);
+		NewSlot->SetAutoSize(bAutoSize);
+		NewSlot->SetZOrder(ZOrder);
+	}
+
+	WBP->OnVariableAdded(GroupName);
+	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(WBP);
+	return true;
+}
+
+int32 UBoarUIAuthoringLibrary::ReplaceObjectReferencesInAsset(UObject* Asset, UObject* OldObject, UObject* NewObject)
+{
+	if (!Asset || !OldObject || !NewObject || OldObject == NewObject)
+		return 0;
+
+	TMap<UObject*, UObject*> ReplacementMap;
+	ReplacementMap.Add(OldObject, NewObject);
+
+	// Widget Treeの各Widgetなど、Asset本体以外のObjectにも参照があるため、Package内を順に置き換える。
+	TArray<UObject*> Objects;
+	GetObjectsWithPackage(Asset->GetOutermost(), Objects, true);
+	int32 Count = 0;
+	for (UObject* Object : Objects)
+	{
+		FArchiveReplaceObjectRef<UObject> Replacer(Object, ReplacementMap, EArchiveReplaceObjectFlags::IgnoreOuterRef | EArchiveReplaceObjectFlags::IgnoreArchetypeRef);
+		if (Replacer.GetCount() > 0)
+		{
+			Object->Modify();
+			Count += Replacer.GetCount();
+		}
+	}
+
+	if (Count > 0)
+	{
+		Asset->MarkPackageDirty();
+		if (UBlueprint* Blueprint = Cast<UBlueprint>(Asset))
+			FBlueprintEditorUtils::MarkBlueprintAsModified(Blueprint);
+	}
+
+	return Count;
+}
+
+bool UBoarUIAuthoringLibrary::ShowVerificationStageSelect(UUserWidget* Widget, const TArray<UStageConfig*>& Stages, UStageConfig* FallbackStage)
+{
+	UBoarLobbyWidget* Lobby = Cast<UBoarLobbyWidget>(Widget);
+	if (!Lobby)
+		return false;
+
+	Lobby->ShowStageCatalog(Stages, FallbackStage);
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::SetVerificationText(UUserWidget* Widget, FName TextName, const FText& Text)
+{
+	UTextBlock* Block = Widget && Widget->WidgetTree ? Cast<UTextBlock>(Widget->WidgetTree->FindWidget(TextName)) : nullptr;
+	if (!Block)
+		return false;
+
+	Block->SetText(Text);
+	return true;
+}
+
+int32 UBoarUIAuthoringLibrary::AddVerificationEntries(UUserWidget* Widget, FName PanelName, TSubclassOf<UUserWidget> EntryClass,
+	const TArray<FText>& Labels, int32 SelectedIndex, const TArray<bool>& Available)
+{
+	UPanelWidget* Panel = Widget && Widget->WidgetTree ? Cast<UPanelWidget>(Widget->WidgetTree->FindWidget(PanelName)) : nullptr;
+	if (!Panel || !EntryClass)
+		return 0;
+
+	Panel->ClearChildren();
+	for (int32 Index = 0; Index < Labels.Num(); ++Index)
+	{
+		UBoarLoadoutEntry* Entry = CreateWidget<UBoarLoadoutEntry>(Widget, EntryClass.Get());
+		if (!Entry)
+			continue;
+
+		Panel->AddChild(Entry);
+		Entry->Setup(Index, Labels[Index], Index == SelectedIndex);
+		Entry->SetAvailable(!Available.IsValidIndex(Index) || Available[Index]);
+		// 展示カードは写真の代わりに名前を出す（ゲームでも写真が無い個体は同じ表示になる）。
+		if (UBoarArchiveCard* Card = Cast<UBoarArchiveCard>(Entry))
+			Card->SetPortrait(nullptr, Labels[Index], FText::GetEmpty(), Index == SelectedIndex);
+	}
+
+	return Panel->GetChildrenCount();
+}
+
+int32 UBoarUIAuthoringLibrary::PlayVerificationFeedback(UUserWidget* Widget, FName Tag)
+{
+	return UBoarCRTFeedbackLibrary::PlayCRTFeedback(Widget, Tag);
+}
+
+bool UBoarUIAuthoringLibrary::CallVerificationFunction(UObject* Target, FName FunctionName)
+{
+	UFunction* Function = Target ? Target->FindFunction(FunctionName) : nullptr;
+	if (!Function || Function->NumParms > 0)
+		return false;
+
+	Target->ProcessEvent(Function, nullptr);
+	return true;
 }
 
 UWidget* UBoarUIAuthoringLibrary::FindBlueprintWidget(UObject* Object, FName WidgetName)
@@ -466,6 +668,11 @@ bool UBoarUIAuthoringLibrary::RenderWidgetToPng(UUserWidget* Widget, FVector2D S
 		// Retainer Boxなどは「新しいフレームか」をGFrameCounterで判断するため、ゲームのフレームと同じく1枚ごとに進める。
 		++GFrameCounter;
 		FTSTicker::GetCoreTicker().Tick(DeltaTime);
+		// Stage Selectのジオラマは撮影Actorが準備完了まで撮り直す（Actor Tick）。ここではWorldをTickしないので、毎フレーム撮影する。
+		if (UWorld* World = Widget->GetWorld())
+			for (TActorIterator<ABoarStagePreviewActor> It(World); It; ++It)
+				if (USceneCaptureComponent2D* Capture = It->FindComponentByClass<USceneCaptureComponent2D>(); Capture && Capture->TextureTarget)
+					Capture->CaptureScene();
 		Renderer.DrawWidget(Target, SlateWidget, DrawScale, Size, DeltaTime);
 		// Viewportに無いWidgetのWidget Animationは誰も進めないため、ゲームのフレームと同じ刻みでここから進める。
 		VerificationAnimationAccess::Tick(Widget, DeltaTime);

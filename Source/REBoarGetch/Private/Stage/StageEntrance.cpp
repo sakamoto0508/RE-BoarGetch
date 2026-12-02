@@ -1,4 +1,5 @@
 #include "Stage/StageEntrance.h"
+#include "UI/BoarCRTSettings.h"
 #include "REBoarGetch.h"
 #include "UI/BoarUILayers.h"
 #include "Audio/BoarAudioManagerSubsystem.h"
@@ -139,7 +140,7 @@ void AStageEntrance::ShowStageSelection(APlayerController* PlayerController)
 
 	if (!LobbyWidget)
 	{
-		LobbyWidget = CreateWidget<UBoarLobbyWidget>(PlayerController, LobbyWidgetClass);
+		LobbyWidget = CreateWidget<UBoarLobbyWidget>(PlayerController, UBoarCRTSettings::ResolveScreenClass(LobbyWidgetClass));
 		if (!LobbyWidget)
 		{
 			return;

@@ -77,4 +77,8 @@ private:
 	/** 親画面の選択状態を示す画像。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UImage> SelectionImage;
+
+	/** 行の枠として置いたCRTメニュー項目（任意）。操作できない状態の見た目を伝えます。 */
+	UPROPERTY(Transient)
+	TObjectPtr<class UBoarCRTMenuEntry> CRTFrame;
 };

@@ -1,6 +1,6 @@
 """Editor-viewport screenshots from fixed cameras (no PIE). Saves no assets.
 UnrealEditor.exe REBoarGetch.uproject -ExecutePythonScript=<this> -unattended -nosplash -RenderOffscreen -Windowed
-  -ResX=1600 -ResY=900 -NoSound -HubCapLevel=/Game/Level/L_Lobby_Redesign -HubCapTag=before [-HubCapSet=archive|gadget|pilaster|upper|ceiling|routes|plaza|portal|wall|floor|props|gateside|practice|readable|icons]
+  -ResX=1600 -ResY=900 -NoSound -HubCapLevel=/Game/Level/L_Lobby_Redesign -HubCapTag=before [-HubCapSet=archive|gadget|pilaster|upper|ceiling|routes|plaza|portal|wall|floor|props|gateside|practice|readable|icons|top|athletic]
 Writes SourceArt/HubGate/Screenshots/artpass/<tag>/<cam>.png and quits."""
 import os, time, traceback, unreal
 
@@ -58,6 +58,16 @@ ICON_CAMS = {  # -HubCapSet=icons: the boar on the practice goal (lobby) and on 
     'i1_practice_goal': ((530, 830, 900), -40, 45),
     'i2_archive_screen': ((-585, -650, 325), 0, -90),
 }
+TOP_CAMS = {  # -HubCapSet=top: straight down from under the ceiling (image up = +X, right = +Y)
+    't1_east_half': ((900, 0, 1400), -89.9, 0),
+    't2_west_half': ((-900, 0, 1400), -89.9, 0),
+}
+ATHLETIC_CAMS = {  # -HubCapSet=athletic: the athletic jump course to the right of the player start
+    'j1_request_view': ((-650, -250, 950), -42, 100),
+    'j2_from_start': ((-1500, -200, 320), -8, 55),
+    'j3_from_plaza': ((-250, 250, 1000), -36, 150),
+    't2_west_half': ((-900, 0, 1400), -89.9, 0),
+}
 PRACTICE_CAMS = {  # -HubCapSet=practice: the jump practice course between the Archive portal and the stage gate
     'k1_course_plaza': ((150, 250, 300), -8, 38),
     'k2_course_side': ((450, 600, 260), -6, 30),
@@ -109,7 +119,7 @@ GADGET_CAMS = {  # -HubCapSet=gadget with -HubCapLevel=<gadget lab level>: surve
     'l7_corner': ((200, 300, 350), 14, -40),
 }
 CAMS = {'archive': ARCHIVE_CAMS, 'gadget': GADGET_CAMS, 'pilaster': PILASTER_CAMS, 'upper': UPPER_CAMS, 'ceiling': CEIL_CAMS, 'routes': ROUTE_CAMS, 'plaza': PLAZA_CAMS, 'portal': PORTAL_CAMS, 'wall': WALL_CAMS, 'floor': FLOOR_CAMS, 'props': PROP_CAMS, 'gateside': GATESIDE_CAMS,
-        'practice': PRACTICE_CAMS, 'readable': READ_CAMS, 'icons': ICON_CAMS}.get(arg('HubCapSet', 'room'), CAMS)
+        'practice': PRACTICE_CAMS, 'readable': READ_CAMS, 'icons': ICON_CAMS, 'top': TOP_CAMS, 'athletic': ATHLETIC_CAMS}.get(arg('HubCapSet', 'room'), CAMS)
 ues = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
 LIB = getattr(unreal, 'RetroRenderEditorLibrary', None)
 state = {'gen': None, 'wait': 0, 'h': None, 'busy': False, 'deadline': time.monotonic() + 1200}

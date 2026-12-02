@@ -31,6 +31,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "REBoarGetch|CRT Menu")
 	bool IsSelected() const { return bSelected; }
 
+	/**
+	 * 操作できない項目（未解放など）として表示します。ラベルを暗くし、Lockのマーカーを出します。
+	 * 決定できるかどうかの判定は親画面が持ち、ここでは見た目だけを切り替えます。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|CRT Menu")
+	void SetAvailable(bool bInAvailable);
+
 protected:
 	virtual void NativePreConstruct() override;
 	virtual void NativeConstruct() override;
@@ -73,6 +80,14 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "CRT Menu|Style", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float NormalLabelOpacity = 0.82f;
 
+	/** 操作できない項目のラベルの不透明度（0～1）。読める明るさは残します。 */
+	UPROPERTY(EditAnywhere, Category = "CRT Menu|Style", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float UnavailableLabelOpacity = 0.55f;
+
+	/** 操作できない項目だけに表示するWidget名（Lockのアイコンなど）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "CRT Menu|Widget References")
+	FName LockMarkerWidgetName = TEXT("LockMarker");
+
 private:
 	/** 名前設定から部品を解決します。 */
 	void ResolveWidgets();
@@ -96,6 +111,13 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Label;
 
+	/** 操作できない項目にだけ出すマーカー。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> LockMarker;
+
 	/** 選択表示中か。 */
 	bool bSelected = false;
+
+	/** 操作できる項目として表示するか。 */
+	bool bAvailable = true;
 };

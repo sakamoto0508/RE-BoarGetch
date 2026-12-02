@@ -69,6 +69,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT", meta = (EditCondition = "!bUseLevelOverlayMaterial"))
 	bool bPulseWithScreenSignal = false;
 
+	/** UBoarCRTFeedbackLibrary::PlayCRTFeedbackで発光を再生するきっかけの名前（例 "Select"、"Unlock"）。画面のC++が送るタグと一致させます。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT|Feedback")
+	TArray<FName> FeedbackTags;
+
+	/** FeedbackTagsで再生するときに使う演出Presetの種類。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT|Feedback")
+	EBoarCRTSignal FeedbackSignal = EBoarCRTSignal::Focus;
+
 	/** PlaySignalGlowで使うPresetの長さに掛ける倍率。フェードインと重なる表示（Resultの行など）では長めにして光の走査を見せます。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT", meta = (EditCondition = "!bUseLevelOverlayMaterial", ClampMin = "0.25", ClampMax = "4.0"))
 	float GlowDurationScale = 1.f;

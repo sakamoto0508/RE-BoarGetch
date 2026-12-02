@@ -85,6 +85,53 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
 	static bool SetVerificationSelection(UUserWidget* Widget, int32 Index);
 
+	/**
+	 * 既存Widget（ボタンなど）を、User Widget（UserWidgetClass）のNamed Slot（SlotName）へ入れて包みます。
+	 * User Widgetは元のSlot（位置・並び）を引き継ぎ、中身は親画面のWidget Treeに属したままなので、親のC++は同じ名前で探せます。
+	 * すでにWrapperNameがあれば何もせずtrueを返します。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
+	static bool WrapWidgetInUserWidget(UObject* WidgetBlueprint, FName WidgetName, TSubclassOf<UUserWidget> UserWidgetClass, FName WrapperName, FName SlotName);
+
+	/**
+	 * 同じCanvasPanelにある複数の子（Anchorが中央(0.5,0.5)のもの）を、新しいCanvasPanel（GroupName）へまとめます。
+	 * グループは中央Anchorで、画面中央からの矩形（RectCenterOffset＝左上、RectSize＝大きさ）に置き、子の見た目の位置は変えません。
+	 * すでにGroupNameがあれば何もせずtrueを返します。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
+	static bool GroupCanvasChildren(UObject* WidgetBlueprint, const TArray<FName>& ChildNames, FName GroupName, FVector2D RectCenterOffset, FVector2D RectSize);
+
+	/**
+	 * アセット（Package内の全Object）が参照しているOldObjectをNewObjectへ置き換えます。フォントの差し替えなどに使います。
+	 * Blueprintなら再コンパイルが必要です（保存は呼び出し側）。置き換えた参照の数を返します。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
+	static int32 ReplaceObjectReferencesInAsset(UObject* Asset, UObject* OldObject, UObject* NewObject);
+
+	/** 検証用：Stage Select画面（UBoarLobbyWidget）へカタログを渡して表示します（オフスクリーン撮影用）。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool ShowVerificationStageSelect(UUserWidget* Widget, const TArray<class UStageConfig*>& Stages, class UStageConfig* FallbackStage);
+
+	/** 検証用：表示中のWidgetのTextBlockへ文字を入れます（ゲームの進行データが無いEditor Worldで、見た目を比べるため）。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool SetVerificationText(UUserWidget* Widget, FName TextName, const FText& Text);
+
+	/**
+	 * 検証用：一覧のPanel（PanelName）へ行Widget（UBoarLoadoutEntryの派生）を追加し、ラベル・選択・操作可否を設定します。
+	 * Gadget Lab・図鑑の一覧を、進行データの無いEditor Worldでも見た目だけ再現するために使います。追加した数を返します。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static int32 AddVerificationEntries(UUserWidget* Widget, FName PanelName, TSubclassOf<UUserWidget> EntryClass,
+		const TArray<FText>& Labels, int32 SelectedIndex, const TArray<bool>& Available);
+
+	/** 検証用：PlayCRTFeedbackと同じタグ演出を再生します（画面の操作を経由せずに演出を撮影するため）。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static int32 PlayVerificationFeedback(UUserWidget* Widget, FName Tag);
+
+	/** 検証用：引数の無いUFUNCTION（NextStageなど）をWidgetで呼び出します。見つからなければfalse。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool CallVerificationFunction(UObject* Target, FName FunctionName);
+
 	/** Widget Blueprintの設計時Widget Treeから名前でWidgetを取得します（変数設定は変更しません）。見つからなければnullptr。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
 	static UWidget* FindBlueprintWidget(UObject* WidgetBlueprint, FName WidgetName);

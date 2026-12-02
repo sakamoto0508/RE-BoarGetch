@@ -29,7 +29,7 @@ TEX_DST = DST + '/Textures'
 OLD_HUD = '/Game/BP/Widget/WBP_PlayerHUD'
 NEW_HUD = '/Game/BP/Widget/WBP_PlayerHUD_CRT'
 PC_BP = '/Game/BP/Player/BP_BoarPlayerController'
-DELA = '/Game/InportAssets/Font/Dela_Gothic_One/DelaGothicOne-Regular_Font'
+DELA = '/Game/UI/Fonts/DelaGothicOne_Font'
 MPLUS = '/Game/UI/Fonts/MPLUS1p_Font'
 WHITE = '/Engine/EngineResources/WhiteSquareTexture'
 

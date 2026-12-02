@@ -1,4 +1,5 @@
 #include "UI/BoarEncyclopediaWidget.h"
+#include "UI/BoarCRTFeedbackLibrary.h"
 #include "UI/BoarLoadoutEntry.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/ScrollBox.h"
@@ -178,6 +179,9 @@ void UBoarEncyclopediaWidget::SelectEntry(int32 Index)
 		if (Entries[I])
 			Entries[I]->Setup(I, Labels[I], I == Index);
 
+	// 個体の切り替えを、記録パネルを横切る光で見せる（演出だけで、表示内容はこの関数のまま）。
+	UBoarCRTFeedbackLibrary::PlayCRTFeedback(this, CRTFeedbackTags::Select);
+
 	if (Entries.IsValidIndex(Index) && Entries[Index] && List)
 		List->ScrollWidgetIntoView(Entries[Index], true);
 
@@ -256,4 +260,8 @@ void UBoarEncyclopediaWidget::FocusInitialChoice()
 }
 
 void UBoarEncyclopediaWidget::FocusBack() { if (BackButton) BackButton->SetKeyboardFocus(); }
-void UBoarEncyclopediaWidget::Close() { OnClosed.Broadcast(); }
+void UBoarEncyclopediaWidget::Close()
+{
+	UBoarCRTFeedbackLibrary::StopCRTFeedback(this);
+	OnClosed.Broadcast();
+}

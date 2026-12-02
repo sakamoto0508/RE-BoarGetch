@@ -162,7 +162,7 @@ void UBoarUIFlowComponent::OpenLoadoutMenu()
 		PC->bLevelTransitionRequested)
 		return;
 
-	LoadoutWidget = CreateWidget<UBoarLoadoutWidget>(PC, PC->LoadoutWidgetClass);
+	LoadoutWidget = CreateWidget<UBoarLoadoutWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->LoadoutWidgetClass));
 	if (!LoadoutWidget)
 		return;
 
@@ -197,7 +197,7 @@ void UBoarUIFlowComponent::OpenEncyclopedia(UUserWidget* ParentMenu, UWidget* Re
 	if (ParentMenu != SettingsWidget && !Cast<UBoarLobbyWidget>(ParentMenu))
 		return;
 
-	EncyclopediaWidget = CreateWidget<UBoarEncyclopediaWidget>(PC, PC->EncyclopediaWidgetClass);
+	EncyclopediaWidget = CreateWidget<UBoarEncyclopediaWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->EncyclopediaWidgetClass));
 	if (!EncyclopediaWidget)
 		return;
 
@@ -589,7 +589,7 @@ void UBoarUIFlowComponent::OpenFacilityMenu(bool bArchive)
 		if (!PC->EncyclopediaWidgetClass)
 			return;
 
-		EncyclopediaWidget = CreateWidget<UBoarEncyclopediaWidget>(PC, PC->EncyclopediaWidgetClass);
+		EncyclopediaWidget = CreateWidget<UBoarEncyclopediaWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->EncyclopediaWidgetClass));
 		if (!EncyclopediaWidget)
 			return;
 
@@ -601,7 +601,7 @@ void UBoarUIFlowComponent::OpenFacilityMenu(bool bArchive)
 		if (!PC->LoadoutWidgetClass)
 			return;
 
-		LoadoutWidget = CreateWidget<UBoarLoadoutWidget>(PC, PC->LoadoutWidgetClass);
+		LoadoutWidget = CreateWidget<UBoarLoadoutWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->LoadoutWidgetClass));
 		if (!LoadoutWidget)
 			return;
 
@@ -653,7 +653,7 @@ void UBoarUIFlowComponent::OpenArchiveDisplaySelection()
 	if (!PC->IsLocalController() || !Mode || !Mode->bArchive || !PC->CanProcessGameplayInput())
 		return;
 	if (PC->ArchiveSelectionWidgetClass)
-		ArchiveSelectionWidget = CreateWidget<UBoarArchiveSelectionWidget>(PC, PC->ArchiveSelectionWidgetClass);
+		ArchiveSelectionWidget = CreateWidget<UBoarArchiveSelectionWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->ArchiveSelectionWidgetClass));
 
 	if (!ArchiveSelectionWidget)
 	{

@@ -149,7 +149,68 @@ const rowGlowMask = page(RW, RH, `<svg width="${RW}" height="${RH}" xmlns="http:
   <rect x="40" y="${RH - 76}" width="${RW - 80}" height="4" fill="url(#h)" opacity="0.9"/>
 </svg>`);
 
+// ---- 施設系の一覧行（Gadget Lab・図鑑・Archive）。UMGではBox（9スライス、Margin 0.4）で任意の長さへ伸ばします。 ----
+// 192x192（UMG上96x96）、外側24px（UMG上12px）は発光の余白。角の切り欠きを左上・右下だけにして、メニューボタンと兄弟の形にします。
+const LF = 192, LP = 24, LC = 22;
+const lpoly = (i) => {
+  const a = LP + i, b = LF - LP - i, c = LC - i * 0.41;
+  return `${a + c},${a} ${b},${a} ${b},${b - c} ${b - c},${b} ${a},${b} ${a},${a + c}`;
+};
+function listFrame(selected) {
+  return page(LF, LF, `<svg width="${LF}" height="${LF}" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="f" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${selected ? 'rgba(26,56,92,0.95)' : 'rgba(12,32,58,0.88)'}"/>
+      <stop offset="1" stop-color="${selected ? 'rgba(10,26,48,0.95)' : 'rgba(5,16,34,0.90)'}"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${selected ? 7 : 3}"/></filter>
+  </defs>
+  <polygon points="${lpoly(0)}" fill="none" stroke="${selected ? '#ffa200' : '#19c4ff'}" stroke-width="${selected ? 10 : 4}" opacity="${selected ? 0.7 : 0.25}" filter="url(#soft)"/>
+  <polygon points="${lpoly(0)}" fill="url(#f)"/>
+  <rect x="${LP + 26}" y="${LP + 5}" width="${LF - LP * 2 - 52}" height="2" fill="#fff" opacity="${selected ? 0.2 : 0.1}"/>
+  <polygon points="${lpoly(0)}" fill="none" stroke="${selected ? '#ffc933' : '#3fd8f6'}" stroke-width="${selected ? 5 : 2.5}" opacity="${selected ? 1 : 0.65}"/>
+  <rect x="${LP + 8}" y="${LF / 2 - 18}" width="${selected ? 7 : 5}" height="36" rx="2" fill="${selected ? '#ffd65a' : '#3fd8f6'}" opacity="${selected ? 1 : 0.5}"/>
+</svg>`);
+}
+const listGlowMask = page(LF, LF, `<svg width="${LF}" height="${LF}" xmlns="http://www.w3.org/2000/svg">
+  <defs><filter id="b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter></defs>
+  <polygon points="${lpoly(0)}" fill="none" stroke="#fff" stroke-width="14" filter="url(#b)" opacity="0.85"/>
+  <polygon points="${lpoly(0)}" fill="none" stroke="#fff" stroke-width="5"/>
+  <polygon points="${lpoly(6)}" fill="#fff" opacity="0.16"/>
+</svg>`);
+
+// ---- 一段沈んだデータ表示面（詳細・写真・説明）。Box（Margin 0.3）。四隅のブラケットで「計測中の画面」らしさを出します。 ----
+const DP = 192;
+const dataPanel = page(DP, DP, `<svg width="${DP}" height="${DP}" xmlns="http://www.w3.org/2000/svg">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(3,10,22,0.86)"/><stop offset="1" stop-color="rgba(6,18,36,0.80)"/></linearGradient></defs>
+  <rect x="4" y="4" width="${DP - 8}" height="${DP - 8}" rx="10" fill="url(#g)"/>
+  <rect x="4" y="4" width="${DP - 8}" height="${DP - 8}" rx="10" fill="none" stroke="#000" stroke-opacity="0.55" stroke-width="3"/>
+  <rect x="6" y="6" width="${DP - 12}" height="${DP - 12}" rx="9" fill="none" stroke="#3fd8f6" stroke-opacity="0.28" stroke-width="1.5"/>
+  ${[[14, 14, 1, 1], [DP - 14, 14, -1, 1], [14, DP - 14, 1, -1], [DP - 14, DP - 14, -1, -1]].map(([x, y, sx, sy]) =>
+    `<path d="M ${x} ${y + sy * 22} L ${x} ${y} L ${x + sx * 22} ${y}" fill="none" stroke="#5fe2ff" stroke-width="3" opacity="0.85"/>`).join('')}
+</svg>`);
+
+// ---- 展示カードの枠（白い線で描き、UMGの色で通常＝シアン／選択＝アンバーに染めます）。Box（Margin 0.3）。 ----
+const cardFrame = page(DP, DP, `<svg width="${DP}" height="${DP}" xmlns="http://www.w3.org/2000/svg">
+  <polygon points="${[[6 + 18, 6], [DP - 6, 6], [DP - 6, DP - 6 - 18], [DP - 6 - 18, DP - 6], [6, DP - 6], [6, 6 + 18]].map(p => p.join(',')).join(' ')}" fill="rgba(4,14,30,0.55)"/>
+  <polygon points="${[[6 + 18, 6], [DP - 6, 6], [DP - 6, DP - 6 - 18], [DP - 6 - 18, DP - 6], [6, DP - 6], [6, 6 + 18]].map(p => p.join(',')).join(' ')}" fill="none" stroke="#fff" stroke-width="4"/>
+  <rect x="30" y="12" width="${DP - 60}" height="2" fill="#fff" opacity="0.35"/>
+</svg>`);
+
+// ---- 未解放・未登録を示すLockアイコン（白、UMGで色付け）。色だけに頼らず形で状態を区別します。 ----
+const lockIcon = page(64, 64, `<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+  <path d="M 20 28 L 20 20 A 12 12 0 0 1 44 20 L 44 28" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+  <rect x="13" y="27" width="38" height="29" rx="6" fill="#fff"/>
+  <rect x="29" y="36" width="6" height="11" rx="3" fill="#000" opacity="0.55"/>
+</svg>`);
+
 const parts = {
+  T_CRT_ListFrame: [LF, LF, listFrame(false)],
+  T_CRT_ListFrameSelected: [LF, LF, listFrame(true)],
+  T_CRT_ListGlowMask: [LF, LF, listGlowMask],
+  T_CRT_DataPanel: [DP, DP, dataPanel],
+  T_CRT_CardFrame: [DP, DP, cardFrame],
+  T_CRT_IconLock: [64, 64, lockIcon],
   T_CRT_Slot: [S, S, slot(false)],
   T_CRT_SlotSelected: [S, S, slot(true)],
   T_CRT_SlotGlowMask: [S, S, slotGlowMask],

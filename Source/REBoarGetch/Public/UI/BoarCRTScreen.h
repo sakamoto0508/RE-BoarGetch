@@ -39,6 +39,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|CRT")
 	void PlaySignalWhenVisible(EBoarCRTSignal Signal, float Delay = 0.f);
 
+	/** PlaySignalWhenVisibleで待機中の演出とACFの購読を取り消します（再生中の演出は止めません）。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|CRT")
+	void CancelPendingSignal();
+
 	/** 再生中の演出を止め、Retainを切って通常描画へ戻します。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|CRT")
 	void StopSignal();
@@ -54,6 +58,14 @@ public:
 	/** この部品の演出の長さの倍率（PresetのDurationに掛けます）。Pauseのように頻繁に開く画面は短くします。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT", meta = (ClampMin = "0.25", ClampMax = "3.0"))
 	float DurationScale = 1.f;
+
+	/** UBoarCRTFeedbackLibrary::PlayCRTFeedbackで信号演出を再生するきっかけの名前（例 "Select"、"Unlock"）。画面のC++が送るタグと一致させます。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT|Feedback")
+	TArray<FName> FeedbackTags;
+
+	/** FeedbackTagsで再生するときに使う演出Presetの種類。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT|Feedback")
+	EBoarCRTSignal FeedbackSignal = EBoarCRTSignal::Focus;
 
 	/** 表示されたとき（Slate Widgetの生成時）に、ShowSignalを自動で再生します。入力は待たせません。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT|Show")
@@ -92,8 +104,6 @@ private:
 	/** 待機中の演出の待ち時間を数え、経過したら再生します。 */
 	void StartPendingCountdown();
 
-	/** 待機中の演出とACFの購読を取り消します。 */
-	void CancelPendingSignal();
 
 	/** 表示待ちの演出の種類。 */
 	EBoarCRTSignal PendingSignal = EBoarCRTSignal::Transition;
