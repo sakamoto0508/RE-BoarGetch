@@ -53,6 +53,7 @@ READ_CAMS = {  # -HubCapSet=readable: the mission terminal, the wall monitor, th
     'r3_emblem': ((-650, 0, 420), -50, 0),
     'r4_pad': ((560, -600, 300), -16, -56),
     'r5_pad_close': ((700, -760, 230), -15, -61),
+    'r6_pad_ne': ((500, 450, 500), -30, 58),
 }
 ICON_CAMS = {  # -HubCapSet=icons: the boar on the practice goal (lobby) and on the Archive screen (archive level)
     'i1_practice_goal': ((530, 830, 900), -40, 45),

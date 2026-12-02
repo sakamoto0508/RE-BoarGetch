@@ -8,7 +8,7 @@ opened.
 2. M_HubHolo_Figure / MI_HubHolo_Figure (translucent, unlit): rim glow and rising scan lines in world space, a faint
    flicker, so a solid mesh reads as a projection; translucent rather than additive so it still shows against the
    white walls.
-3. SM_HubFloor_HoloBoar (the game's boar) floats in each projector beam, side on to the room centre, so the four pads
+3. SM_HubFloor_HoloBoar (the game's boar) floats in each projector beam (scaled to 170 cm, z 118 .. 232), side on to the room centre, so the pads
    read as boar hologram displays. No collision, no shadow, no navigation.
 Writes Logs/ue_apply_boar_icons.json."""
 import os, json, math, traceback, unreal
@@ -19,6 +19,9 @@ GATE_MATS, FLOOR_MATS, FLOOR_MESH = '/Game/Lobby/Materials/HubGate', '/Game/Lobb
 REIMPORT = ['SM_HubFloorEmblem', 'SM_HubWall_North', 'SM_HubWall_South', 'SM_HubWall_East', 'SM_HubWall_West',
             'SM_HubFloor_Guides', 'SM_HubProp_GateStation', 'SM_HubFloor_HoloEmitter']
 HOLO = 'SM_HubFloor_HoloBoar'
+# The mesh is 130 cm long and floats z 90 .. 177 (pivot on the floor); scaled about its pivot it is 170 cm long at
+# z 118 .. 232, filling the upper, wider part of the projector beam (r 48 at z 48 .. r 125 at z 235) over the lens.
+HOLO_SCALE = 1.31
 FIGURE_HLSL = r'''
 float f = pow(1.0 - saturate(abs(dot(normalize(N), normalize(V)))), 2.0);
 float l = smoothstep(0.15, 0.5, abs(frac(WP.z / Spacing - T * Speed) - 0.5));
@@ -155,6 +158,7 @@ try:
         a.set_actor_label(lab)
         a.set_folder_path('Lobby_Visual/HubFloor')
         a.set_actor_location(unreal.Vector(e.x, e.y, e.z), False, False)
+        a.set_actor_scale3d(unreal.Vector(HOLO_SCALE, HOLO_SCALE, HOLO_SCALE))
         a.set_actor_rotation(unreal.Rotator(roll=0, pitch=0, yaw=yaw), False)
         c = a.static_mesh_component
         c.set_static_mesh(unreal.load_asset(FLOOR_MESH + '/' + HOLO))
