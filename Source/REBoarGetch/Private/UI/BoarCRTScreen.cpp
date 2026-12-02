@@ -7,6 +7,7 @@
 #include "UI/BoarCRTImage.h"
 #include "UObject/UObjectIterator.h"
 #include "ACFTransitionSubsystem.h"
+#include "UI/BoarCRTFeedbackLibrary.h"
 
 #define LOCTEXT_NAMESPACE "BoarCRTScreen"
 
@@ -66,6 +67,11 @@ void UBoarCRTScreen::SynchronizeProperties()
 	{
 		// WBPでRetainをONにして保存されても、通常時は直接描画に戻す。
 		SetRetainRendering(false);
+	}
+
+	if (!IsDesignTime())
+	{
+		UBoarCRTFeedbackLibrary::WarnUnknownTags(this, FeedbackTags);
 	}
 }
 

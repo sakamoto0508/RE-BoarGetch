@@ -117,6 +117,13 @@ public:
 	static bool SetVerificationText(UUserWidget* Widget, FName TextName, const FText& Text);
 
 	/**
+	 * 検証用：表示中のWidgetのProgress Bar・Sliderへ量（0～1）を入れます。見つからなければfalse。
+	 * Sliderは操作できる表示にします（Editor WorldにはAudioSubsystemが無く、設定画面のSliderが無効の見た目になるため）。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool SetVerificationPercent(UUserWidget* Widget, FName BarName, float Percent);
+
+	/**
 	 * 検証用：一覧のPanel（PanelName）へ行Widget（UBoarLoadoutEntryの派生）を追加し、ラベル・選択・操作可否を設定します。
 	 * Gadget Lab・図鑑の一覧を、進行データの無いEditor Worldでも見た目だけ再現するために使います。追加した数を返します。
 	 */
@@ -139,6 +146,13 @@ public:
 	/** 指定Widgetを子ごとWidget Treeから取り除きます。Rootは取り除けません。見つからなければfalse。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
 	static bool RemoveWidget(UObject* WidgetBlueprint, FName WidgetName);
+
+	/**
+	 * 指定Widgetを別のPanelの末尾へ付け替えます（名前と変数の登録はそのまま）。既に同じPanelにあれば何もしません。
+	 * 付け替え先のPanelが指定Widget自身かその子孫なら失敗します。見つからなければfalse。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
+	static bool MoveWidget(UObject* WidgetBlueprint, FName WidgetName, FName NewParentPanelName);
 
 	/** Event Graph・関数グラフのノード名を列挙します（削除はしません）。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")

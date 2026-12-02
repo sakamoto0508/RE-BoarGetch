@@ -84,6 +84,14 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "CRT Menu|Style", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float UnavailableLabelOpacity = 0.55f;
 
+	/** 中に入れたスライダーのつまみの色（非選択時）。項目の中にUSliderがあるときだけ使います。 */
+	UPROPERTY(EditAnywhere, Category = "CRT Menu|Style")
+	FLinearColor NormalAccentColor = FLinearColor(0.35f, 0.88f, 1.f, 1.f);
+
+	/** 中に入れたスライダーのつまみの色（選択時）。 */
+	UPROPERTY(EditAnywhere, Category = "CRT Menu|Style")
+	FLinearColor SelectedAccentColor = FLinearColor(1.f, 0.7f, 0.12f, 1.f);
+
 	/** 操作できない項目だけに表示するWidget名（Lockのアイコンなど）。 */
 	UPROPERTY(EditDefaultsOnly, Category = "CRT Menu|Widget References")
 	FName LockMarkerWidgetName = TEXT("LockMarker");
@@ -114,6 +122,10 @@ private:
 	/** 操作できない項目にだけ出すマーカー。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UWidget> LockMarker;
+
+	/** Named Slot内のスライダー（任意）。選択に合わせてつまみの色を変えます。 */
+	UPROPERTY(Transient)
+	TObjectPtr<class USlider> AccentSlider;
 
 	/** 選択表示中か。 */
 	bool bSelected = false;

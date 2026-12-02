@@ -15,6 +15,24 @@ namespace CRTFeedbackTags
 	inline const FName Unlock(TEXT("Unlock"));
 	/** 展示枠などへ設定した。 */
 	inline const FName Assign(TEXT("Assign"));
+	/** 装備を変更した。 */
+	inline const FName Equip(TEXT("Equip"));
+	/** 設定値を変更した（連続して変わるので、発光だけに使い信号の乱れには使いません）。 */
+	inline const FName Change(TEXT("Change"));
+
+	/**
+	 * 画面のC++が送るタグか。WBPのFeedbackTagsがこれ以外なら、打ち間違いとして警告します。
+	 * 「Change.BGM」のように、既知のタグの後ろへ「.」で行の名前を付けた形も受け付けます（同じ画面の行ごとに光らせるため）。
+	 */
+	inline bool IsKnown(FName Tag)
+	{
+		FString Base = Tag.ToString();
+		FString Left;
+		if (Base.Split(TEXT("."), &Left, nullptr))
+			Base = Left;
+		const FName BaseName(*Base);
+		return BaseName == Select || BaseName == Unlock || BaseName == Assign || BaseName == Equip || BaseName == Change;
+	}
 }
 
 /**
@@ -34,6 +52,12 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|CRT")
 	static int32 PlayCRTFeedback(UUserWidget* Widget, FName Tag);
+
+	/**
+	 * FeedbackTagsに既知でないタグ（打ち間違いなど）があれば警告ログを出します。CRT部品の表示時に呼ばれます。
+	 * @param Owner 警告に出す部品。
+	 */
+	static void WarnUnknownTags(const UObject* Owner, const TArray<FName>& Tags);
 
 	/** Widget内のCRT演出（再生中・待機中の信号と発光）をすべて止めます。画面を閉じるときに使います。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|CRT")

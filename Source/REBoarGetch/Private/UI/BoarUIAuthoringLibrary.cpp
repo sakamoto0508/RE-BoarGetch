@@ -9,6 +9,8 @@
 #include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
 #include "Components/Image.h"
+#include "Components/ProgressBar.h"
+#include "Components/Slider.h"
 #include "Components/NamedSlotInterface.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Components/CanvasPanelSlot.h"
@@ -469,6 +471,25 @@ bool UBoarUIAuthoringLibrary::ShowVerificationStageSelect(UUserWidget* Widget, c
 	return true;
 }
 
+bool UBoarUIAuthoringLibrary::SetVerificationPercent(UUserWidget* Widget, FName BarName, float Percent)
+{
+	UWidget* Target = Widget && Widget->WidgetTree ? Widget->WidgetTree->FindWidget(BarName) : nullptr;
+	if (UProgressBar* Bar = Cast<UProgressBar>(Target))
+	{
+		Bar->SetPercent(FMath::Clamp(Percent, 0.f, 1.f));
+		return true;
+	}
+
+	if (USlider* Slider = Cast<USlider>(Target))
+	{
+		Slider->SetIsEnabled(true);
+		Slider->SetValue(FMath::Clamp(Percent, 0.f, 1.f));
+		return true;
+	}
+
+	return false;
+}
+
 bool UBoarUIAuthoringLibrary::SetVerificationText(UUserWidget* Widget, FName TextName, const FText& Text)
 {
 	UTextBlock* Block = Widget && Widget->WidgetTree ? Cast<UTextBlock>(Widget->WidgetTree->FindWidget(TextName)) : nullptr;
@@ -496,9 +517,13 @@ int32 UBoarUIAuthoringLibrary::AddVerificationEntries(UUserWidget* Widget, FName
 		Panel->AddChild(Entry);
 		Entry->Setup(Index, Labels[Index], Index == SelectedIndex);
 		Entry->SetAvailable(!Available.IsValidIndex(Index) || Available[Index]);
-		// 展示カードは写真の代わりに名前を出す（ゲームでも写真が無い個体は同じ表示になる）。
+		// 展示カードはゲームと同じ文言にする：写真の無い個体は写真欄に「写真未登録」、空き枠（EMPTY）は名前欄だけ。
 		if (UBoarArchiveCard* Card = Cast<UBoarArchiveCard>(Entry))
-			Card->SetPortrait(nullptr, Labels[Index], FText::GetEmpty(), Index == SelectedIndex);
+		{
+			const bool bEmptySlot = Labels[Index].ToString() == TEXT("EMPTY");
+			Card->SetPortrait(nullptr, bEmptySlot ? FText::GetEmpty() : FText::FromString(TEXT("写真未登録")), FText::GetEmpty(),
+				Index == SelectedIndex);
+		}
 	}
 
 	return Panel->GetChildrenCount();
@@ -525,6 +550,49 @@ UWidget* UBoarUIAuthoringLibrary::FindBlueprintWidget(UObject* Object, FName Wid
 	return WBP && WBP->WidgetTree ? WBP->WidgetTree->FindWidget(WidgetName) : nullptr;
 }
 
+namespace
+{
+	/** 子のUser WidgetのNamed Slotへ直接置かれたWidget（親Panelが無い）をWrapperで包みます。 */
+	bool WrapNamedSlotContent(UWidgetBlueprint* WBP, UWidget* Target, TSubclassOf<UPanelWidget> WrapperClass, FName WrapperName, bool bIsVariable)
+	{
+		INamedSlotInterface* Owner = nullptr;
+		FName SlotName;
+		WBP->WidgetTree->ForEachWidget([&](UWidget* Candidate)
+		{
+			INamedSlotInterface* Slots = Cast<INamedSlotInterface>(Candidate);
+			if (Owner || !Slots || Candidate == Target)
+				return;
+
+			TArray<FName> Names;
+			Slots->GetSlotNames(Names);
+			for (const FName Name : Names)
+			{
+				if (Slots->GetContentForSlot(Name) == Target)
+				{
+					Owner = Slots;
+					SlotName = Name;
+					break;
+				}
+			}
+		});
+
+		if (!Owner || WBP->WidgetTree->FindWidget(WrapperName))
+			return false;
+
+		WBP->Modify();
+		Target->Modify();
+		UPanelWidget* Wrapper = WBP->WidgetTree->ConstructWidget<UPanelWidget>(WrapperClass, WrapperName);
+		// 先にSlotから外してから包む（AddChildがNamed Slotの持ち主を探して外す処理と食い違わないように）。
+		Owner->SetContentForSlot(SlotName, nullptr);
+		Wrapper->AddChild(Target);
+		Owner->SetContentForSlot(SlotName, Wrapper);
+		Wrapper->bIsVariable = bIsVariable;
+		WBP->OnVariableAdded(WrapperName);
+		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(WBP);
+		return true;
+	}
+}
+
 bool UBoarUIAuthoringLibrary::WrapWidget(UObject* Object, FName WidgetName, TSubclassOf<UPanelWidget> WrapperClass, FName WrapperName, bool bIsVariable)
 {
 	UWidgetBlueprint* WBP = Cast<UWidgetBlueprint>(Object);
@@ -533,6 +601,10 @@ bool UBoarUIAuthoringLibrary::WrapWidget(UObject* Object, FName WidgetName, TSub
 
 	UWidget* Target = WBP->WidgetTree->FindWidget(WidgetName);
 	UPanelWidget* Parent = Target ? Target->GetParent() : nullptr;
+	// 子のUser WidgetのNamed Slotの中身は、親が無いか、子のUser Widget自身の木にあるNamedSlotが親になっている（保存されるのは子のSlotの割り当て）。
+	if (Target && (!Parent || Parent->GetTypedOuter<UWidgetTree>() != WBP->WidgetTree))
+		return WrapNamedSlotContent(WBP, Target, WrapperClass, WrapperName, bIsVariable);
+
 	if (!Parent)
 		return false;
 
@@ -815,6 +887,33 @@ bool UBoarUIAuthoringLibrary::RemoveWidget(UObject* Object, FName WidgetName)
 		Child->Rename(nullptr, GetTransientPackage(), REN_DontCreateRedirectors | REN_NonTransactional);
 	}
 
+	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(WBP);
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::MoveWidget(UObject* Object, FName WidgetName, FName NewParentPanelName)
+{
+	UWidgetBlueprint* WBP = Cast<UWidgetBlueprint>(Object);
+	UWidget* Widget = WBP && WBP->WidgetTree ? WBP->WidgetTree->FindWidget(WidgetName) : nullptr;
+	UPanelWidget* NewParent = Widget ? Cast<UPanelWidget>(WBP->WidgetTree->FindWidget(NewParentPanelName)) : nullptr;
+	if (!Widget || !NewParent || Widget == WBP->WidgetTree->RootWidget)
+		return false;
+
+	if (Widget->GetParent() == NewParent)
+		return true;
+
+	// 自分の子孫の中へは移せない（木が切れて循環する）。
+	for (UWidget* Cursor = NewParent; Cursor; Cursor = Cursor->GetParent())
+	{
+		if (Cursor == Widget)
+			return false;
+	}
+
+	WBP->Modify();
+	Widget->Modify();
+	Widget->RemoveFromParent();
+	NewParent->Modify();
+	NewParent->AddChild(Widget);
 	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(WBP);
 	return true;
 }

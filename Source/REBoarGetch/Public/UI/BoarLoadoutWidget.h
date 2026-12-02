@@ -75,6 +75,9 @@ private:
 	UFUNCTION()
 	void RefreshSlots();
 
+	/** 候補一覧の「決定済み」の印とラベルだけを、作り直さずに更新します。 */
+	void RefreshCandidateMarkers();
+
 	UFUNCTION()
 	void ChooseSlot(int32 Index);
 

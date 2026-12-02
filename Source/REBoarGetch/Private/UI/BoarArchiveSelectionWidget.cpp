@@ -164,7 +164,8 @@ void UBoarArchiveSelectionWidget::UpdatePortrait(UBoarLoadoutEntry* Entry, FName
 		const UStageConfig* S;
 		const auto* D = Definition(UBoarGameInstance::ResolveStageCatalog(this, StageCatalog), Id, S);
 		auto* Texture = D ? D->EncyclopediaPhoto.LoadSynchronous() : nullptr;
-		Card->SetPortrait(Texture, Id.IsNone() ? LOCTEXT("Empty", "EMPTY") : LOCTEXT("NoPhoto", "写真未登録"), Badge,
+		// 空き枠の「EMPTY」はカードの名前欄（LabelFor）が表示するので、写真欄には重ねて出さない。
+		Card->SetPortrait(Texture, Id.IsNone() ? FText::GetEmpty() : LOCTEXT("NoPhoto", "写真未登録"), Badge,
 			bActive);
 	}
 }

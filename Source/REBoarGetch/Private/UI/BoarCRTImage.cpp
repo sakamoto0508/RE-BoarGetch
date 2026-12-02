@@ -3,6 +3,7 @@
 #include "Engine/Texture.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UI/BoarCRTSettings.h"
+#include "UI/BoarCRTFeedbackLibrary.h"
 
 #define LOCTEXT_NAMESPACE "BoarCRTImage"
 
@@ -27,6 +28,7 @@ void UBoarCRTImage::SynchronizeProperties()
 	if (!LevelChangedHandle.IsValid())
 	{
 		LevelChangedHandle = UBoarCRTSettings::OnLevelChanged().AddUObject(this, &UBoarCRTImage::ApplyCRTMaterial);
+		UBoarCRTFeedbackLibrary::WarnUnknownTags(this, FeedbackTags);
 	}
 
 	ApplyCRTMaterial();

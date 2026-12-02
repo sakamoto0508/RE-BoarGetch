@@ -46,6 +46,10 @@ def build_materials():
     C.make_mi('MI_UI_CRT_Glow_Unlock', GLOW, vectors={'GlowColor': (1.0, 0.80, 0.26, 1.0)},
               scalars={'GlowIntensity': 0.6, 'BaseGlow': 0.22, 'SweepWidth': 0.18},
               textures={'Mask': C.TEX_DST + '/T_CRT_DataPanel'})
+    # 装備の決定：アンバー。詳細パネル全体に重なるので、文字が読めるよう面の明るさ（BaseGlow）は控えめにする。
+    C.make_mi('MI_UI_CRT_Glow_Equip', GLOW, vectors={'GlowColor': (1.0, 0.62, 0.10, 1.0)},
+              scalars={'GlowIntensity': 0.75, 'BaseGlow': 0.08, 'SweepWidth': 0.16},
+              textures={'Mask': C.TEX_DST + '/T_CRT_DataPanel'})
 
 
 # ---------------------------------------------------------------- 共通部品
@@ -105,18 +109,26 @@ def build_list_entry(frame_class):
     wbp = C.duplicate(W + 'WBP_LoadoutEntry', W + 'WBP_CRTListEntry')
     if not C.L.replace_user_widget(wbp, 'ActionFrame', frame_class, 'EntryFrame'):
         raise C.SetupError('list entry frame replace failed')
-    C.text(wbp, 'EntryLabel', None, 18, WHITE, 'ExtraBold', C.LEFT, shadow=True)
+    C.text(wbp, 'EntryLabel', None, 16, WHITE, 'ExtraBold', C.LEFT, shadow=True)
     C.find(wbp, 'EntryLabel').set_editor_property('auto_wrap_text', False)
+    # 行に収まらない長い名前は末尾を「…」にして、右端のLockの印へ重ねない（全文は詳細パネルに出る）。
+    C.find(wbp, 'EntryLabel').set_editor_property('text_overflow_policy', unreal.TextOverflowPolicy.ELLIPSIS)
+    # 「…」は文字の範囲で切り抜くときだけ付く（切り抜かないと行の外まで描かれる）。
+    C.find(wbp, 'EntryLabel').set_editor_property('clipping', unreal.WidgetClipping.CLIP_TO_BOUNDS)
     label_slot = C.find(wbp, 'EntryLabel').get_editor_property('slot')
     label_slot.set_editor_property('padding', unreal.Margin(26, 0, 40, 0))
+    # 行の幅いっぱいを文字の範囲にする（左寄せのままだと長い名前が行の外へはみ出し、「…」での省略も効かない）。
+    label_slot.set_editor_property('horizontal_alignment', unreal.HorizontalAlignment.H_ALIGN_FILL)
+    label_slot.set_editor_property('vertical_alignment', unreal.VerticalAlignment.V_ALIGN_CENTER)
     # 親画面で「決定済み」を示す印：左端の小さなアンバーの縦線（フォーカスの枠とは別の意味）。
+    # 一覧のScroll Boxで切れないよう、行の内側（枠の左の縦線に重なる位置）に置く。
     marker = C.find(wbp, 'SelectionMarker')
-    C.set_brush(marker, unreal.load_asset('/Engine/EngineResources/WhiteSquareTexture'), (5, 30))
+    C.set_brush(marker, unreal.load_asset('/Engine/EngineResources/WhiteSquareTexture'), (6, 34))
     marker.set_color_and_opacity(unreal.LinearColor(1.0, 0.72, 0.15, 1.0))
     mslot = marker.get_editor_property('slot')
     mslot.set_editor_property('horizontal_alignment', unreal.HorizontalAlignment.H_ALIGN_LEFT)
     mslot.set_editor_property('vertical_alignment', unreal.VerticalAlignment.V_ALIGN_CENTER)
-    mslot.set_editor_property('padding', unreal.Margin(-6, 0, 0, 0))
+    mslot.set_editor_property('padding', unreal.Margin(3, 0, 0, 0))
     C.compile_and_save(wbp)
     return unreal.load_class(None, W + 'WBP_CRTListEntry.WBP_CRTListEntry_C')
 
@@ -181,7 +193,8 @@ def build_lab(frame_class, entry_class):
     wbp = C.duplicate(W + 'WBP_GadgetLoadout', W + 'WBP_GadgetLoadout_CRT')
     terminal_panel(wbp, 'HoloPanel')
     C.text(wbp, 'Heading', None, 34, WHITE, 'dela', C.LEFT, pos=(58, 66), box=(700, 50))
-    caption(wbp, 'LabCaption', 'LoadoutPanel', 'GADGET RESEARCH TERMINAL', (62, 46), (400, 20))
+    # ステージ中のPauseからも開くので、研究室に限らない見出しにする。
+    caption(wbp, 'LabCaption', 'LoadoutPanel', 'GADGET LOADOUT TERMINAL', (62, 46), (400, 20))
     C.text(wbp, 'Guide', None, 16, SUB, 'Medium', C.LEFT, shadow=False, pos=(62, 122), box=(1000, 26))
     for name, pos in (('SlotsCaption', (62, 156)), ('CandidatesCaption', (624, 156))):
         C.text(wbp, name, None, 16, LABEL, 'ExtraBold', C.LEFT, shadow=False, pos=pos, box=(420, 26))
@@ -198,6 +211,9 @@ def build_lab(frame_class, entry_class):
                 tex('T_CRT_DataPanel'), ['Select'], duration=1.1)
     tagged_glow(wbp, 'UnlockGlow', 'LoadoutPanel', (48, 578), (1024, 114), C.DST + '/MI_UI_CRT_Glow_Unlock',
                 tex('T_CRT_DataPanel'), ['Unlock'], duration=2.2)
+    # 装備を決定した瞬間（保存成功、またはTest用の一時装備）にアンバーの光。
+    tagged_glow(wbp, 'EquipGlow', 'LoadoutPanel', (48, 578), (1024, 114), C.DST + '/MI_UI_CRT_Glow_Equip',
+                tex('T_CRT_DataPanel'), ['Equip'], duration=1.4)
     C.overlay(wbp, 'LabCRTOverlay', 'LoadoutPanel', (0, 0), (1120, 800), mask=tex('T_CRT_TerminalPanel'), intensity=0.8)
     C.screen(wbp, 'LoadoutPanel', 'LabScreen', show=SIGNAL.TRANSITION, duration=0.6, distortion=0.7)
     find_screen = C.find(wbp, 'LabScreen')
@@ -267,8 +283,31 @@ def build_archive_card():
     # 枠の線（Textureの外周）が見えるよう、内側の面は透明にして枠の内側へ余白を取る。
     C.find(wbp, 'Frame').set_editor_property('padding', unreal.Margin(10, 10, 10, 10))
     C.find(wbp, 'Inner').set_brush_color(unreal.LinearColor(0, 0, 0, 0))
-    for name, size, color, face in (('CardLabel', 16, WHITE, 'ExtraBold'), ('Placeholder', 14, SUB, 'Medium'), ('BadgeText', 13, AMBER, 'ExtraBold')):
-        C.text(wbp, name, None, size, color, face, None, shadow=False)
+    for name, size, color, face in (('CardLabel', 14, WHITE, 'ExtraBold'), ('Placeholder', 13, SUB, 'Medium'), ('BadgeText', 13, AMBER, 'ExtraBold')):
+        C.text(wbp, name, None, size, color, face, C.CENTER, shadow=False)
+    # 名前はカードの幅に収め、収まらない分は「…」で省略する（全文は詳細パネルに出る）。
+    label = C.find(wbp, 'CardLabel')
+    label.set_editor_property('auto_wrap_text', False)
+    label.set_editor_property('text_overflow_policy', unreal.TextOverflowPolicy.ELLIPSIS)
+    label.set_editor_property('clipping', unreal.WidgetClipping.CLIP_TO_BOUNDS)
+    # 中央揃えのまま省略すると両端が欠けるので、名前は左揃え（「…」は右端に付く）。
+    label.set_editor_property('justification', C.LEFT)
+    label.get_editor_property('slot').set_editor_property('horizontal_alignment', unreal.HorizontalAlignment.H_ALIGN_FILL)
+    # 写真欄：写真の下に一段沈んだ面を敷き、写真が無いときの「写真未登録」を写真欄の中央に出す（名前欄と二重に見せない）。
+    if C.L.find_blueprint_widget(wbp, 'PhotoLayers') is None:
+        if not C.L.wrap_widget(wbp, 'Portrait', unreal.Overlay, 'PhotoLayers', False):
+            raise C.SetupError('wrap portrait failed')
+    back = overlay_child(wbp, unreal.Image, 'PhotoBackdrop', 'PhotoLayers')
+    C.set_brush(back, tex('T_CRT_DataPanel'), (96, 96), box_margin=0.3)
+    back.set_visibility(unreal.SlateVisibility.HIT_TEST_INVISIBLE)
+    C.L.set_child_order(wbp, 'PhotoBackdrop', 0)
+    for name, padding, align in (('Portrait', (4, 4, 4, 4), 'fill'), ('Placeholder', (6, 0, 6, 0), 'center')):
+        if name == 'Placeholder' and not C.L.move_widget(wbp, 'Placeholder', 'PhotoLayers'):
+            raise C.SetupError('move placeholder failed')
+        slot = C.find(wbp, name).get_editor_property('slot')
+        slot.set_editor_property('padding', unreal.Margin(*padding))
+        slot.set_editor_property('horizontal_alignment', unreal.HorizontalAlignment.H_ALIGN_FILL if align == 'fill' else unreal.HorizontalAlignment.H_ALIGN_CENTER)
+        slot.set_editor_property('vertical_alignment', unreal.VerticalAlignment.V_ALIGN_FILL if align == 'fill' else unreal.VerticalAlignment.V_ALIGN_CENTER)
     transparent_button(wbp, 'CardButton')
     # 旧画面のFlowGlow用の重ね画像は使わない（Materialが無いと白い四角になる）。選択は枠の色で示す。
     C.find(wbp, 'FocusFrame').set_visibility(unreal.SlateVisibility.COLLAPSED)

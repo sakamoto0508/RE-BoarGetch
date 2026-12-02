@@ -204,7 +204,24 @@ const lockIcon = page(64, 64, `<svg width="64" height="64" viewBox="0 0 64 64" x
   <rect x="29" y="36" width="6" height="11" rx="3" fill="#000" opacity="0.55"/>
 </svg>`);
 
+// ---- 設定画面の音量スライダー。白で描き、UMGの色で染めます（量＝シアン、空き＝暗いシアン、つまみ＝非選択シアン／選択アンバー）。 ----
+// 目盛り1つ分（UMG上12x22）。Progress Barの背景・中身に横方向の繰り返しで使い、量を区切りのある計器として見せます。
+const sliderSegment = page(24, 44, `<svg width="24" height="44" xmlns="http://www.w3.org/2000/svg">
+  <rect x="2" y="2" width="16" height="40" rx="2" fill="#fff"/>
+  <rect x="2" y="2" width="16" height="6" rx="2" fill="#fff" opacity="0.6"/>
+</svg>`);
+// つまみ（UMG上18x40）。縦長の指針と上下の切り欠きで、色以外（形）でも位置が読めるようにします。
+const sliderThumb = page(36, 80, `<svg width="36" height="80" xmlns="http://www.w3.org/2000/svg">
+  <defs><filter id="b" x="-50%" y="-20%" width="200%" height="140%"><feGaussianBlur stdDeviation="3"/></filter></defs>
+  <rect x="9" y="6" width="18" height="68" rx="3" fill="#fff" opacity="0.55" filter="url(#b)"/>
+  <polygon points="6,6 30,6 30,66 18,76 6,66" fill="#000" opacity="0.6"/>
+  <polygon points="9,9 27,9 27,64 18,72 9,64" fill="#fff"/>
+  <rect x="16" y="16" width="4" height="40" fill="#000" opacity="0.35"/>
+</svg>`);
+
 const parts = {
+  T_CRT_SliderSegment: [24, 44, sliderSegment],
+  T_CRT_SliderThumb: [36, 80, sliderThumb],
   T_CRT_ListFrame: [LF, LF, listFrame(false)],
   T_CRT_ListFrameSelected: [LF, LF, listFrame(true)],
   T_CRT_ListGlowMask: [LF, LF, listGlowMask],

@@ -314,7 +314,7 @@ void UBoarUIFlowComponent::OpenSettingsMenu(UUserWidget* ParentMenu, UWidget* Re
 		PC->bLevelTransitionRequested)
 		return;
 
-	SettingsWidget = CreateWidget<UBoarSettingsWidget>(PC, PC->SettingsWidgetClass);
+	SettingsWidget = CreateWidget<UBoarSettingsWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->SettingsWidgetClass));
 	if (!SettingsWidget)
 		return;
 

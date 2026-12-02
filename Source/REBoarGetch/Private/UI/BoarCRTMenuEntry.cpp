@@ -3,6 +3,7 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
+#include "Components/Slider.h"
 #include "Engine/Texture2D.h"
 #include "UI/BoarCRTImage.h"
 
@@ -32,6 +33,7 @@ void UBoarCRTMenuEntry::ResolveWidgets()
 
 	// ラベルはNamed Slotの中身（親画面が配置したもの）から探す。親のC++がボタンを名前で探せるよう、ボタンは親の木に置かれている。
 	Label = nullptr;
+	AccentSlider = nullptr;
 	if (UWidget* Content = GetContentForSlot(ContentSlotName))
 	{
 		UWidgetTree::ForWidgetAndChildren(Content, [this](UWidget* Child)
@@ -39,6 +41,11 @@ void UBoarCRTMenuEntry::ResolveWidgets()
 			if (!Label)
 			{
 				Label = Cast<UTextBlock>(Child);
+			}
+
+			if (!AccentSlider)
+			{
+				AccentSlider = Cast<USlider>(Child);
 			}
 		});
 	}
@@ -93,6 +100,12 @@ void UBoarCRTMenuEntry::ApplyVisuals()
 	if (LockMarker)
 	{
 		LockMarker->SetVisibility(bAvailable ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+	}
+
+	if (AccentSlider)
+	{
+		// 枠と同じく、選択中はつまみもアンバーにして、どの値を動かすのかを示す。
+		AccentSlider->SetSliderHandleColor(bSelected ? SelectedAccentColor : NormalAccentColor);
 	}
 }
 

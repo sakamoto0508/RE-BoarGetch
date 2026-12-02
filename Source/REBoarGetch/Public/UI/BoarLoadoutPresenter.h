@@ -40,6 +40,8 @@ struct FBoarLoadoutActionResult
 	bool bFocusSlots = false;
 	/** Gadget Labでガジェットの解放と保存に成功したか（演出のきっかけにだけ使います）。 */
 	bool bUnlocked = false;
+	/** 装備の変更と保存に成功したか（演出のきっかけにだけ使います）。 */
+	bool bEquipped = false;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnLoadoutViewChanged);

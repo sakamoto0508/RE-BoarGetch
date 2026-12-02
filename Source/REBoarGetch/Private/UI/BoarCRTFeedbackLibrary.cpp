@@ -4,6 +4,7 @@
 #include "Blueprint/WidgetTree.h"
 #include "UI/BoarCRTImage.h"
 #include "UI/BoarCRTScreen.h"
+#include "REBoarGetch.h"
 
 int32 UBoarCRTFeedbackLibrary::PlayCRTFeedback(UUserWidget* Widget, FName Tag)
 {
@@ -26,6 +27,18 @@ int32 UBoarCRTFeedbackLibrary::PlayCRTFeedback(UUserWidget* Widget, FName Tag)
 	});
 
 	return Count;
+}
+
+void UBoarCRTFeedbackLibrary::WarnUnknownTags(const UObject* Owner, const TArray<FName>& Tags)
+{
+	for (const FName Tag : Tags)
+	{
+		if (!CRTFeedbackTags::IsKnown(Tag))
+		{
+			UE_LOG(LogREBoarGetch, Warning, TEXT("[CRT] %s: FeedbackTags の \"%s\" はどの画面からも送られないタグです（打ち間違いの可能性があります）。"),
+				*GetPathNameSafe(Owner), *Tag.ToString());
+		}
+	}
 }
 
 void UBoarCRTFeedbackLibrary::StopCRTFeedback(UUserWidget* Widget)

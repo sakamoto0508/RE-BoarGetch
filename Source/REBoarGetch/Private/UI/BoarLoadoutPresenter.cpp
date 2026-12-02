@@ -146,7 +146,10 @@ FBoarLoadoutEntryViewData UBoarLoadoutPresenter::GetCandidate(int32 Index) const
 			FText::AsNumber(Progress->GetSpecialCoinCount()),
 			FText::AsNumber(Def->RequiredSpecialCoinCount));
 	Data.Label = Label;
-	Data.bSelected = Def && LabMode == 2 && Def->GadgetId == Progress->GetSelectedTestGadget();
+	// Test対象の選択中はTest対象を、装備の変更中は編集中のスロットに今装備しているガジェットを「決定済み」として示す。
+	Data.bSelected = LabMode == 2
+			? Def && Def->GadgetId == Progress->GetSelectedTestGadget()
+			: LabMode == 0 && Gadgets && Candidates[Index] == Gadgets->GetGadgetSlotClass(SelectedSlot);
 	return Data;
 }
 
@@ -237,5 +240,6 @@ FBoarLoadoutActionResult UBoarLoadoutPresenter::ChooseCandidate(int32 Index)
 			: TEXT("装備は変更されましたが保存に失敗しました。同じ候補を選ぶと再試行します。")),
 		!bSaved);
 	Result.bFocusSlots = true;
+	Result.bEquipped = bSaved || Gadgets->IsTemporaryLoadout();
 	return Result;
 }

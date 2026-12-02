@@ -163,6 +163,22 @@ void UBoarLoadoutWidget::RebuildCandidates()
 	}
 }
 
+void UBoarLoadoutWidget::RefreshCandidateMarkers()
+{
+	if (!Presenter)
+		return;
+
+	// 一覧を作り直さずに「決定済み」の印だけを更新する（フォーカス中の行を失わないため）。
+	for (int32 Index = 0; Index < CandidateEntries.Num(); ++Index)
+	{
+		if (CandidateEntries[Index])
+		{
+			const auto Data = Presenter->GetCandidate(Index);
+			CandidateEntries[Index]->Setup(Index, Data.Label, Data.bSelected);
+		}
+	}
+}
+
 void UBoarLoadoutWidget::ChooseSlot(int32 Index)
 {
 	if (!Presenter || !SlotEntries.IsValidIndex(Index))
@@ -172,6 +188,7 @@ void UBoarLoadoutWidget::ChooseSlot(int32 Index)
 
 	const int32 CandidateIndex = Presenter->ChooseSlot(Index);
 	RefreshSlots();
+	RefreshCandidateMarkers();
 
 	if (CandidateEntries.IsValidIndex(CandidateIndex) && CandidateEntries[CandidateIndex])
 		CandidateEntries[CandidateIndex]->FocusEntry();
@@ -191,6 +208,10 @@ void UBoarLoadoutWidget::ChooseCandidate(int32 Index)
 	if (Result.bUnlocked)
 		UBoarCRTFeedbackLibrary::PlayCRTFeedback(this, CRTFeedbackTags::Unlock);
 
+	// 装備の変更が成功した後だけ光らせる（失敗・保存失敗では光らせない）。
+	if (Result.bEquipped)
+		UBoarCRTFeedbackLibrary::PlayCRTFeedback(this, CRTFeedbackTags::Equip);
+
 	if (Result.Status.IsEmpty())
 		return;
 
@@ -199,6 +220,7 @@ void UBoarLoadoutWidget::ChooseCandidate(int32 Index)
 	if (Result.bFocusSlots)
 	{
 		RefreshSlots();
+		RefreshCandidateMarkers();
 		FocusInitialChoice();
 	}
 	else if (Presenter->GetLabMode() != 0)

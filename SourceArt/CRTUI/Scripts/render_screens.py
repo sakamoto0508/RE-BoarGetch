@@ -8,7 +8,7 @@ job.json:
               "level": 0|1|2, "size": [1920,1080], "scale": 1.0,
               "select": 1,            # 選択中の項目（CRT選択部品があるWidgetのみ。Pause=0..3、GameOver=0..1）
               "times": [0.05, 0.2, 1.5]}]}   # 表示開始からの経過秒ごとに1枚ずつ撮影（既定 [1.5]）
-  fill（任意）: {"texts": {"Heading": "..."}, "lists": [{"panel": "SlotsList", "entry": "/Game/BP/Widget/WBP_LoadoutEntry", "labels": [...], "selected": 0, "available": [true, false]}]}
+  fill（任意）: {"texts": {"Heading": "..."}, "percents": {"BGMFill": 0.8}, "lists": [{"panel": "SlotsList", "entry": "/Game/BP/Widget/WBP_LoadoutEntry", "labels": [...], "selected": 0, "available": [true, false]}]}
   actions には "feedback:Select" のようにタグを書くと PlayCRTFeedback を再生します。
   stageselect の追加項目: "stage": 0（最初に選ぶステージ）, "actions": [[0.6, "NextStage"], ...]（指定秒にUFUNCTIONを呼ぶ）
   result の追加項目: "new": 2（NEW個体数）, "coins": 1, "housed": 3, "target": 3, "time": 83.27
@@ -55,6 +55,9 @@ def setup(widget, shot):
     fill = shot.get('fill', {})
     for name, value in fill.get('texts', {}).items():
         L.set_verification_text(widget, name, unreal.Text(value))
+    # percents: {Progress Bar・Slider名: 0～1}（設定画面の量のバー・つまみなど、進行データが無いと既定値のままの表示）。
+    for name, value in fill.get('percents', {}).items():
+        L.set_verification_percent(widget, name, float(value))
     for lst in fill.get('lists', []):
         entry = unreal.load_class(None, lst['entry'] + '.' + lst['entry'].split('/')[-1] + '_C')
         L.add_verification_entries(widget, lst['panel'], entry, [unreal.Text(t) for t in lst['labels']],
