@@ -77,11 +77,88 @@ const panelGlowMask = page(PW, PH, `<svg width="${PW}" height="${PH}" xmlns="htt
   <rect x="26" y="26" width="${PW - 52}" height="${PH - 52}" rx="10" fill="none" stroke="#fff" stroke-width="5"/>
 </svg>`);
 
+// ---- 携帯型研究端末のパネル（Pause・確認ダイアログ）。UMGではBox（9スライス、Margin 0.2）で任意の大きさへ伸ばします。 ----
+// 厚みのある樹脂の外枠＋一段沈んだ画面。角の領域にだけ小さなLEDを置き、伸ばしても形が崩れないようにします。
+const TP = 640;
+const terminalPanel = page(TP, TP, `<svg width="${TP}" height="${TP}" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="shell" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#22355a"/><stop offset="0.5" stop-color="#16243f"/><stop offset="1" stop-color="#0d182c"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="rgba(8,24,44,0.95)"/><stop offset="1" stop-color="rgba(4,12,26,0.96)"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="led" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect x="10" y="10" width="${TP - 20}" height="${TP - 20}" rx="52" fill="#000" opacity="0.35" filter="url(#soft)"/>
+  <rect x="8" y="8" width="${TP - 16}" height="${TP - 16}" rx="50" fill="url(#shell)"/>
+  <rect x="10" y="10" width="${TP - 20}" height="${TP - 20}" rx="48" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="3"/>
+  <rect x="34" y="34" width="${TP - 68}" height="${TP - 68}" rx="30" fill="#050c18" opacity="0.9"/>
+  <rect x="38" y="38" width="${TP - 76}" height="${TP - 76}" rx="27" fill="url(#screen)"/>
+  <rect x="38" y="38" width="${TP - 76}" height="${TP - 76}" rx="27" fill="none" stroke="#3fd8f6" stroke-opacity="0.32" stroke-width="10" filter="url(#soft)"/>
+  <rect x="38" y="38" width="${TP - 76}" height="${TP - 76}" rx="27" fill="none" stroke="#5fe2ff" stroke-opacity="0.75" stroke-width="2.5"/>
+  <circle cx="${TP - 96}" cy="22" r="6" fill="#ffc933" filter="url(#led)"/>
+  <circle cx="${TP - 72}" cy="22" r="6" fill="#3fd8f6" filter="url(#led)"/>
+  <rect x="64" y="17" width="60" height="9" rx="4.5" fill="#0a1424" opacity="0.9"/>
+</svg>`);
+
+// ---- メニュー項目の枠（UMG上420x88、外側24pxは発光の余白で468x136）。2倍で描きます。 ----
+const MW = 936, MH = 272, MP = 48, MC = 20;
+const mpoly = (i) => {
+  const x0 = MP + i, y0 = MP + i, x1 = MW - MP - i, y1 = MH - MP - i, c = MC - i * 0.41;
+  return `${x0 + c},${y0} ${x1 - c},${y0} ${x1},${y0 + c} ${x1},${y1 - c} ${x1 - c},${y1} ${x0 + c},${y1} ${x0},${y1 - c} ${x0},${y0 + c}`;
+};
+function menuButton(selected) {
+  return page(MW, MH, `<svg width="${MW}" height="${MH}" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+      ${selected
+        ? '<stop offset="0" stop-color="rgba(22,50,84,0.95)"/><stop offset="1" stop-color="rgba(8,22,42,0.95)"/>'
+        : '<stop offset="0" stop-color="rgba(16,40,68,0.90)"/><stop offset="1" stop-color="rgba(6,18,36,0.92)"/>'}
+    </linearGradient>
+    <filter id="soft" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="${selected ? 10 : 5}"/></filter>
+    <radialGradient id="warm" cx="0.06" cy="0.5" r="0.34" gradientTransform="scale(1,3.4) translate(0,-0.353)"><stop offset="0" stop-color="#ffb21e" stop-opacity="0.26"/><stop offset="1" stop-color="#ffb21e" stop-opacity="0"/></radialGradient>
+  </defs>
+  <polygon points="${mpoly(0)}" fill="none" stroke="${selected ? '#ffa200' : '#19c4ff'}" stroke-width="${selected ? 14 : 6}" opacity="${selected ? 0.75 : 0.25}" filter="url(#soft)"/>
+  <polygon points="${mpoly(0)}" fill="url(#fill)"/>
+  ${selected ? '<polygon points="' + mpoly(0) + '" fill="url(#warm)"/>' : ''}
+  <rect x="${MP + 26}" y="${MP + 6}" width="${MW - MP * 2 - 52}" height="2" fill="#ffffff" opacity="${selected ? 0.22 : 0.12}"/>
+  <polygon points="${mpoly(0)}" fill="none" stroke="${selected ? '#ffc933' : '#3fd8f6'}" stroke-width="${selected ? 7 : 3}" opacity="${selected ? 1 : 0.7}" stroke-linejoin="miter"/>
+  ${selected
+    ? `<polygon points="${MP + 36},${MH / 2 - 22} ${MP + 64},${MH / 2} ${MP + 36},${MH / 2 + 22}" fill="#ffd65a"/>
+       <rect x="${MW - MP - 52}" y="${MH / 2 - 26}" width="8" height="52" rx="3" fill="#ffd65a" opacity="0.9"/>`
+    : `<rect x="${MP + 30}" y="${MH / 2 - 14}" width="8" height="28" rx="3" fill="#3fd8f6" opacity="0.55"/>`}
+</svg>`);
+}
+const menuGlowMask = page(MW, MH, `<svg width="${MW}" height="${MH}" xmlns="http://www.w3.org/2000/svg">
+  <defs><filter id="b" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="8"/></filter></defs>
+  <polygon points="${mpoly(0)}" fill="none" stroke="#fff" stroke-width="18" filter="url(#b)" opacity="0.85"/>
+  <polygon points="${mpoly(0)}" fill="none" stroke="#fff" stroke-width="6"/>
+  <polygon points="${mpoly(8)}" fill="#fff" opacity="0.16"/>
+</svg>`);
+
+// ---- Resultの行（捕獲数など）を横切るデータ受信の光。横長の柔らかい帯（UMG上760x144）。 ----
+const RW = 1520, RH = 288;
+const rowGlowMask = page(RW, RH, `<svg width="${RW}" height="${RH}" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="h" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.12" stop-color="#fff" stop-opacity="1"/><stop offset="0.88" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <filter id="b" x="-5%" y="-40%" width="110%" height="180%"><feGaussianBlur stdDeviation="14"/></filter>
+  </defs>
+  <rect x="40" y="70" width="${RW - 80}" height="${RH - 140}" rx="30" fill="url(#h)" opacity="0.45" filter="url(#b)"/>
+  <rect x="40" y="${RH - 76}" width="${RW - 80}" height="4" fill="url(#h)" opacity="0.9"/>
+</svg>`);
+
 const parts = {
   T_CRT_Slot: [S, S, slot(false)],
   T_CRT_SlotSelected: [S, S, slot(true)],
   T_CRT_SlotGlowMask: [S, S, slotGlowMask],
   T_CRT_PanelGlowMask: [PW, PH, panelGlowMask],
+  T_CRT_TerminalPanel: [TP, TP, terminalPanel],
+  T_CRT_MenuButton: [MW, MH, menuButton(false)],
+  T_CRT_MenuButtonSelected: [MW, MH, menuButton(true)],
+  T_CRT_MenuButtonGlowMask: [MW, MH, menuGlowMask],
+  T_CRT_RowGlowMask: [RW, RH, rowGlowMask],
 };
 
 for (const [name, [w, h, html]] of Object.entries(parts)) {

@@ -2,7 +2,6 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "Containers/Ticker.h"
 #include "UI/BoarCRTSettings.h"
 #include "BoarHUDWidget.generated.h"
 
@@ -13,8 +12,6 @@ class UWidget;
 class AGadgetBase;
 class UBoarCRTScreen;
 class UBoarCRTImage;
-enum class EACFTransitionEvent : uint8;
-struct FACFTransitionHandle;
 
 /** ゲームプレイ中にHPや捕獲数を常時表示するHUDの基底Widgetです。 */
 UCLASS(Abstract, Blueprintable)
@@ -45,8 +42,6 @@ public:
 
 protected:
 	virtual void NativeConstruct() override;
-	/** 表示開始の演出待ち・再生中の演出を止め、次に生成されるHUDへ状態を残さないようにします。 */
-	virtual void NativeDestruct() override;
 	/** スタミナゲージをプレイヤーの画面上の位置へ追従させ、透明度を更新します。スタミナの計算は行いません。 */
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
@@ -155,17 +150,8 @@ protected:
 	float BootSignalStagger = 0.08f;
 
 private:
-	/** 画面遷移（ACF）の再生中なら終わるまで待ち、表示開始の信号演出を予約します。遷移に覆われて見えない演出を出さないためです。 */
+	/** 表示開始の信号演出を、体力→捕獲数→ガジェットの順にBootSignalStaggerずつずらして予約します（ACFの遷移終了後に再生）。 */
 	void ScheduleBootSignals();
-
-	/** ACFの遷移イベントを受け、終了したら表示開始の演出を始めます。 */
-	void HandleTransitionEvent(FACFTransitionHandle Handle, EACFTransitionEvent Event);
-
-	/** 表示開始の演出を、BootSignalStaggerの間隔で各Screenへ送ります。 */
-	void StartBootSignals();
-
-	/** 表示開始の演出の予約・ACF購読を解除します。 */
-	void CancelBootSignals();
 
 	/** 発光Imageへ、CRTの強さとPresetに応じた強さでPulseを送ります。 */
 	static void PlayGlow(UBoarCRTImage* Glow, EBoarCRTSignal Signal);
@@ -203,17 +189,6 @@ private:
 	/** 前回表示した選択スロット。未表示はINDEX_NONE。 */
 	int32 DisplayedSelectedSlot = INDEX_NONE;
 
-	/** ACFの遷移イベントの購読ハンドル。遷移の終了を待つ間だけ登録します。 */
-	FDelegateHandle TransitionEventHandle;
-
-	/** 表示開始の演出を順に送るCore Tickerのハンドル。予約中だけ登録します。 */
-	FTSTicker::FDelegateHandle BootTickerHandle;
-
-	/** 表示開始の演出の経過時間（秒、実時間）。 */
-	float BootElapsed = 0.f;
-
-	/** 表示開始の演出を送り終えたScreenの数。 */
-	int32 BootSignalsSent = 0;
 	// 名前設定を実Widgetへ解決します。未配置の表示部品は更新時にスキップします。
 	void ResolveWidgetReferences();
 

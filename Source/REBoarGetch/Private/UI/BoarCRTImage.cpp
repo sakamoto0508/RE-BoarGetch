@@ -61,6 +61,8 @@ void UBoarCRTImage::ApplyCRTMaterial()
 			// WBPでVisibleにされても、装飾が入力を奪わないようにする。
 			SetVisibility(ESlateVisibility::HitTestInvisible);
 		}
+
+		UpdateIdleVisibility(PulseTickerHandle.IsValid());
 	}
 
 	if (!DynamicMaterial)
@@ -99,6 +101,7 @@ void UBoarCRTImage::PlayPulse(float Strength, float Duration)
 	PulseElapsed = 0.f;
 	SetScalar(PulseParameterName, PulseStrength);
 	SetScalar(BoarCRTImageParams::PulseProgress, 0.f);
+	UpdateIdleVisibility(true);
 
 	if (!PulseTickerHandle.IsValid())
 	{
@@ -106,6 +109,13 @@ void UBoarCRTImage::PlayPulse(float Strength, float Duration)
 		PulseTickerHandle = FTSTicker::GetCoreTicker().AddTicker(
 			FTickerDelegate::CreateWeakLambda(this, [this](float DeltaTime) { return TickPulse(DeltaTime); }));
 	}
+}
+
+void UBoarCRTImage::PlaySignalGlow(EBoarCRTSignal Signal)
+{
+	const UBoarCRTSettings* Settings = GetDefault<UBoarCRTSettings>();
+	const FBoarCRTSignalPreset& Preset = Settings->GetSignalPreset(Signal);
+	PlayPulse(Preset.GlowIntensity * Settings->GetSignalScale(UBoarCRTSettings::GetEffectiveLevel()), Preset.Duration * GlowDurationScale);
 }
 
 void UBoarCRTImage::StopPulse()
@@ -121,6 +131,7 @@ void UBoarCRTImage::StopPulse()
 	PulseElapsed = 0.f;
 	SetScalar(PulseParameterName, 0.f);
 	SetScalar(BoarCRTImageParams::PulseProgress, 1.f);
+	UpdateIdleVisibility(false);
 }
 
 bool UBoarCRTImage::TickPulse(float DeltaTime)
@@ -138,6 +149,7 @@ bool UBoarCRTImage::TickPulse(float DeltaTime)
 		PulseDuration = 0.f;
 		PulseElapsed = 0.f;
 		PulseTickerHandle.Reset();
+		UpdateIdleVisibility(false);
 		return false;
 	}
 
@@ -153,6 +165,14 @@ void UBoarCRTImage::SetScalar(FName ParameterName, float Value)
 	{
 		DynamicMaterial->SetScalarParameterValue(ParameterName, Value);
 	}
+}
+
+void UBoarCRTImage::UpdateIdleVisibility(bool bPulsing)
+{
+	if (bUseLevelOverlayMaterial || !bCollapseWhenIdle)
+		return;
+
+	SetVisibility(bPulsing ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 }
 
 void UBoarCRTImage::UnbindLevelChanged()

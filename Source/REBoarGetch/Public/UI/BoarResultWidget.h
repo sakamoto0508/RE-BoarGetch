@@ -173,6 +173,12 @@ protected:
 	/** 新規登録ボアのカード（UBoarResultBoarCard）の名前。今回NEWの個体を先頭から埋め、余りは未登録スロット表示にします。 */
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Result Widget References")
 	TArray<FName> BoarCardWidgetNames = { TEXT("BoarCard0"), TEXT("BoarCard1"), TEXT("BoarCard2") };
+	/**
+	 * 順表示の各ステップ（STAGE CLEAR見出し→捕獲数→特別コイン）が始まったときに光らせる発光用UBoarCRTImageの名前（任意、空欄は光らせない）。
+	 * データ受信の光の走査として使います。確定済みの値には触れません。
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Result Reveal")
+	TArray<FName> RevealGlowWidgetNames;
 	/** 特別コインの「+」と数値。取得0枚は通常色、1枚以上は強調色にします（アンバーは報酬だけに使う）。 */
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Result Widget References")
 	FName CoinPlusTextWidgetName = TEXT("CoinPlus");

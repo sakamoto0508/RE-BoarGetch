@@ -7,6 +7,8 @@
 #include "BoarCRTScreen.generated.h"
 
 class UBoarCRTImage;
+enum class EACFTransitionEvent : uint8;
+struct FACFTransitionHandle;
 
 /**
  * 子のUIを1つの「受信画面」として扱い、表示開始・警告などの短い信号演出（色収差・水平Glitch・ノイズ強調）を再生するRetainer Box。
@@ -30,6 +32,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|CRT")
 	void PlaySignal(EBoarCRTSignal Signal, float StrengthScale = 1.f);
 
+	/**
+	 * 画面遷移（ACF）の再生中なら終わるまで待ち、さらにDelay秒（実時間）後に信号演出を再生します。
+	 * 遷移のOverlayに覆われて見えない演出を出さないためです。待機中に再度呼ぶと、待機をやり直します。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|CRT")
+	void PlaySignalWhenVisible(EBoarCRTSignal Signal, float Delay = 0.f);
+
 	/** 再生中の演出を止め、Retainを切って通常描画へ戻します。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|CRT")
 	void StopSignal();
@@ -42,10 +51,27 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT", meta = (ClampMin = "0.0", ClampMax = "2.0"))
 	float DistortionScale = 1.f;
 
+	/** この部品の演出の長さの倍率（PresetのDurationに掛けます）。Pauseのように頻繁に開く画面は短くします。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT", meta = (ClampMin = "0.25", ClampMax = "3.0"))
+	float DurationScale = 1.f;
+
+	/** 表示されたとき（Slate Widgetの生成時）に、ShowSignalを自動で再生します。入力は待たせません。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT|Show")
+	bool bPlaySignalOnShow = false;
+
+	/** 表示されたときに再生する信号演出の種類。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT|Show", meta = (EditCondition = "bPlaySignalOnShow"))
+	EBoarCRTSignal ShowSignal = EBoarCRTSignal::Transition;
+
+	/** 表示されてから演出を始めるまでの待ち時間（秒、実時間）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT|Show", meta = (EditCondition = "bPlaySignalOnShow", ClampMin = "0.0", ClampMax = "2.0"))
+	float ShowSignalDelay = 0.f;
+
 	/** 表示中の全CRT Screenへ信号演出を送ります（確認用のコンソールコマンドから使います）。 */
 	static void PlaySignalOnAllScreens(EBoarCRTSignal Signal);
 
 	virtual void SynchronizeProperties() override;
+	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void ReleaseSlateResources(bool bReleaseChildren) override;
 	virtual void BeginDestroy() override;
 
@@ -60,7 +86,31 @@ private:
 	/** Effect MaterialへScalar値を書きます。 */
 	void SetEffectScalar(FName ParameterName, float Value);
 
-	/** 再生中の演出のPreset（倍率適用前）。 */
+	/** ACFの遷移イベントを受け、終了したら待機中の演出の待ち時間を数え始めます。 */
+	void HandleTransitionEvent(FACFTransitionHandle Handle, EACFTransitionEvent Event);
+
+	/** 待機中の演出の待ち時間を数え、経過したら再生します。 */
+	void StartPendingCountdown();
+
+	/** 待機中の演出とACFの購読を取り消します。 */
+	void CancelPendingSignal();
+
+	/** 表示待ちの演出の種類。 */
+	EBoarCRTSignal PendingSignal = EBoarCRTSignal::Transition;
+
+	/** 表示待ちの演出を再生するまでの待ち時間（秒、実時間）。 */
+	float PendingDelay = 0.f;
+
+	/** 表示待ちの演出の経過時間（秒、実時間）。 */
+	float PendingElapsed = 0.f;
+
+	/** 表示待ちの演出を数えるCore Tickerのハンドル。待機中だけ登録します。 */
+	FTSTicker::FDelegateHandle PendingTickerHandle;
+
+	/** ACFの遷移イベントの購読ハンドル。遷移の終了を待つ間だけ登録します。 */
+	FDelegateHandle TransitionEventHandle;
+
+	/** 再生中の演出のPreset（強さは倍率適用前、長さはDurationScale適用後）。 */
 	FBoarCRTSignalPreset ActivePreset;
 
 	/** 再生中の演出の種類（重なりの優先度判定に使います）。 */

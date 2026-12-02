@@ -27,6 +27,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "UI/BoarUILayers.h"
+#include "UI/BoarCRTSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "EngineUtils.h"
 
@@ -528,7 +529,7 @@ void ABoarPlayerController::HandleStageCleared(const FStageRunData& Run, int32 T
 	}
 
 	if (ResultWidgetClass)
-		ResultWidget = CreateWidget<UBoarResultWidget>(this, ResultWidgetClass);
+		ResultWidget = CreateWidget<UBoarResultWidget>(this, UBoarCRTSettings::ResolveScreenClass(ResultWidgetClass));
 
 	if (!ResultWidget)
 	{
@@ -674,7 +675,7 @@ void ABoarPlayerController::HandleStageGameOver()
 		PlayerHUDWidget->SetVisibility(ESlateVisibility::Collapsed);
 
 	UBoarGameOverWidget* Widget = GameOverWidgetClass
-			? CreateWidget<UBoarGameOverWidget>(this, GameOverWidgetClass)
+			? CreateWidget<UBoarGameOverWidget>(this, UBoarCRTSettings::ResolveScreenClass(GameOverWidgetClass))
 			: nullptr;
 	// 必須ボタンが欠けた画面は表示しません。C++で代替画面は作らず、GameOver状態のまま止めます（自動Retry・Level遷移なし）。
 	const TArray<FString> Missing = Widget ? Widget->GetMissingRequiredWidgets() : TArray<FString>();

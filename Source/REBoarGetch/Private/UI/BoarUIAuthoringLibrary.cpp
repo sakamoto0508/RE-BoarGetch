@@ -8,6 +8,8 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
+#include "Components/Image.h"
+#include "Components/NamedSlotInterface.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Kismet2/BlueprintEditorUtils.h"
@@ -41,6 +43,7 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "ImageUtils.h"
 #include "Containers/Ticker.h"
+#include "Animation/UMGSequenceTickManager.h"
 #include "Serialization/MemoryWriter.h"
 #include "AssetCompilingManager.h"
 #include "ShaderCompiler.h"
@@ -50,6 +53,27 @@
 #include "Engine/Texture2D.h"
 #include "UObject/StrongObjectPtr.h"
 #include "UI/BoarCRTScreen.h"
+#include "UI/BoarResultWidget.h"
+#include "UI/BoarGameOverWidget.h"
+#include "UI/BoarCRTMenuEntry.h"
+#include "Stage/StageRunData.h"
+
+namespace VerificationAnimationAccess
+{
+	/** 検証描画用：UUserWidgetのprotectedなAnimation更新を、派生型のusing宣言経由で呼び出す。 */
+	struct FAccess : UUserWidget
+	{
+		using UUserWidget::TickActionsAndAnimation;
+	};
+
+	void Tick(UUserWidget* Widget, float DeltaTime)
+	{
+		void (UUserWidget::*TickFunction)(float) = &FAccess::TickActionsAndAnimation;
+		(Widget->*TickFunction)(DeltaTime);
+		if (UUMGSequenceTickManager* Manager = UUMGSequenceTickManager::Get(Widget))
+			Manager->ForceFlush();
+	}
+}
 
 namespace
 {
@@ -66,6 +90,11 @@ namespace
 			Out += FString::Printf(
 				TEXT(" text=\"%s\" size=%.0f font=%s color=%s"), *Text->GetText().ToString(), Text->GetFont().Size,
 				*GetNameSafe(Text->GetFont().FontObject), *Text->GetColorAndOpacity().GetSpecifiedColor().ToString());
+		if (const UImage* Image = Cast<UImage>(Widget))
+			Out += FString::Printf(TEXT(" res=%s tint=%s"), *GetNameSafe(Image->GetBrush().GetResourceObject()),
+				*Image->GetColorAndOpacity().ToString());
+		if (Widget->GetRenderOpacity() < 1.f)
+			Out += FString::Printf(TEXT(" opacity=%.2f"), Widget->GetRenderOpacity());
 		if (Widget->Slot)
 			Out += FString::Printf(TEXT(" slot=%s"), *Widget->Slot->GetClass()->GetName());
 
@@ -80,6 +109,19 @@ namespace
 		if (const UPanelWidget* Panel = Cast<UPanelWidget>(Widget))
 			for (int32 I = 0; I < Panel->GetChildrenCount(); ++I)
 				DescribeWidget(Panel->GetChildAt(I), Depth + 1, Out);
+
+		// 配置したUser WidgetのNamed Slotへ入れた中身（ボタンなど）も、親のWidget Treeに属するため続けて出力する。
+		if (INamedSlotInterface* Host = Cast<INamedSlotInterface>(Widget); Host && !Cast<UPanelWidget>(Widget))
+		{
+			TArray<FName> SlotNames;
+			Host->GetSlotNames(SlotNames);
+			for (const FName SlotName : SlotNames)
+				if (UWidget* Content = Host->GetContentForSlot(SlotName))
+				{
+					Out += FString::ChrN((Depth + 1) * 2, TEXT(' ')) + FString::Printf(TEXT("<slot %s>\n"), *SlotName.ToString());
+					DescribeWidget(Content, Depth + 2, Out);
+				}
+		}
 	}
 
 	FFrameNumber ToFrame(const UMovieScene* Scene, float Seconds)
@@ -196,6 +238,85 @@ UWidget* UBoarUIAuthoringLibrary::EnsureWidget(UObject* Object, TSubclassOf<UWid
 	return Widget;
 }
 
+bool UBoarUIAuthoringLibrary::ReplaceUserWidget(UObject* Object, FName OldName, TSubclassOf<UUserWidget> NewClass, FName NewName)
+{
+	UWidgetBlueprint* WBP = Cast<UWidgetBlueprint>(Object);
+	if (!WBP || !WBP->WidgetTree || !NewClass || OldName.IsNone() || NewName.IsNone())
+		return false;
+
+	if (UWidget* Existing = WBP->WidgetTree->FindWidget(NewName))
+	{
+		// 前回の置き換えで変数登録が残っていた場合に備え、旧Widgetが木に無ければ登録も外す。
+		if (!WBP->WidgetTree->FindWidget(OldName))
+			WBP->OnVariableRemoved(OldName);
+		return Existing->IsA(NewClass);
+	}
+
+	UUserWidget* Old = Cast<UUserWidget>(WBP->WidgetTree->FindWidget(OldName));
+	UPanelWidget* Parent = Old ? Old->GetParent() : nullptr;
+	if (!Parent)
+		return false;
+
+	WBP->Modify();
+	Parent->Modify();
+	Old->Modify();
+	UUserWidget* New = WBP->WidgetTree->ConstructWidget<UUserWidget>(NewClass, NewName);
+
+	// Named Slotの中身を先に移す。中身は親画面のWidget Treeに属したままなので、親のC++が名前で探せる。
+	TArray<FName> SlotNames;
+	Old->GetSlotNames(SlotNames);
+	for (const FName SlotName : SlotNames)
+	{
+		if (UWidget* Content = Old->GetContentForSlot(SlotName))
+		{
+			Old->SetContentForSlot(SlotName, nullptr);
+			New->SetContentForSlot(SlotName, Content);
+		}
+	}
+
+	// 元のSlot（位置・Anchor）を新しいWidgetへ付け替え、旧Widgetは木から外す。
+	if (!Parent->ReplaceChildAt(Parent->GetChildIndex(Old), New))
+		return false;
+
+	Old->Slot = nullptr;
+	New->bIsVariable = Old->bIsVariable;
+	WBP->OnVariableRemoved(OldName);
+	WBP->OnVariableAdded(NewName);
+	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(WBP);
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::SetVerificationSelection(UUserWidget* Widget, int32 Index)
+{
+	if (UBoarGameOverWidget* GameOver = Cast<UBoarGameOverWidget>(Widget))
+	{
+		GameOver->PreviewSelection(Index);
+		return true;
+	}
+
+	if (!Widget || !Widget->WidgetTree)
+		return false;
+
+	// 画面上の並び（上から順）で番号を付ける。
+	TArray<UBoarCRTMenuEntry*> Entries;
+	Widget->WidgetTree->ForEachWidget([&Entries](UWidget* Child)
+	{
+		if (UBoarCRTMenuEntry* Entry = Cast<UBoarCRTMenuEntry>(Child))
+			Entries.Add(Entry);
+	});
+	Entries.Sort([](const UBoarCRTMenuEntry& A, const UBoarCRTMenuEntry& B)
+	{
+		const UCanvasPanelSlot* SA = Cast<UCanvasPanelSlot>(A.Slot);
+		const UCanvasPanelSlot* SB = Cast<UCanvasPanelSlot>(B.Slot);
+		return (SA ? SA->GetPosition().Y : 0.0) < (SB ? SB->GetPosition().Y : 0.0);
+	});
+
+	for (int32 I = 0; I < Entries.Num(); ++I)
+		Entries[I]->SetSelected(I == Index, true);
+
+	return Entries.IsValidIndex(Index);
+}
+
 UWidget* UBoarUIAuthoringLibrary::FindBlueprintWidget(UObject* Object, FName WidgetName)
 {
 	const UWidgetBlueprint* WBP = Cast<UWidgetBlueprint>(Object);
@@ -253,6 +374,27 @@ int32 UBoarUIAuthoringLibrary::PlayCRTSignalOnWidget(UUserWidget* Widget, EBoarC
 	}
 
 	return Count;
+}
+
+bool UBoarUIAuthoringLibrary::InitializeVerificationResult(UUserWidget* ResultWidget, FName StageId, const TArray<FName>& NewBoarUniqueIds,
+	int32 SpecialCoinCount, int32 HousedCount, int32 TargetCount, float ClearTimeSeconds)
+{
+	UBoarResultWidget* Result = Cast<UBoarResultWidget>(ResultWidget);
+	if (!Result)
+		return false;
+
+	FStageRunData Run;
+	Run.StageId = StageId;
+	Run.NewBoarUniqueIds = NewBoarUniqueIds;
+	Run.HousedBoarUniqueIds = NewBoarUniqueIds;
+	Run.CurrentHousedCount = HousedCount;
+	Run.ClearTimeSeconds = ClearTimeSeconds;
+	for (int32 Index = 0; Index < SpecialCoinCount; ++Index)
+		Run.SpecialCoinIds.Add(*FString::Printf(TEXT("VerificationCoin%d"), Index));
+	Run.bResultFrozen = true;
+	Result->InitializeResult(Run, TargetCount);
+	Result->SetSaveFailed(false);
+	return true;
 }
 
 UUserWidget* UBoarUIAuthoringLibrary::CreateVerificationWidget(TSubclassOf<UUserWidget> WidgetClass)
@@ -321,8 +463,12 @@ bool UBoarUIAuthoringLibrary::RenderWidgetToPng(UUserWidget* Widget, FVector2D S
 
 	for (int32 Frame = 0; Frame < FMath::Max(Frames, 1); ++Frame)
 	{
+		// Retainer Boxなどは「新しいフレームか」をGFrameCounterで判断するため、ゲームのフレームと同じく1枚ごとに進める。
+		++GFrameCounter;
 		FTSTicker::GetCoreTicker().Tick(DeltaTime);
 		Renderer.DrawWidget(Target, SlateWidget, DrawScale, Size, DeltaTime);
+		// Viewportに無いWidgetのWidget Animationは誰も進めないため、ゲームのフレームと同じ刻みでここから進める。
+		VerificationAnimationAccess::Tick(Widget, DeltaTime);
 	}
 
 	// Slateはゲーム画面と同じくガンマ空間の値を書く。Render Targetが浮動小数形式でも、その値をそのまま8bitへ量子化して保存する
@@ -930,6 +1076,37 @@ bool UBoarUIAuthoringLibrary::ConfigureTextBlockStyle(UObject* Object, FName Wid
 	TextBlock->SetShadowColorAndOpacity(ShadowColor);
 	TextBlock->SetJustification(ETextJustify::Center);
 	FBlueprintEditorUtils::MarkBlueprintAsModified(WBP);
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::SetCanvasSlotAnchors(UObject* Object, FName WidgetName, FVector2D AnchorMin, FVector2D AnchorMax, FVector2D Alignment)
+{
+	UWidgetBlueprint* WBP = Cast<UWidgetBlueprint>(Object);
+	UWidget* Widget = WBP && WBP->WidgetTree ? WBP->WidgetTree->FindWidget(WidgetName) : nullptr;
+	UCanvasPanelSlot* CanvasSlot = Widget ? Cast<UCanvasPanelSlot>(Widget->Slot) : nullptr;
+	if (!CanvasSlot)
+		return false;
+
+	WBP->Modify();
+	CanvasSlot->Modify();
+	CanvasSlot->SetAnchors(FAnchors(AnchorMin.X, AnchorMin.Y, AnchorMax.X, AnchorMax.Y));
+	CanvasSlot->SetAlignment(Alignment);
+	FBlueprintEditorUtils::MarkBlueprintAsModified(WBP);
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::SetChildOrder(UObject* Object, FName WidgetName, int32 NewIndex)
+{
+	UWidgetBlueprint* WBP = Cast<UWidgetBlueprint>(Object);
+	UWidget* Widget = WBP && WBP->WidgetTree ? WBP->WidgetTree->FindWidget(WidgetName) : nullptr;
+	UPanelWidget* Parent = Widget ? Widget->GetParent() : nullptr;
+	if (!Parent)
+		return false;
+
+	WBP->Modify();
+	Parent->Modify();
+	Parent->ShiftChild(FMath::Clamp(NewIndex, 0, Parent->GetChildrenCount() - 1), Widget);
+	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(WBP);
 	return true;
 }
 

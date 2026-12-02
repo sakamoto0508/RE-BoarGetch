@@ -12,7 +12,6 @@
 #include "Gadget/GadgetBase.h"
 #include "Component/GadgetComponent.h"
 #include "Gadget/GadgetDataAsset.h"
-#include "ACFTransitionSubsystem.h"
 #include "UI/BoarCRTImage.h"
 #include "UI/BoarCRTScreen.h"
 
@@ -48,12 +47,6 @@ void UBoarHUDWidget::NativeConstruct()
 	DisplayedCaptureCount = INDEX_NONE;
 	DisplayedSelectedSlot = INDEX_NONE;
 	ScheduleBootSignals();
-}
-
-void UBoarHUDWidget::NativeDestruct()
-{
-	CancelBootSignals();
-	Super::NativeDestruct();
 }
 
 // 未配置のWidgetも含めてスロット順を維持し、装備添字と表示の対応を揃えます。
@@ -218,101 +211,22 @@ void UBoarHUDWidget::UpdateHealth(float CurrentHealth, float MaxHealth)
 
 void UBoarHUDWidget::PlayGlow(UBoarCRTImage* Glow, EBoarCRTSignal Signal)
 {
-	if (!Glow)
-		return;
-
-	const UBoarCRTSettings* Settings = GetDefault<UBoarCRTSettings>();
-	const FBoarCRTSignalPreset& Preset = Settings->GetSignalPreset(Signal);
-	const float Strength = Preset.GlowIntensity * Settings->GetSignalScale(UBoarCRTSettings::GetEffectiveLevel());
-	Glow->PlayPulse(Strength, Preset.Duration);
+	if (Glow)
+	{
+		Glow->PlaySignalGlow(Signal);
+	}
 }
 
 void UBoarHUDWidget::ScheduleBootSignals()
 {
-	CancelBootSignals();
-
-	if (!HealthScreen && !CaptureScreen && !GadgetScreen)
-		return;
-
-	// Level遷移の演出（ACFのOverlay）はHUDより前面に描かれるため、覆われている間に再生しても見えない。終わってから始める。
-	UACFTransitionSubsystem* Transitions = UACFTransitionSubsystem::Get(this);
-	if (Transitions && Transitions->IsTransitionActive())
+	// 各Screenが画面遷移（ACF）の終了を待ってから再生する。待機・Tickerの解除はScreenの寿命に合わせて行われる。
+	UBoarCRTScreen* const Screens[] = { HealthScreen, CaptureScreen, GadgetScreen };
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Screens); ++Index)
 	{
-		TransitionEventHandle = Transitions->OnTransitionEventNative.AddUObject(this, &UBoarHUDWidget::HandleTransitionEvent);
-		return;
-	}
-
-	StartBootSignals();
-}
-
-void UBoarHUDWidget::HandleTransitionEvent(FACFTransitionHandle Handle, EACFTransitionEvent Event)
-{
-	if (!ACFTransition::IsTerminal(Event))
-		return;
-
-	// イベント配信中に購読を外すと配信側の反復を乱す可能性があるため、解除と開始はTickerの次フレームで行う。
-	StartBootSignals();
-}
-
-void UBoarHUDWidget::StartBootSignals()
-{
-	BootElapsed = 0.f;
-	BootSignalsSent = 0;
-
-	if (BootTickerHandle.IsValid())
-		return;
-
-	// 実時間のCore Tickerを使い、World TimerのPauseやTime Dilationに影響されないようにする。
-	BootTickerHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float DeltaTime)
-	{
-		if (TransitionEventHandle.IsValid())
+		if (Screens[Index])
 		{
-			if (UACFTransitionSubsystem* Transitions = UACFTransitionSubsystem::Get(this))
-			{
-				Transitions->OnTransitionEventNative.Remove(TransitionEventHandle);
-			}
-
-			TransitionEventHandle.Reset();
+			Screens[Index]->PlaySignalWhenVisible(EBoarCRTSignal::Transition, BootSignalStagger * Index);
 		}
-
-		BootElapsed += DeltaTime;
-		UBoarCRTScreen* const Screens[] = { HealthScreen, CaptureScreen, GadgetScreen };
-		while (BootSignalsSent < UE_ARRAY_COUNT(Screens) && BootElapsed >= BootSignalStagger * BootSignalsSent)
-		{
-			if (UBoarCRTScreen* Screen = Screens[BootSignalsSent])
-			{
-				Screen->PlaySignal(EBoarCRTSignal::Transition);
-			}
-
-			++BootSignalsSent;
-		}
-
-		if (BootSignalsSent >= UE_ARRAY_COUNT(Screens))
-		{
-			BootTickerHandle.Reset();
-			return false;
-		}
-
-		return true;
-	}));
-}
-
-void UBoarHUDWidget::CancelBootSignals()
-{
-	if (TransitionEventHandle.IsValid())
-	{
-		if (UACFTransitionSubsystem* Transitions = UACFTransitionSubsystem::Get(this))
-		{
-			Transitions->OnTransitionEventNative.Remove(TransitionEventHandle);
-		}
-
-		TransitionEventHandle.Reset();
-	}
-
-	if (BootTickerHandle.IsValid())
-	{
-		FTSTicker::GetCoreTicker().RemoveTicker(BootTickerHandle);
-		BootTickerHandle.Reset();
 	}
 }
 

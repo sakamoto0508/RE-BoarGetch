@@ -1,4 +1,5 @@
 #include "UI/BoarResultBoarCard.h"
+#include "UI/BoarCRTImage.h"
 
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
@@ -21,6 +22,7 @@ void UBoarResultBoarCard::SetTexture(UImage* Image, UTexture2D* Texture) const
 void UBoarResultBoarCard::SetBoarEntry(UTexture2D* InPhoto, const FText& Number, const FText& Name, const FText& InSubText,
                                        bool bIsNew)
 {
+	bShowingNew = bIsNew;
 	SetTexture(CardFrame, bIsNew ? FrameNewTexture : FrameNormalTexture);
 	SetTexture(PhotoCorners, bIsNew ? CornersNewTexture : CornersNormalTexture);
 	SetTexture(Photo, InPhoto ? InPhoto : PlaceholderPhotoTexture.Get());
@@ -54,8 +56,15 @@ void UBoarResultBoarCard::SetBoarEntry(UTexture2D* InPhoto, const FText& Number,
 		NewTag->SetVisibility(bIsNew ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 }
 
+void UBoarResultBoarCard::PlayNewHighlight()
+{
+	if (bShowingNew && NewGlow)
+		NewGlow->PlaySignalGlow(EBoarCRTSignal::Focus);
+}
+
 void UBoarResultBoarCard::SetEmptySlot()
 {
+	bShowingNew = false;
 	SetTexture(CardFrame, FrameEmptyTexture);
 	SetTexture(PhotoCorners, CornersEmptyTexture);
 	SetTexture(Photo, EmptyPhotoTexture);

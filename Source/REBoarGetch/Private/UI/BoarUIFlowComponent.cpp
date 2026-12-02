@@ -1,4 +1,5 @@
 #include "UI/BoarUIFlowComponent.h"
+#include "UI/BoarCRTSettings.h"
 #include "REBoarGetch.h"
 #include "UI/BoarUILayers.h"
 #include "Audio/BoarAudioManagerSubsystem.h"
@@ -428,7 +429,7 @@ void UBoarUIFlowComponent::OpenPauseMenu()
 		!Mode || !Mode->CanAdvanceStage() || UGameplayStatics::IsGamePaused(this))
 		return;
 
-	auto* Widget = CreateWidget<UBoarPauseWidget>(PC, PC->PauseWidgetClass);
+	auto* Widget = CreateWidget<UBoarPauseWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->PauseWidgetClass));
 	if (!Widget)
 		return;
 	if (!PC->SetPause(true))
@@ -509,7 +510,7 @@ void UBoarUIFlowComponent::LeaveStageFromPause()
 		PC->GetLobbyLevel().IsNull() || PC->bLevelTransitionRequested)
 		return;
 
-	LobbyExitConfirmation = CreateWidget<UBoarConfirmationWidget>(PC, PC->LobbyExitConfirmationClass);
+	LobbyExitConfirmation = CreateWidget<UBoarConfirmationWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->LobbyExitConfirmationClass));
 	if (!LobbyExitConfirmation)
 		return;
 

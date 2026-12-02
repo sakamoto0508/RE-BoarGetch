@@ -6,6 +6,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UI/BoarCRTImage.h"
 #include "UObject/UObjectIterator.h"
+#include "ACFTransitionSubsystem.h"
 
 #define LOCTEXT_NAMESPACE "BoarCRTScreen"
 
@@ -68,6 +69,93 @@ void UBoarCRTScreen::SynchronizeProperties()
 	}
 }
 
+TSharedRef<SWidget> UBoarCRTScreen::RebuildWidget()
+{
+	TSharedRef<SWidget> Widget = Super::RebuildWidget();
+
+	// 表示のたびにSlate Widgetが作られるので、ここを「表示開始」とする。DesignerのPreviewでは再生しない。
+	if (bPlaySignalOnShow && !IsDesignTime())
+	{
+		PlaySignalWhenVisible(ShowSignal, ShowSignalDelay);
+	}
+
+	return Widget;
+}
+
+void UBoarCRTScreen::PlaySignalWhenVisible(EBoarCRTSignal Signal, float Delay)
+{
+	CancelPendingSignal();
+	PendingSignal = Signal;
+	PendingDelay = FMath::Max(Delay, 0.f);
+
+	// Level遷移の演出（ACFのOverlay）は全UIより前面に描かれるため、覆われている間に再生しても見えない。
+	UACFTransitionSubsystem* Transitions = UACFTransitionSubsystem::Get(this);
+	if (Transitions && Transitions->IsTransitionActive())
+	{
+		TransitionEventHandle = Transitions->OnTransitionEventNative.AddUObject(this, &UBoarCRTScreen::HandleTransitionEvent);
+		return;
+	}
+
+	StartPendingCountdown();
+}
+
+void UBoarCRTScreen::HandleTransitionEvent(FACFTransitionHandle Handle, EACFTransitionEvent Event)
+{
+	if (ACFTransition::IsTerminal(Event))
+	{
+		// イベント配信中に購読を外すと配信側の反復を乱す可能性があるため、解除はTickerの中で行う。
+		StartPendingCountdown();
+	}
+}
+
+void UBoarCRTScreen::StartPendingCountdown()
+{
+	PendingElapsed = 0.f;
+	if (PendingTickerHandle.IsValid())
+		return;
+
+	// 実時間のCore Tickerを使い、PauseやTime Dilationで待ち時間が伸びないようにする。
+	PendingTickerHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float DeltaTime)
+	{
+		if (TransitionEventHandle.IsValid())
+		{
+			if (UACFTransitionSubsystem* Transitions = UACFTransitionSubsystem::Get(this))
+			{
+				Transitions->OnTransitionEventNative.Remove(TransitionEventHandle);
+			}
+
+			TransitionEventHandle.Reset();
+		}
+
+		PendingElapsed += DeltaTime;
+		if (PendingElapsed < PendingDelay)
+			return true;
+
+		PendingTickerHandle.Reset();
+		PlaySignal(PendingSignal);
+		return false;
+	}));
+}
+
+void UBoarCRTScreen::CancelPendingSignal()
+{
+	if (TransitionEventHandle.IsValid())
+	{
+		if (UACFTransitionSubsystem* Transitions = UACFTransitionSubsystem::Get(this))
+		{
+			Transitions->OnTransitionEventNative.Remove(TransitionEventHandle);
+		}
+
+		TransitionEventHandle.Reset();
+	}
+
+	if (PendingTickerHandle.IsValid())
+	{
+		FTSTicker::GetCoreTicker().RemoveTicker(PendingTickerHandle);
+		PendingTickerHandle.Reset();
+	}
+}
+
 void UBoarCRTScreen::PlaySignal(EBoarCRTSignal Signal, float StrengthScale)
 {
 	const UBoarCRTSettings* Settings = GetDefault<UBoarCRTSettings>();
@@ -80,6 +168,8 @@ void UBoarCRTScreen::PlaySignal(EBoarCRTSignal Signal, float StrengthScale)
 		return;
 
 	ActivePreset = Settings->GetSignalPreset(Signal);
+	// 画面ごとの長さの調整（頻繁に開く画面は短く）を適用する。
+	ActivePreset.Duration *= DurationScale;
 	ActiveSignal = Signal;
 	ActiveScale = LevelScale;
 	Elapsed = 0.f;
@@ -95,14 +185,22 @@ void UBoarCRTScreen::PlaySignal(EBoarCRTSignal Signal, float StrengthScale)
 	// Effect Materialが無い環境では、Render Targetだけ確保して素通しになるのを避ける。
 	SetRetainRendering(bNeedsDistortion && GetEffectMaterialInterface() != nullptr);
 
-	if (ActivePreset.NoiseBoost > 0.f && GetContent())
+	if ((ActivePreset.NoiseBoost > 0.f || ActivePreset.GlowIntensity > 0.f) && GetContent())
 	{
+		// Overlayにはノイズ強調、Screenの信号に合わせる発光にはPresetの発光量を送る。
 		UWidgetTree::ForWidgetAndChildren(GetContent(), [this](UWidget* Child)
 		{
-			UBoarCRTImage* Overlay = Cast<UBoarCRTImage>(Child);
-			if (Overlay && Overlay->bUseLevelOverlayMaterial)
+			UBoarCRTImage* Image = Cast<UBoarCRTImage>(Child);
+			if (!Image)
+				return;
+
+			if (Image->bUseLevelOverlayMaterial)
 			{
-				Overlay->PlayPulse(ActivePreset.NoiseBoost * ActiveScale, ActivePreset.Duration);
+				Image->PlayPulse(ActivePreset.NoiseBoost * ActiveScale, ActivePreset.Duration);
+			}
+			else if (Image->bPulseWithScreenSignal)
+			{
+				Image->PlayPulse(ActivePreset.GlowIntensity * ActiveScale, ActivePreset.Duration);
 			}
 		});
 	}
@@ -204,13 +302,16 @@ void UBoarCRTScreen::PlaySignalOnAllScreens(EBoarCRTSignal Signal)
 
 void UBoarCRTScreen::ReleaseSlateResources(bool bReleaseChildren)
 {
-	// 画面を閉じた・作り直したときに、Retain状態やTickerを次の表示へ残さない。
+	// 画面を閉じた・作り直したときに、Retain状態や待機中の演出を次の表示へ残さない。
+	CancelPendingSignal();
 	StopSignal();
 	Super::ReleaseSlateResources(bReleaseChildren);
 }
 
 void UBoarCRTScreen::BeginDestroy()
 {
+	CancelPendingSignal();
+
 	if (SignalTickerHandle.IsValid())
 	{
 		FTSTicker::GetCoreTicker().RemoveTicker(SignalTickerHandle);

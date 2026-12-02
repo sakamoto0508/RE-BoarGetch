@@ -1,4 +1,5 @@
 #include "UI/BoarResultWidget.h"
+#include "UI/BoarCRTImage.h"
 #include "REBoarGetch.h"
 
 #include "Components/TextBlock.h"
@@ -274,6 +275,11 @@ void UBoarResultWidget::StartRevealStep(int32 Index)
 	if (Anims[Index])
 		PlayAnimation(Anims[Index]);
 
+	// 表示演出だけのきっかけ。値や判定には関わらない。
+	if (RevealGlowWidgetNames.IsValidIndex(Index))
+		if (UBoarCRTImage* Glow = ResolveNamedWidget<UBoarCRTImage>(WidgetTree, RevealGlowWidgetNames[Index]))
+			Glow->PlaySignalGlow(EBoarCRTSignal::Focus);
+
 	if (Sounds[Index] && GetGameInstance())
 		if (auto* Audio = GetGameInstance()->GetSubsystem<UBoarAudioManagerSubsystem>()) Audio->PlaySoundEffect2D(
 			this, Sounds[Index]);
@@ -315,6 +321,11 @@ void UBoarResultWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 		bRevealRunning = false;
 		bDismissInputAccepted = true;
 		LateRevealAge = 0.f;
+
+		// NEWカードが見え始めるのに合わせて、NEW表示を短く光らせる（NEWの判定は確定済みRunのまま）。
+		for (const FName Name : BoarCardWidgetNames)
+			if (UBoarResultBoarCard* Card = ResolveNamedWidget<UBoarResultBoarCard>(WidgetTree, Name))
+				Card->PlayNewHighlight();
 
 		if (Anim_ContinueGuide)
 			PlayAnimation(Anim_ContinueGuide, 0.f, 0);

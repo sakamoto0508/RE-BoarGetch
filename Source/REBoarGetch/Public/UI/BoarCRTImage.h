@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/Image.h"
 #include "Containers/Ticker.h"
+#include "UI/BoarCRTSettings.h"
 #include "BoarCRTImage.generated.h"
 
 class UTexture;
@@ -27,6 +28,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|CRT")
 	void PlayPulse(float Strength, float Duration);
 
+	/**
+	 * 信号演出Preset（Focus・Warningなど）のGlowIntensityとDurationで発光させます。強さはCRTの強さ（OFF/Weak/Medium）に合わせ、OFFでは光りません。
+	 * 選択・成功・警告のきっかけから呼ぶ共通の入口です。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|CRT")
+	void PlaySignalGlow(EBoarCRTSignal Signal);
+
 	/** 再生中のPulseを止め、値を0へ戻します。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|CRT")
 	void StopPulse();
@@ -47,6 +55,24 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT")
 	FName PulseParameterName = TEXT("Signal");
 
+	/**
+	 * 発光用途（bUseLevelOverlayMaterial=false）で、Pulseを再生していない間はCollapsedにして描画しません。
+	 * Pulseが0でも半透明の描画が毎フレーム残らないようにするための設定です。
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT", meta = (EditCondition = "!bUseLevelOverlayMaterial"))
+	bool bCollapseWhenIdle = false;
+
+	/**
+	 * 発光用途で、親のUBoarCRTScreenが信号演出を再生したときに、PresetのGlowIntensityでPulseします。
+	 * 個別のきっかけ（選択・捕獲など）で光らせる発光ではfalseのままにします。
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT", meta = (EditCondition = "!bUseLevelOverlayMaterial"))
+	bool bPulseWithScreenSignal = false;
+
+	/** PlaySignalGlowで使うPresetの長さに掛ける倍率。フェードインと重なる表示（Resultの行など）では長めにして光の走査を見せます。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT", meta = (EditCondition = "!bUseLevelOverlayMaterial", ClampMin = "0.25", ClampMax = "4.0"))
+	float GlowDurationScale = 1.f;
+
 	virtual void SynchronizeProperties() override;
 	virtual void ReleaseSlateResources(bool bReleaseChildren) override;
 	virtual void BeginDestroy() override;
@@ -64,6 +90,9 @@ private:
 
 	/** OnLevelChangedの購読を解除します。 */
 	void UnbindLevelChanged();
+
+	/** bCollapseWhenIdleのとき、Pulseの再生中だけ描画するよう表示状態を切り替えます。 */
+	void UpdateIdleVisibility(bool bPulsing);
 
 	/** 現在のMaterialへScalar値を書きます（Materialが無ければ何もしません）。 */
 	void SetScalar(FName ParameterName, float Value);
