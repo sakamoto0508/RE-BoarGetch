@@ -112,6 +112,9 @@ void ABoarPlayerController::OnPossess(APawn* InPawn)
 	// RespawnやPawn切替後も古いCharacterのDelegateを購読し続けないよう、
 	// HUDの監視対象を新しくPossessしたCharacterへ付け替える。
 	ABoarPlayerCharacter* PlayerCharacter = Cast<ABoarPlayerCharacter>(InPawn);
+	// 場所ごとのジャンプ回数の上限（Lobbyでは二段ジャンプなし）。0なら元の設定へ戻す。
+	if (PlayerCharacter)
+		PlayerCharacter->SetJumpCountLimit(MaxJumpCountLimit);
 	BindPlayerHealth(PlayerCharacter);
 	BindPlayerStamina(PlayerCharacter);
 	BindPlayerGadgets(PlayerCharacter);

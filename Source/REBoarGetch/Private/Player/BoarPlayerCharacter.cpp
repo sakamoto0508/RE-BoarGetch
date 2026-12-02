@@ -105,6 +105,17 @@ ABoarPlayerCharacter::ABoarPlayerCharacter(const FObjectInitializer& ObjectIniti
 	GetCharacterMovement()->AirControl = AirControl;
 }
 
+int32 ABoarPlayerCharacter::ResolveJumpMaxCount(int32 Setting, int32 Limit)
+{
+	const int32 Base = FMath::Max(1, Setting);
+	return Limit > 0 ? FMath::Min(Base, Limit) : Base;
+}
+
+void ABoarPlayerCharacter::SetJumpCountLimit(int32 Limit)
+{
+	JumpMaxCount = ResolveJumpMaxCount(MaxJumpCountSetting, Limit);
+}
+
 void ABoarPlayerCharacter::PostInitializeComponents()
 {
 	Super::PostInitializeComponents();

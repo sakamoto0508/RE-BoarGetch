@@ -141,6 +141,10 @@ public:
 	/** GameModeが解決した依存先を受け取り、HPと装備を一度だけ準備します。 */
 	bool InitializeForPlay(const FBoarGadgetLoadoutContext& Context);
 	bool IsReadyForPlay() const { return bStageInitialized; }
+	/** 場所ごとのジャンプ回数の上限を適用します。0以下なら制限せず、MaxJumpCountSettingに戻します。 */
+	void SetJumpCountLimit(int32 Limit);
+	/** MaxJumpCountSettingと場所の上限から、実際のジャンプ可能回数を決めます（1以上）。 */
+	static int32 ResolveJumpMaxCount(int32 Setting, int32 Limit);
 
 private:
 	friend class FBoarGameplayRegressionTest;

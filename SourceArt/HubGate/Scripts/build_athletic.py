@@ -1,22 +1,21 @@
 """Athletic jump course for L_Lobby_Redesign (Blender 5.x, background); replaces the four-block practice course.
 blender -b --factory-startup --python build_athletic.py
 
-Sized for BP_PlayerCharacter as it plays now (CharacterMovement overrides read from the BP: JumpZVelocity 1180,
-GravityScale 2.5 -> 2450 cm/s^2, AirControl 0.7, 2 jumps, walk 500 / dash 900, capsule r 21 / half height 88, step 45):
-  one jump lifts the feet 1180^2 / (2 * 2450) = 284 cm in 0.48 s; a double jump at the apex reaches ~568 cm;
-  a flat single jump carries ~480 cm walking, ~870 cm dashing.
-Route (world, cm; the course sits in the lobby's open north-east quarter, x 420 .. 1270, y 640 .. 1450):
-  0 start mat (420, 700)
-  1 ramp deck   ramp 35 deg up +X to a deck, top 120              (walk up; under the 44.7 deg walkable limit)
-  2 posts       three round posts, tops 160 / 200 / 240, edge gaps ~100 (hop, hop, hop)
-  3 beam        balance beam 36 cm wide, top 240, 290 long along +Y
-  4 deck        180 x 180, top 240 (end of the beam)
-  5 deck        180 x 180, top 240, 180 cm gap from deck 4 (a running jump)
-  6 block       160 x 160, top 540: +300 over deck 5, beyond one jump (284) -> double jump
-  7 goal        200 x 200, top 740, in the middle of the course (800, 1060): +200 from block 6 (one jump),
-                beacons and the boar emblem on top
-Every piece has its pivot at its own bottom centre (the deck of piece 1 starts at the ramp foot) and exports UCX hulls
-(boxes, a wedge, 16-sided posts) for exact simple collision; import with collision on.
+Built for a single jump: the lobby turns the double jump off (BP_PC_Lobby.MaxJumpCountLimit = 1). From the
+BP_PlayerCharacter movement (JumpZVelocity 1180, GravityScale 2.5 -> 2450 cm/s^2, AirControl 0.7, walk 500,
+capsule r 21 / half height 88) one jump lifts the feet 1180^2 / (2 * 2450) = 284 cm; landing 160 cm higher leaves
+about 0.8 s in the air, ~400 cm of travel at walking speed.
+Rules the layout keeps:
+  - every piece is 160 cm above the one before (one jump with margin), so the piece two ahead is +320 cm: out of
+    reach, so no piece can be skipped, and from the floor (or the 130 cm parapets, the 232 cm boundary post) only
+    piece 1 can be reached: the course cannot be entered half way;
+  - nothing needs the double jump; the difficulty comes from small landings (round posts r 45 / r 40, a 30 cm beam)
+    and gaps of 150 .. 250 cm.
+Route (world, cm; laid out in ue_apply_athletic.py to the right of the player start):
+  1 step   140 x 140, top 160      2 post  r 45, top 320      3 deck  120 x 120, top 480
+  4 beam   30 x 300, top 640       5 post  r 40, top 800      6 goal  160 x 160, top 960 (beacons, boar emblem)
+Every piece has its pivot at its bottom centre and exports UCX hulls (boxes, 16-sided posts) for exact simple
+collision; import with collision on.
 Material slots: White, Navy, Yellow, NeonBlue, PanelWhite, BluePanel. Writes FBX/SM_HubAthletic_*.fbx, Blend/HubAthletic.blend."""
 import bpy, bmesh, os, sys, math
 
@@ -27,9 +26,6 @@ import build_practice as P
 import build_archive_room as AR
 
 P.SEG.update({5: 'afgcd', 6: 'afgedc', 7: 'abc'})
-RAMP_LEN, RAMP_TOP, DECK_LEN, RAMP_W = 170.0, 120.0, 150.0, 140.0
-POST_R = 50.0
-BEAM_LEN, BEAM_W, BEAM_TOP = 290.0, 36.0, 240.0
 
 
 def hull(name, pts_list):
@@ -121,50 +117,9 @@ def build_deck(name, wx, wy, h, n, faces=('-X', '-Y'), ribs=(), goal=False):
     return ob, hull(name, [box_pts(-hx - 2, hx + 2, -hy - 2, hy + 2, 0, h)])
 
 
-def build_ramp_deck(n):
-    """Ramp from x 0 (floor) up +X to x RAMP_LEN at RAMP_TOP, then a deck to RAMP_LEN + DECK_LEN."""
-    name = 'SM_HubAthletic_RampDeck'
-    mb = G.MB(name)
-    hw, L, T, D = RAMP_W / 2, RAMP_LEN, RAMP_TOP, DECK_LEN
-    # ramp: navy sides, a pale surface with yellow chevrons pointing up the slope, white side caps
-    for s in (-1, 1):
-        mb.face([(0, s * hw, 0), (L, s * hw, 0), (L, s * hw, T)], 'Navy', (0, s, 0))
-    up = (-T, 0, L)
-    mb.face([(0, -hw, 0), (L, -hw, T), (L, hw, T), (0, hw, 0)], 'PanelWhite', up)
-    nrm = math.hypot(L, T)
-    lift = lambda x, y, d=0.6: (x - d * T / nrm, y, x * T / L + d * L / nrm)
-    for i in range(3):
-        x0 = 30 + i * 45
-        for s in (-1, 1):
-            q = [(x0 + 18, 0), (x0, s * 44), (x0 - 12, s * 44), (x0 + 6, 0)]
-            mb.face([lift(x, y) for x, y in q], 'Yellow', up)
-    for s in (-1, 1):  # yellow edge strips along both ramp edges
-        mb.face([lift(0, s * (hw - 1)), lift(L, s * (hw - 1)), lift(L, s * (hw - 9)), lift(0, s * (hw - 9))], 'Yellow', up)
-    # deck
-    P.cbox(mb, L, L + D, -hw, hw, 0, T - 10, 'White', 0)
-    P.cbox(mb, L - 1, L + D + 2, -hw - 2, hw + 2, T - 10, T, 'Navy', 0)
-    hazard_top(mb, L, L + D, -hw, hw, T + 0.3)
-    G.box(mb, (L + D + 0.4, 0, T - 18), (0.8, 2 * hw - 24, 5), 'NeonBlue')
-    for s in (-1, 1):
-        G.box(mb, (L + D / 2, s * (hw + 0.4), T - 18), (D - 24, 0.8, 5), 'NeonBlue')
-    G.box(mb, (L + D / 2, -hw - 0.3, 60), (54, 0.6, 75), 'Navy')
-    # number on the -Y side of the deck (seen from the plaza); digit 1 only needs segments b and c
-    w_, h_, t_ = 60 * 0.55, 60, 60 * 0.16
-    segs = {'a': (-w_ / 2, w_ / 2, h_ / 2 - t_, h_ / 2), 'b': (w_ / 2 - t_, w_ / 2, 0, h_ / 2), 'c': (w_ / 2 - t_, w_ / 2, -h_ / 2, 0)}
-    for sname in P.SEG[n]:
-        u0, u1, v0, v1 = segs[sname]
-        y = -hw - 0.7
-        cx = L + D / 2
-        mb.face([(cx - u0, y, 60 + v0), (cx - u1, y, 60 + v0), (cx - u1, y, 60 + v1), (cx - u0, y, 60 + v1)], 'Yellow', (0, -1, 0))
-    ob = mb.finish()
-    wedge = [(0, -hw, 0), (0, hw, 0), (L, -hw, 0), (L, hw, 0), (L, -hw, T), (L, hw, T)]
-    return ob, hull(name, [wedge, box_pts(L - 1, L + D + 2, -hw - 2, hw + 2, 0, T)])
-
-
-def build_post(h, n):
+def build_post(h, n, r):
     name = 'SM_HubAthletic_Post%d' % h
     mb = G.MB(name)
-    r = POST_R
     ring = lambda rr, z0, z1, m: AR.cyl(mb, (0, 0), rr, z0, z1, m, 16)
     ring(r + 6, 0, 14, 'Navy')
     ring(r, 14, h - 10, 'White')
@@ -189,16 +144,16 @@ def build_post(h, n):
     return ob, hull(name, [pts])
 
 
-def build_beam(n):
-    """Balance beam along +Y (pivot at its middle), two A-frame legs and a middle post."""
+def build_beam(n, length, width, top):
+    """Balance beam along +Y (pivot at its middle) on three striped legs."""
     name = 'SM_HubAthletic_Beam'
     mb = G.MB(name)
-    hl, hw, T = BEAM_LEN / 2, BEAM_W / 2, BEAM_TOP
+    hl, hw, T = length / 2, width / 2, top
     P.cbox(mb, -hw, hw, -hl, hl, T - 16, T, 'Navy', 3)
     P.flat_top(mb, [(-hw + 3, -hl), (hw - 3, -hl), (hw - 3, hl), (-hw + 3, hl)], T + 0.3, 'PanelWhite')
     for s in (-1, 1):
         P.flat_top(mb, [(s * hw - (5 if s > 0 else -5), -hl), (s * hw, -hl), (s * hw, hl), (s * hw - (5 if s > 0 else -5), hl)], T + 0.5, 'Yellow')
-        G.box(mb, (s * (hw + 0.4), 0, T - 8), (0.8, BEAM_LEN - 16, 4), 'NeonBlue')
+        G.box(mb, (s * (hw + 0.4), 0, T - 8), (0.8, length - 16, 4), 'NeonBlue')
     legs = []
     for y in (-hl + 30, 0.0, hl - 30):
         P.cbox(mb, -14, 14, y - 14, y + 14, 0, 12, 'Navy', 4)
@@ -214,12 +169,12 @@ def build_beam(n):
 
 def build_start_mat():
     mb = G.MB('SM_HubAthletic_StartMat')
-    P.flat_top(mb, [(-80, -80), (80, -80), (80, 80), (-80, 80)], 0.6, 'Navy')
-    P.flat_top(mb, [(-72, -72), (72, -72), (72, 72), (-72, 72)], 0.8, 'BluePanel')
-    for i in range(3):  # chevrons pointing +X (towards the ramp)
-        x = -40 + i * 30
+    P.flat_top(mb, [(-60, -60), (60, -60), (60, 60), (-60, 60)], 0.6, 'Navy')
+    P.flat_top(mb, [(-53, -53), (53, -53), (53, 53), (-53, 53)], 0.8, 'BluePanel')
+    for i in range(3):  # chevrons pointing +X (towards step 1)
+        x = -30 + i * 22
         for s in (-1, 1):
-            P.flat_top(mb, [(x + 16, 0), (x - 4, s * 40), (x - 16, s * 40), (x + 4, 0)], 1.0, 'Yellow')
+            P.flat_top(mb, [(x + 12, 0), (x - 3, s * 30), (x - 12, s * 30), (x + 3, 0)], 1.0, 'Yellow')
     return mb.finish(), []
 
 
@@ -237,11 +192,13 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     G.setup_render()
     os.makedirs(os.path.join(G.ROOT, 'FBX'), exist_ok=True)
-    made = [build_start_mat(), build_ramp_deck(1), build_post(160, 2), build_post(200, 2), build_post(240, 2),
-            build_beam(3), build_deck('SM_HubAthletic_Deck4', 180, 180, 240, 4, faces=('-X', '-Y')),
-            build_deck('SM_HubAthletic_Deck5', 180, 180, 240, 5, faces=('-Y', '-X')),
-            build_deck('SM_HubAthletic_Block6', 160, 160, 540, 6, faces=('-Y', '-X'), ribs=(150, 330)),
-            build_deck('SM_HubAthletic_Goal', 200, 200, 740, 7, faces=('-X', '-Y'), ribs=(160, 360, 560), goal=True)]
+    made = [build_start_mat(),
+            build_deck('SM_HubAthletic_Step1', 140, 140, 160, 1, faces=('-X', '-Y')),
+            build_post(320, 2, 45.0),
+            build_deck('SM_HubAthletic_Deck3', 120, 120, 480, 3, faces=('-X', '-Y'), ribs=(160, 320)),
+            build_beam(4, 300.0, 30.0, 640.0),
+            build_post(800, 5, 40.0),
+            build_deck('SM_HubAthletic_Goal', 160, 160, 960, 6, faces=('-X', '-Y'), ribs=(200, 420, 640, 840), goal=True)]
     for ob, ucx in made:
         export(ob, ucx)
         tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)

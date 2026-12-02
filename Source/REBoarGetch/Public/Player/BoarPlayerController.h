@@ -85,6 +85,8 @@ public:
 	static TSoftObjectPtr<UWorld> ResolveLobbyLevel(const TSoftObjectPtr<UWorld>& Configured, const FSoftObjectPath& DefaultMap);
 	/** このControllerのLobby復帰先です。LobbyLevel未設定ならGameDefaultMapを使い、設定不足をErrorで1回だけ報告します。 */
 	TSoftObjectPtr<UWorld> GetLobbyLevel() const;
+	/** このControllerが操作するPlayerのジャンプ回数の上限です（0は制限なし）。 */
+	int32 GetMaxJumpCountLimit() const { return MaxJumpCountLimit; }
 	/** GameOverまたは初期化失敗から、現在のLevelを読み直して再挑戦する。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Stage")
 	void RetryStage();
@@ -275,6 +277,10 @@ private:
 	/** 現在表示中のリザルトWidgetです。多重生成防止にも使用します。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UBoarResultWidget> ResultWidget;
+
+	/** このControllerが操作するPlayerのジャンプ可能回数の上限です。0なら制限しません（Lobbyは1で二段ジャンプを禁止）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Movement", meta = (ClampMin = "0"))
+	int32 MaxJumpCountLimit = 0;
 
 	/** リザルト終了時・Pauseから戻るLobby Levelです。 */
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|UI")
