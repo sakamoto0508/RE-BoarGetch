@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Containers/Ticker.h"
+#include "UI/BoarCRTSettings.h"
 #include "BoarHUDWidget.generated.h"
 
 class UTextBlock;
@@ -9,6 +11,10 @@ class UImage;
 class UProgressBar;
 class UWidget;
 class AGadgetBase;
+class UBoarCRTScreen;
+class UBoarCRTImage;
+enum class EACFTransitionEvent : uint8;
+struct FACFTransitionHandle;
 
 /** ゲームプレイ中にHPや捕獲数を常時表示するHUDの基底Widgetです。 */
 UCLASS(Abstract, Blueprintable)
@@ -34,10 +40,13 @@ public:
 	void UpdateStamina(float CurrentStamina, float MaxStamina, bool bDashLocked);
 
 	/** 4つの装備内容と現在選択中の枠を表示へ反映します。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|HUD")
 	void UpdateGadgetSlots(const TArray<TSubclassOf<AGadgetBase>>& GadgetSlots, int32 SelectedSlotIndex);
 
 protected:
 	virtual void NativeConstruct() override;
+	/** 表示開始の演出待ち・再生中の演出を止め、次に生成されるHUDへ状態を残さないようにします。 */
+	virtual void NativeDestruct() override;
 	/** スタミナゲージをプレイヤーの画面上の位置へ追従させ、透明度を更新します。スタミナの計算は行いません。 */
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
@@ -101,7 +110,110 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD Widget References")
 	TArray<FName> GadgetSelectionWidgetNames;
 
+	/** trueなら体力ゲージの色を残量で切り替えます（旧HUDは色を変えないためfalse）。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD Health")
+	bool bTintHealthByRatio = false;
+
+	/** 体力が十分なときのゲージ色。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD Health", meta = (EditCondition = "bTintHealthByRatio"))
+	FLinearColor HealthNormalColor = FLinearColor(0.32f, 1.f, 0.42f, 1.f);
+
+	/** 体力が少ないときのゲージ色（警告の赤）。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD Health", meta = (EditCondition = "bTintHealthByRatio"))
+	FLinearColor HealthLowColor = FLinearColor(1.f, 0.16f, 0.12f, 1.f);
+
+	/** この割合以下を「体力が少ない」表示にします（0～1）。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD Health", meta = (EditCondition = "bTintHealthByRatio", ClampMin = "0.0", ClampMax = "1.0"))
+	float HealthLowRatio = 0.4f;
+
+	/** 体力表示をまとめたUBoarCRTScreenのWidget名。未配置ならCRTの信号演出を行いません。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD CRT")
+	FName HealthScreenWidgetName;
+
+	/** 捕獲数表示をまとめたUBoarCRTScreenのWidget名。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD CRT")
+	FName CaptureScreenWidgetName;
+
+	/** ガジェット4枠をまとめたUBoarCRTScreenのWidget名。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD CRT")
+	FName GadgetScreenWidgetName;
+
+	/** 被弾時に赤く光らせる発光用UBoarCRTImageのWidget名。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD CRT")
+	FName HealthWarningGlowWidgetName;
+
+	/** 捕獲数が増えたときに光らせる発光用UBoarCRTImageのWidget名。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD CRT")
+	FName CaptureFocusGlowWidgetName;
+
+	/** Slot 1～4を選んだときに光の走査を出す発光用UBoarCRTImageのWidget名。要素順がスロット番号に対応します。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD CRT")
+	TArray<FName> GadgetFocusGlowWidgetNames;
+
+	/** 表示開始の演出を、体力→捕獲数→ガジェットの順にずらす間隔（秒、実時間）。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD CRT", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float BootSignalStagger = 0.08f;
+
 private:
+	/** 画面遷移（ACF）の再生中なら終わるまで待ち、表示開始の信号演出を予約します。遷移に覆われて見えない演出を出さないためです。 */
+	void ScheduleBootSignals();
+
+	/** ACFの遷移イベントを受け、終了したら表示開始の演出を始めます。 */
+	void HandleTransitionEvent(FACFTransitionHandle Handle, EACFTransitionEvent Event);
+
+	/** 表示開始の演出を、BootSignalStaggerの間隔で各Screenへ送ります。 */
+	void StartBootSignals();
+
+	/** 表示開始の演出の予約・ACF購読を解除します。 */
+	void CancelBootSignals();
+
+	/** 発光Imageへ、CRTの強さとPresetに応じた強さでPulseを送ります。 */
+	static void PlayGlow(UBoarCRTImage* Glow, EBoarCRTSignal Signal);
+
+	/** 体力の表示をまとめた演出用Screen。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UBoarCRTScreen> HealthScreen;
+
+	/** 捕獲数の表示をまとめた演出用Screen。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UBoarCRTScreen> CaptureScreen;
+
+	/** ガジェット4枠をまとめた演出用Screen。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UBoarCRTScreen> GadgetScreen;
+
+	/** 被弾時の赤い発光。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UBoarCRTImage> HealthWarningGlow;
+
+	/** 捕獲数が増えたときの発光。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UBoarCRTImage> CaptureFocusGlow;
+
+	/** 装備枠ごとの選択時の発光。添字がスロット番号に対応します。 */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBoarCRTImage>> GadgetFocusGlows;
+
+	/** 前回表示した体力。初回の値の反映では演出を出さないため、未表示は負の値です。 */
+	float DisplayedHealth = -1.f;
+
+	/** 前回表示した捕獲数。未表示はINDEX_NONE。 */
+	int32 DisplayedCaptureCount = INDEX_NONE;
+
+	/** 前回表示した選択スロット。未表示はINDEX_NONE。 */
+	int32 DisplayedSelectedSlot = INDEX_NONE;
+
+	/** ACFの遷移イベントの購読ハンドル。遷移の終了を待つ間だけ登録します。 */
+	FDelegateHandle TransitionEventHandle;
+
+	/** 表示開始の演出を順に送るCore Tickerのハンドル。予約中だけ登録します。 */
+	FTSTicker::FDelegateHandle BootTickerHandle;
+
+	/** 表示開始の演出の経過時間（秒、実時間）。 */
+	float BootElapsed = 0.f;
+
+	/** 表示開始の演出を送り終えたScreenの数。 */
+	int32 BootSignalsSent = 0;
 	// 名前設定を実Widgetへ解決します。未配置の表示部品は更新時にスキップします。
 	void ResolveWidgetReferences();
 

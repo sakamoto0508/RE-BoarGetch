@@ -1,0 +1,80 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/RetainerBox.h"
+#include "Containers/Ticker.h"
+#include "UI/BoarCRTSettings.h"
+#include "BoarCRTScreen.generated.h"
+
+class UBoarCRTImage;
+
+/**
+ * 子のUIを1つの「受信画面」として扱い、表示開始・警告などの短い信号演出（色収差・水平Glitch・ノイズ強調）を再生するRetainer Box。
+ * 通常時はRetainを切って子をそのまま描画し、Render TargetもEffect Materialも使いません。
+ * 演出中だけRetainを有効にし、描画済みTextureへProject SettingsのSignal Effect Materialを掛けます。
+ */
+UCLASS(meta = (DisplayName = "Boar CRT Screen"))
+class REBOARGETCH_API UBoarCRTScreen : public URetainerBox
+{
+	GENERATED_BODY()
+
+public:
+	UBoarCRTScreen();
+
+	/**
+	 * 信号演出を再生します。CRTがOFFなら何もしません。
+	 * MinSignalInterval未満の連続呼び出しは、より優先度の高い演出（Warning > Transition > Focus）だけを受け付けます。
+	 * 子孫のUBoarCRTImage（Overlay用途）へノイズ強調のPulseも送ります。
+	 * @param StrengthScale Presetの値に掛ける倍率（部品ごとの弱め・強め用）。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|CRT")
+	void PlaySignal(EBoarCRTSignal Signal, float StrengthScale = 1.f);
+
+	/** 再生中の演出を止め、Retainを切って通常描画へ戻します。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|CRT")
+	void StopSignal();
+
+	/** 演出を再生中か。 */
+	UFUNCTION(BlueprintPure, Category = "REBoarGetch|CRT")
+	bool IsSignalActive() const { return SignalTickerHandle.IsValid(); }
+
+	/** この部品の色収差・Glitchの倍率（0～2）。文字が多い部品は小さくします。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT", meta = (ClampMin = "0.0", ClampMax = "2.0"))
+	float DistortionScale = 1.f;
+
+	/** 表示中の全CRT Screenへ信号演出を送ります（確認用のコンソールコマンドから使います）。 */
+	static void PlaySignalOnAllScreens(EBoarCRTSignal Signal);
+
+	virtual void SynchronizeProperties() override;
+	virtual void ReleaseSlateResources(bool bReleaseChildren) override;
+	virtual void BeginDestroy() override;
+
+#if WITH_EDITOR
+	virtual const FText GetPaletteCategory() override;
+#endif
+
+private:
+	/** 演出を1フレーム進めます。終わったらfalseでTickerを外します。 */
+	bool TickSignal(float DeltaTime);
+
+	/** Effect MaterialへScalar値を書きます。 */
+	void SetEffectScalar(FName ParameterName, float Value);
+
+	/** 再生中の演出のPreset（倍率適用前）。 */
+	FBoarCRTSignalPreset ActivePreset;
+
+	/** 再生中の演出の種類（重なりの優先度判定に使います）。 */
+	EBoarCRTSignal ActiveSignal = EBoarCRTSignal::Focus;
+
+	/** 再生中の演出に掛ける倍率（強さ設定×部品の倍率）。 */
+	float ActiveScale = 0.f;
+
+	/** 再生中の演出の経過時間（秒、実時間）。 */
+	float Elapsed = 0.f;
+
+	/** 乱れの模様を切り替えた時刻（秒、Elapsed基準）。信号らしく一定間隔で模様を飛ばします。 */
+	float LastSeedTime = 0.f;
+
+	/** 演出を進めるCore Tickerのハンドル。再生中だけ登録します。 */
+	FTSTicker::FDelegateHandle SignalTickerHandle;
+};

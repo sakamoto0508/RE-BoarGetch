@@ -27,6 +27,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "UI/BoarUILayers.h"
+#include "HAL/IConsoleManager.h"
+#include "EngineUtils.h"
 
 ABoarPlayerController::ABoarPlayerController()
 {
@@ -262,14 +264,64 @@ void ABoarPlayerController::SetupInputComponent()
 	}
 }
 
+namespace
+{
+	/** 0=新HUD（PlayerHUDWidgetClass）, 1=比較用の旧HUD（LegacyPlayerHUDWidgetClass）。 */
+	int32 GBoarUILegacyHUD = 0;
+
+	FAutoConsoleVariableRef CVarBoarUILegacyHUD(
+		TEXT("Boar.UI.LegacyHUD"),
+		GBoarUILegacyHUD,
+		TEXT("新旧HUDの比較。0=新HUD, 1=旧HUD。変更すると表示中のHUDを作り直します。"),
+		FConsoleVariableDelegate::CreateLambda([](IConsoleVariable*)
+		{
+			// 比較用の切り替えなので、ゲーム中のWorldにいるローカルControllerだけを対象にする。
+			for (TObjectIterator<ABoarPlayerController> It; It; ++It)
+			{
+				ABoarPlayerController* Controller = *It;
+				const UWorld* World = Controller ? Controller->GetWorld() : nullptr;
+				if (Controller && !Controller->HasAnyFlags(RF_ClassDefaultObject | RF_ArchetypeObject) && World && World->IsGameWorld())
+				{
+					Controller->RecreatePlayerHUD();
+				}
+			}
+		}),
+		ECVF_Default);
+}
+
+void ABoarPlayerController::RecreatePlayerHUD()
+{
+	if (!PlayerHUDWidget)
+		return;
+
+	// Result表示中の非表示や演出中の透明度を、作り直したHUDへ引き継ぐ。
+	const ESlateVisibility PreviousVisibility = PlayerHUDWidget->GetVisibility();
+	const float PreviousOpacity = PlayerHUDWidget->GetRenderOpacity();
+	PlayerHUDWidget->RemoveFromParent();
+	PlayerHUDWidget = nullptr;
+
+	CreatePlayerHUD();
+
+	if (PlayerHUDWidget)
+	{
+		PlayerHUDWidget->SetVisibility(PreviousVisibility);
+		PlayerHUDWidget->SetRenderOpacity(PreviousOpacity);
+	}
+}
+
 void ABoarPlayerController::CreatePlayerHUD()
 {
 	// HUDはローカル画面専用。Server Controller、生成済み、BP Class未設定の場合は何もしない。
 	if (!IsLocalController() || PlayerHUDWidget || PlayerHUDWidgetClass == nullptr)
 		return;
 
+	// 比較用の旧HUDは、指定があるときだけ使う。未設定なら通常のHUDのまま。
+	const TSubclassOf<UBoarHUDWidget> HUDClass = GBoarUILegacyHUD != 0 && LegacyPlayerHUDWidgetClass
+			? LegacyPlayerHUDWidgetClass
+			: PlayerHUDWidgetClass;
+
 	// Owning Playerをthisにすることで、Widgetが正しいLocalPlayer/Inputを参照できるようにする。
-	PlayerHUDWidget = CreateWidget<UBoarHUDWidget>(this, PlayerHUDWidgetClass);
+	PlayerHUDWidget = CreateWidget<UBoarHUDWidget>(this, HUDClass);
 	if (PlayerHUDWidget == nullptr)
 	{
 		UE_LOG(LogREBoarGetch, Warning, TEXT("[HUD] PlayerのHUD Widgetを生成できませんでした"));

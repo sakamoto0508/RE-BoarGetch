@@ -3,9 +3,12 @@
 #include "CoreMinimal.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "Components/Widget.h"
+#include "UI/BoarCRTSettings.h"
 #include "BoarUIAuthoringLibrary.generated.h"
 
 class UWidgetBlueprint;
+class UPanelWidget;
+class UUserWidget;
 
 // Editor専用：Widget BlueprintへTextBlockとUMGアニメーションを追加する自動化用関数です。
 // PythonからResult画面の順表示アニメを再現可能に作成するために使用し、ゲーム実行時には含まれません。
@@ -34,6 +37,34 @@ public:
 	/** 指定Class・名前のWidgetを取得し、無ければ作成します。ParentPanelNameがNoneで木が空ならRootにします。bIsVariableでC++のBindWidget対象にします。返り値のPropertyはPythonから設定します。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
 	static UWidget* EnsureWidget(UObject* WidgetBlueprint, TSubclassOf<UWidget> WidgetClass, FName WidgetName, FName ParentPanelName, bool bIsVariable);
+
+	/**
+	 * 既存Widgetを新しいPanel（WrapperClass）で包みます。WrapperはWidgetが入っていたSlot（位置・Anchor・ZOrder）を引き継ぎ、
+	 * Widgetはその唯一の子になります。既に同名のWrapperで包まれていれば何もせずtrueを返します。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
+	static bool WrapWidget(UObject* WidgetBlueprint, FName WidgetName, TSubclassOf<UPanelWidget> WrapperClass, FName WrapperName, bool bIsVariable);
+
+	/**
+	 * 検証用：Widgetを透明背景のRender Targetへ描き、PNGで保存します（PIEを使わずにUIを比較するため）。
+	 * Frames回、Core TickerをDeltaTime秒ずつ進めてから描くので、CRTの信号演出の途中も撮影できます。
+	 * BackgroundPngを指定すると、その画像（ゲーム画面のスクリーンショットなど）の上にWidgetを重ねて描きます。
+	 * ScaleはDPI Scale（例：720pでは0.667）で、Sizeはその後の物理ピクセル数です。
+	 */
+	/** 検証用：Widget内のすべてのUBoarCRTScreenへ信号演出を送ります（Editor Worldでも動きます）。送った数を返します。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static int32 PlayCRTSignalOnWidget(UUserWidget* Widget, EBoarCRTSignal Signal);
+
+	/** 検証用：Editor WorldでUser Widgetを生成します（Viewportへは追加しません）。RenderWidgetToPngと組み合わせて使います。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static UUserWidget* CreateVerificationWidget(TSubclassOf<UUserWidget> WidgetClass);
+
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool RenderWidgetToPng(UUserWidget* Widget, FVector2D Size, const FString& AbsolutePngPath, float DeltaTime, int32 Frames, const FString& BackgroundPng, float Scale = 1.f);
+
+	/** Widget Blueprintの設計時Widget Treeから名前でWidgetを取得します（変数設定は変更しません）。見つからなければnullptr。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
+	static UWidget* FindBlueprintWidget(UObject* WidgetBlueprint, FName WidgetName);
 
 	/** 指定Widgetを子ごとWidget Treeから取り除きます。Rootは取り除けません。見つからなければfalse。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")

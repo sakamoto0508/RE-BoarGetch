@@ -36,6 +36,20 @@
 #include "Engine/FontFace.h"
 #include "Misc/FileHelper.h"
 #include "UObject/Package.h"
+#include "Blueprint/UserWidget.h"
+#include "Slate/WidgetRenderer.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "ImageUtils.h"
+#include "Containers/Ticker.h"
+#include "Serialization/MemoryWriter.h"
+#include "AssetCompilingManager.h"
+#include "ShaderCompiler.h"
+#include "ContentStreaming.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/Images/SImage.h"
+#include "Engine/Texture2D.h"
+#include "UObject/StrongObjectPtr.h"
+#include "UI/BoarCRTScreen.h"
 
 namespace
 {
@@ -180,6 +194,158 @@ UWidget* UBoarUIAuthoringLibrary::EnsureWidget(UObject* Object, TSubclassOf<UWid
 	Widget->bIsVariable = bIsVariable;
 	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(WBP);
 	return Widget;
+}
+
+UWidget* UBoarUIAuthoringLibrary::FindBlueprintWidget(UObject* Object, FName WidgetName)
+{
+	const UWidgetBlueprint* WBP = Cast<UWidgetBlueprint>(Object);
+	return WBP && WBP->WidgetTree ? WBP->WidgetTree->FindWidget(WidgetName) : nullptr;
+}
+
+bool UBoarUIAuthoringLibrary::WrapWidget(UObject* Object, FName WidgetName, TSubclassOf<UPanelWidget> WrapperClass, FName WrapperName, bool bIsVariable)
+{
+	UWidgetBlueprint* WBP = Cast<UWidgetBlueprint>(Object);
+	if (!WBP || !WBP->WidgetTree || !WrapperClass || WidgetName.IsNone() || WrapperName.IsNone())
+		return false;
+
+	UWidget* Target = WBP->WidgetTree->FindWidget(WidgetName);
+	UPanelWidget* Parent = Target ? Target->GetParent() : nullptr;
+	if (!Parent)
+		return false;
+
+	if (Parent->GetFName() == WrapperName && Parent->IsA(WrapperClass))
+		return true;
+
+	if (WBP->WidgetTree->FindWidget(WrapperName))
+		return false;
+
+	WBP->Modify();
+	Parent->Modify();
+	Target->Modify();
+	UPanelWidget* Wrapper = WBP->WidgetTree->ConstructWidget<UPanelWidget>(WrapperClass, WrapperName);
+	const int32 Index = Parent->GetChildIndex(Target);
+
+	// 元のSlotをWrapperへ付け替えてから、Targetの古いSlot参照を外す。外さないとAddChildのRemoveFromParentがWrapperのSlotを消す。
+	if (!Parent->ReplaceChildAt(Index, Wrapper))
+		return false;
+
+	Target->Slot = nullptr;
+	Wrapper->AddChild(Target);
+	Wrapper->bIsVariable = bIsVariable;
+	WBP->OnVariableAdded(WrapperName);
+	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(WBP);
+	return true;
+}
+
+int32 UBoarUIAuthoringLibrary::PlayCRTSignalOnWidget(UUserWidget* Widget, EBoarCRTSignal Signal)
+{
+	int32 Count = 0;
+	if (Widget && Widget->WidgetTree)
+	{
+		Widget->WidgetTree->ForEachWidget([&Count, Signal](UWidget* Child)
+		{
+			if (UBoarCRTScreen* Screen = Cast<UBoarCRTScreen>(Child))
+			{
+				Screen->PlaySignal(Signal);
+				++Count;
+			}
+		});
+	}
+
+	return Count;
+}
+
+UUserWidget* UBoarUIAuthoringLibrary::CreateVerificationWidget(TSubclassOf<UUserWidget> WidgetClass)
+{
+	UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+	return World && WidgetClass ? CreateWidget<UUserWidget>(World, WidgetClass) : nullptr;
+}
+
+bool UBoarUIAuthoringLibrary::RenderWidgetToPng(UUserWidget* Widget, FVector2D Size, const FString& AbsolutePngPath, float DeltaTime, int32 Frames,
+	const FString& BackgroundPng, float Scale)
+{
+	if (!Widget || Size.X < 1.0 || Size.Y < 1.0 || AbsolutePngPath.IsEmpty())
+		return false;
+
+	UTextureRenderTarget2D* Target = FWidgetRenderer::CreateTargetFor(Size, TF_Bilinear, true);
+	if (!Target)
+		return false;
+
+	Target->ClearColor = FLinearColor::Transparent;
+	FWidgetRenderer Renderer(true, true);
+	// UUserWidgetはSlate Widgetを弱参照でしか持たないため、呼び出しをまたいで描画用の木を保持する。
+	// 毎回作り直すとNativeConstructが繰り返され、表示開始の演出が撮影のたびに再生されてしまう。
+	struct FVerificationRenderCache
+	{
+		TWeakObjectPtr<UUserWidget> Widget;
+		FString BackgroundPng;
+		TSharedPtr<SWidget> Root;
+		TSharedPtr<FSlateBrush> BackgroundBrush;
+		TStrongObjectPtr<UTexture2D> Background;
+	};
+	static FVerificationRenderCache Cache;
+
+	const float DrawScale = FMath::Max(Scale, 0.1f);
+	if (Cache.Widget.Get() != Widget || Cache.BackgroundPng != BackgroundPng || !Cache.Root.IsValid())
+	{
+		Cache = FVerificationRenderCache();
+		Cache.Widget = Widget;
+		Cache.BackgroundPng = BackgroundPng;
+		Cache.Root = Widget->TakeWidget();
+
+		// 半透明Panelの見え方をゲームと同じBlendで確かめるため、背景もSlateで描いてから重ねる。
+		if (UTexture2D* Background = BackgroundPng.IsEmpty() ? nullptr : FImageUtils::ImportFileAsTexture2D(BackgroundPng))
+		{
+			Cache.Background.Reset(Background);
+			Cache.BackgroundBrush = MakeShared<FSlateBrush>();
+			Cache.BackgroundBrush->SetResourceObject(Background);
+			Cache.BackgroundBrush->ImageSize = Size / DrawScale;
+			Cache.Root = SNew(SOverlay)
+				+ SOverlay::Slot()[SNew(SImage).Image(Cache.BackgroundBrush.Get())]
+				+ SOverlay::Slot()[Cache.Root.ToSharedRef()];
+		}
+	}
+
+	const TSharedRef<SWidget> SlateWidget = Cache.Root.ToSharedRef();
+
+	// 最初の描画でNativeConstructと子のSlate Widgetが揃う。演出用のCore Tickerも同じ刻みで進める。
+	Renderer.DrawWidget(Target, SlateWidget, DrawScale, Size, 0.f);
+
+	// 起動直後はTextureとUI Materialのシェーダーが非同期でコンパイル・ストリーミング中で、描くとPanelが抜けるため待つ。
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	if (GShaderCompilingManager)
+	{
+		GShaderCompilingManager->FinishAllCompilation();
+	}
+	IStreamingManager::Get().StreamAllResources(5.f);
+
+	for (int32 Frame = 0; Frame < FMath::Max(Frames, 1); ++Frame)
+	{
+		FTSTicker::GetCoreTicker().Tick(DeltaTime);
+		Renderer.DrawWidget(Target, SlateWidget, DrawScale, Size, DeltaTime);
+	}
+
+	// Slateはゲーム画面と同じくガンマ空間の値を書く。Render Targetが浮動小数形式でも、その値をそのまま8bitへ量子化して保存する
+	// （ExportRenderTarget2DAsPNGは浮動小数形式をLinearとみなして再度sRGB変換するため、明るくなりすぎる）。
+	TArray<FLinearColor> Pixels;
+	bool bExported = false;
+	TArray64<uint8> Png;
+	if (FTextureRenderTargetResource* Resource = Target->GameThread_GetRenderTargetResource();
+		Resource && Resource->ReadLinearColorPixels(Pixels))
+	{
+		TArray<FColor> Colors;
+		Colors.SetNumUninitialized(Pixels.Num());
+		for (int32 Index = 0; Index < Pixels.Num(); ++Index)
+		{
+			Colors[Index] = Pixels[Index].QuantizeRound();
+		}
+
+		const FImageView Image(Colors.GetData(), Target->SizeX, Target->SizeY, EGammaSpace::sRGB);
+		bExported = FImageUtils::CompressImage(Png, TEXT("PNG"), Image);
+	}
+	Target->ReleaseResource();
+
+	return bExported && FFileHelper::SaveArrayToFile(TArrayView<const uint8>(Png.GetData(), static_cast<int32>(Png.Num())), *AbsolutePngPath);
 }
 
 bool UBoarUIAuthoringLibrary::SimulateLeftClickOnWidget(UWidget* Widget)

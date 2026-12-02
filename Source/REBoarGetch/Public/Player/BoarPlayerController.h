@@ -205,6 +205,13 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "UI")
 	TSubclassOf<UBoarHUDWidget> PlayerHUDWidgetClass;
 
+	/**
+	 * 新旧HUDの比較用に残した旧HUDのWidget Blueprintクラスです。
+	 * コンソール変数 Boar.UI.LegacyHUD 1 のときだけPlayerHUDWidgetClassの代わりに使います。
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "UI")
+	TSubclassOf<UBoarHUDWidget> LegacyPlayerHUDWidgetClass;
+
 	/** 現在表示中のゲームプレイHUDです。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UBoarHUDWidget> PlayerHUDWidget;
@@ -223,6 +230,15 @@ private:
 
 	/** ローカルControllerにHUDを一度だけ生成し、初期値の反映とイベント購読を行います。 */
 	void CreatePlayerHUD();
+
+public:
+	/**
+	 * 表示中のHUDを破棄して作り直し、現在値を再送します（新旧HUDの比較用）。
+	 * 非表示・透明度の状態は引き継ぎます。HUDを生成していないControllerでは何もしません。
+	 */
+	void RecreatePlayerHUD();
+
+private:
 
 	/** Level開始時にリザルト画面で設定した入力ロックを解除します。 */
 	void RestoreGameplayInputState();
