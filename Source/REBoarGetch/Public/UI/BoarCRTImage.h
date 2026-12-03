@@ -108,6 +108,9 @@ private:
 	/** OnLevelChangedの購読ハンドル。Widgetの寿命に合わせて解除します。 */
 	FDelegateHandle LevelChangedHandle;
 
+	/** CRTをOFFにしたためにOverlayを隠したか。ONへ戻したときに、この部品が隠したものだけを表示へ戻します（WBPや画面が隠したものは戻しません）。 */
+	bool bHiddenForCRTOff = false;
+
 	/** Pulseを進めるCore Tickerのハンドル。再生中だけ登録します。 */
 	FTSTicker::FDelegateHandle PulseTickerHandle;
 

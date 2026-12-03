@@ -18,6 +18,7 @@
 #include "Engine/World.h"
 #include "UI/BoarCRTImage.h"
 #include "UI/BoarCRTScreen.h"
+#include "UI/BoarUIInput.h"
 
 namespace
 {
@@ -462,7 +463,9 @@ FReply UBoarLobbyWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const
 		return FReply::Handled();
 	}
 
-	if (ConfirmKeys.Contains(Event.GetKey()))
+	// 決定・戻るは全画面共通の割り当て（BoarUIInput）です。決定はゲームパッドの○だけをここで扱い、
+	// Enter・Spaceはフォーカス中のボタン（左右の矢印など）をそのまま押すSlate標準の動作に任せます。
+	if (BoarUIInput::IsGamepadConfirm(Event.GetKey()))
 	{
 		// 戻るボタンにフォーカスがあれば戻る、それ以外は開始します。
 		if (!Event.IsRepeat())
@@ -476,7 +479,7 @@ FReply UBoarLobbyWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const
 		return FReply::Handled();
 	}
 
-	if (CancelKeys.Contains(Event.GetKey()))
+	if (BoarUIInput::IsBack(Event.GetKey()))
 	{
 		if (!Event.IsRepeat())
 			HandleCancelClicked();

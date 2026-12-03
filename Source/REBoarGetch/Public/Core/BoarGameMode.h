@@ -85,7 +85,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Stage")
 	void CompleteStageIntroduction();
 	/**
-	 * 演出を待つ設定時に呼びます。Clearは保存に失敗してもResultへ進み、Result上で警告と再試行を出します（S-1、2026-11-27決定）。
+	 * 演出を待つ設定時に呼びます。Clearは保存に失敗してもResultへ進み、Result上で警告と再試行を出します。
 	 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Stage")
 	void CompleteStageEndPresentation();

@@ -49,6 +49,8 @@ public:
 	/**
 	 * Widget内でFeedbackTagsにTagを持つUBoarCRTScreenへ信号演出、UBoarCRTImageへ発光を、それぞれのFeedbackSignalで再生します。
 	 * Named Slotの中身も対象です。CRTがOFFなら何も光りません。反応した部品の数を返します（0なら演出部品が無い画面）。
+	 * 中に置いた別のUser Widget（一覧の行・カードなど）の部品は対象外です。行ごとに光らせるときは、その行のWidgetを渡してください
+	 * （画面全体へ送ったタグで全部の行が一斉に光らないようにするためです）。
 	 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|CRT")
 	static int32 PlayCRTFeedback(UUserWidget* Widget, FName Tag);
@@ -59,7 +61,7 @@ public:
 	 */
 	static void WarnUnknownTags(const UObject* Owner, const TArray<FName>& Tags);
 
-	/** Widget内のCRT演出（再生中・待機中の信号と発光）をすべて止めます。画面を閉じるときに使います。 */
+	/** Widget内のCRT演出（再生中・待機中の信号と発光）をすべて止めます。中に置いた別のUser Widget（行・カード）の演出も止めます。画面を閉じるときに使います。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|CRT")
 	static void StopCRTFeedback(UUserWidget* Widget);
 };

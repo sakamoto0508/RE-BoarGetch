@@ -43,7 +43,7 @@ public:
 	UFUNCTION(BlueprintImplementableEvent, Category = "REBoarGetch|Result")
 	void OnRevealFinished();
 
-	// ---- Clear時の保存失敗（S-1、2026-11-27決定） ----
+	// ---- Clear時の保存失敗 ----
 	// 保存に失敗してもResultは通常どおり表示し、警告と［再試行］［保存せず戻る］を出す。
 	// ［保存せず戻る］は確認を挟んでからOnDismissRequested（Lobbyへ戻る）を通知する。保存できなかった結果は進行データに反映されない。
 
@@ -270,6 +270,13 @@ private:
 	bool bReportedMissingSaveWarning = false;
 	void StartReveal();
 	void StartRevealStep(int32 Index);
+	/** NEWカードのNEW表示を短く光らせます。 */
+	void PlayNewHighlights();
+	/**
+	 * 保存に失敗していたため、NEWの発光を保留しているか。
+	 * NEWは「図鑑に登録された」ことを示すので、保存（永続化）できたときだけ光らせます。再試行で保存できた時点で光らせます。
+	 */
+	bool bNewHighlightPending = false;
 	/** 結果画面を閉じる操作をすでに受理したか。 */
 	bool bDismissInputAccepted = false;
 	/** 結果項目を順次開示する演出が進行中か。 */

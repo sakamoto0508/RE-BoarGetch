@@ -14,7 +14,7 @@
 #if !UE_BUILD_SHIPPING
 namespace BoarSaveDebug
 {
-	/** PIEでの保存失敗の確認用（S-1）。1にすると、ディスクへ書く前に保存を失敗させます。Shippingには含まれません。 */
+	/** PIEでの保存失敗の確認用。1にすると、ディスクへ書く前に保存を失敗させます。Shippingには含まれません。 */
 	static int32 SimulateSaveFailure = 0;
 	static FAutoConsoleVariableRef CVarSimulateSaveFailure(
 		TEXT("Boar.Save.SimulateFailure"),

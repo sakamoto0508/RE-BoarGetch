@@ -9,6 +9,8 @@
 #include "Components/Image.h"
 #include "Components/ScrollBox.h"
 
+#define LOCTEXT_NAMESPACE "BoarLoadoutWidget"
+
 namespace
 {
 	/** 状態表示の文字色：エラー（赤）／通常（水色）。 */
@@ -42,7 +44,7 @@ void UBoarLoadoutWidget::NativeConstruct()
 	const bool bReady = Presenter->Initialize(GetOwningPlayer(), bRequestedLabContext);
 	if (!bReady || !EntryClass || !SlotsPanel || !CandidatesPanel)
 	{
-		SetStatus(FText::FromString(TEXT("装備情報を取得できません。戻ってから開き直してください。")), true);
+		SetStatus(LOCTEXT("Unavailable", "装備情報を取得できません。戻ってから開き直してください。"), true);
 		return;
 	}
 
@@ -69,16 +71,14 @@ void UBoarLoadoutWidget::NativeConstruct()
 
 	if (Presenter->IsLabContext())
 	{
-		const TCHAR* Labels[] = {TEXT("装備を変更"), TEXT("ガジェットを解放"), TEXT("Test対象を選択")};
-
-		for (int32 I = 0; I < 3; ++I)
+		for (int32 I = 0; I < UBoarLoadoutPresenter::LabModeCount; ++I)
 		{
 			auto* E = CreateWidget<UBoarLoadoutEntry>(GetOwningPlayer(), EntryClass);
 			if (!E)
 				continue;
 
 			SlotsPanel->AddChild(E);
-			E->Setup(I, FText::FromString(Labels[I]), I == 0);
+			E->Setup(I, UBoarLoadoutPresenter::GetLabModeLabel(static_cast<EBoarLabMode>(I)), I == 0);
 			E->UseCompactLabRow();
 			E->OnChosen.AddUniqueDynamic(this, &UBoarLoadoutWidget::ChooseLabMode);
 			LabModeEntries.Add(E);
@@ -88,7 +88,7 @@ void UBoarLoadoutWidget::NativeConstruct()
 	Presenter->OnCandidatesChanged.AddUniqueDynamic(this, &UBoarLoadoutWidget::RebuildCandidates);
 	RefreshSlots();
 	RebuildCandidates();
-	SetStatus(FText::FromString(TEXT("スロットを決定し、装備候補を選んでください。")));
+	SetStatus(LOCTEXT("ChooseSlot", "スロットを決定し、装備候補を選んでください。"));
 	bInitialFocusPending = true;
 }
 
@@ -183,8 +183,8 @@ void UBoarLoadoutWidget::ChooseSlot(int32 Index)
 {
 	if (!Presenter || !SlotEntries.IsValidIndex(Index))
 		return;
-	if (Presenter->IsLabContext() && Presenter->GetLabMode() != 0)
-		ChooseLabMode(0);
+	if (Presenter->IsLabContext() && Presenter->GetLabMode() != EBoarLabMode::Equip)
+		ChooseLabMode(static_cast<int32>(EBoarLabMode::Equip));
 
 	const int32 CandidateIndex = Presenter->ChooseSlot(Index);
 	RefreshSlots();
@@ -223,7 +223,7 @@ void UBoarLoadoutWidget::ChooseCandidate(int32 Index)
 		RefreshCandidateMarkers();
 		FocusInitialChoice();
 	}
-	else if (Presenter->GetLabMode() != 0)
+	else if (Presenter->GetLabMode() != EBoarLabMode::Equip)
 		if (CandidateEntries.IsValidIndex(Index) && CandidateEntries[Index])
 			CandidateEntries[Index]->FocusEntry();
 }
@@ -233,10 +233,8 @@ void UBoarLoadoutWidget::ChooseLabMode(int32 Index)
 	if (!Presenter || !Presenter->ChooseLabMode(Index))
 		return;
 
-	const TCHAR* Labels[] = {TEXT("装備を変更"), TEXT("ガジェットを解放"), TEXT("Test対象を選択")};
-
 	for (int32 I = 0; I < LabModeEntries.Num(); ++I)
-		LabModeEntries[I]->Setup(I, FText::FromString(Labels[I]), I == Index);
+		LabModeEntries[I]->Setup(I, UBoarLoadoutPresenter::GetLabModeLabel(static_cast<EBoarLabMode>(I)), I == Index);
 
 	RebuildCandidates();
 	SetStatus(Presenter->GetLabModeStatus());
@@ -305,3 +303,5 @@ void UBoarLoadoutWidget::FocusBack()
 	if (BackButton)
 		BackButton->SetKeyboardFocus();
 }
+
+#undef LOCTEXT_NAMESPACE

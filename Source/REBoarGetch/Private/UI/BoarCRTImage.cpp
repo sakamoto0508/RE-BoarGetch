@@ -45,13 +45,32 @@ void UBoarCRTImage::ApplyCRTMaterial()
 		{
 			// OFFでは描画もしない（透明なOverlayを残すとDraw Callだけが増えるため）。
 			SetBrushResourceObject(nullptr);
-			SetVisibility(ESlateVisibility::Collapsed);
+			if (GetVisibility() != ESlateVisibility::Collapsed)
+			{
+				bHiddenForCRTOff = true;
+				SetVisibility(ESlateVisibility::Collapsed);
+			}
 			return;
 		}
 
-		DynamicMaterial = UMaterialInstanceDynamic::Create(OverlayMaterial, this);
-		SetBrushFromMaterial(DynamicMaterial);
-		SetVisibility(ESlateVisibility::HitTestInvisible);
+		// 同じMaterialから作ったDynamic Materialがあれば使い回す（再構築・強さ変更のたびに作り直さない）。
+		DynamicMaterial = Cast<UMaterialInstanceDynamic>(GetBrush().GetResourceObject());
+		if (!DynamicMaterial || DynamicMaterial->Parent != OverlayMaterial)
+		{
+			DynamicMaterial = UMaterialInstanceDynamic::Create(OverlayMaterial, this);
+			SetBrushFromMaterial(DynamicMaterial);
+		}
+
+		if (bHiddenForCRTOff)
+		{
+			bHiddenForCRTOff = false;
+			SetVisibility(ESlateVisibility::HitTestInvisible);
+		}
+		else if (GetVisibility() == ESlateVisibility::Visible)
+		{
+			// WBPでVisibleにされても、装飾が入力を奪わないようにする。
+			SetVisibility(ESlateVisibility::HitTestInvisible);
+		}
 	}
 	else
 	{

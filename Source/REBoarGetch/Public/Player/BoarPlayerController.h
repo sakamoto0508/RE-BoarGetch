@@ -70,7 +70,7 @@ public:
 	void CloseArchiveDisplaySelection();
 
 	/** ステージクリア時に操作を停止し、リザルト画面を表示します。 */
-	/** bSaveSucceededがfalseなら、Resultに保存失敗の警告と再試行・保存せず戻るの操作を出します（S-1）。 */
+	/** bSaveSucceededがfalseなら、Resultに保存失敗の警告と再試行・保存せず戻るの操作を出します。 */
 	void HandleStageCleared(const FStageRunData& Run, int32 TargetCount, bool bSaveSucceeded = true);
 	/** Result表示後の再試行で保存できたときにGameModeから呼ばれます。 */
 	void HandleClearSaveRecovered();
@@ -310,7 +310,7 @@ private:
 	UFUNCTION()
 	void ReturnToLobby();
 
-	/** Resultの［再試行］から呼ばれ、GameModeでClear時の保存を再試行します（S-1）。 */
+	/** Resultの［再試行］から呼ばれ、GameModeでClear時の保存を再試行します。 */
 	UFUNCTION()
 	void HandleSaveRetryRequested();
 

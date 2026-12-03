@@ -21,7 +21,7 @@ bool FBoarStageEndErrorHandlingTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Lobbyの不足を報告"),
 		Missing.ContainsByPredicate([](const FString& Item) { return Item.Contains(TEXT("LobbyButtonWidgetName")); }));
 
-	// S-1：Clear時の保存失敗。Resultの警告 → 破棄の確認 → 戻る／やめる、の状態遷移を検証する（見た目のWidgetは無し）。
+	// Clear時の保存失敗。Resultの警告 → 破棄の確認 → 戻る／やめる、の状態遷移を検証する（見た目のWidgetは無し）。
 	{
 		auto* Result = NewObject<UBoarResultWidget>();
 		TestFalse(TEXT("保存成功中は保存失敗の入力を扱わない"), Result->ProcessSaveFailureInput(true));

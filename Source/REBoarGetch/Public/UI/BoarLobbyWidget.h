@@ -81,14 +81,6 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Stage Select")
 	TArray<FKey> NextStageKeys = { EKeys::Right, EKeys::Gamepad_DPad_Right, EKeys::Gamepad_RightShoulder };
 
-	/** ステージ選択を閉じる入力キーの一覧。 */
-	UPROPERTY(EditDefaultsOnly, Category = "Stage Select")
-	TArray<FKey> CancelKeys = { EKeys::Escape, EKeys::Gamepad_FaceButton_Right };
-
-	/** 決定キー（フォーカス中のボタンを実行。戻るボタン以外なら開始）。空ならSlate標準の決定（Enter・パッド下ボタン）だけを使います。 */
-	UPROPERTY(EditDefaultsOnly, Category = "Stage Select")
-	TArray<FKey> ConfirmKeys;
-
 	/** カルーセルの隣カードまでの距離（px）と、隣カードの不透明度（前／次）。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Stage Select", meta = (ClampMin = "0"))
 	float CarouselSpacing = 470.f;

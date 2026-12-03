@@ -46,9 +46,14 @@ void UBoarCRTFeedbackLibrary::StopCRTFeedback(UUserWidget* Widget)
 	if (!Widget || !Widget->WidgetTree)
 		return;
 
+	// WidgetTreeの走査は中のUser Widget自身のツリーへは入らないので、行・カードの演出は再帰して止める。
 	Widget->WidgetTree->ForEachWidget([](UWidget* Child)
 	{
-		if (UBoarCRTScreen* Screen = Cast<UBoarCRTScreen>(Child))
+		if (UUserWidget* Nested = Cast<UUserWidget>(Child))
+		{
+			StopCRTFeedback(Nested);
+		}
+		else if (UBoarCRTScreen* Screen = Cast<UBoarCRTScreen>(Child))
 		{
 			Screen->CancelPendingSignal();
 			Screen->StopSignal();

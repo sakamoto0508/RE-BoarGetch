@@ -1,5 +1,6 @@
 #include "UI/BoarArchiveSelectionWidget.h"
 #include "UI/BoarCRTFeedbackLibrary.h"
+#include "UI/BoarUIInput.h"
 #include "REBoarGetch.h"
 #include "UI/BoarArchiveCard.h"
 #include "Blueprint/WidgetTree.h"
@@ -328,13 +329,14 @@ void UBoarArchiveSelectionWidget::MoveGridFocus(int32 Offset)
 FReply UBoarArchiveSelectionWidget::NativeOnPreviewKeyDown(const FGeometry& G, const FKeyEvent& E)
 {
 	const FKey K = E.GetKey();
-	if (K == EKeys::Escape || K == EKeys::Gamepad_FaceButton_Bottom)
+	// 決定・戻るは全画面共通の割り当て（BoarUIInput）です。決定にはこの施設の調べるキー（E）も使えます。
+	if (BoarUIInput::IsBack(K))
 	{
 		Cancel();
 		return FReply::Handled();
 	}
 
-	if (K == EKeys::E || K == EKeys::Gamepad_FaceButton_Right)
+	if (K == EKeys::E || BoarUIInput::IsGamepadConfirm(K))
 	{
 		if (!E.IsRepeat())
 			Confirm();

@@ -7,6 +7,7 @@
 #include "Components/TextBlock.h"
 #include "Engine/Texture2D.h"
 #include "UI/BoarCRTImage.h"
+#include "UI/BoarUIInput.h"
 
 namespace BoarGameOverReveal
 {
@@ -206,7 +207,8 @@ void UBoarGameOverWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaT
 
 FReply UBoarGameOverWidget::NativeOnPreviewKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
-	if (ConfirmKeys.Contains(InKeyEvent.GetKey()))
+	// 決定（○）は選択中の項目を実行します。Enter・クリックは選択中のボタンを押すSlate標準の動作に任せます。
+	if (BoarUIInput::IsGamepadConfirm(InKeyEvent.GetKey()))
 	{
 		if (!InKeyEvent.IsRepeat())
 			SelectedChoice == 1 ? RequestLobby() : RequestRetry();
@@ -214,7 +216,8 @@ FReply UBoarGameOverWidget::NativeOnPreviewKeyDown(const FGeometry& InGeometry, 
 		return FReply::Handled();
 	}
 
-	if (IgnoredKeys.Contains(InKeyEvent.GetKey()))
+	// この画面に戻る先は無いので、戻る（×）は何もせず消費します。
+	if (BoarUIInput::IsGamepadBack(InKeyEvent.GetKey()))
 		return FReply::Handled();
 
 	return Super::NativeOnPreviewKeyDown(InGeometry, InKeyEvent);
