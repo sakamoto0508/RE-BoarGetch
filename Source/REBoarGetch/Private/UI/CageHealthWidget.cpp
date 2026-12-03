@@ -26,7 +26,8 @@ void UCageHealthWidget::ApplyToBoundWidgets()
 	if (HealthBar)
 	{
 		HealthBar->SetPercent(Fraction);
-		HealthBar->SetFillColorAndOpacity(FLinearColor::LerpUsingHSV(Color, FlashColor, Flash));
+		// RGBで混ぜます。HSVだと色相が回り、シアン→白の途中が紫に見えるためです。
+		HealthBar->SetFillColorAndOpacity(FMath::Lerp(Color, FlashColor, Flash));
 	}
 
 	if (TrailBar)

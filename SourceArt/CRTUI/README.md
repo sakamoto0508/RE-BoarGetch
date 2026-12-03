@@ -13,6 +13,8 @@
 | C-3 / C-4 | 装備端末（Gadget Lab、C-4からステージ中Pauseの装備も） | `WBP_GadgetLoadout_CRT`（解放・Test対象の行は施設だけ。場面ごとの制限はC++のPresenter） | `WBP_GadgetLoadout` |
 | C-3 | Archive：図鑑 / 展示選択 | `WBP_BoarEncyclopedia_CRT` / `WBP_ArchiveDisplaySelection_CRT`（`WBP_ArchiveBoarCard_CRT`） | `WBP_BoarEncyclopedia` / `WBP_ArchiveDisplaySelection` |
 | C-4 | 設定（Title・Lobby・Pause共通） | `WBP_Settings_CRT`（BGM・SE音量と戻るだけ。項目・保存は旧画面と同じ） | `WBP_Settings` |
+| C-5 | World Space UI：檻HPゲージ | `WBP_CageHealth_CRT`（低HP警告をパネル外形の赤い縁取りに）＋ `MI_WorldUI_CageGauge` | `WBP_CageHealth` |
+| C-5 | World Space UI：施設サイン | `WBP_FacilitySign`・`M_FacilityUI_Widget` をその場で調整（副題の書体・大きさ、色のガンマ） | （gitの履歴） |
 
 ## 構成
 
@@ -30,6 +32,33 @@
 
 時間はすべて実時間（Core Ticker）で進むため、Pause中やTime Dilation中も同じ長さで終わります。UI MaterialのTimeもSlateではアプリ時間なので、Pause中も走査線・ノイズは動きます。画面を閉じる・作り直すとTicker・Retain状態は解除されます。
 
+## World Space UI（Phase C-5）
+
+ゲーム中のRetroRender（既定 PS1＋CRT Overlay）は、Tonemapper後のPost Processとして画面全体に掛かります。World Space（WidgetComponent）のUIは3Dの面として描かれるので、
+画素化（240行）・32段階の色とディザ・走査線がそのまま掛かります。そのためWorld UIには走査線・ノイズを描き込まず、太い形・はっきりした明暗だけで作ります（二重掛けを避けるため）。
+画面のUMG（HUD・各画面）はPost Processの後に描かれるので、上の表のCRT部品で質感を付けています。
+
+| 対象 | 実体 | 内容 |
+|---|---|---|
+| 色（共通） | `M_WorldUI_Widget`（新規、Masked・Unlit）／`M_FacilityUI_Widget`（Translucent） | WidgetComponentのRender Target（`SlateUI`）はガンマ空間の値なので、2.2乗して線形へ戻してから `Intensity` を掛けます。エンジン既定の `Widget3DPassThrough` はそのまま出すため、紺のパネルが灰色に、黄・赤が白っぽく抜けていました |
+| 檻HPゲージ | `UCageVisualComponent`（`GaugeWidgetClass` = `WBP_CageHealth_CRT`、`GaugeMaterial` = `MI_WorldUI_CageGauge`） | 閾値・色・点滅速度・被弾の長さ・手動再描画（変化があるときだけRequestRedraw）は変えていません。被弾の白はRGBで混ぜます（HSVだとシアン→白の途中が紫になるため）。低HPの警告（`PulseIndicator`）は `T_WorldUI_GaugeAlertRim`（パネル外形の縁取り）で、不透明度は0.35〜1.0 |
+| 施設サイン | `AFacilitySign`（文字面 `WBP_FacilitySign`） | 文字面は内容が変わったときだけ描き直します（Manually Redraw。`ApplyLayout` でRequestRedraw）。副題はM PLUS 1p ExtraBold、施設ラベル9cm・銘板7cm。2.2乗で暗くなる副題の分だけ `Intensity` を上げています（施設ラベル2.0・銘板1.6） |
+| 操作案内（Interact） | なし | 現在のLevelに、Interactの操作案内（E / ○）を表示するWorld UI・HUDはありません（Portal・入口はTrigger＋Interact入力のみ）。新しい常時HUDは追加していません |
+
+作り直し：`node SourceArt/CRTUI/build_world_textures.js` のあと `setup_world_ui.py`（下の手順の最後）。
+
+比較画像（固定カメラのEditorビューポート、PIEなし）：
+
+```
+sh Tools/Verification/run_ue_gui.sh "$PWD/SourceArt/CRTUI/Scripts/capture_world_ui.py" -WUITag=after [-WUISet=cage|signs] [-WUIGauge=/Game/BP/Widget/WBP_CageHealth -WUIMaterial=default]
+sh Tools/Verification/run_ue_gui.sh "$PWD/SourceArt/CRTUI/Scripts/render_cage_gauge.py" -WUITag=after -WUIGauge=/Game/BP/Widget/WBP_CageHealth_CRT
+node SourceArt/CRTUI/Scripts/sheet.js <sheet.json>
+```
+
+- `capture_world_ui.py`：Stage01・Stage02の檻ゲージ（通常・被弾・中・低・低の点滅の暗い側、近・中・遠、地面を背景にした見下ろし、720p・1440p）と、Gadget Lab・Archiveのサインを、RetroRender OFF / PS1＋CRT（プラグインの `RetroRenderActor` を一時的に置いたEditorプレビュー）で撮ります。Levelは保存しません。
+  オフスクリーンのEditorではWidgetComponentがTickされないため、撮る直前に `BoarUIAuthoringLibrary.DrawVerificationWidgetComponent` で描かせ、ゲージの値は `SetVerificationCagePresentation` で渡します。
+- 制限：ゲーム中の低解像度描画（`r.ScreenPercentage`）はEditorプレビューでは使われません。Editorのアイコン（ライト・音源）が写ります。ArchiveのサインはBeginPlay後に個体名が入るため、Editorでは仮の文字です。Stage01の広場で見通せるのは檻から30m程度までです。
+
 ## 作り直し手順（エディタを閉じて実行）
 
 ```
@@ -40,9 +69,11 @@ bash Plugins/ActionCameraFramework/Scripts/RunEditorPython.sh SourceArt/CRTUI/Sc
 bash Plugins/ActionCameraFramework/Scripts/RunEditorPython.sh SourceArt/CRTUI/Scripts/setup_crt_stageselect.py
 bash Plugins/ActionCameraFramework/Scripts/RunEditorPython.sh SourceArt/CRTUI/Scripts/setup_crt_facility.py
 bash Plugins/ActionCameraFramework/Scripts/RunEditorPython.sh SourceArt/CRTUI/Scripts/setup_crt_settings.py
+node SourceArt/CRTUI/build_world_textures.js
+bash Plugins/ActionCameraFramework/Scripts/RunEditorPython.sh SourceArt/CRTUI/Scripts/setup_world_ui.py
 ```
 
-- `setup_crt_ui.py`：HUD（Phase B）。`setup_crt_screens.py`：Pause・確認・Result・GameOver（Phase C-1）。`setup_crt_stageselect.py`：Stage Select（Phase C-2）。`setup_crt_facility.py`：Lobby・Gadget Lab・Archive（Phase C-3、C-4のEquipの光・展示カードの写真欄を含む）。`setup_crt_settings.py`：設定画面と、設定・ステージ中の装備画面の割り当て（Phase C-4）。どれも何度実行しても同じ結果。
+- `setup_crt_ui.py`：HUD（Phase B）。`setup_crt_screens.py`：Pause・確認・Result・GameOver（Phase C-1）。`setup_crt_stageselect.py`：Stage Select（Phase C-2）。`setup_crt_facility.py`：Lobby・Gadget Lab・Archive（Phase C-3、C-4のEquipの光・展示カードの写真欄を含む）。`setup_crt_settings.py`：設定画面と、設定・ステージ中の装備画面の割り当て（Phase C-4）。`setup_world_ui.py`：World Space UI（Phase C-5）。どれも何度実行しても同じ結果。
 - `setup_fonts.py`：Dela Gothic One（`SourceArt/Fonts/DelaGothicOne`、取得元は同フォルダの `SOURCE.md`）から `/Game/UI/Fonts/DelaGothicOne_Font` を作り、旧Font（git管理外の `/Game/InportAssets/Font/...`）の参照を移します。
 - 旧Widgetは変更せず、`*_CRT` を複製から作り直します。共通の関数は `Scripts/crt_common.py`。
 - 常時Overlayの値は `Scripts/tune_overlay.py`（エディタ起動中は Cmd で `py "<このファイルの絶対パス>"`）。

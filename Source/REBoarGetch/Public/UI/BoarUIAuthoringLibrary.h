@@ -124,6 +124,20 @@ public:
 	static bool SetVerificationPercent(UUserWidget* Widget, FName BarName, float Percent);
 
 	/**
+	 * 検証用：檻HPゲージ（UCageHealthWidget）へ表示値を渡します。HP本体は持たないので、Editor Worldでも通常・被弾・低HPの見た目を撮影できます。
+	 * 色は呼び出し側（UCageVisualComponentと同じ閾値・色）で決めて渡します。ゲージでなければfalse。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool SetVerificationCagePresentation(UUserWidget* Widget, float Fraction, float Trail, FLinearColor Color, float Flash, float Pulse);
+
+	/**
+	 * 検証用：World SpaceのWidget Componentを、その場で1回Render Targetへ描きます。
+	 * オフスクリーンのEditorではWidget ComponentがTickされず文字面が空のままになるため、固定カメラ撮影の直前に呼びます。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool DrawVerificationWidgetComponent(class UWidgetComponent* Component);
+
+	/**
 	 * 検証用：一覧のPanel（PanelName）へ行Widget（UBoarLoadoutEntryの派生）を追加し、ラベル・選択・操作可否を設定します。
 	 * Gadget Lab・図鑑の一覧を、進行データの無いEditor Worldでも見た目だけ再現するために使います。追加した数を返します。
 	 */

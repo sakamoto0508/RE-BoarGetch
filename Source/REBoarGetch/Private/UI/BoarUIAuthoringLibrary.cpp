@@ -50,6 +50,8 @@
 #include "AssetCompilingManager.h"
 #include "ShaderCompiler.h"
 #include "ContentStreaming.h"
+#include "UI/CageHealthWidget.h"
+#include "Components/WidgetComponent.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Images/SImage.h"
 #include "Engine/Texture2D.h"
@@ -488,6 +490,28 @@ bool UBoarUIAuthoringLibrary::SetVerificationPercent(UUserWidget* Widget, FName 
 	}
 
 	return false;
+}
+
+bool UBoarUIAuthoringLibrary::SetVerificationCagePresentation(UUserWidget* Widget, float Fraction, float Trail, FLinearColor Color, float Flash, float Pulse)
+{
+	UCageHealthWidget* Gauge = Cast<UCageHealthWidget>(Widget);
+	if (!Gauge)
+		return false;
+
+	Gauge->SetPresentation(FMath::Clamp(Fraction, 0.f, 1.f), FMath::Clamp(Trail, 0.f, 1.f), Color, FMath::Clamp(Flash, 0.f, 1.f), FMath::Clamp(Pulse, 0.f, 1.f));
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::DrawVerificationWidgetComponent(UWidgetComponent* Component)
+{
+	if (!Component || !Component->IsRegistered())
+		return false;
+
+	// 画面外判定と手動再描画の待ちを外し、Tickを1回だけ直接呼んで描かせます（設定は撮影用のWorldの中だけで変わり、保存しません）。
+	Component->SetTickWhenOffscreen(true);
+	Component->RequestRedraw();
+	Component->TickComponent(1.f / 60.f, LEVELTICK_All, nullptr);
+	return Component->GetUserWidgetObject() != nullptr || Component->GetSlateWidget().IsValid();
 }
 
 bool UBoarUIAuthoringLibrary::SetVerificationText(UUserWidget* Widget, FName TextName, const FText& Text)

@@ -88,6 +88,8 @@ void UCageVisualComponent::OnRegister()
 
 	// 代替Widgetは使わない。未設定ならWidgetを生成せず、BeginPlayでErrorを出す。
 	Gauge->SetWidgetClass(GaugeWidgetClass);
+	if (GaugeMaterial)
+		Gauge->SetMaterial(0, GaugeMaterial);
 	Gauge->SetDrawSize(GaugeDrawSize);
 	Gauge->SetRelativeLocation(FVector(0, 0, GaugeHeight));
 	Gauge->SetRelativeScale3D(FVector(GaugeWorldScale));
