@@ -8,6 +8,8 @@
 #include "Gadget/GadgetBase.h"
 #include "GadgetDataAsset.h"
 
+#define LOCTEXT_NAMESPACE "BoarLoadoutPresenter"
+
 namespace
 {
 	const UGadgetDataAsset* Definition(TSubclassOf<AGadgetBase> Class)
@@ -18,10 +20,10 @@ namespace
 	FText GadgetName(TSubclassOf<AGadgetBase> Class)
 	{
 		if (!Class)
-			return FText::FromString(TEXT("空き"));
+			return LOCTEXT("EmptySlotName", "空き");
 
 		const auto* Def = Definition(Class);
-		return Def && !Def->DisplayName.IsEmpty() ? Def->DisplayName : FText::FromString(TEXT("名称未設定"));
+		return Def && !Def->DisplayName.IsEmpty() ? Def->DisplayName : LOCTEXT("UnnamedGadget", "名称未設定");
 	}
 } // namespace
 
@@ -37,7 +39,7 @@ bool UBoarLoadoutPresenter::Initialize(APlayerController* Owner, bool bRequested
 
 	Progress = Instance ? Instance->GetSubsystem<UBoarGadgetSubsystem>() : nullptr;
 	bLabContext = bRequestedLabContext && Progress && Progress->IsInGadgetLab();
-	LabMode = 0;
+	LabMode = EBoarLabMode::Equip;
 	SelectedSlot = 0;
 
 	if (!Gadgets || !Progress)
@@ -109,7 +111,7 @@ FBoarLoadoutEntryViewData UBoarLoadoutPresenter::BuildDetails(TSubclassOf<AGadge
 	const auto* Def = Definition(Class);
 	Data.Name = GadgetName(Class);
 	Data.Role = Def ? Def->RoleText : FText::GetEmpty();
-	Data.Description = Def ? Def->Description : FText::FromString(TEXT("このスロットには何も装備しません。"));
+	Data.Description = Def ? Def->Description : LOCTEXT("EmptySlotDescription", "このスロットには何も装備しません。");
 	Data.Icon = Def ? Def->DisplayIcon.Get() : nullptr;
 	return Data;
 }
@@ -120,8 +122,8 @@ FBoarLoadoutEntryViewData UBoarLoadoutPresenter::GetSlot(int32 Index) const
 	const TCHAR* Directions[] = {TEXT("↑"), TEXT("←"), TEXT("→"), TEXT("↓")};
 
 	if (Index >= 0 && Index < GetSlotCount())
-		Data.Label = FText::Format(FText::FromString(TEXT("Slot {0} {1}  /  {2}")), FText::AsNumber(Index + 1),
-			FText::FromString(Directions[Index]), Data.Name);
+		Data.Label = FText::Format(LOCTEXT("SlotLabel", "Slot {0} {1}  /  {2}"), FText::AsNumber(Index + 1),
+			FText::AsCultureInvariant(Directions[Index]), Data.Name);
 	Data.bSelected = Index == SelectedSlot;
 	return Data;
 }
@@ -134,19 +136,22 @@ FBoarLoadoutEntryViewData UBoarLoadoutPresenter::GetCandidate(int32 Index) const
 	auto Data = BuildDetails(Candidates[Index]);
 	const auto* Def = Definition(Candidates[Index]);
 	FText Label = Index == 0
-			? FText::FromString(LabMode == 2
-				? TEXT("Test対象を解除")
-				: LabMode == 1
-				? TEXT("解放したいGadgetを選択")
-				: TEXT("スロットを空にする"))
+			? (LabMode == EBoarLabMode::Test
+				? LOCTEXT("ClearTestTarget", "Test対象を解除")
+				: LabMode == EBoarLabMode::Unlock
+				? LOCTEXT("ChooseUnlockTarget", "解放したいGadgetを選択")
+				: LOCTEXT("ClearSlot", "スロットを空にする"))
 			: GadgetName(Candidates[Index]);
 
 	if (Def && !Progress->IsGadgetUnlocked(Def->GadgetId))
-		Label = FText::Format(FText::FromString(TEXT("LOCKED  {0}  /  Coin {1} / {2}")), Label,
+		Label = FText::Format(LOCTEXT("LockedCandidate", "LOCKED  {0}  /  Coin {1} / {2}"), Label,
 			FText::AsNumber(Progress->GetSpecialCoinCount()),
 			FText::AsNumber(Def->RequiredSpecialCoinCount));
 	Data.Label = Label;
-	Data.bSelected = Def && LabMode == 2 && Def->GadgetId == Progress->GetSelectedTestGadget();
+	// Test対象の選択中はTest対象を、装備の変更中は編集中のスロットに今装備しているガジェットを「決定済み」として示す。
+	Data.bSelected = LabMode == EBoarLabMode::Test
+			? Def && Def->GadgetId == Progress->GetSelectedTestGadget()
+			: LabMode == EBoarLabMode::Equip && Gadgets && Candidates[Index] == Gadgets->GetGadgetSlotClass(SelectedSlot);
 	return Data;
 }
 
@@ -163,20 +168,33 @@ int32 UBoarLoadoutPresenter::ChooseSlot(int32 Index)
 
 bool UBoarLoadoutPresenter::ChooseLabMode(int32 Index)
 {
-	if (!bLabContext || Index < 0 || Index > 2)
+	if (!bLabContext || Index < 0 || Index >= LabModeCount)
 		return false;
 
-	LabMode = Index;
+	LabMode = static_cast<EBoarLabMode>(Index);
 	return true;
+}
+
+FText UBoarLoadoutPresenter::GetLabModeLabel(EBoarLabMode Mode)
+{
+	switch (Mode)
+	{
+	case EBoarLabMode::Unlock:
+		return LOCTEXT("LabModeUnlock", "ガジェットを解放");
+	case EBoarLabMode::Test:
+		return LOCTEXT("LabModeTest", "Test対象を選択");
+	default:
+		return LOCTEXT("LabModeEquip", "装備を変更");
+	}
 }
 
 FText UBoarLoadoutPresenter::GetLabModeStatus() const
 {
-	return FText::FromString(LabMode == 1
-			? TEXT("累計Coin条件を満たすGadgetを選択すると解放します。Coinは消費しません。")
-			: LabMode == 2
-			? TEXT("装備Slotとは別にTest対象を選択します。")
-			: TEXT("Slotを選び、装備候補を決定してください。"));
+	return LabMode == EBoarLabMode::Unlock
+			? LOCTEXT("LabStatusUnlock", "累計Coin条件を満たすGadgetを選択すると解放します。Coinは消費しません。")
+			: LabMode == EBoarLabMode::Test
+			? LOCTEXT("LabStatusTest", "装備Slotとは別にTest対象を選択します。")
+			: LOCTEXT("LabStatusEquip", "Slotを選び、装備候補を決定してください。");
 }
 
 // 研究所の解放・Test対象選択・通常装備変更を振り分け、結果とViewに必要な更新指示を返します。
@@ -194,47 +212,69 @@ FBoarLoadoutActionResult UBoarLoadoutPresenter::ChooseCandidate(int32 Index)
 
 	const auto* Def = Definition(Candidates[Index]);
 
-	if (bLabContext && LabMode == 1)
+	if (bLabContext && LabMode == EBoarLabMode::Unlock)
 	{
-		const bool bOK = Def && Progress->UnlockGadgetInLab(Def->GadgetId);
-		SetStatus(FText::FromString(bOK
-				? TEXT("解放・保存しました。Coinは消費しません。")
-				: TEXT("解放済み、必要Coin不足、または保存失敗です。")),
+		// 失敗の理由（解放済み・Coin不足・保存失敗）を分けて伝える。判定はSubsystemの条件をそのまま使う。
+		if (!Def)
+		{
+			SetStatus(LOCTEXT("UnlockNoTarget", "解放するGadgetを選んでください。"), true);
+			return Result;
+		}
+
+		const bool bAlreadyUnlocked = Progress->IsGadgetUnlocked(Def->GadgetId);
+		const bool bCanUnlock = Progress->CanUnlockGadget(Def->GadgetId);
+		const bool bOK = bCanUnlock && Progress->UnlockGadgetInLab(Def->GadgetId);
+		Result.bUnlocked = bOK;
+		SetStatus(bOK
+				? LOCTEXT("UnlockSaved", "解放・保存しました。Coinは消費しません。")
+				: bAlreadyUnlocked
+				? LOCTEXT("UnlockAlready", "このGadgetは解放済みです。")
+				: !bCanUnlock
+				? FText::Format(LOCTEXT("UnlockNotEnoughCoin", "累計Coinが足りません（{0} / {1}）。"),
+					FText::AsNumber(Progress->GetSpecialCoinCount()), FText::AsNumber(Def->RequiredSpecialCoinCount))
+				: LOCTEXT("UnlockSaveFailed", "解放を保存できませんでした。もう一度選ぶと再試行します。"),
 			!bOK);
 		return Result;
 	}
 
-	if (bLabContext && LabMode == 2)
+	if (bLabContext && LabMode == EBoarLabMode::Test)
 	{
 		const bool bOK = Progress->SelectTestGadget(Def ? Def->GadgetId : NAME_None);
 		Result.bRefreshCandidates = true;
-		SetStatus(FText::FromString(!bOK
-				? TEXT("未解放のGadgetはTestできません。")
+		SetStatus(!bOK
+				? LOCTEXT("TestLocked", "未解放のGadgetはTestできません。")
 				: !Def
-				? TEXT("Test対象を解除しました。")
+				? LOCTEXT("TestCleared", "Test対象を解除しました。")
 				: Def->TestLevel.IsNull()
-				? TEXT("Test対象を選択しました。専用Levelは未登録です。")
-				: TEXT("Test対象を選択しました。画面を閉じてTest Portalへ進んでください。")),
+				? LOCTEXT("TestSelectedNoLevel", "Test対象を選択しました。専用Levelは未登録です。")
+				: LOCTEXT("TestSelected", "Test対象を選択しました。画面を閉じてTest Portalへ進んでください。"),
 			!bOK);
 		return Result;
 	}
 
+	// 未解放の候補は装備できない。何も起きないと押せたか分からないので、理由を出す。
 	if (Candidates[Index] && (!Def || !Progress->IsGadgetUnlocked(Def->GadgetId)))
+	{
+		SetStatus(LOCTEXT("EquipLocked", "未解放のGadgetは装備できません。Gadget Labで解放してください。"), true);
 		return Result;
+	}
 	if (!Gadgets->SetGadgetSlot(SelectedSlot, Candidates[Index]))
 	{
-		SetStatus(FText::FromString(TEXT("装備を変更できませんでした。")), true);
+		SetStatus(LOCTEXT("EquipFailed", "装備を変更できませんでした。"), true);
 		return Result;
 	}
 
 	const bool bSaved = Gadgets->WasLastLoadoutSaveSuccessful();
 
-	SetStatus(FText::FromString(Gadgets->IsTemporaryLoadout()
-			? TEXT("Test用の装備を変更しました。通常の装備設定は維持されます。")
+	SetStatus(Gadgets->IsTemporaryLoadout()
+			? LOCTEXT("EquipTemporary", "Test用の装備を変更しました。通常の装備設定は維持されます。")
 			: bSaved
-			? TEXT("装備を変更・保存しました。")
-			: TEXT("装備は変更されましたが保存に失敗しました。同じ候補を選ぶと再試行します。")),
+			? LOCTEXT("EquipSaved", "装備を変更・保存しました。")
+			: LOCTEXT("EquipSaveFailed", "装備は変更されましたが保存に失敗しました。同じ候補を選ぶと再試行します。"),
 		!bSaved);
 	Result.bFocusSlots = true;
+	Result.bEquipped = bSaved || Gadgets->IsTemporaryLoadout();
 	return Result;
 }
+
+#undef LOCTEXT_NAMESPACE

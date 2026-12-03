@@ -11,6 +11,7 @@
 #include "Component/CaptureComponent.h"
 #include "Component/PlayerHitReactionComponent.h"
 #include "Component/FootstepDustComponent.h"
+#include "Component/BoarPlayerMovementComponent.h"
 
 #include "GameFramework/SpringArmComponent.h"
 #include "Camera/CameraComponent.h"
@@ -34,7 +35,8 @@ namespace BoarPlayer
 	constexpr int32 AirNetDropLoopCount = 1000;
 }
 
-ABoarPlayerCharacter::ABoarPlayerCharacter()
+ABoarPlayerCharacter::ABoarPlayerCharacter(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<UBoarPlayerMovementComponent>(CharacterMovementComponentName))
 {
 	// Tickはダッシュスタミナの消費・回復と、空中アミ捕獲中の急降下制御に使う。
 	// Pause中はTickしない（bTickEvenWhenPaused=false）ため、回復待ち時間も進まない。
@@ -101,6 +103,17 @@ ABoarPlayerCharacter::ABoarPlayerCharacter()
 	// Characterの標準ジャンプ回数設定を使って二段ジャンプに対応する。
 	JumpMaxCount = FMath::Max(1, MaxJumpCountSetting);
 	GetCharacterMovement()->AirControl = AirControl;
+}
+
+int32 ABoarPlayerCharacter::ResolveJumpMaxCount(int32 Setting, int32 Limit)
+{
+	const int32 Base = FMath::Max(1, Setting);
+	return Limit > 0 ? FMath::Min(Base, Limit) : Base;
+}
+
+void ABoarPlayerCharacter::SetJumpCountLimit(int32 Limit)
+{
+	JumpMaxCount = ResolveJumpMaxCount(MaxJumpCountSetting, Limit);
 }
 
 void ABoarPlayerCharacter::PostInitializeComponents()
@@ -291,6 +304,11 @@ void ABoarPlayerCharacter::StartJump()
 
 void ABoarPlayerCharacter::StopJump()
 {
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	if (Move && Move->IsFalling() && Move->Velocity.Z > 0.f && !bAirNetDropMovementOverridden)
+	{
+		Move->Velocity.Z *= JumpCutMultiplier;
+	}
 	StopJumping();
 }
 

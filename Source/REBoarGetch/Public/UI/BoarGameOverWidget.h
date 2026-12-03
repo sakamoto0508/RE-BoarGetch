@@ -7,6 +7,7 @@ class UButton;
 class UImage;
 class UTextBlock;
 class UTexture2D;
+class UBoarCRTImage;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnGameOverChoice);
 
 /** GameOver専用のRetry/Lobby選択です。既存Resultの任意入力とは分離します。 */
@@ -32,6 +33,11 @@ public:
 	void RequestLobby();
 
 	void FocusInitialChoice();
+
+#if WITH_EDITOR
+	/** 検証用：フォーカスを使わずに選択表示だけを切り替えます（オフスクリーン撮影で選択状態を比べるため）。 */
+	void PreviewSelection(int32 Index);
+#endif
 	/** Retry/Lobbyボタンのうち見つからないもの（名前未設定・不在・Button以外）を返します。WidgetTreeはCreateWidget内で構築済みなので、表示前に検証できます。 */
 	TArray<FString> GetMissingRequiredWidgets() const;
 	/** 現在選択中（フォーカス／ホバー）の項目。0=Retry、1=Lobby。 */
@@ -43,14 +49,6 @@ protected:
 	virtual void NativeDestruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	virtual FReply NativeOnPreviewKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
-	/** 決定キー（PlayStation式の○＝右ボタン）。選択中の項目を実行します。Enter・クリックはSlate標準のまま使えます。 */
-	UPROPERTY(EditDefaultsOnly, Category = "Input")
-	TArray<FKey> ConfirmKeys = { EKeys::Gamepad_FaceButton_Right };
-
-	/** この画面では使わないキー（PlayStation式の×＝下ボタン）。Slate標準の決定として扱われないよう消費します。 */
-	UPROPERTY(EditDefaultsOnly, Category = "Input")
-	TArray<FKey> IgnoredKeys = { EKeys::Gamepad_FaceButton_Bottom };
-
 	/** 固定名BindWidgetを使わず、Class Defaultsからボタン名を指定します。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Widget References")
 	FName RetryButtonWidgetName;
@@ -83,6 +81,14 @@ protected:
 	/** WBPでロビーに戻るラベルを探すWidget名。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Selection")
 	FName LobbyLabelWidgetName = TEXT("LobbyLabel");
+
+	/** 選択を移したときに光の走査を出す発光用UBoarCRTImageの名前（任意）。旧画面には無く、その場合は光らせません。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Selection")
+	FName RetryGlowWidgetName = TEXT("RetryFocusGlow");
+
+	/** ロビーへ戻る選択肢の発光用UBoarCRTImageの名前（任意）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Selection")
+	FName LobbyGlowWidgetName = TEXT("LobbyFocusGlow");
 
 	/** 通常（シアン輪郭）／選択中（アンバー発光）の枠テクスチャ。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Selection")
@@ -173,10 +179,12 @@ private:
 		TWeakObjectPtr<UImage> Icon;
 		/** 選択肢の内容を示すテキスト。 */
 		TWeakObjectPtr<UTextBlock> Label;
+		/** 選択を移したときの光の走査（任意）。 */
+		TWeakObjectPtr<UBoarCRTImage> Glow;
 		/** ホバー開始を検出するために保持する前回の状態。 */
 		bool bWasHovered = false;
 	};
-	void ResolveChoice(FChoiceVisual& Out, UButton* Button, FName Frame, FName Icon, FName Label) const;
+	void ResolveChoice(FChoiceVisual& Out, UButton* Button, FName Frame, FName Icon, FName Label, FName Glow) const;
 	void ApplySelection(int32 Index);
 	void UpdateSelection();
 

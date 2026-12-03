@@ -3,9 +3,11 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
 #include "Components/Slider.h"
+#include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Engine/GameInstance.h"
 #include "Player/BoarPlayerController.h"
+#include "UI/BoarCRTFeedbackLibrary.h"
 
 // AudioSubsystemの現在値を表示してから変更通知を接続し、初期表示で設定変更が起きるのを避けます。
 void UBoarSettingsWidget::NativeConstruct()
@@ -17,6 +19,8 @@ void UBoarSettingsWidget::NativeConstruct()
 	SESlider = WidgetTree ? Cast<USlider>(WidgetTree->FindWidget(SESliderName)) : nullptr;
 	BGMValueText = WidgetTree ? Cast<UTextBlock>(WidgetTree->FindWidget(BGMValueTextName)) : nullptr;
 	SEValueText = WidgetTree ? Cast<UTextBlock>(WidgetTree->FindWidget(SEValueTextName)) : nullptr;
+	BGMFillBar = WidgetTree && !BGMFillBarName.IsNone() ? Cast<UProgressBar>(WidgetTree->FindWidget(BGMFillBarName)) : nullptr;
+	SEFillBar = WidgetTree && !SEFillBarName.IsNone() ? Cast<UProgressBar>(WidgetTree->FindWidget(SEFillBarName)) : nullptr;
 	BackButton = WidgetTree ? Cast<UButton>(WidgetTree->FindWidget(BackButtonName)) : nullptr;
 	EncyclopediaButton = WidgetTree ? Cast<UButton>(WidgetTree->FindWidget(EncyclopediaButtonName)) : nullptr;
 	if (EncyclopediaButton)
@@ -117,6 +121,13 @@ void UBoarSettingsWidget::RefreshValues()
 
 	if (SEValueText)
 		SEValueText->SetText(FText::AsNumber(FMath::RoundToInt(SE * 100.0f)));
+
+	// 量のバーは音量の現在値を表示するだけ（値の正本はAudioSubsystem）。
+	if (BGMFillBar)
+		BGMFillBar->SetPercent(BGM);
+
+	if (SEFillBar)
+		SEFillBar->SetPercent(SE);
 }
 
 // ユーザー操作による有限値だけをAudioSubsystemへ渡し、反映された値を読み直します。
@@ -127,6 +138,9 @@ void UBoarSettingsWidget::ChangeBGM(float Value)
 
 	Audio->SetBGMVolume(Value);
 	RefreshValues();
+	// 値の変更は連続して起きるので、信号の乱れではなく、変えた行の発光（再生中なら強さを引き継ぐ）だけで反応する。
+	static const FName ChangeBGM(TEXT("Change.BGM"));
+	UBoarCRTFeedbackLibrary::PlayCRTFeedback(this, ChangeBGM);
 }
 
 void UBoarSettingsWidget::ChangeSE(float Value)
@@ -136,6 +150,8 @@ void UBoarSettingsWidget::ChangeSE(float Value)
 
 	Audio->SetSoundEffectVolume(Value);
 	RefreshValues();
+	static const FName ChangeSE(TEXT("Change.SE"));
+	UBoarCRTFeedbackLibrary::PlayCRTFeedback(this, ChangeSE);
 }
 
 void UBoarSettingsWidget::FocusInitialChoice()
@@ -154,6 +170,7 @@ void UBoarSettingsWidget::FocusBack()
 
 void UBoarSettingsWidget::RequestClose()
 {
+	UBoarCRTFeedbackLibrary::StopCRTFeedback(this);
 	OnClosed.Broadcast();
 }
 

@@ -489,7 +489,7 @@ void ABoarGameMode::CompleteStageEndPresentation()
 	GetWorldTimerManager().ClearTimer(EndPresentationTimeoutHandle);
 	bEndPresentationCompleted = true;
 
-	// S-1：保存に失敗してもResultは出す。警告と再試行・保存せず戻るの操作はResult側が持つ。
+	// 保存に失敗してもResultは出す。警告と再試行・保存せず戻るの操作はResult側が持つ。
 	if (bEndUIShown)
 		return;
 

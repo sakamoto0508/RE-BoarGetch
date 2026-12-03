@@ -16,6 +16,7 @@ class UScrollBox;
 class ABoarStagePreviewActor;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
+enum class EBoarCRTSignal : uint8;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLobbyStageStartRequested, UStageConfig*, StageConfig);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnLobbyStageSelectionClosed);
@@ -79,14 +80,6 @@ protected:
 	/** 次のステージへ移動する入力キーの一覧。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Stage Select")
 	TArray<FKey> NextStageKeys = { EKeys::Right, EKeys::Gamepad_DPad_Right, EKeys::Gamepad_RightShoulder };
-
-	/** ステージ選択を閉じる入力キーの一覧。 */
-	UPROPERTY(EditDefaultsOnly, Category = "Stage Select")
-	TArray<FKey> CancelKeys = { EKeys::Escape, EKeys::Gamepad_FaceButton_Right };
-
-	/** 決定キー（フォーカス中のボタンを実行。戻るボタン以外なら開始）。空ならSlate標準の決定（Enter・パッド下ボタン）だけを使います。 */
-	UPROPERTY(EditDefaultsOnly, Category = "Stage Select")
-	TArray<FKey> ConfirmKeys;
 
 	/** カルーセルの隣カードまでの距離（px）と、隣カードの不透明度（前／次）。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Stage Select", meta = (ClampMin = "0"))
@@ -172,6 +165,32 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|Lobby Widget References")
 	FName CancelButtonWidgetName;
 
+	// ---- CRT演出（表示専用。選択・出発の処理や表示値には関わりません。名前が空・未配置なら演出しません） ----
+
+	/** 画面を開いたときに受信演出（Transition）を再生するUBoarCRTScreenの名前。ACFの遷移が終わってから再生します。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Select|CRT")
+	TArray<FName> ShowSignalScreenNames;
+
+	/** 左右でステージを切り替えたときに「チャンネル切替」の信号演出を再生するUBoarCRTScreenの名前。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Select|CRT")
+	TArray<FName> ChannelSignalScreenNames;
+
+	/** 左右でステージを切り替えたときに光の走査を出す発光用UBoarCRTImageの名前（情報パネルなど）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Select|CRT")
+	TArray<FName> ChannelGlowNames;
+
+	/** 前のステージへ切り替えたときに光らせる矢印の発光用UBoarCRTImageの名前。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Select|CRT")
+	FName PreviousArrowGlowName;
+
+	/** 次のステージへ切り替えたときに光らせる矢印の発光用UBoarCRTImageの名前。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Select|CRT")
+	FName NextArrowGlowName;
+
+	/** 出発を決定した瞬間に光らせる発光用UBoarCRTImageの名前（出発ボタン・ジオラマ周りなど）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Select|CRT")
+	TArray<FName> DepartGlowNames;
+
 private:
 	UMaterialInstanceDynamic* GetDioramaBrush(const FBoarStageSelectViewData& Stage);
 	void ReleasePreviews();
@@ -185,6 +204,15 @@ private:
 
 	UFUNCTION()
 	void RefreshSelectedStage();
+
+	/** 名前で指定したCRT Screenへ信号演出を送ります。bWaitVisibleなら画面遷移（ACF）の終了を待ちます。 */
+	void PlayCRTSignals(const TArray<FName>& ScreenNames, EBoarCRTSignal Signal, bool bWaitVisible) const;
+
+	/** 名前で指定した発光Imageを、Presetに従って光らせます。 */
+	void PlayCRTGlows(const TArray<FName>& GlowNames, EBoarCRTSignal Signal) const;
+
+	/** 画面を閉じるとき、再生中・待機中のCRT演出を止めます（次に開いたときへ残さないため）。 */
+	void StopCRTPresentation() const;
 
 	void FocusSelection();
 	void StepStage(int32 Direction);

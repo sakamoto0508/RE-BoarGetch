@@ -1,0 +1,256 @@
+{
+  "note": "Content/InportAssets はGit管理外です。ここに挙げた音声は、新しい環境で同じパス・同じアセット名でImportしてください（手順は SourceArt/Audio/README.md）。source は取得元（サイト名・URL・ライセンス）を記入します。",
+  "assets": [
+    {
+      "asset": "/Game/InportAssets/Audio/BGM/Cesium",
+      "status": "asset",
+      "originalFile": "Cesium.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/DataAssets/StageConfig/DA_Stage02StageConfig",
+        "Config/DefaultGame.ini SoundVolumes：BGM Stage02"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/BGM/isoge",
+      "status": "asset",
+      "originalFile": "isoge.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/DataAssets/StageConfig/DA_Stage01Config",
+        "Config/DefaultGame.ini SoundVolumes：BGM Stage01"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/BGM/spaceship",
+      "status": "asset",
+      "originalFile": "spaceship.mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini LevelBGMs",
+        "Config/DefaultGame.ini SoundVolumes：BGM Lobby（SEより一段下）"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/Cyber09-1",
+      "status": "asset",
+      "originalFile": "Cyber09-1.mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini SoundVolumes：捕獲：収容確定（ご褒美）"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/Cyber15-4__mp3cut_net_",
+      "status": "asset",
+      "originalFile": "Cyber15-4 (mp3cut.net).mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/BP/Presentation/BP_StageClearPresentation",
+        "Config/DefaultGame.ini SoundVolumes：Clear演出：転送完了"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/Cyber17-1",
+      "status": "asset",
+      "originalFile": "Cyber17-1.mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini SoundVolumes：UI Open",
+        "Config/DefaultGame.ini UIOpen"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/Cyber18-1",
+      "status": "asset",
+      "originalFile": "Cyber18-1.mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini SoundVolumes：UI Close",
+        "Config/DefaultGame.ini UIClose"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/Cyber21-4__mp3cut_net_",
+      "status": "asset",
+      "originalFile": "Cyber21-4 (mp3cut.net).mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini SoundVolumes：Clear演出：データ化開始"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/Explosion04-1_Short_",
+      "status": "asset",
+      "originalFile": "Explosion04-1(Short).mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/BP/Cage/BP_Cage",
+        "Config/DefaultGame.ini SoundVolumes：檻破壊（2D・重要）（ピーク上限で抑制）"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/Motion-Swish02-1",
+      "status": "asset",
+      "originalFile": "Motion-Swish02-1.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/BP/Gadget/BP_NetGadget",
+        "Config/DefaultGame.ini SoundVolumes：アミの振り（3D・毎回鳴る）"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/SFX_CaptureRetro_Warp",
+      "status": "asset",
+      "originalFile": "SFX_CaptureRetro_Warp.wav",
+      "source": "",
+      "usedBy": [
+        "/Game/BP/Player/BP_BoarPlayerController"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/SFX_Capture_TransferToCage",
+      "status": "asset",
+      "originalFile": "SFX_Capture_TransferToCage.wav",
+      "source": "",
+      "usedBy": [
+        "/Game/BP/Player/BP_BoarPlayerController"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/Shortbridge06-down",
+      "status": "asset",
+      "originalFile": "Shortbridge06-down.mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini PortalReject",
+        "Config/DefaultGame.ini SoundVolumes：Portal拒否"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/Shortbridge06-up",
+      "status": "asset",
+      "originalFile": "Shortbridge06-up.mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini PortalActivate",
+        "Config/DefaultGame.ini SoundVolumes：Portal遷移"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/Warning-Siren04-01_Low-Mid_",
+      "status": "asset",
+      "originalFile": "Warning-Siren04-01(Low-Mid).mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/BP/Cage/BP_Cage",
+        "Config/DefaultGame.ini SoundVolumes：檻HP危険域の警告（2D・重要）"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/button31",
+      "status": "asset",
+      "originalFile": "button31.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/BP/Widget/WBP_Result",
+        "/Game/BP/Widget/WBP_Result_CRT",
+        "Config/DefaultGame.ini SoundVolumes：UI Confirm/Cancel・リザルトのコイン",
+        "Config/DefaultGame.ini UICancel",
+        "Config/DefaultGame.ini UIConfirm"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/j_19",
+      "status": "asset",
+      "originalFile": "j_19.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/BP/Presentation/BP_StageClearPresentation",
+        "Config/DefaultGame.ini SoundVolumes：Clearジングル（BGMチャンネル）"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/soundshelfstudio-ui-enemy-detected-alert-535381",
+      "status": "asset",
+      "originalFile": "soundshelfstudio-ui-enemy-detected-alert-535381.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/DataAssets/Boar/DA_BoarDataAsset",
+        "Config/DefaultGame.ini SoundVolumes：Boar警戒（3D・頻度あり）"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/カーソル移動5",
+      "status": "asset",
+      "originalFile": "カーソル移動5.mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini SoundVolumes：UI Select（頻繁なので控えめ）",
+        "Config/DefaultGame.ini UISelect"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/ダウンロード",
+      "status": "asset",
+      "originalFile": "ダウンロード.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/BP/Presentation/BP_GameOverPresentation",
+        "Config/DefaultGame.ini SoundVolumes：GameOver：システムダウン"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/パワーアップ",
+      "status": "asset",
+      "originalFile": "パワーアップ.mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini SoundVolumes：Clear演出：星"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/回避__2_",
+      "status": "asset",
+      "originalFile": "回避 (2).mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/BP/Presentation/BP_StageClearPresentation",
+        "Config/DefaultGame.ini SoundVolumes：Clear演出：ジャンプ（ピーク上限で抑制）"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/打撃1",
+      "status": "asset",
+      "originalFile": "打撃1.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/BP/Cage/BP_Cage",
+        "/Game/BP/Player/BP_PlayerCharacter",
+        "Config/DefaultGame.ini SoundVolumes：Player被弾（2D）・檻命中（3D）"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/選択5",
+      "status": "asset",
+      "originalFile": "選択5.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/BP/Widget/WBP_Result",
+        "/Game/BP/Widget/WBP_Result_CRT",
+        "Config/DefaultGame.ini SoundVolumes：リザルトの捕獲数カウント（連続で鳴る）（ピーク上限で抑制）"
+      ]
+    },
+    {
+      "asset": "/Game/InportAssets/Audio/SE/電源オン",
+      "status": "asset",
+      "originalFile": "電源オン.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/BP/Widget/WBP_Result",
+        "/Game/BP/Widget/WBP_Result_CRT",
+        "Config/DefaultGame.ini SoundVolumes：リザルトのStage Clear"
+      ]
+    }
+  ]
+}

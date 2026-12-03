@@ -94,26 +94,26 @@ namespace CapturePresentation
 	/** デバッグ表示で計画した螺旋を描く分割数。 */
 	constexpr int32 DebugSpiralSegments = 32;
 
-	// ---- Audio V2（Spiral音のエンベロープ） ----
+	// ---- 捕獲音（転送音Transfer Rise Soundのエンベロープ） ----
 
 	/** 命中音のピッチの揺らぎ幅（毎回少しだけ変えて単調にしない）。 */
 	constexpr float ImpactPitchMin = .97f;
 	constexpr float ImpactPitchMax = 1.03f;
 
-	/** Spiral音の開始時の音量・ピッチ・Low Pass周波数（Hz）。 */
-	constexpr float SpiralBaseVolume = .12f;
-	constexpr float SpiralBasePitch = .78f;
-	constexpr float SpiralBaseLowPass = 450.f;
+	/** 転送音の開始時の音量・ピッチ・Low Pass周波数（Hz）。 */
+	constexpr float TransferRiseBaseVolume = .12f;
+	constexpr float TransferRiseBasePitch = .78f;
+	constexpr float TransferRiseBaseLowPass = 450.f;
 
-	/** 各段階（包み込み Envelop / 上昇 Rise / 収束 Collapse）がSpiral音へ足す量。 */
-	constexpr float SpiralPitchEnvelop = .12f;
-	constexpr float SpiralPitchRise = .53f;
-	constexpr float SpiralPitchCollapse = .13f;
-	constexpr float SpiralLowPassEnvelop = 350.f;
-	constexpr float SpiralLowPassRise = 2600.f;
-	constexpr float SpiralLowPassCollapse = 650.f;
-	constexpr float SpiralVolumeEnvelop = .23f;
-	constexpr float SpiralVolumeRise = .47f;
+	/** 各段階（包み込み Envelop / 上昇 Rise / 収束 Collapse）が転送音へ足す量。 */
+	constexpr float TransferRisePitchEnvelop = .12f;
+	constexpr float TransferRisePitchRise = .53f;
+	constexpr float TransferRisePitchCollapse = .13f;
+	constexpr float TransferRiseLowPassEnvelop = 350.f;
+	constexpr float TransferRiseLowPassRise = 2600.f;
+	constexpr float TransferRiseLowPassCollapse = 650.f;
+	constexpr float TransferRiseVolumeEnvelop = .23f;
+	constexpr float TransferRiseVolumeRise = .47f;
 
 	// ---- 既定のCamera Shake（BP_CaptureSuccessCameraShakeのClass Defaultsで上書きできる） ----
 
@@ -404,14 +404,14 @@ void UCapturePresentationComponent::BeginCaptureAudio(ABoarBase* Boar)
 
 	CaptureAudioTargets.Add(Boar);
 	CaptureAudioAge = 0.f;
-	CaptureImpactVoice = SpawnCaptureAudio(CaptureImpactV2, 1.f, FMath::FRandRange(ImpactPitchMin, ImpactPitchMax));
+	NetHitVoice = SpawnCaptureAudio(NetHitSound, 1.f, FMath::FRandRange(ImpactPitchMin, ImpactPitchMax));
 
 	// 軌道が省略されても、同じ実時間で進む転送フェーズに追従する。
-	CaptureSpiralVoice = SpawnCaptureAudio(CaptureSpiralV2, SpiralBaseVolume, SpiralBasePitch);
-	if (UAudioComponent* Voice = CaptureSpiralVoice.Get())
+	TransferRiseVoice = SpawnCaptureAudio(TransferRiseSound, TransferRiseBaseVolume, TransferRiseBasePitch);
+	if (UAudioComponent* Voice = TransferRiseVoice.Get())
 	{
 		Voice->SetLowPassFilterEnabled(true);
-		Voice->SetLowPassFilterFrequency(SpiralBaseLowPass);
+		Voice->SetLowPassFilterFrequency(TransferRiseBaseLowPass);
 	}
 }
 
@@ -421,7 +421,7 @@ void UCapturePresentationComponent::UpdateCaptureAudio(float RealDelta)
 
 	CaptureAudioAge += RealDelta;
 
-	UAudioComponent* Voice = CaptureSpiralVoice.Get();
+	UAudioComponent* Voice = TransferRiseVoice.Get();
 	if (!Voice)
 		return;
 
@@ -437,26 +437,26 @@ void UCapturePresentationComponent::UpdateCaptureAudio(float RealDelta)
 	const float Collapse = FMath::SmoothStep(0.f, 1.f, FMath::Clamp(
 		(CaptureAudioAge - CollapseStart) / FMath::Max(MinAudioDuration, End - CollapseStart), 0.f, 1.f));
 
-	Voice->SetPitchMultiplier(SpiralBasePitch
-		+ SpiralPitchEnvelop * Envelop
-		+ SpiralPitchRise * Rise
-		+ SpiralPitchCollapse * Collapse);
+	Voice->SetPitchMultiplier(TransferRiseBasePitch
+		+ TransferRisePitchEnvelop * Envelop
+		+ TransferRisePitchRise * Rise
+		+ TransferRisePitchCollapse * Collapse);
 
-	Voice->SetLowPassFilterFrequency(SpiralBaseLowPass
-		+ SpiralLowPassEnvelop * Envelop
-		+ SpiralLowPassRise * Rise
-		- SpiralLowPassCollapse * Collapse);
+	Voice->SetLowPassFilterFrequency(TransferRiseBaseLowPass
+		+ TransferRiseLowPassEnvelop * Envelop
+		+ TransferRiseLowPassRise * Rise
+		- TransferRiseLowPassCollapse * Collapse);
 
 	if (auto* Audio = GetWorld()->GetGameInstance()->GetSubsystem<UBoarAudioManagerSubsystem>())
 	{
-		const float Envelope = (SpiralBaseVolume + SpiralVolumeEnvelop * Envelop + SpiralVolumeRise * Rise) * (1.f - Collapse);
+		const float Envelope = (TransferRiseBaseVolume + TransferRiseVolumeEnvelop * Envelop + TransferRiseVolumeRise * Rise) * (1.f - Collapse);
 		Voice->SetVolumeMultiplier(Audio->GetMasterVolume() * Audio->GetSoundEffectVolume() * Envelope);
 	}
 
 	if (CaptureAudioAge >= End)
 	{
 		Voice->Stop();
-		CaptureSpiralVoice.Reset();
+		TransferRiseVoice.Reset();
 	}
 }
 
@@ -475,7 +475,7 @@ void UCapturePresentationComponent::ConfirmCaptureAudio(const TArray<ABoarBase*>
 
 	StopCaptureAudio();
 
-	USoundBase* ConfirmSound = SameUseCaptureCount >= MultiCaptureThreshold ? CaptureMultiV2.Get() : CaptureConfirmV2.Get();
+	USoundBase* ConfirmSound = SameUseCaptureCount >= MultiCaptureThreshold ? MultiCaptureConfirmSound.Get() : CaptureConfirmSound.Get();
 	CaptureConfirmVoice = SpawnCaptureAudio(ConfirmSound, 1.f);
 }
 
@@ -491,8 +491,8 @@ void UCapturePresentationComponent::StopCaptureAudio(bool bKeepConfirmedTail)
 		Voice.Reset();
 	};
 
-	Stop(CaptureImpactVoice);
-	Stop(CaptureSpiralVoice);
+	Stop(NetHitVoice);
+	Stop(TransferRiseVoice);
 
 	if (!bKeepConfirmedTail)
 	{

@@ -10,6 +10,7 @@ class UStaticMeshComponent;
 class UWidgetComponent;
 class UMaterialInstanceDynamic;
 class UCageHealthWidget;
+class UMaterialInterface;
 class UNiagaraSystem;
 class UACFCameraEffectPreset;
 
@@ -37,6 +38,13 @@ public:
 	/** HPゲージに使うWidget（WBP_CageHealth）。見た目はこのWBPで編集します。未設定・必須Binding不足ではErrorを出してゲージだけを無効化します（HP・破壊処理は継続）。 */
 	UPROPERTY(EditAnywhere, Category="Gauge")
 	TSubclassOf<UCageHealthWidget> GaugeWidgetClass;
+
+	/**
+	 * ゲージの描画先（Render Target）を貼るMaterialです。SlateUI（Texture）を受け取るMaterialを指定します。
+	 * 未設定ならWidgetComponentの既定（Widget3DPassThrough_Masked）を使います。
+	 */
+	UPROPERTY(EditAnywhere, Category="Gauge")
+	TObjectPtr<UMaterialInterface> GaugeMaterial;
 
 	/** World Space WidgetComponentの描画解像度です。WBPのレイアウト基準サイズと合わせます。 */
 	UPROPERTY(EditAnywhere, Category="Gauge")

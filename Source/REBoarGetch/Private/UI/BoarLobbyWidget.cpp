@@ -16,6 +16,9 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
+#include "UI/BoarCRTImage.h"
+#include "UI/BoarCRTScreen.h"
+#include "UI/BoarUIInput.h"
 
 namespace
 {
@@ -171,6 +174,53 @@ void UBoarLobbyWidget::ShowStageCatalog(const TArray<UStageConfig*>& Stages, USt
 	SetVisibility(ESlateVisibility::Visible);
 	RefreshSelectedStage();
 	bInitialFocusPending = true;
+
+	// 転送端末がステージ情報を受信する表示演出。入力は待たせない。
+	PlayCRTSignals(ShowSignalScreenNames, EBoarCRTSignal::Transition, true);
+}
+
+void UBoarLobbyWidget::PlayCRTSignals(const TArray<FName>& ScreenNames, EBoarCRTSignal Signal, bool bWaitVisible) const
+{
+	for (const FName Name : ScreenNames)
+	{
+		if (UBoarCRTScreen* Screen = ResolveLobbyWidget<UBoarCRTScreen>(WidgetTree, Name))
+		{
+			if (bWaitVisible)
+				Screen->PlaySignalWhenVisible(Signal);
+			else
+				Screen->PlaySignal(Signal);
+		}
+	}
+}
+
+void UBoarLobbyWidget::PlayCRTGlows(const TArray<FName>& GlowNames, EBoarCRTSignal Signal) const
+{
+	for (const FName Name : GlowNames)
+	{
+		if (UBoarCRTImage* Glow = ResolveLobbyWidget<UBoarCRTImage>(WidgetTree, Name))
+			Glow->PlaySignalGlow(Signal);
+	}
+}
+
+void UBoarLobbyWidget::StopCRTPresentation() const
+{
+	for (const TArray<FName>* Names : {&ShowSignalScreenNames, &ChannelSignalScreenNames})
+		for (const FName Name : *Names)
+			if (UBoarCRTScreen* Screen = ResolveLobbyWidget<UBoarCRTScreen>(WidgetTree, Name))
+			{
+				// ACFの遷移終了を待っている表示演出も取り消す。
+				Screen->CancelPendingSignal();
+				Screen->StopSignal();
+			}
+
+	for (const TArray<FName>* Names : {&ChannelGlowNames, &DepartGlowNames})
+		for (const FName Name : *Names)
+			if (UBoarCRTImage* Glow = ResolveLobbyWidget<UBoarCRTImage>(WidgetTree, Name))
+				Glow->StopPulse();
+
+	for (const FName Name : {PreviousArrowGlowName, NextArrowGlowName})
+		if (UBoarCRTImage* Glow = ResolveLobbyWidget<UBoarCRTImage>(WidgetTree, Name))
+			Glow->StopPulse();
 }
 
 void UBoarLobbyWidget::RefreshSelectedStage()
@@ -239,6 +289,7 @@ void UBoarLobbyWidget::RefreshSelectedStage()
 
 void UBoarLobbyWidget::HideStageSelection()
 {
+	StopCRTPresentation();
 	ReleasePreviews();
 
 	if (Presenter)
@@ -276,6 +327,8 @@ void UBoarLobbyWidget::HandleStartStageClicked()
 	if (UStageConfig* Stage = Presenter ? Presenter->RequestStart() : nullptr)
 	{
 		PlayStageSelectSound(this, EBoarUISound::Confirm);
+		// 端末の応答としての発光だけを出す。転送演出とLevel遷移はStageEntrance・ACFが担当し、ここでは待たない。
+		PlayCRTGlows(DepartGlowNames, EBoarCRTSignal::Focus);
 		OnStageStartRequested.Broadcast(Stage);
 	}
 	else if (Presenter)
@@ -324,7 +377,16 @@ void UBoarLobbyWidget::StepStage(int32 Direction)
 	const bool bHadPending = Presenter->IsTransitionPending();
 	const bool bStepped = Presenter->RequestStep(Direction, bUseCarousel);
 	if (bStepped)
+	{
 		PlayStageSelectSound(this, EBoarUISound::Select);
+
+		// チャンネル切替の演出は選択の結果を表すだけで、選択や入力を待たせない。
+		// 連打したときはScreen側が最短間隔で受け付けを絞り、乱れを積み重ねない。
+		PlayCRTSignals(ChannelSignalScreenNames, EBoarCRTSignal::Transition, false);
+		PlayCRTGlows(ChannelGlowNames, EBoarCRTSignal::Focus);
+		if (UBoarCRTImage* Arrow = ResolveLobbyWidget<UBoarCRTImage>(WidgetTree, Direction < 0 ? PreviousArrowGlowName : NextArrowGlowName))
+			Arrow->PlaySignalGlow(EBoarCRTSignal::Focus);
+	}
 
 	if (bUseCarousel)
 	{
@@ -401,7 +463,9 @@ FReply UBoarLobbyWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const
 		return FReply::Handled();
 	}
 
-	if (ConfirmKeys.Contains(Event.GetKey()))
+	// 決定・戻るは全画面共通の割り当て（BoarUIInput）です。決定はゲームパッドの○だけをここで扱い、
+	// Enter・Spaceはフォーカス中のボタン（左右の矢印など）をそのまま押すSlate標準の動作に任せます。
+	if (BoarUIInput::IsGamepadConfirm(Event.GetKey()))
 	{
 		// 戻るボタンにフォーカスがあれば戻る、それ以外は開始します。
 		if (!Event.IsRepeat())
@@ -415,7 +479,7 @@ FReply UBoarLobbyWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const
 		return FReply::Handled();
 	}
 
-	if (CancelKeys.Contains(Event.GetKey()))
+	if (BoarUIInput::IsBack(Event.GetKey()))
 	{
 		if (!Event.IsRepeat())
 			HandleCancelClicked();

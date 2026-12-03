@@ -128,6 +128,8 @@ class REBOARGETCH_API UBoarUIFlowComponent : public UActorComponent
 	ESlateVisibility EncyclopediaParentVisibility = ESlateVisibility::Visible;
 	/** 設定を閉じるときに戻す親画面の表示状態。 */
 	ESlateVisibility SettingsParentVisibility = ESlateVisibility::SelfHitTestInvisible;
+	/** Pauseから装備・Lobbyへ戻る確認を開いてPauseを隠したときの、元の表示状態。閉じたときにこれへ戻します。 */
+	ESlateVisibility PauseChildVisibility = ESlateVisibility::Visible;
 	/** 施設のメニューが入力モードを管理しているか。 */
 	bool bFacilityMenuOpen = false;
 	/** 施設メニューが閉じる際に解除すべきUI入力Contextを追加したか。 */
@@ -141,4 +143,25 @@ class REBOARGETCH_API UBoarUIFlowComponent : public UActorComponent
 	int32 UISoundMute = 0;
 	/** UI共通SE（Project Settings）を鳴らします。 */
 	void PlayFlowSound(EBoarUISound Sound);
+
+	/**
+	 * メニューを開くときに、進行中のアクション（Dash・Jump・Gadget使用・Gadget修飾キー）を止め、押下状態を捨て、移動・視点入力を無視させます。
+	 * 指を離した入力はメニュー表示中にGameplay側で捨てられるため、ここで止めないとアクションが閉じた後まで残ります。
+	 * 移動・視点の無視は加算式なので、同じ画面の寿命の間に1回だけ呼び、閉じるときに RestoreGameplayInput と対にします。
+	 * @param bMarkMenuOpen キャラクターをメニュー中の状態にするか（Stage Selectは見た目を変えないためfalse）。
+	 * @param bStopMovement 慣性の移動も止めるか（Pauseは時間が止まるのでfalse）。
+	 */
+	void SuspendGameplayForMenu(bool bMarkMenuOpen, bool bStopMovement);
+
+	/** SuspendGameplayForMenu の対です。移動・視点入力を戻し、押下状態を捨てます。入力モードは変えません。 */
+	void RestoreGameplayInput(bool bClearMenuOpen);
+
+	/**
+	 * メニュー用の入力モードにして、カーソルを出し、Widgetへフォーカスを渡します。
+	 * @param bUIOnly trueならUI Only（ゲーム側の入力を通さない）、falseならGame and UI（IMC_UIの「戻る」などを通す）。
+	 */
+	void ApplyMenuInputMode(UUserWidget* Focus, bool bUIOnly);
+
+	/** ゲームプレイ用の入力モードへ戻し、カーソルを消します。 */
+	void ApplyGameInputMode();
 };

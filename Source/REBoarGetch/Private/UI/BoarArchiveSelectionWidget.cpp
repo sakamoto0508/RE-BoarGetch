@@ -1,4 +1,6 @@
 #include "UI/BoarArchiveSelectionWidget.h"
+#include "UI/BoarCRTFeedbackLibrary.h"
+#include "UI/BoarUIInput.h"
 #include "REBoarGetch.h"
 #include "UI/BoarArchiveCard.h"
 #include "Blueprint/WidgetTree.h"
@@ -163,7 +165,8 @@ void UBoarArchiveSelectionWidget::UpdatePortrait(UBoarLoadoutEntry* Entry, FName
 		const UStageConfig* S;
 		const auto* D = Definition(UBoarGameInstance::ResolveStageCatalog(this, StageCatalog), Id, S);
 		auto* Texture = D ? D->EncyclopediaPhoto.LoadSynchronous() : nullptr;
-		Card->SetPortrait(Texture, Id.IsNone() ? LOCTEXT("Empty", "EMPTY") : LOCTEXT("NoPhoto", "写真未登録"), Badge,
+		// 空き枠の「EMPTY」はカードの名前欄（LabelFor）が表示するので、写真欄には重ねて出さない。
+		Card->SetPortrait(Texture, Id.IsNone() ? FText::GetEmpty() : LOCTEXT("NoPhoto", "写真未登録"), Badge,
 			bActive);
 	}
 }
@@ -229,6 +232,9 @@ void UBoarArchiveSelectionWidget::RefreshDetail()
 
 	if (SetButton)
 		SetButton->SetIsEnabled(!Id.IsNone());
+
+	// 個体の切り替えを、記録パネルを横切る光で見せる（表示内容はこの関数のまま）。
+	UBoarCRTFeedbackLibrary::PlayCRTFeedback(this, CRTFeedbackTags::Select);
 }
 
 void UBoarArchiveSelectionWidget::SelectSlot(int32 Index)
@@ -270,6 +276,8 @@ void UBoarArchiveSelectionWidget::AssignBoar(FName Id)
 	PendingIds = GI->GetArchiveDisplayIds();
 	RefreshSlotRows();
 	SetStatus(LOCTEXT("Saved", "展示を更新・保存しました。"));
+	// 保存に成功した後だけ、展示枠の更新を光で見せる。
+	UBoarCRTFeedbackLibrary::PlayCRTFeedback(this, CRTFeedbackTags::Assign);
 }
 
 void UBoarArchiveSelectionWidget::Confirm()
@@ -279,7 +287,11 @@ void UBoarArchiveSelectionWidget::Confirm()
 }
 
 void UBoarArchiveSelectionWidget::RemoveBoar() { AssignBoar(NAME_None); }
-void UBoarArchiveSelectionWidget::Cancel() { OnClosed.Broadcast(); }
+void UBoarArchiveSelectionWidget::Cancel()
+{
+	UBoarCRTFeedbackLibrary::StopCRTFeedback(this);
+	OnClosed.Broadcast();
+}
 
 void UBoarArchiveSelectionWidget::FocusInitialChoice()
 {
@@ -317,13 +329,14 @@ void UBoarArchiveSelectionWidget::MoveGridFocus(int32 Offset)
 FReply UBoarArchiveSelectionWidget::NativeOnPreviewKeyDown(const FGeometry& G, const FKeyEvent& E)
 {
 	const FKey K = E.GetKey();
-	if (K == EKeys::Escape || K == EKeys::Gamepad_FaceButton_Bottom)
+	// 決定・戻るは全画面共通の割り当て（BoarUIInput）です。決定にはこの施設の調べるキー（E）も使えます。
+	if (BoarUIInput::IsBack(K))
 	{
 		Cancel();
 		return FReply::Handled();
 	}
 
-	if (K == EKeys::E || K == EKeys::Gamepad_FaceButton_Right)
+	if (K == EKeys::E || BoarUIInput::IsGamepadConfirm(K))
 	{
 		if (!E.IsRepeat())
 			Confirm();

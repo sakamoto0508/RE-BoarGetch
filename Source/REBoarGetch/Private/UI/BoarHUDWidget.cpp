@@ -12,6 +12,8 @@
 #include "Gadget/GadgetBase.h"
 #include "Component/GadgetComponent.h"
 #include "Gadget/GadgetDataAsset.h"
+#include "UI/BoarCRTImage.h"
+#include "UI/BoarCRTScreen.h"
 
 namespace
 {
@@ -28,12 +30,23 @@ namespace
 
 		return Cast<UTextBlock>(WidgetTree->FindWidget(WidgetName));
 	}
+
+	template <typename TWidget>
+	TWidget* ResolveHUDWidget(UWidgetTree* WidgetTree, const FName WidgetName)
+	{
+		return WidgetTree && !WidgetName.IsNone() ? Cast<TWidget>(WidgetTree->FindWidget(WidgetName)) : nullptr;
+	}
 }
 
 void UBoarHUDWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 	ResolveWidgetReferences();
+
+	DisplayedHealth = -1.f;
+	DisplayedCaptureCount = INDEX_NONE;
+	DisplayedSelectedSlot = INDEX_NONE;
+	ScheduleBootSignals();
 }
 
 // 未配置のWidgetも含めてスロット順を維持し、装備添字と表示の対応を揃えます。
@@ -53,8 +66,15 @@ void UBoarHUDWidget::ResolveWidgetReferences()
 		StaminaBarWidget->SetRenderOpacity(0.0f);
 	}
 
+	HealthScreen = ResolveHUDWidget<UBoarCRTScreen>(WidgetTree, HealthScreenWidgetName);
+	CaptureScreen = ResolveHUDWidget<UBoarCRTScreen>(WidgetTree, CaptureScreenWidgetName);
+	GadgetScreen = ResolveHUDWidget<UBoarCRTScreen>(WidgetTree, GadgetScreenWidgetName);
+	HealthWarningGlow = ResolveHUDWidget<UBoarCRTImage>(WidgetTree, HealthWarningGlowWidgetName);
+	CaptureFocusGlow = ResolveHUDWidget<UBoarCRTImage>(WidgetTree, CaptureFocusGlowWidgetName);
+
 	GadgetIconWidgets.Reset();
 	GadgetSelectionWidgets.Reset();
+	GadgetFocusGlows.Reset();
 
 	for (int32 SlotIndex = 0; SlotIndex < UGadgetComponent::GetGadgetSlotCount(); ++SlotIndex)
 	{
@@ -66,6 +86,8 @@ void UBoarHUDWidget::ResolveWidgetReferences()
 				: NAME_None;
 		GadgetIconWidgets.Add(WidgetTree ? Cast<UImage>(WidgetTree->FindWidget(IconName)) : nullptr);
 		GadgetSelectionWidgets.Add(WidgetTree ? WidgetTree->FindWidget(SelectionName) : nullptr);
+		GadgetFocusGlows.Add(ResolveHUDWidget<UBoarCRTImage>(WidgetTree,
+			GadgetFocusGlowWidgetNames.IsValidIndex(SlotIndex) ? GadgetFocusGlowWidgetNames[SlotIndex] : NAME_None));
 	}
 }
 
@@ -100,6 +122,22 @@ void UBoarHUDWidget::UpdateGadgetSlots(
 					: ESlateVisibility::Hidden);
 		}
 	}
+
+	// 選択の変更だけを演出する。初回の反映や装備内容だけの更新では光らせない。
+	if (DisplayedSelectedSlot != INDEX_NONE && SelectedSlotIndex != DisplayedSelectedSlot)
+	{
+		if (GadgetFocusGlows.IsValidIndex(SelectedSlotIndex))
+		{
+			PlayGlow(GadgetFocusGlows[SelectedSlotIndex], EBoarCRTSignal::Focus);
+		}
+
+		if (GadgetScreen)
+		{
+			GadgetScreen->PlaySignal(EBoarCRTSignal::Focus);
+		}
+	}
+
+	DisplayedSelectedSlot = SelectedSlotIndex;
 }
 
 void UBoarHUDWidget::UpdateCaptureCount(int32 CurrentCount, int32 TargetCount)
@@ -113,14 +151,34 @@ void UBoarHUDWidget::UpdateCaptureCount(int32 CurrentCount, int32 TargetCount)
 	{
 		TargetCountText->SetText(FText::AsNumber(TargetCount));
 	}
+
+	// 収容数が増えたときだけ成功として光らせる。檻の破壊などで減ったときは表示の更新だけにする。
+	if (DisplayedCaptureCount != INDEX_NONE && CurrentCount > DisplayedCaptureCount)
+	{
+		PlayGlow(CaptureFocusGlow, EBoarCRTSignal::Focus);
+
+		if (CaptureScreen)
+		{
+			CaptureScreen->PlaySignal(EBoarCRTSignal::Focus);
+		}
+	}
+
+	DisplayedCaptureCount = CurrentCount;
 }
 
 // 受け取ったHPを整数表示へ丸めます。ダメージ計算やHPの更新はゲームプレイ側が担当します。
 void UBoarHUDWidget::UpdateHealth(float CurrentHealth, float MaxHealth)
 {
+	const float Ratio = MaxHealth > 0.f ? FMath::Clamp(CurrentHealth / MaxHealth, 0.f, 1.f) : 0.f;
+
 	if (UProgressBar* HealthBar = Cast<UProgressBar>(GetWidgetFromName(TEXT("HealthMeter"))))
 	{
-		HealthBar->SetPercent(MaxHealth > 0.f ? FMath::Clamp(CurrentHealth / MaxHealth, 0.f, 1.f) : 0.f);
+		HealthBar->SetPercent(Ratio);
+
+		if (bTintHealthByRatio)
+		{
+			HealthBar->SetFillColorAndOpacity(Ratio <= HealthLowRatio ? HealthLowColor : HealthNormalColor);
+		}
 	}
 
 	if (CurrentHealthText)
@@ -131,6 +189,44 @@ void UBoarHUDWidget::UpdateHealth(float CurrentHealth, float MaxHealth)
 	if (MaxHealthText)
 	{
 		MaxHealthText->SetText(FText::AsNumber(FMath::RoundToInt(MaxHealth)));
+	}
+
+	// 減ったときは警告、回復したときは成功として演出する。初回の反映とHUD作り直し時の再送では演出しない。
+	if (DisplayedHealth >= 0.f && !FMath::IsNearlyEqual(CurrentHealth, DisplayedHealth))
+	{
+		const EBoarCRTSignal Signal = CurrentHealth < DisplayedHealth ? EBoarCRTSignal::Warning : EBoarCRTSignal::Focus;
+		if (Signal == EBoarCRTSignal::Warning)
+		{
+			PlayGlow(HealthWarningGlow, Signal);
+		}
+
+		if (HealthScreen)
+		{
+			HealthScreen->PlaySignal(Signal);
+		}
+	}
+
+	DisplayedHealth = CurrentHealth;
+}
+
+void UBoarHUDWidget::PlayGlow(UBoarCRTImage* Glow, EBoarCRTSignal Signal)
+{
+	if (Glow)
+	{
+		Glow->PlaySignalGlow(Signal);
+	}
+}
+
+void UBoarHUDWidget::ScheduleBootSignals()
+{
+	// 各Screenが画面遷移（ACF）の終了を待ってから再生する。待機・Tickerの解除はScreenの寿命に合わせて行われる。
+	UBoarCRTScreen* const Screens[] = { HealthScreen, CaptureScreen, GadgetScreen };
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Screens); ++Index)
+	{
+		if (Screens[Index])
+		{
+			Screens[Index]->PlaySignalWhenVisible(EBoarCRTSignal::Transition, BootSignalStagger * Index);
+		}
 	}
 }
 

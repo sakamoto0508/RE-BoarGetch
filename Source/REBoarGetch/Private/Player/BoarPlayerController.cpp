@@ -27,6 +27,9 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "UI/BoarUILayers.h"
+#include "UI/BoarCRTSettings.h"
+#include "HAL/IConsoleManager.h"
+#include "EngineUtils.h"
 
 ABoarPlayerController::ABoarPlayerController()
 {
@@ -109,6 +112,9 @@ void ABoarPlayerController::OnPossess(APawn* InPawn)
 	// RespawnやPawn切替後も古いCharacterのDelegateを購読し続けないよう、
 	// HUDの監視対象を新しくPossessしたCharacterへ付け替える。
 	ABoarPlayerCharacter* PlayerCharacter = Cast<ABoarPlayerCharacter>(InPawn);
+	// 場所ごとのジャンプ回数の上限（Lobbyでは二段ジャンプなし）。0なら元の設定へ戻す。
+	if (PlayerCharacter)
+		PlayerCharacter->SetJumpCountLimit(MaxJumpCountLimit);
 	BindPlayerHealth(PlayerCharacter);
 	BindPlayerStamina(PlayerCharacter);
 	BindPlayerGadgets(PlayerCharacter);
@@ -262,14 +268,64 @@ void ABoarPlayerController::SetupInputComponent()
 	}
 }
 
+namespace
+{
+	/** 0=新HUD（PlayerHUDWidgetClass）, 1=比較用の旧HUD（LegacyPlayerHUDWidgetClass）。 */
+	int32 GBoarUILegacyHUD = 0;
+
+	FAutoConsoleVariableRef CVarBoarUILegacyHUD(
+		TEXT("Boar.UI.LegacyHUD"),
+		GBoarUILegacyHUD,
+		TEXT("新旧HUDの比較。0=新HUD, 1=旧HUD。変更すると表示中のHUDを作り直します。"),
+		FConsoleVariableDelegate::CreateLambda([](IConsoleVariable*)
+		{
+			// 比較用の切り替えなので、ゲーム中のWorldにいるローカルControllerだけを対象にする。
+			for (TObjectIterator<ABoarPlayerController> It; It; ++It)
+			{
+				ABoarPlayerController* Controller = *It;
+				const UWorld* World = Controller ? Controller->GetWorld() : nullptr;
+				if (Controller && !Controller->HasAnyFlags(RF_ClassDefaultObject | RF_ArchetypeObject) && World && World->IsGameWorld())
+				{
+					Controller->RecreatePlayerHUD();
+				}
+			}
+		}),
+		ECVF_Default);
+}
+
+void ABoarPlayerController::RecreatePlayerHUD()
+{
+	if (!PlayerHUDWidget)
+		return;
+
+	// Result表示中の非表示や演出中の透明度を、作り直したHUDへ引き継ぐ。
+	const ESlateVisibility PreviousVisibility = PlayerHUDWidget->GetVisibility();
+	const float PreviousOpacity = PlayerHUDWidget->GetRenderOpacity();
+	PlayerHUDWidget->RemoveFromParent();
+	PlayerHUDWidget = nullptr;
+
+	CreatePlayerHUD();
+
+	if (PlayerHUDWidget)
+	{
+		PlayerHUDWidget->SetVisibility(PreviousVisibility);
+		PlayerHUDWidget->SetRenderOpacity(PreviousOpacity);
+	}
+}
+
 void ABoarPlayerController::CreatePlayerHUD()
 {
 	// HUDはローカル画面専用。Server Controller、生成済み、BP Class未設定の場合は何もしない。
 	if (!IsLocalController() || PlayerHUDWidget || PlayerHUDWidgetClass == nullptr)
 		return;
 
+	// 比較用の旧HUDは、指定があるときだけ使う。未設定なら通常のHUDのまま。
+	const TSubclassOf<UBoarHUDWidget> HUDClass = GBoarUILegacyHUD != 0 && LegacyPlayerHUDWidgetClass
+			? LegacyPlayerHUDWidgetClass
+			: PlayerHUDWidgetClass;
+
 	// Owning Playerをthisにすることで、Widgetが正しいLocalPlayer/Inputを参照できるようにする。
-	PlayerHUDWidget = CreateWidget<UBoarHUDWidget>(this, PlayerHUDWidgetClass);
+	PlayerHUDWidget = CreateWidget<UBoarHUDWidget>(this, HUDClass);
 	if (PlayerHUDWidget == nullptr)
 	{
 		UE_LOG(LogREBoarGetch, Warning, TEXT("[HUD] PlayerのHUD Widgetを生成できませんでした"));
@@ -476,7 +532,7 @@ void ABoarPlayerController::HandleStageCleared(const FStageRunData& Run, int32 T
 	}
 
 	if (ResultWidgetClass)
-		ResultWidget = CreateWidget<UBoarResultWidget>(this, ResultWidgetClass);
+		ResultWidget = CreateWidget<UBoarResultWidget>(this, UBoarCRTSettings::ResolveScreenClass(ResultWidgetClass));
 
 	if (!ResultWidget)
 	{
@@ -622,7 +678,7 @@ void ABoarPlayerController::HandleStageGameOver()
 		PlayerHUDWidget->SetVisibility(ESlateVisibility::Collapsed);
 
 	UBoarGameOverWidget* Widget = GameOverWidgetClass
-			? CreateWidget<UBoarGameOverWidget>(this, GameOverWidgetClass)
+			? CreateWidget<UBoarGameOverWidget>(this, UBoarCRTSettings::ResolveScreenClass(GameOverWidgetClass))
 			: nullptr;
 	// 必須ボタンが欠けた画面は表示しません。C++で代替画面は作らず、GameOver状態のまま止めます（自動Retry・Level遷移なし）。
 	const TArray<FString> Missing = Widget ? Widget->GetMissingRequiredWidgets() : TArray<FString>();

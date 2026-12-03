@@ -7,6 +7,7 @@
 class UImage;
 class UTextBlock;
 class UTexture2D;
+class UBoarCRTImage;
 
 /** Result画面「新規登録ボア」の1枠です。画像エリア・番号・名前・補足・NEWタグを別Widgetに分け、写真が未設定でも差し替え用プレースホルダーを表示します。空き枠（未登録スロット）表示にも使います。 */
 UCLASS(Blueprintable)
@@ -21,8 +22,15 @@ public:
 	/** 未登録スロット（番号・名前は「---」、画像は空き枠）として表示します。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Result Card")
 	void SetEmptySlot();
+	/** NEW表示のカードだけ、NEWの発光（NewGlow）を短く再生します。NEWでない・空き枠・NewGlowが無い場合は何もしません。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Result Card")
+	void PlayNewHighlight();
 
 protected:
+	/** NEW表示を光らせる発光用Image（任意）。 */
+	UPROPERTY(BlueprintReadOnly, Category = "Bindings", meta = (BindWidgetOptional))
+	TObjectPtr<UBoarCRTImage> NewGlow;
+
 	/** 新規登録個体のカードを囲む枠画像。 */
 	UPROPERTY(BlueprintReadOnly, Category = "Bindings", meta = (BindWidgetOptional))
 	TObjectPtr<UImage> CardFrame;
@@ -120,6 +128,9 @@ protected:
 	FText EmptySubText = NSLOCTEXT("Result", "CardEmptySub", "未登録スロット");
 
 	virtual void NativeConstruct() override;
+
+	/** 直近の表示がNEWの個体か（発光のきっかけにだけ使います）。 */
+	bool bShowingNew = false;
 
 private:
 	void SetTexture(UImage* Image, UTexture2D* Texture) const;

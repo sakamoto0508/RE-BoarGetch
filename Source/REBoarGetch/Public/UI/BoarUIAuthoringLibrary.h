@@ -3,9 +3,12 @@
 #include "CoreMinimal.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "Components/Widget.h"
+#include "UI/BoarCRTSettings.h"
 #include "BoarUIAuthoringLibrary.generated.h"
 
 class UWidgetBlueprint;
+class UPanelWidget;
+class UUserWidget;
 
 // Editor専用：Widget BlueprintへTextBlockとUMGアニメーションを追加する自動化用関数です。
 // PythonからResult画面の順表示アニメを再現可能に作成するために使用し、ゲーム実行時には含まれません。
@@ -35,9 +38,135 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
 	static UWidget* EnsureWidget(UObject* WidgetBlueprint, TSubclassOf<UWidget> WidgetClass, FName WidgetName, FName ParentPanelName, bool bIsVariable);
 
+	/**
+	 * 既存Widgetを新しいPanel（WrapperClass）で包みます。WrapperはWidgetが入っていたSlot（位置・Anchor・ZOrder）を引き継ぎ、
+	 * Widgetはその唯一の子になります。既に同名のWrapperで包まれていれば何もせずtrueを返します。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
+	static bool WrapWidget(UObject* WidgetBlueprint, FName WidgetName, TSubclassOf<UPanelWidget> WrapperClass, FName WrapperName, bool bIsVariable);
+
+	/**
+	 * 検証用：Widgetを透明背景のRender Targetへ描き、PNGで保存します（PIEを使わずにUIを比較するため）。
+	 * Frames回、Core TickerをDeltaTime秒ずつ進めてから描くので、CRTの信号演出の途中も撮影できます。
+	 * BackgroundPngを指定すると、その画像（ゲーム画面のスクリーンショットなど）の上にWidgetを重ねて描きます。
+	 * ScaleはDPI Scale（例：720pでは0.667）で、Sizeはその後の物理ピクセル数です。
+	 */
+	/** 検証用：Widget内のすべてのUBoarCRTScreenへ信号演出を送ります（Editor Worldでも動きます）。送った数を返します。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static int32 PlayCRTSignalOnWidget(UUserWidget* Widget, EBoarCRTSignal Signal);
+
+	/**
+	 * 検証用：Result画面へ、確定済みの体裁にした仮のRunを渡します（オフスクリーン撮影専用。Gameplay・Saveには触れません）。
+	 * StageConfigのStageIdとBoarUniqueIdを指定すると、NEWカードの名前・番号もStageConfigから解決されます。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool InitializeVerificationResult(UUserWidget* ResultWidget, FName StageId, const TArray<FName>& NewBoarUniqueIds,
+		int32 SpecialCoinCount, int32 HousedCount, int32 TargetCount, float ClearTimeSeconds);
+
+	/** 検証用：Editor WorldでUser Widgetを生成します（Viewportへは追加しません）。RenderWidgetToPngと組み合わせて使います。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static UUserWidget* CreateVerificationWidget(TSubclassOf<UUserWidget> WidgetClass);
+
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool RenderWidgetToPng(UUserWidget* Widget, FVector2D Size, const FString& AbsolutePngPath, float DeltaTime, int32 Frames, const FString& BackgroundPng, float Scale = 1.f);
+
+	/**
+	 * 配置済みのUser Widget（OldName）を、別のUser Widget Class（NewClass）の新しいWidget（NewName）へ置き換えます。
+	 * 親のSlot（位置・Anchor・ZOrder）と、Named Slotへ入れた中身（ボタンなど）はそのまま引き継ぎます。旧Widgetは木から外します。
+	 * すでにNewNameのWidgetがあれば何もせずtrueを返します。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
+	static bool ReplaceUserWidget(UObject* WidgetBlueprint, FName OldName, TSubclassOf<UUserWidget> NewClass, FName NewName);
+
+	/**
+	 * 検証用：選択表示だけを切り替えます（フォーカスを使えないオフスクリーン撮影用）。
+	 * GameOverは0=Retry/1=Lobby、CRTメニュー項目を持つ画面は上から順の番号です。切り替えた場合true。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool SetVerificationSelection(UUserWidget* Widget, int32 Index);
+
+	/**
+	 * 既存Widget（ボタンなど）を、User Widget（UserWidgetClass）のNamed Slot（SlotName）へ入れて包みます。
+	 * User Widgetは元のSlot（位置・並び）を引き継ぎ、中身は親画面のWidget Treeに属したままなので、親のC++は同じ名前で探せます。
+	 * すでにWrapperNameがあれば何もせずtrueを返します。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
+	static bool WrapWidgetInUserWidget(UObject* WidgetBlueprint, FName WidgetName, TSubclassOf<UUserWidget> UserWidgetClass, FName WrapperName, FName SlotName);
+
+	/**
+	 * 同じCanvasPanelにある複数の子（Anchorが中央(0.5,0.5)のもの）を、新しいCanvasPanel（GroupName）へまとめます。
+	 * グループは中央Anchorで、画面中央からの矩形（RectCenterOffset＝左上、RectSize＝大きさ）に置き、子の見た目の位置は変えません。
+	 * すでにGroupNameがあれば何もせずtrueを返します。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
+	static bool GroupCanvasChildren(UObject* WidgetBlueprint, const TArray<FName>& ChildNames, FName GroupName, FVector2D RectCenterOffset, FVector2D RectSize);
+
+	/**
+	 * アセット（Package内の全Object）が参照しているOldObjectをNewObjectへ置き換えます。フォントの差し替えなどに使います。
+	 * Blueprintなら再コンパイルが必要です（保存は呼び出し側）。置き換えた参照の数を返します。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
+	static int32 ReplaceObjectReferencesInAsset(UObject* Asset, UObject* OldObject, UObject* NewObject);
+
+	/** 検証用：Stage Select画面（UBoarLobbyWidget）へカタログを渡して表示します（オフスクリーン撮影用）。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool ShowVerificationStageSelect(UUserWidget* Widget, const TArray<class UStageConfig*>& Stages, class UStageConfig* FallbackStage);
+
+	/** 検証用：表示中のWidgetのTextBlockへ文字を入れます（ゲームの進行データが無いEditor Worldで、見た目を比べるため）。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool SetVerificationText(UUserWidget* Widget, FName TextName, const FText& Text);
+
+	/**
+	 * 検証用：表示中のWidgetのProgress Bar・Sliderへ量（0～1）を入れます。見つからなければfalse。
+	 * Sliderは操作できる表示にします（Editor WorldにはAudioSubsystemが無く、設定画面のSliderが無効の見た目になるため）。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool SetVerificationPercent(UUserWidget* Widget, FName BarName, float Percent);
+
+	/**
+	 * 検証用：檻HPゲージ（UCageHealthWidget）へ表示値を渡します。HP本体は持たないので、Editor Worldでも通常・被弾・低HPの見た目を撮影できます。
+	 * 色は呼び出し側（UCageVisualComponentと同じ閾値・色）で決めて渡します。ゲージでなければfalse。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool SetVerificationCagePresentation(UUserWidget* Widget, float Fraction, float Trail, FLinearColor Color, float Flash, float Pulse);
+
+	/**
+	 * 検証用：World SpaceのWidget Componentを、その場で1回Render Targetへ描きます。
+	 * オフスクリーンのEditorではWidget ComponentがTickされず文字面が空のままになるため、固定カメラ撮影の直前に呼びます。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool DrawVerificationWidgetComponent(class UWidgetComponent* Component);
+
+	/**
+	 * 検証用：一覧のPanel（PanelName）へ行Widget（UBoarLoadoutEntryの派生）を追加し、ラベル・選択・操作可否を設定します。
+	 * Gadget Lab・図鑑の一覧を、進行データの無いEditor Worldでも見た目だけ再現するために使います。追加した数を返します。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static int32 AddVerificationEntries(UUserWidget* Widget, FName PanelName, TSubclassOf<UUserWidget> EntryClass,
+		const TArray<FText>& Labels, int32 SelectedIndex, const TArray<bool>& Available);
+
+	/** 検証用：PlayCRTFeedbackと同じタグ演出を再生します（画面の操作を経由せずに演出を撮影するため）。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static int32 PlayVerificationFeedback(UUserWidget* Widget, FName Tag);
+
+	/** 検証用：引数の無いUFUNCTION（NextStageなど）をWidgetで呼び出します。見つからなければfalse。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool CallVerificationFunction(UObject* Target, FName FunctionName);
+
+	/** Widget Blueprintの設計時Widget Treeから名前でWidgetを取得します（変数設定は変更しません）。見つからなければnullptr。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
+	static UWidget* FindBlueprintWidget(UObject* WidgetBlueprint, FName WidgetName);
+
 	/** 指定Widgetを子ごとWidget Treeから取り除きます。Rootは取り除けません。見つからなければfalse。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
 	static bool RemoveWidget(UObject* WidgetBlueprint, FName WidgetName);
+
+	/**
+	 * 指定Widgetを別のPanelの末尾へ付け替えます（名前と変数の登録はそのまま）。既に同じPanelにあれば何もしません。
+	 * 付け替え先のPanelが指定Widget自身かその子孫なら失敗します。見つからなければfalse。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
+	static bool MoveWidget(UObject* WidgetBlueprint, FName WidgetName, FName NewParentPanelName);
 
 	/** Event Graph・関数グラフのノード名を列挙します（削除はしません）。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
@@ -93,6 +222,14 @@ public:
 	/** Actorとそのコンポーネントの編集可能なプロパティをテキストで返します（置き換え前後の比較用）。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Level")
 	static FString DescribeEditableProperties(AActor* Actor);
+
+	/** CanvasPanelSlot上のWidgetのAnchor（Min/Max）とAlignmentを設定します。全面に広げるときはMin=(0,0)、Max=(1,1)、位置とサイズは余白です。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
+	static bool SetCanvasSlotAnchors(UObject* WidgetBlueprint, FName WidgetName, FVector2D AnchorMin, FVector2D AnchorMax, FVector2D Alignment);
+
+	/** Widgetを同じ親の中で指定の順番（0が最背面）へ移します。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
+	static bool SetChildOrder(UObject* WidgetBlueprint, FName WidgetName, int32 NewIndex);
 
 	/** CanvasPanelSlot上のWidgetの位置・サイズ・AutoSizeを設定します。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")

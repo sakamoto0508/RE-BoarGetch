@@ -43,7 +43,7 @@ public:
 	UFUNCTION(BlueprintImplementableEvent, Category = "REBoarGetch|Result")
 	void OnRevealFinished();
 
-	// ---- Clear時の保存失敗（S-1、2026-11-27決定） ----
+	// ---- Clear時の保存失敗 ----
 	// 保存に失敗してもResultは通常どおり表示し、警告と［再試行］［保存せず戻る］を出す。
 	// ［保存せず戻る］は確認を挟んでからOnDismissRequested（Lobbyへ戻る）を通知する。保存できなかった結果は進行データに反映されない。
 
@@ -173,6 +173,12 @@ protected:
 	/** 新規登録ボアのカード（UBoarResultBoarCard）の名前。今回NEWの個体を先頭から埋め、余りは未登録スロット表示にします。 */
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Result Widget References")
 	TArray<FName> BoarCardWidgetNames = { TEXT("BoarCard0"), TEXT("BoarCard1"), TEXT("BoarCard2") };
+	/**
+	 * 順表示の各ステップ（STAGE CLEAR見出し→捕獲数→特別コイン）が始まったときに光らせる発光用UBoarCRTImageの名前（任意、空欄は光らせない）。
+	 * データ受信の光の走査として使います。確定済みの値には触れません。
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Result Reveal")
+	TArray<FName> RevealGlowWidgetNames;
 	/** 特別コインの「+」と数値。取得0枚は通常色、1枚以上は強調色にします（アンバーは報酬だけに使う）。 */
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Result Widget References")
 	FName CoinPlusTextWidgetName = TEXT("CoinPlus");
@@ -264,6 +270,13 @@ private:
 	bool bReportedMissingSaveWarning = false;
 	void StartReveal();
 	void StartRevealStep(int32 Index);
+	/** NEWカードのNEW表示を短く光らせます。 */
+	void PlayNewHighlights();
+	/**
+	 * 保存に失敗していたため、NEWの発光を保留しているか。
+	 * NEWは「図鑑に登録された」ことを示すので、保存（永続化）できたときだけ光らせます。再試行で保存できた時点で光らせます。
+	 */
+	bool bNewHighlightPending = false;
 	/** 結果画面を閉じる操作をすでに受理したか。 */
 	bool bDismissInputAccepted = false;
 	/** 結果項目を順次開示する演出が進行中か。 */

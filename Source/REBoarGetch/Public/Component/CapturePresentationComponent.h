@@ -292,7 +292,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|VFX", meta=(ClampMin="0", ClampMax="250"))
 	float TransferRiseDistance = 105.f;
 
-	// ---- 効果音（命中・転送・確定・複数体の4音は「Audio V2」カテゴリ） ----
+	// ---- 効果音（網の命中・転送・確定・複数体の4音は「Capture Sounds」カテゴリ） ----
 
 	/** 捕獲Orbitカメラ（カメラがBoarの周りを回る間）の効果音。Orbitを再生したときだけ開始と同時に鳴らし、Spiral OrbitのDurationの終わりに合わせてフェードアウトします。Orbitを省略したとき・ACFが無いときは鳴らしません。未設定なら無音です。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Audio")
@@ -424,7 +424,7 @@ public:
 
 	// ---- 複数体捕獲 ----
 
-	/** 1回のNetで何体以上捕獲したら複数体の強調（確定音をCapture Multi V2にする・Multi Capture Camera Effect）を出すか。強調はNet 1回につき1回だけです。 */
+	/** 1回のNetで何体以上捕獲したら複数体の強調（確定音をMulti Capture Confirm Soundにする・Multi Capture Camera Effect）を出すか。強調はNet 1回につき1回だけです。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Multi Capture", meta=(ClampMin="2", ClampMax="10"))
 	int32 MultiCaptureThreshold = 2;
 
@@ -476,28 +476,28 @@ private:
 	void StopCaptureAudio(bool bKeepConfirmedTail = false);
 	UAudioComponent* SpawnCaptureAudio(USoundBase* Sound, float Volume, float Pitch = 1.f);
 
-	// ---- 捕獲音（Audio V2）。未設定の音は鳴らしません。Net 1回につき1組だけ鳴らします。 ----
+	// ---- 捕獲音（Capture Sounds）。未設定の音は鳴らしません。Net 1回につき1組だけ鳴らします。 ----
 
-	/** 命中した瞬間の音。 */
-	UPROPERTY(EditAnywhere, Category="Capture Presentation|Audio V2")
-	TObjectPtr<USoundBase> CaptureImpactV2;
+	/** 網がBoarに命中した瞬間に1回鳴らす音。 */
+	UPROPERTY(EditAnywhere, Category="Capture Presentation|Capture Sounds")
+	TObjectPtr<USoundBase> NetHitSound;
 
-	/** 命中からデータ化の終わりまで、ピッチ・音量・Low Passを上げながら鳴らし続ける転送音。 */
-	UPROPERTY(EditAnywhere, Category="Capture Presentation|Audio V2")
-	TObjectPtr<USoundBase> CaptureSpiralV2;
+	/** 命中からデータ化の終わりまで、ピッチ・音量・Low Passを上げながら鳴らし続ける転送音。ループするか、演出時間より長い音にします。 */
+	UPROPERTY(EditAnywhere, Category="Capture Presentation|Capture Sounds")
+	TObjectPtr<USoundBase> TransferRiseSound;
 
-	/** 捕獲確定（Cage収容）の音。 */
-	UPROPERTY(EditAnywhere, Category="Capture Presentation|Audio V2")
-	TObjectPtr<USoundBase> CaptureConfirmV2;
+	/** 捕獲が確定した（Cageへ収容した）ときに鳴らす音。 */
+	UPROPERTY(EditAnywhere, Category="Capture Presentation|Capture Sounds")
+	TObjectPtr<USoundBase> CaptureConfirmSound;
 
-	/** 複数体捕獲のときに確定音の代わりに鳴らす音。 */
-	UPROPERTY(EditAnywhere, Category="Capture Presentation|Audio V2")
-	TObjectPtr<USoundBase> CaptureMultiV2;
+	/** 1回のNetでMulti Capture Threshold体以上を捕獲したとき、Capture Confirm Soundの代わりに鳴らす音。 */
+	UPROPERTY(EditAnywhere, Category="Capture Presentation|Capture Sounds")
+	TObjectPtr<USoundBase> MultiCaptureConfirmSound;
 
 	/** 捕獲命中SEを停止・調整するための再生参照。 */
-	TWeakObjectPtr<UAudioComponent> CaptureImpactVoice;
-	/** 捕獲地点の螺旋SEを停止・調整するための再生参照。 */
-	TWeakObjectPtr<UAudioComponent> CaptureSpiralVoice;
+	TWeakObjectPtr<UAudioComponent> NetHitVoice;
+	/** 転送音（Transfer Rise Sound）を停止・調整するための再生参照。 */
+	TWeakObjectPtr<UAudioComponent> TransferRiseVoice;
 	/** 捕獲確定SEを停止・調整するための再生参照。 */
 	TWeakObjectPtr<UAudioComponent> CaptureConfirmVoice;
 

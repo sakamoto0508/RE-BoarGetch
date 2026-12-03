@@ -1,4 +1,5 @@
 #include "Stage/StageEntrance.h"
+#include "UI/BoarCRTSettings.h"
 #include "REBoarGetch.h"
 #include "UI/BoarUILayers.h"
 #include "Audio/BoarAudioManagerSubsystem.h"
@@ -139,7 +140,7 @@ void AStageEntrance::ShowStageSelection(APlayerController* PlayerController)
 
 	if (!LobbyWidget)
 	{
-		LobbyWidget = CreateWidget<UBoarLobbyWidget>(PlayerController, LobbyWidgetClass);
+		LobbyWidget = CreateWidget<UBoarLobbyWidget>(PlayerController, UBoarCRTSettings::ResolveScreenClass(LobbyWidgetClass));
 		if (!LobbyWidget)
 		{
 			return;
@@ -160,6 +161,12 @@ void AStageEntrance::ShowStageSelection(APlayerController* PlayerController)
 			Stages.Add(Stage);
 
 	LobbyWidget->ShowStageCatalog(Stages, StageConfig);
+
+	// 起動時に読めないセーブを退避して新規で始めた場合、元の記録が消えたように見えないよう出発前に案内する。
+	if (const auto* Instance = GetGameInstance<UBoarGameInstance>(); Instance && !Instance->GetUnreadableSaveBackupName().IsEmpty())
+		LobbyWidget->ShowTravelError(FText::Format(
+			NSLOCTEXT("StageSelect", "UnreadableSaveBackedUp", "読み込めないセーブデータを「{0}」として退避し、新しい記録で始めます。"),
+			FText::FromString(Instance->GetUnreadableSaveBackupName())));
 
 	// Gameplay入力の抑制・フォーカス・カーソルはUIFlowが引き受ける。
 	// 引き受けられなかった場合は、入力を奪わない空の画面を残さないよう、生成したWidgetとDelegateを片付ける。
@@ -208,8 +215,11 @@ void AStageEntrance::HandleStageStartRequested(UStageConfig* RequestedStageConfi
 			return;
 		if (!Instance->SaveLastAttemptedStage(RequestedStageConfig->StageId))
 		{
+			// 読めないセーブを退避できず保存を禁止している間は、再試行しても成功しないため案内を分ける。
 			if (LobbyWidget)
-				LobbyWidget->ShowTravelError(NSLOCTEXT("StageSelect", "SaveFailed", "保存に失敗しました。出発を選んで再試行してください。"));
+				LobbyWidget->ShowTravelError(Instance->IsProgressReady()
+					? NSLOCTEXT("StageSelect", "SaveFailed", "保存に失敗しました。出発を選んで再試行してください。")
+					: NSLOCTEXT("StageSelect", "UnreadableSaveLocked", "セーブデータを読み込めず退避もできないため、記録を守るために出発を止めています。"));
 
 			UE_LOG(LogREBoarGetch, Error, TEXT("[StageEntrance] 最後に選んだステージを保存できないため、遷移を中止しました。"));
 			return;

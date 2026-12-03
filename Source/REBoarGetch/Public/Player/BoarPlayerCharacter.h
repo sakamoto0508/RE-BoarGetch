@@ -137,10 +137,14 @@ class REBOARGETCH_API ABoarPlayerCharacter : public ACharacter
 public:
 
 	/** Component、カメラ、移動設定を含むプレイヤーの初期状態を構築します。 */
-	ABoarPlayerCharacter();
+	ABoarPlayerCharacter(const FObjectInitializer& ObjectInitializer);
 	/** GameModeが解決した依存先を受け取り、HPと装備を一度だけ準備します。 */
 	bool InitializeForPlay(const FBoarGadgetLoadoutContext& Context);
 	bool IsReadyForPlay() const { return bStageInitialized; }
+	/** 場所ごとのジャンプ回数の上限を適用します。0以下なら制限せず、MaxJumpCountSettingに戻します。 */
+	void SetJumpCountLimit(int32 Limit);
+	/** MaxJumpCountSettingと場所の上限から、実際のジャンプ可能回数を決めます（1以上）。 */
+	static int32 ResolveJumpMaxCount(int32 Setting, int32 Limit);
 
 private:
 	friend class FBoarGameplayRegressionTest;
@@ -611,6 +615,10 @@ private:
 	/** ジャンプ速度。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Movement",meta = (AllowPrivateAccess = "true"))
 	float JumpVelocity = 700.f;
+	
+	/** 上昇中にジャンプボタンを離したとき、上向き速度に掛ける倍率です（1で無効）。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Movement", meta = (AllowPrivateAccess = "true", ClampMin = "0.0", ClampMax = "1.0"))
+	float JumpCutMultiplier = 0.5f;
 
 	/** ジャンプ可能回数です（2で二段ジャンプ）。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Movement",meta = (AllowPrivateAccess = "true", ClampMin = "1"))

@@ -1,4 +1,5 @@
 #include "UI/BoarUIFlowComponent.h"
+#include "UI/BoarCRTSettings.h"
 #include "REBoarGetch.h"
 #include "UI/BoarUILayers.h"
 #include "Audio/BoarAudioManagerSubsystem.h"
@@ -48,18 +49,11 @@ bool UBoarUIFlowComponent::OpenStageSelection(UUserWidget* Menu)
 			return false;
 		// 画面の寿命に1回だけ入力抑制を結び付ける（Ignore入力は加算式）。
 		StageSelectionMenu = Menu;
-		PC->bIsGadgetModifierHeld = false;
-		PC->SetIgnoreMoveInput(true);
-		PC->SetIgnoreLookInput(true);
-		PC->FlushPressedKeys();
+		SuspendGameplayForMenu(false, true);
 	}
 
 	// Game入力とUI入力を両立させ、マウスとゲームパッドの両方で選択できるようにする。
-	FInputModeGameAndUI ModeUI;
-	ModeUI.SetWidgetToFocus(Menu->TakeWidget());
-	ModeUI.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-	PC->SetInputMode(ModeUI);
-	PC->SetShowMouseCursor(true);
+	ApplyMenuInputMode(Menu, false);
 	return true;
 }
 
@@ -74,9 +68,7 @@ void UBoarUIFlowComponent::CloseStageSelection(UUserWidget* Menu, bool bLevelEnd
 	if (!PC)
 		return;
 
-	PC->SetIgnoreMoveInput(false);
-	PC->SetIgnoreLookInput(false);
-	PC->FlushPressedKeys();
+	RestoreGameplayInput(false);
 
 	if (bLevelEnding)
 	{
@@ -89,8 +81,83 @@ void UBoarUIFlowComponent::CloseStageSelection(UUserWidget* Menu, bool bLevelEnd
 	if (BlocksGameplayInput())
 		return;
 
-	FInputModeGameOnly ModeGame;
-	PC->SetInputMode(ModeGame);
+	ApplyGameInputMode();
+}
+
+void UBoarUIFlowComponent::SuspendGameplayForMenu(bool bMarkMenuOpen, bool bStopMovement)
+{
+	auto* PC = GetController();
+	if (!PC)
+		return;
+
+	PC->bIsGadgetModifierHeld = false;
+
+	if (auto* PlayerCharacter = PC->GetBoarCharacter())
+	{
+		PlayerCharacter->StopDash();
+		PlayerCharacter->StopJump();
+		PlayerCharacter->StopGadgetUse();
+
+		if (bMarkMenuOpen)
+			PlayerCharacter->SetMenuOpen(true);
+
+		if (bStopMovement)
+			PlayerCharacter->GetCharacterMovement()->StopMovementImmediately();
+	}
+
+	PC->FlushPressedKeys();
+	PC->SetIgnoreMoveInput(true);
+	PC->SetIgnoreLookInput(true);
+}
+
+void UBoarUIFlowComponent::RestoreGameplayInput(bool bClearMenuOpen)
+{
+	auto* PC = GetController();
+	if (!PC)
+		return;
+
+	if (bClearMenuOpen)
+		if (auto* PlayerCharacter = PC->GetBoarCharacter())
+			PlayerCharacter->SetMenuOpen(false);
+
+	PC->SetIgnoreMoveInput(false);
+	PC->SetIgnoreLookInput(false);
+	PC->FlushPressedKeys();
+}
+
+void UBoarUIFlowComponent::ApplyMenuInputMode(UUserWidget* Focus, bool bUIOnly)
+{
+	auto* PC = GetController();
+	if (!PC || !Focus)
+		return;
+
+	if (bUIOnly)
+	{
+		FInputModeUIOnly Mode;
+		Mode.SetWidgetToFocus(Focus->TakeWidget());
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		PC->SetInputMode(Mode);
+	}
+	else
+	{
+		FInputModeGameAndUI Mode;
+		Mode.SetWidgetToFocus(Focus->TakeWidget());
+		Mode.SetHideCursorDuringCapture(false);
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		PC->SetInputMode(Mode);
+	}
+
+	PC->SetShowMouseCursor(true);
+}
+
+void UBoarUIFlowComponent::ApplyGameInputMode()
+{
+	auto* PC = GetController();
+	if (!PC)
+		return;
+
+	FInputModeGameOnly Mode;
+	PC->SetInputMode(Mode);
 	PC->SetShowMouseCursor(false);
 }
 
@@ -161,21 +228,18 @@ void UBoarUIFlowComponent::OpenLoadoutMenu()
 		PC->bLevelTransitionRequested)
 		return;
 
-	LoadoutWidget = CreateWidget<UBoarLoadoutWidget>(PC, PC->LoadoutWidgetClass);
+	LoadoutWidget = CreateWidget<UBoarLoadoutWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->LoadoutWidgetClass));
 	if (!LoadoutWidget)
 		return;
 
 	LoadoutWidget->OnClosed.AddUniqueDynamic(this, &UBoarUIFlowComponent::CloseLoadoutMenu);
+	PauseChildVisibility = PauseWidget->GetVisibility();
 	PauseWidget->SetVisibility(ESlateVisibility::Collapsed);
 	LoadoutWidget->AddToViewport(BoarUILayer::Loadout);
 	PlayFlowSound(EBoarUISound::Open);
 
 	// 既存UI入力ContextとPauseを維持し、戻る操作で親画面へ戻します。
-	FInputModeGameAndUI ModeUI;
-	ModeUI.SetHideCursorDuringCapture(false);
-	ModeUI.SetWidgetToFocus(LoadoutWidget->TakeWidget());
-	ModeUI.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-	PC->SetInputMode(ModeUI);
+	ApplyMenuInputMode(LoadoutWidget, false);
 	LoadoutWidget->FocusInitialChoice();
 }
 
@@ -196,7 +260,7 @@ void UBoarUIFlowComponent::OpenEncyclopedia(UUserWidget* ParentMenu, UWidget* Re
 	if (ParentMenu != SettingsWidget && !Cast<UBoarLobbyWidget>(ParentMenu))
 		return;
 
-	EncyclopediaWidget = CreateWidget<UBoarEncyclopediaWidget>(PC, PC->EncyclopediaWidgetClass);
+	EncyclopediaWidget = CreateWidget<UBoarEncyclopediaWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->EncyclopediaWidgetClass));
 	if (!EncyclopediaWidget)
 		return;
 
@@ -208,28 +272,13 @@ void UBoarUIFlowComponent::OpenEncyclopedia(UUserWidget* ParentMenu, UWidget* Re
 	if (bEncyclopediaAddedUIContext)
 		PC->AddOwnedMappingContext(PC->UIMappingContext, BoarInputPriority::UI);
 
-	PC->SetIgnoreMoveInput(true);
-	PC->SetIgnoreLookInput(true);
-
-	if (auto* PlayerCharacter = PC->GetBoarCharacter())
-	{
-		PlayerCharacter->StopDash();
-		PlayerCharacter->StopJump();
-		PlayerCharacter->StopGadgetUse();
-		PlayerCharacter->GetCharacterMovement()->StopMovementImmediately();
-		PlayerCharacter->SetMenuOpen(true);
-	}
+	SuspendGameplayForMenu(true, true);
 
 	EncyclopediaWidget->OnClosed.AddUniqueDynamic(this, &UBoarUIFlowComponent::CloseEncyclopedia);
 	ParentMenu->SetVisibility(ESlateVisibility::Collapsed);
 	EncyclopediaWidget->AddToViewport(BoarUILayer::Encyclopedia);
 	PlayFlowSound(EBoarUISound::Open);
-	FInputModeGameAndUI ModeUI;
-	ModeUI.SetWidgetToFocus(EncyclopediaWidget->TakeWidget());
-	ModeUI.SetHideCursorDuringCapture(false);
-	ModeUI.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-	PC->SetInputMode(ModeUI);
-	PC->SetShowMouseCursor(true);
+	ApplyMenuInputMode(EncyclopediaWidget, false);
 	EncyclopediaWidget->FocusInitialChoice();
 }
 
@@ -257,34 +306,12 @@ void UBoarUIFlowComponent::CloseEncyclopedia()
 		PC->RemoveOwnedMappingContext(PC->UIMappingContext);
 
 	bEncyclopediaAddedUIContext = false;
-	PC->SetIgnoreMoveInput(false);
-	PC->SetIgnoreLookInput(false);
-
-	if (!PauseWidget)
-		if (auto* PlayerCharacter = PC->GetBoarCharacter())
-			PlayerCharacter->SetMenuOpen(false);
-
-	PC->FlushPressedKeys();
+	RestoreGameplayInput(!PauseWidget);
 
 	if (IsValid(EncyclopediaParent) && EncyclopediaParent->IsInViewport())
 	{
 		EncyclopediaParent->SetVisibility(EncyclopediaParentVisibility);
-
-		if (bEncyclopediaGameAndUI)
-		{
-			FInputModeGameAndUI ModeUI;
-			ModeUI.SetWidgetToFocus(EncyclopediaParent->TakeWidget());
-			ModeUI.SetHideCursorDuringCapture(false);
-			ModeUI.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-			PC->SetInputMode(ModeUI);
-		}
-		else
-		{
-			FInputModeUIOnly ModeUI;
-			ModeUI.SetWidgetToFocus(EncyclopediaParent->TakeWidget());
-			ModeUI.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-			PC->SetInputMode(ModeUI);
-		}
+		ApplyMenuInputMode(EncyclopediaParent, !bEncyclopediaGameAndUI);
 
 		if (IsValid(EncyclopediaReturnFocus))
 			EncyclopediaReturnFocus->SetUserFocus(PC);
@@ -313,7 +340,7 @@ void UBoarUIFlowComponent::OpenSettingsMenu(UUserWidget* ParentMenu, UWidget* Re
 		PC->bLevelTransitionRequested)
 		return;
 
-	SettingsWidget = CreateWidget<UBoarSettingsWidget>(PC, PC->SettingsWidgetClass);
+	SettingsWidget = CreateWidget<UBoarSettingsWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->SettingsWidgetClass));
 	if (!SettingsWidget)
 		return;
 
@@ -324,23 +351,8 @@ void UBoarUIFlowComponent::OpenSettingsMenu(UUserWidget* ParentMenu, UWidget* Re
 	ParentMenu->SetVisibility(ESlateVisibility::Collapsed);
 	SettingsWidget->AddToViewport(BoarUILayer::Menu);
 
-	if (PauseWidget)
-	{
-		FInputModeGameAndUI ModeUI;
-		ModeUI.SetWidgetToFocus(SettingsWidget->TakeWidget());
-		ModeUI.SetHideCursorDuringCapture(false);
-		ModeUI.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-		PC->SetInputMode(ModeUI);
-	}
-	else
-	{
-		FInputModeUIOnly ModeUI;
-		ModeUI.SetWidgetToFocus(SettingsWidget->TakeWidget());
-		ModeUI.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-		PC->SetInputMode(ModeUI);
-	}
-
-	PC->SetShowMouseCursor(true);
+	// Pauseから開いたときはPauseと同じGame and UI（IMC_UIの戻るが効く）、Title・LobbyではUI Onlyのままにします。
+	ApplyMenuInputMode(SettingsWidget, !PauseWidget);
 	SettingsWidget->FocusInitialChoice();
 	PlayFlowSound(EBoarUISound::Open);
 }
@@ -363,22 +375,7 @@ void UBoarUIFlowComponent::CloseSettingsMenu()
 	if (IsValid(SettingsParent))
 	{
 		SettingsParent->SetVisibility(SettingsParentVisibility);
-
-		if (PauseWidget)
-		{
-			FInputModeGameAndUI ModeUI;
-			ModeUI.SetWidgetToFocus(SettingsParent->TakeWidget());
-			ModeUI.SetHideCursorDuringCapture(false);
-			ModeUI.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-			PC->SetInputMode(ModeUI);
-		}
-		else
-		{
-			FInputModeUIOnly ModeUI;
-			ModeUI.SetWidgetToFocus(SettingsParent->TakeWidget());
-			ModeUI.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-			PC->SetInputMode(ModeUI);
-		}
+		ApplyMenuInputMode(SettingsParent, !PauseWidget);
 
 		if (IsValid(SettingsReturnFocus))
 			SettingsReturnFocus->SetUserFocus(PC);
@@ -409,7 +406,7 @@ void UBoarUIFlowComponent::CloseLoadoutMenu()
 
 	if (PauseWidget)
 	{
-		PauseWidget->SetVisibility(ESlateVisibility::Visible);
+		PauseWidget->SetVisibility(PauseChildVisibility);
 		PauseWidget->FocusLoadoutChoice();
 	}
 }
@@ -428,7 +425,7 @@ void UBoarUIFlowComponent::OpenPauseMenu()
 		!Mode || !Mode->CanAdvanceStage() || UGameplayStatics::IsGamePaused(this))
 		return;
 
-	auto* Widget = CreateWidget<UBoarPauseWidget>(PC, PC->PauseWidgetClass);
+	auto* Widget = CreateWidget<UBoarPauseWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->PauseWidgetClass));
 	if (!Widget)
 		return;
 	if (!PC->SetPause(true))
@@ -444,27 +441,10 @@ void UBoarUIFlowComponent::OpenPauseMenu()
 		PC->AddOwnedMappingContext(PC->UIMappingContext, BoarInputPriority::UI);
 	}
 
-	// 押下状態を持ち越さず、既存のアクション終了経路を使用します。
-	PC->bIsGadgetModifierHeld = false;
-
-	if (auto* PlayerCharacter = PC->GetBoarCharacter())
-	{
-		PlayerCharacter->StopDash();
-		PlayerCharacter->StopJump();
-		PlayerCharacter->StopGadgetUse();
-		PlayerCharacter->SetMenuOpen(true);
-	}
-
-	PC->FlushPressedKeys();
-	PC->SetIgnoreMoveInput(true);
-	PC->SetIgnoreLookInput(true);
+	// 押下状態を持ち越さず、既存のアクション終了経路を使用します（時間が止まるので慣性の移動は残します）。
+	SuspendGameplayForMenu(true, false);
 	Widget->AddToViewport(BoarUILayer::PauseMenu);
-	FInputModeGameAndUI ModeUI;
-	ModeUI.SetHideCursorDuringCapture(false);
-	ModeUI.SetWidgetToFocus(Widget->TakeWidget());
-	ModeUI.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-	PC->SetInputMode(ModeUI);
-	PC->SetShowMouseCursor(true);
+	ApplyMenuInputMode(Widget, false);
 	Widget->FocusInitialChoice();
 }
 
@@ -488,16 +468,8 @@ void UBoarUIFlowComponent::ResumeFromPause()
 	PauseWidget = nullptr;
 	PC->RemoveOwnedMappingContext(PC->UIMappingContext);
 	PC->AddOwnedMappingContext(PC->DefaultMappingContext, BoarInputPriority::Default);
-
-	if (auto* PlayerCharacter = PC->GetBoarCharacter())
-		PlayerCharacter->SetMenuOpen(false);
-
-	PC->SetIgnoreMoveInput(false);
-	PC->SetIgnoreLookInput(false);
-	PC->FlushPressedKeys();
-	FInputModeGameOnly ModeGame;
-	PC->SetInputMode(ModeGame);
-	PC->SetShowMouseCursor(false);
+	RestoreGameplayInput(true);
+	ApplyGameInputMode();
 }
 
 void UBoarUIFlowComponent::LeaveStageFromPause()
@@ -509,19 +481,16 @@ void UBoarUIFlowComponent::LeaveStageFromPause()
 		PC->GetLobbyLevel().IsNull() || PC->bLevelTransitionRequested)
 		return;
 
-	LobbyExitConfirmation = CreateWidget<UBoarConfirmationWidget>(PC, PC->LobbyExitConfirmationClass);
+	LobbyExitConfirmation = CreateWidget<UBoarConfirmationWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->LobbyExitConfirmationClass));
 	if (!LobbyExitConfirmation)
 		return;
 
 	LobbyExitConfirmation->OnDecision.AddUniqueDynamic(this, &UBoarUIFlowComponent::ResolveLobbyExit);
+	PauseChildVisibility = PauseWidget->GetVisibility();
 	PauseWidget->SetVisibility(ESlateVisibility::Collapsed);
 	LobbyExitConfirmation->AddToViewport(BoarUILayer::Confirmation);
 	PlayFlowSound(EBoarUISound::Open);
-	FInputModeGameAndUI ModeUI;
-	ModeUI.SetWidgetToFocus(LobbyExitConfirmation->TakeWidget());
-	ModeUI.SetHideCursorDuringCapture(false);
-	ModeUI.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-	PC->SetInputMode(ModeUI);
+	ApplyMenuInputMode(LobbyExitConfirmation, false);
 	LobbyExitConfirmation->FocusInitialChoice();
 }
 
@@ -552,12 +521,8 @@ void UBoarUIFlowComponent::ResolveLobbyExit(bool bConfirmed)
 
 	if (!bConfirmed || PC->GetLobbyLevel().IsNull())
 	{
-		PauseWidget->SetVisibility(ESlateVisibility::Visible);
-		FInputModeGameAndUI ModeUI;
-		ModeUI.SetWidgetToFocus(PauseWidget->TakeWidget());
-		ModeUI.SetHideCursorDuringCapture(false);
-		ModeUI.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-		PC->SetInputMode(ModeUI);
+		PauseWidget->SetVisibility(PauseChildVisibility);
+		ApplyMenuInputMode(PauseWidget, false);
 		PauseWidget->FocusLobbyChoice();
 		return;
 	}
@@ -588,7 +553,7 @@ void UBoarUIFlowComponent::OpenFacilityMenu(bool bArchive)
 		if (!PC->EncyclopediaWidgetClass)
 			return;
 
-		EncyclopediaWidget = CreateWidget<UBoarEncyclopediaWidget>(PC, PC->EncyclopediaWidgetClass);
+		EncyclopediaWidget = CreateWidget<UBoarEncyclopediaWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->EncyclopediaWidgetClass));
 		if (!EncyclopediaWidget)
 			return;
 
@@ -600,7 +565,7 @@ void UBoarUIFlowComponent::OpenFacilityMenu(bool bArchive)
 		if (!PC->LoadoutWidgetClass)
 			return;
 
-		LoadoutWidget = CreateWidget<UBoarLoadoutWidget>(PC, PC->LoadoutWidgetClass);
+		LoadoutWidget = CreateWidget<UBoarLoadoutWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->LoadoutWidgetClass));
 		if (!LoadoutWidget)
 			return;
 
@@ -614,27 +579,9 @@ void UBoarUIFlowComponent::OpenFacilityMenu(bool bArchive)
 	if (bFacilityAddedUIContext)
 		PC->AddOwnedMappingContext(PC->UIMappingContext, BoarInputPriority::UI);
 
-	PC->bIsGadgetModifierHeld = false;
-
-	if (auto* FacilityPlayer = PC->GetBoarCharacter())
-	{
-		FacilityPlayer->StopDash();
-		FacilityPlayer->StopJump();
-		FacilityPlayer->StopGadgetUse();
-		FacilityPlayer->SetMenuOpen(true);
-		FacilityPlayer->GetCharacterMovement()->StopMovementImmediately();
-	}
-
-	PC->FlushPressedKeys();
-	PC->SetIgnoreMoveInput(true);
-	PC->SetIgnoreLookInput(true);
+	SuspendGameplayForMenu(true, true);
 	Menu->AddToViewport(BoarUILayer::Menu);
-	FInputModeGameAndUI Mode;
-	Mode.SetWidgetToFocus(Menu->TakeWidget());
-	Mode.SetHideCursorDuringCapture(false);
-	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-	PC->SetInputMode(Mode);
-	PC->SetShowMouseCursor(true);
+	ApplyMenuInputMode(Menu, false);
 
 	if (bArchive)
 		EncyclopediaWidget->FocusInitialChoice();
@@ -652,7 +599,7 @@ void UBoarUIFlowComponent::OpenArchiveDisplaySelection()
 	if (!PC->IsLocalController() || !Mode || !Mode->bArchive || !PC->CanProcessGameplayInput())
 		return;
 	if (PC->ArchiveSelectionWidgetClass)
-		ArchiveSelectionWidget = CreateWidget<UBoarArchiveSelectionWidget>(PC, PC->ArchiveSelectionWidgetClass);
+		ArchiveSelectionWidget = CreateWidget<UBoarArchiveSelectionWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->ArchiveSelectionWidgetClass));
 
 	if (!ArchiveSelectionWidget)
 	{
@@ -677,27 +624,11 @@ void UBoarUIFlowComponent::OpenArchiveDisplaySelection()
 	if (bFacilityAddedUIContext)
 		PC->AddOwnedMappingContext(PC->UIMappingContext, BoarInputPriority::UI);
 
-	PC->bIsGadgetModifierHeld = false;
-
-	if (auto* ArchivePlayer = PC->GetBoarCharacter())
-	{
-		ArchivePlayer->StopDash();
-		ArchivePlayer->StopJump();
-		ArchivePlayer->StopGadgetUse();
-		ArchivePlayer->SetMenuOpen(true);
-		ArchivePlayer->GetCharacterMovement()->StopMovementImmediately();
-	}
-
-	PC->FlushPressedKeys();
-	PC->SetIgnoreMoveInput(true);
-	PC->SetIgnoreLookInput(true);
+	SuspendGameplayForMenu(true, true);
 	ArchiveSelectionWidget->AddToViewport(BoarUILayer::Menu);
 	PlayFlowSound(EBoarUISound::Open);
-	FInputModeUIOnly Input;
-	Input.SetWidgetToFocus(ArchiveSelectionWidget->TakeWidget());
-	Input.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-	PC->SetInputMode(Input);
-	PC->SetShowMouseCursor(true);
+	// 展示選択は決定・戻る・削除・スロット切替をすべて画面側のキー処理で受けるため、ゲーム側へ入力を通さないUI Onlyにします。
+	ApplyMenuInputMode(ArchiveSelectionWidget, true);
 	ArchiveSelectionWidget->FocusInitialChoice();
 }
 
@@ -731,14 +662,6 @@ void UBoarUIFlowComponent::CloseFacilityMenuInput()
 		PC->RemoveOwnedMappingContext(PC->UIMappingContext);
 
 	bFacilityAddedUIContext = false;
-
-	if (auto* FacilityPlayer = PC->GetBoarCharacter())
-		FacilityPlayer->SetMenuOpen(false);
-
-	PC->SetIgnoreMoveInput(false);
-	PC->SetIgnoreLookInput(false);
-	PC->FlushPressedKeys();
-	FInputModeGameOnly Mode;
-	PC->SetInputMode(Mode);
-	PC->SetShowMouseCursor(false);
+	RestoreGameplayInput(true);
+	ApplyGameInputMode();
 }

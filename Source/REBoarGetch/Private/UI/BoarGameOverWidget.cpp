@@ -6,6 +6,8 @@
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Engine/Texture2D.h"
+#include "UI/BoarCRTImage.h"
+#include "UI/BoarUIInput.h"
 
 namespace BoarGameOverReveal
 {
@@ -39,8 +41,8 @@ void UBoarGameOverWidget::NativeConstruct()
 	}
 
 	// 選択表示はボタン背面の枠Image・アイコン・ラベルを切り替えて行います（初期選択はRetry）。
-	ResolveChoice(Choices[0], RetryButton, RetryFrameWidgetName, RetryIconWidgetName, RetryLabelWidgetName);
-	ResolveChoice(Choices[1], LobbyButton, LobbyFrameWidgetName, LobbyIconWidgetName, LobbyLabelWidgetName);
+	ResolveChoice(Choices[0], RetryButton, RetryFrameWidgetName, RetryIconWidgetName, RetryLabelWidgetName, RetryGlowWidgetName);
+	ResolveChoice(Choices[1], LobbyButton, LobbyFrameWidgetName, LobbyIconWidgetName, LobbyLabelWidgetName, LobbyGlowWidgetName);
 	PulseAge = 0.f;
 	ApplySelection(0);
 
@@ -69,13 +71,14 @@ void UBoarGameOverWidget::NativeConstruct()
 		PanelFadeInTime > 0.f ? 0.f : 1.f);
 }
 
-void UBoarGameOverWidget::ResolveChoice(FChoiceVisual& Out, UButton* Button, FName Frame, FName Icon, FName Label) const
+void UBoarGameOverWidget::ResolveChoice(FChoiceVisual& Out, UButton* Button, FName Frame, FName Icon, FName Label, FName Glow) const
 {
 	auto Find = [this](FName Name) { return (WidgetTree && !Name.IsNone()) ? WidgetTree->FindWidget(Name) : nullptr; };
 	Out.Button = Button;
 	Out.Frame = Cast<UImage>(Find(Frame));
 	Out.Icon = Cast<UImage>(Find(Icon));
 	Out.Label = Cast<UTextBlock>(Find(Label));
+	Out.Glow = Cast<UBoarCRTImage>(Find(Glow));
 
 	for (UWidget* Widget : {static_cast<UWidget*>(Button), static_cast<UWidget*>(Out.Frame.Get())})
 		if (Widget)
@@ -139,7 +142,12 @@ void UBoarGameOverWidget::UpdateSelection()
 		if (Focused != SelectedChoice)
 		{
 			PulseAge = 0.f;
+			// 前の項目の光は消し、新しく選んだ項目だけを光らせる（素早い切り替えで光が残らないように）。
+			if (UBoarCRTImage* Previous = Choices[SelectedChoice].Glow.Get())
+				Previous->StopPulse();
 			ApplySelection(Focused);
+			if (UBoarCRTImage* Glow = Choices[Focused].Glow.Get())
+				Glow->PlaySignalGlow(EBoarCRTSignal::Focus);
 		}
 	}
 	else if (UButton* Button = Choices[SelectedChoice].Button.Get())
@@ -199,7 +207,8 @@ void UBoarGameOverWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaT
 
 FReply UBoarGameOverWidget::NativeOnPreviewKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
-	if (ConfirmKeys.Contains(InKeyEvent.GetKey()))
+	// 決定（○）は選択中の項目を実行します。Enter・クリックは選択中のボタンを押すSlate標準の動作に任せます。
+	if (BoarUIInput::IsGamepadConfirm(InKeyEvent.GetKey()))
 	{
 		if (!InKeyEvent.IsRepeat())
 			SelectedChoice == 1 ? RequestLobby() : RequestRetry();
@@ -207,7 +216,8 @@ FReply UBoarGameOverWidget::NativeOnPreviewKeyDown(const FGeometry& InGeometry, 
 		return FReply::Handled();
 	}
 
-	if (IgnoredKeys.Contains(InKeyEvent.GetKey()))
+	// この画面に戻る先は無いので、戻る（×）は何もせず消費します。
+	if (BoarUIInput::IsGamepadBack(InKeyEvent.GetKey()))
 		return FReply::Handled();
 
 	return Super::NativeOnPreviewKeyDown(InGeometry, InKeyEvent);
@@ -239,6 +249,13 @@ TArray<FString> UBoarGameOverWidget::GetMissingRequiredWidgets() const
 	Check(TEXT("LobbyButtonWidgetName"), LobbyButtonWidgetName);
 	return Missing;
 }
+
+#if WITH_EDITOR
+void UBoarGameOverWidget::PreviewSelection(int32 Index)
+{
+	ApplySelection(FMath::Clamp(Index, 0, 1));
+}
+#endif
 
 void UBoarGameOverWidget::FocusInitialChoice()
 {

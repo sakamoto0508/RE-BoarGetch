@@ -1,4 +1,5 @@
 #include "UI/BoarResultWidget.h"
+#include "UI/BoarCRTImage.h"
 #include "REBoarGetch.h"
 
 #include "Components/TextBlock.h"
@@ -14,6 +15,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "Player/BoarPlayerController.h"
+#include "UI/BoarUIInput.h"
 
 namespace
 {
@@ -274,6 +276,11 @@ void UBoarResultWidget::StartRevealStep(int32 Index)
 	if (Anims[Index])
 		PlayAnimation(Anims[Index]);
 
+	// 表示演出だけのきっかけ。値や判定には関わらない。
+	if (RevealGlowWidgetNames.IsValidIndex(Index))
+		if (UBoarCRTImage* Glow = ResolveNamedWidget<UBoarCRTImage>(WidgetTree, RevealGlowWidgetNames[Index]))
+			Glow->PlaySignalGlow(EBoarCRTSignal::Focus);
+
 	if (Sounds[Index] && GetGameInstance())
 		if (auto* Audio = GetGameInstance()->GetSubsystem<UBoarAudioManagerSubsystem>()) Audio->PlaySoundEffect2D(
 			this, Sounds[Index]);
@@ -315,6 +322,13 @@ void UBoarResultWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 		bRevealRunning = false;
 		bDismissInputAccepted = true;
 		LateRevealAge = 0.f;
+
+		// NEWカードが見え始めるのに合わせて、NEW表示を短く光らせる（NEWの判定は確定済みRunのまま）。
+		// 保存に失敗している間は登録が確定していないので光らせず、再試行で保存できたときに光らせる。
+		if (bSaveFailed)
+			bNewHighlightPending = true;
+		else
+			PlayNewHighlights();
 
 		if (Anim_ContinueGuide)
 			PlayAnimation(Anim_ContinueGuide, 0.f, 0);
@@ -404,7 +418,20 @@ void UBoarResultWidget::SetSaveFailed(bool bFailed)
 		const bool bGamepad = GuideDevice == 1;
 		GuideDevice = INDEX_NONE;
 		SetGuideDevice(bGamepad);
+
+		if (bNewHighlightPending)
+		{
+			bNewHighlightPending = false;
+			PlayNewHighlights();
+		}
 	}
+}
+
+void UBoarResultWidget::PlayNewHighlights()
+{
+	for (const FName Name : BoarCardWidgetNames)
+		if (UBoarResultBoarCard* Card = ResolveNamedWidget<UBoarResultBoarCard>(WidgetTree, Name))
+			Card->PlayNewHighlight();
 }
 
 void UBoarResultWidget::NotifySaveRetryFailed()
@@ -453,22 +480,18 @@ FReply UBoarResultWidget::HandleSaveFailureKey(const FKey& Key)
 	if (!bDismissInputAccepted)
 		return FReply::Handled();
 
-	static const FKey DecideKeys[] = { EKeys::Gamepad_FaceButton_Right, EKeys::Enter, EKeys::SpaceBar, EKeys::LeftMouseButton };
-	static const FKey CancelKeys[] = { EKeys::Gamepad_FaceButton_Bottom, EKeys::Escape, EKeys::BackSpace };
+	// 決定・戻るは全画面共通の割り当て（BoarUIInput）に、クリック（決定）とBackSpace（戻る）を足したものです。
+	if (BoarUIInput::IsConfirm(Key) || Key == EKeys::LeftMouseButton)
+	{
+		ProcessSaveFailureInput(true);
+		return FReply::Handled();
+	}
 
-	for (const FKey& Decide : DecideKeys)
-		if (Key == Decide)
-		{
-			ProcessSaveFailureInput(true);
-			return FReply::Handled();
-		}
-
-	for (const FKey& Cancel : CancelKeys)
-		if (Key == Cancel)
-		{
-			ProcessSaveFailureInput(false);
-			return FReply::Handled();
-		}
+	if (BoarUIInput::IsBack(Key) || Key == EKeys::BackSpace)
+	{
+		ProcessSaveFailureInput(false);
+		return FReply::Handled();
+	}
 
 	// 誤操作で保存せず戻らないよう、ほかのキーは無視する。
 	return FReply::Handled();

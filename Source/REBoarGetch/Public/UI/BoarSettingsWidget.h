@@ -49,6 +49,14 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Settings|Bindings")
 	FName SEValueTextName;
 
+	/** BGM音量の量を示すバー（UProgressBar、任意）。スライダーの値を表示するだけで、音量の変更はスライダーだけが行います。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Settings|Bindings")
+	FName BGMFillBarName;
+
+	/** SE音量の量を示すバー（UProgressBar、任意）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Settings|Bindings")
+	FName SEFillBarName;
+
 	/** WBPで戻るボタンを探すWidget名。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Settings|Bindings")
 	FName BackButtonName;
@@ -90,6 +98,14 @@ private:
 	/** SE音量を調整するスライダー。 */
 	UPROPERTY(Transient)
 	TObjectPtr<USlider> SESlider;
+
+	/** BGM音量の量を示すバー（任意）。 */
+	UPROPERTY(Transient)
+	TObjectPtr<class UProgressBar> BGMFillBar;
+
+	/** SE音量の量を示すバー（任意）。 */
+	UPROPERTY(Transient)
+	TObjectPtr<class UProgressBar> SEFillBar;
 
 	/** 現在のBGM音量を表示するテキスト。 */
 	UPROPERTY(Transient)

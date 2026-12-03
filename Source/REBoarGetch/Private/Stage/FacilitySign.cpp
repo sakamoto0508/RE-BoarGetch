@@ -118,6 +118,8 @@ AFacilitySign::AFacilitySign()
 	LabelWidget->SetDrawAtDesiredSize(false);
 	LabelWidget->SetPivot(FVector2D(0.5f, 0.5f));
 	LabelWidget->SetBackgroundColor(FLinearColor::Transparent);
+	// 文字面は内容が変わったときだけ描き直す（ApplyLayoutでRequestRedraw）。毎フレームのWidget描画を避けるため。
+	LabelWidget->SetManuallyRedraw(true);
 }
 
 void AFacilitySign::OnConstruction(const FTransform& Transform)
@@ -208,6 +210,7 @@ void AFacilitySign::ApplyLayout(const FText& NewTitle, bool bDimmed)
 	if (UMaterialInstanceDynamic* MID = LabelWidget->GetMaterialInstance())
 		MID->SetScalarParameterValue(TEXT("Intensity"), Style.Intensity * Dim);
 
+	LabelWidget->RequestRedraw();
 	LabelWidget->RequestRenderUpdate();
 }
 

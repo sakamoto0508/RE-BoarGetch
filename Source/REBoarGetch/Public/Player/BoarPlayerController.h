@@ -70,7 +70,7 @@ public:
 	void CloseArchiveDisplaySelection();
 
 	/** ステージクリア時に操作を停止し、リザルト画面を表示します。 */
-	/** bSaveSucceededがfalseなら、Resultに保存失敗の警告と再試行・保存せず戻るの操作を出します（S-1）。 */
+	/** bSaveSucceededがfalseなら、Resultに保存失敗の警告と再試行・保存せず戻るの操作を出します。 */
 	void HandleStageCleared(const FStageRunData& Run, int32 TargetCount, bool bSaveSucceeded = true);
 	/** Result表示後の再試行で保存できたときにGameModeから呼ばれます。 */
 	void HandleClearSaveRecovered();
@@ -85,6 +85,8 @@ public:
 	static TSoftObjectPtr<UWorld> ResolveLobbyLevel(const TSoftObjectPtr<UWorld>& Configured, const FSoftObjectPath& DefaultMap);
 	/** このControllerのLobby復帰先です。LobbyLevel未設定ならGameDefaultMapを使い、設定不足をErrorで1回だけ報告します。 */
 	TSoftObjectPtr<UWorld> GetLobbyLevel() const;
+	/** このControllerが操作するPlayerのジャンプ回数の上限です（0は制限なし）。 */
+	int32 GetMaxJumpCountLimit() const { return MaxJumpCountLimit; }
 	/** GameOverまたは初期化失敗から、現在のLevelを読み直して再挑戦する。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Stage")
 	void RetryStage();
@@ -205,6 +207,13 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "UI")
 	TSubclassOf<UBoarHUDWidget> PlayerHUDWidgetClass;
 
+	/**
+	 * 新旧HUDの比較用に残した旧HUDのWidget Blueprintクラスです。
+	 * コンソール変数 Boar.UI.LegacyHUD 1 のときだけPlayerHUDWidgetClassの代わりに使います。
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "UI")
+	TSubclassOf<UBoarHUDWidget> LegacyPlayerHUDWidgetClass;
+
 	/** 現在表示中のゲームプレイHUDです。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UBoarHUDWidget> PlayerHUDWidget;
@@ -223,6 +232,15 @@ private:
 
 	/** ローカルControllerにHUDを一度だけ生成し、初期値の反映とイベント購読を行います。 */
 	void CreatePlayerHUD();
+
+public:
+	/**
+	 * 表示中のHUDを破棄して作り直し、現在値を再送します（新旧HUDの比較用）。
+	 * 非表示・透明度の状態は引き継ぎます。HUDを生成していないControllerでは何もしません。
+	 */
+	void RecreatePlayerHUD();
+
+private:
 
 	/** Level開始時にリザルト画面で設定した入力ロックを解除します。 */
 	void RestoreGameplayInputState();
@@ -260,6 +278,10 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UBoarResultWidget> ResultWidget;
 
+	/** このControllerが操作するPlayerのジャンプ可能回数の上限です。0なら制限しません（Lobbyは1で二段ジャンプを禁止）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Movement", meta = (ClampMin = "0"))
+	int32 MaxJumpCountLimit = 0;
+
 	/** リザルト終了時・Pauseから戻るLobby Levelです。 */
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|UI")
 	TSoftObjectPtr<UWorld> LobbyLevel;
@@ -288,7 +310,7 @@ private:
 	UFUNCTION()
 	void ReturnToLobby();
 
-	/** Resultの［再試行］から呼ばれ、GameModeでClear時の保存を再試行します（S-1）。 */
+	/** Resultの［再試行］から呼ばれ、GameModeでClear時の保存を再試行します。 */
 	UFUNCTION()
 	void HandleSaveRetryRequested();
 

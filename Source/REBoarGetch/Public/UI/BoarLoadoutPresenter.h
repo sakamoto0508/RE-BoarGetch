@@ -38,9 +38,24 @@ struct FBoarLoadoutActionResult
 	bool bRefreshCandidates = false;
 	/** 編成操作の後に装備枠へフォーカスを戻すか。 */
 	bool bFocusSlots = false;
+	/** Gadget Labでガジェットの解放と保存に成功したか（演出のきっかけにだけ使います）。 */
+	bool bUnlocked = false;
+	/** 装備の変更と保存に成功したか（演出のきっかけにだけ使います）。 */
+	bool bEquipped = false;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnLoadoutViewChanged);
+
+/** Gadget Labでの操作の種類です。値は画面のモード切替行の並び順（0〜2）と同じです。 */
+enum class EBoarLabMode : uint8
+{
+	/** 装備の変更。 */
+	Equip = 0,
+	/** ガジェットの解放。 */
+	Unlock = 1,
+	/** Test対象の選択。 */
+	Test = 2,
+};
 
 /** 画面を開いている間の選択状態と操作要求を担当します。永続進捗はSubsystemが管理します。 */
 UCLASS()
@@ -69,10 +84,14 @@ class REBOARGETCH_API UBoarLoadoutPresenter : public UObject
 	{
 		return SelectedSlot;
 	}
-	int32 GetLabMode() const
+	EBoarLabMode GetLabMode() const
 	{
 		return LabMode;
 	}
+	/** モード切替行の数です。 */
+	static constexpr int32 LabModeCount = 3;
+	/** モード切替行に表示する名前です。 */
+	static FText GetLabModeLabel(EBoarLabMode Mode);
 	int32 GetSlotCount() const;
 	int32 GetCandidateCount() const
 	{
@@ -82,6 +101,7 @@ class REBOARGETCH_API UBoarLoadoutPresenter : public UObject
 	FBoarLoadoutEntryViewData GetSlot(int32 Index) const;
 	FBoarLoadoutEntryViewData GetCandidate(int32 Index) const;
 	int32 ChooseSlot(int32 Index);
+	/** モード切替行の添字（EBoarLabModeの値）で操作を切り替えます。Lab以外の画面と範囲外の添字は拒否します。 */
 	bool ChooseLabMode(int32 Index);
 	FText GetLabModeStatus() const;
 	FBoarLoadoutActionResult ChooseCandidate(int32 Index);
@@ -109,8 +129,8 @@ class REBOARGETCH_API UBoarLoadoutPresenter : public UObject
 
 	/** 現在編集している装備枠の添字。 */
 	int32 SelectedSlot = 0;
-	/** 研究所での操作モード。0は装備変更、1は解放、2は試用対象選択。 */
-	int32 LabMode = 0;
+	/** 研究所での操作モード。 */
+	EBoarLabMode LabMode = EBoarLabMode::Equip;
 	/** 研究所の解放・試用操作を表示できる画面か。 */
 	bool bLabContext = false;
 };

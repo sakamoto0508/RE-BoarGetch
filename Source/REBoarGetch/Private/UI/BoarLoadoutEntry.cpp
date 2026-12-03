@@ -4,6 +4,7 @@
 #include "Components/TextBlock.h"
 #include "Components/Image.h"
 #include "Components/SizeBox.h"
+#include "UI/BoarCRTMenuEntry.h"
 
 namespace
 {
@@ -24,6 +25,15 @@ void UBoarLoadoutEntry::NativeConstruct()
 	Label = WidgetTree ? Cast<UTextBlock>(WidgetTree->FindWidget(LabelName)) : nullptr;
 	SelectionImage = WidgetTree ? Cast<UImage>(WidgetTree->FindWidget(SelectionImageName)) : nullptr;
 	LockedIndicator = WidgetTree ? WidgetTree->FindWidget(LockedIndicatorWidgetName) : nullptr;
+	CRTFrame = nullptr;
+	if (WidgetTree)
+	{
+		WidgetTree->ForEachWidget([this](UWidget* Child)
+		{
+			if (!CRTFrame)
+				CRTFrame = Cast<UBoarCRTMenuEntry>(Child);
+		});
+	}
 
 	if (ActionButton)
 	{
@@ -47,6 +57,9 @@ void UBoarLoadoutEntry::Refresh()
 {
 	if (ActionButton)
 		ActionButton->SetIsEnabled(bEntryAvailable);
+
+	if (CRTFrame)
+		CRTFrame->SetAvailable(bEntryAvailable);
 
 	if (LockedIndicator) LockedIndicator->SetVisibility(bEntryAvailable
 			? ESlateVisibility::Collapsed

@@ -1,4 +1,5 @@
 #include "UI/BoarLoadoutWidget.h"
+#include "UI/BoarCRTFeedbackLibrary.h"
 #include "UI/BoarLoadoutEntry.h"
 #include "UI/BoarLoadoutPresenter.h"
 #include "Blueprint/WidgetTree.h"
@@ -7,6 +8,8 @@
 #include "Components/TextBlock.h"
 #include "Components/Image.h"
 #include "Components/ScrollBox.h"
+
+#define LOCTEXT_NAMESPACE "BoarLoadoutWidget"
 
 namespace
 {
@@ -41,7 +44,7 @@ void UBoarLoadoutWidget::NativeConstruct()
 	const bool bReady = Presenter->Initialize(GetOwningPlayer(), bRequestedLabContext);
 	if (!bReady || !EntryClass || !SlotsPanel || !CandidatesPanel)
 	{
-		SetStatus(FText::FromString(TEXT("装備情報を取得できません。戻ってから開き直してください。")), true);
+		SetStatus(LOCTEXT("Unavailable", "装備情報を取得できません。戻ってから開き直してください。"), true);
 		return;
 	}
 
@@ -68,16 +71,14 @@ void UBoarLoadoutWidget::NativeConstruct()
 
 	if (Presenter->IsLabContext())
 	{
-		const TCHAR* Labels[] = {TEXT("装備を変更"), TEXT("ガジェットを解放"), TEXT("Test対象を選択")};
-
-		for (int32 I = 0; I < 3; ++I)
+		for (int32 I = 0; I < UBoarLoadoutPresenter::LabModeCount; ++I)
 		{
 			auto* E = CreateWidget<UBoarLoadoutEntry>(GetOwningPlayer(), EntryClass);
 			if (!E)
 				continue;
 
 			SlotsPanel->AddChild(E);
-			E->Setup(I, FText::FromString(Labels[I]), I == 0);
+			E->Setup(I, UBoarLoadoutPresenter::GetLabModeLabel(static_cast<EBoarLabMode>(I)), I == 0);
 			E->UseCompactLabRow();
 			E->OnChosen.AddUniqueDynamic(this, &UBoarLoadoutWidget::ChooseLabMode);
 			LabModeEntries.Add(E);
@@ -87,7 +88,7 @@ void UBoarLoadoutWidget::NativeConstruct()
 	Presenter->OnCandidatesChanged.AddUniqueDynamic(this, &UBoarLoadoutWidget::RebuildCandidates);
 	RefreshSlots();
 	RebuildCandidates();
-	SetStatus(FText::FromString(TEXT("スロットを決定し、装備候補を選んでください。")));
+	SetStatus(LOCTEXT("ChooseSlot", "スロットを決定し、装備候補を選んでください。"));
 	bInitialFocusPending = true;
 }
 
@@ -162,15 +163,32 @@ void UBoarLoadoutWidget::RebuildCandidates()
 	}
 }
 
+void UBoarLoadoutWidget::RefreshCandidateMarkers()
+{
+	if (!Presenter)
+		return;
+
+	// 一覧を作り直さずに「決定済み」の印だけを更新する（フォーカス中の行を失わないため）。
+	for (int32 Index = 0; Index < CandidateEntries.Num(); ++Index)
+	{
+		if (CandidateEntries[Index])
+		{
+			const auto Data = Presenter->GetCandidate(Index);
+			CandidateEntries[Index]->Setup(Index, Data.Label, Data.bSelected);
+		}
+	}
+}
+
 void UBoarLoadoutWidget::ChooseSlot(int32 Index)
 {
 	if (!Presenter || !SlotEntries.IsValidIndex(Index))
 		return;
-	if (Presenter->IsLabContext() && Presenter->GetLabMode() != 0)
-		ChooseLabMode(0);
+	if (Presenter->IsLabContext() && Presenter->GetLabMode() != EBoarLabMode::Equip)
+		ChooseLabMode(static_cast<int32>(EBoarLabMode::Equip));
 
 	const int32 CandidateIndex = Presenter->ChooseSlot(Index);
 	RefreshSlots();
+	RefreshCandidateMarkers();
 
 	if (CandidateEntries.IsValidIndex(CandidateIndex) && CandidateEntries[CandidateIndex])
 		CandidateEntries[CandidateIndex]->FocusEntry();
@@ -186,6 +204,14 @@ void UBoarLoadoutWidget::ChooseCandidate(int32 Index)
 	if (Result.bRefreshCandidates)
 		RebuildCandidates();
 
+	// 解放の成功（判定と保存はPresenter・Subsystemが済ませた後）だけを、ゴールドの発光で見せる。
+	if (Result.bUnlocked)
+		UBoarCRTFeedbackLibrary::PlayCRTFeedback(this, CRTFeedbackTags::Unlock);
+
+	// 装備の変更が成功した後だけ光らせる（失敗・保存失敗では光らせない）。
+	if (Result.bEquipped)
+		UBoarCRTFeedbackLibrary::PlayCRTFeedback(this, CRTFeedbackTags::Equip);
+
 	if (Result.Status.IsEmpty())
 		return;
 
@@ -194,9 +220,10 @@ void UBoarLoadoutWidget::ChooseCandidate(int32 Index)
 	if (Result.bFocusSlots)
 	{
 		RefreshSlots();
+		RefreshCandidateMarkers();
 		FocusInitialChoice();
 	}
-	else if (Presenter->GetLabMode() != 0)
+	else if (Presenter->GetLabMode() != EBoarLabMode::Equip)
 		if (CandidateEntries.IsValidIndex(Index) && CandidateEntries[Index])
 			CandidateEntries[Index]->FocusEntry();
 }
@@ -206,10 +233,8 @@ void UBoarLoadoutWidget::ChooseLabMode(int32 Index)
 	if (!Presenter || !Presenter->ChooseLabMode(Index))
 		return;
 
-	const TCHAR* Labels[] = {TEXT("装備を変更"), TEXT("ガジェットを解放"), TEXT("Test対象を選択")};
-
 	for (int32 I = 0; I < LabModeEntries.Num(); ++I)
-		LabModeEntries[I]->Setup(I, FText::FromString(Labels[I]), I == Index);
+		LabModeEntries[I]->Setup(I, UBoarLoadoutPresenter::GetLabModeLabel(static_cast<EBoarLabMode>(I)), I == Index);
 
 	RebuildCandidates();
 	SetStatus(Presenter->GetLabModeStatus());
@@ -239,6 +264,9 @@ void UBoarLoadoutWidget::PreviewCandidate(int32 Index)
 
 void UBoarLoadoutWidget::ShowDetails(const FBoarLoadoutEntryViewData& Data)
 {
+	// 詳細の切り替えを、情報パネルを横切る光で見せる。表示内容はPresenterの値のまま。
+	UBoarCRTFeedbackLibrary::PlayCRTFeedback(this, CRTFeedbackTags::Select);
+
 	if (DetailName)
 		DetailName->SetText(Data.Name);
 
@@ -266,6 +294,7 @@ void UBoarLoadoutWidget::SetStatus(const FText& Text, bool bError)
 
 void UBoarLoadoutWidget::Close()
 {
+	UBoarCRTFeedbackLibrary::StopCRTFeedback(this);
 	OnClosed.Broadcast();
 }
 
@@ -274,3 +303,5 @@ void UBoarLoadoutWidget::FocusBack()
 	if (BackButton)
 		BackButton->SetKeyboardFocus();
 }
+
+#undef LOCTEXT_NAMESPACE
