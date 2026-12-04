@@ -32,6 +32,21 @@ enum class EBoarEscapePivotReason : uint8
 	NaturalObstacle,
 };
 
+/** 逃走中の相手（プレイヤー）を認識しているか、見失ったか、逃げ切ったかの状態です。 */
+enum class EBoarEscapeThreatHold : uint8
+{
+	/** 逃走していない・逃走が始まっていない。 */
+	Inactive,
+	/** 相手を認識している。 */
+	Perceived,
+	/** 別の相手を認識している（何もしない）。 */
+	Other,
+	/** 見失っているが、まだ逃げ切っていない。 */
+	Holding,
+	/** 逃げ切った（この呼び出しで開始時刻を消した）。 */
+	Escaped,
+};
+
 /** SuspendEscapeで控えた逃走です。同じ相手の逃走へすぐ戻ったとき（TryResumeEscape）に再開するために使います。 */
 struct FBoarSuspendedEscape
 {
@@ -43,6 +58,21 @@ struct FBoarSuspendedEscape
 	float CommitElapsed = -1.0f;
 	/** 控えた時点の旋回・切り返しの段階。 */
 	EBoarEscapeTurnPhase Phase = EBoarEscapeTurnPhase::None;
+};
+
+/** FBoarEscapeMotion::UpdateThreatHoldの結果です。秒数は判定で時刻を消す前の値なので、呼び出し側はこれをログに使います。 */
+struct FBoarEscapeThreatHoldResult
+{
+	/** 呼び出し側が反応すべき状態です（Holdingなら相手を認識し続ける）。 */
+	EBoarEscapeThreatHold Outcome = EBoarEscapeThreatHold::Inactive;
+	/** このフレームで見失い始めた（ログ用）。OutcomeはHoldingかEscapedと同時に起きます。 */
+	bool bJustLost = false;
+	/** 見失っていた相手を再認識した（ログ用）。 */
+	bool bReacquired = false;
+	/** 見失ってからの秒数（ログ用）。見失っていないときは負の値です。 */
+	float LostSeconds = -1.0f;
+	/** 逃走開始からの秒数（ログ用）。見失っていないときは負の値です。 */
+	float SessionSeconds = -1.0f;
 };
 
 /**

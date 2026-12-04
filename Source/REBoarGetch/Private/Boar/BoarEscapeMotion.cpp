@@ -167,3 +167,57 @@ void FBoarEscapeMotion::ResumeCommit(double Now, const FVector& Location, float 
 	StartCommit(Now, Location, false);
 	State.CommitStartTime = Now - FMath::Max(0.0f, CommitElapsed);
 }
+
+FBoarEscapeThreatHoldResult FBoarEscapeMotion::UpdateThreatHold(double Now, bool bActive, bool bThreatPerceived,
+	bool bOtherPerceived, const FBoarEscapeTurnSettings& Settings)
+{
+	FBoarEscapeThreatHoldResult Result;
+	if (!bActive || !Settings.bEnabled || State.SessionStartTime < 0.0)
+	{
+		State.ThreatLostTime = -1.0;
+		return Result;
+	}
+
+	if (bThreatPerceived)
+	{
+		// 通常の認識（視界・記憶範囲）で捉えている：見失い時間を戻す。
+		Result.Outcome = EBoarEscapeThreatHold::Perceived;
+		if (State.ThreatLostTime >= 0.0)
+		{
+			Result.bReacquired = true;
+			Result.LostSeconds = static_cast<float>(Now - State.ThreatLostTime);
+		}
+		State.ThreatLostTime = -1.0;
+		return Result;
+	}
+
+	if (bOtherPerceived)
+	{
+		Result.Outcome = EBoarEscapeThreatHold::Other;
+		return Result;
+	}
+
+	// 見失った最初のフレームも、そのまま逃げ切りの判定まで進める（同じフレームでHoldingかEscapedになる）。
+	if (State.ThreatLostTime < 0.0)
+	{
+		State.ThreatLostTime = Now;
+		Result.bJustLost = true;
+	}
+
+	const double LostSeconds = Now - State.ThreatLostTime;
+	const double SessionSeconds = Now - State.SessionStartTime;
+	Result.LostSeconds = static_cast<float>(LostSeconds);
+	Result.SessionSeconds = static_cast<float>(SessionSeconds);
+
+	if (SessionSeconds < Settings.EscapeMinDuration || LostSeconds < Settings.EscapeLoseDuration)
+	{
+		// まだ逃げ切っていない：見えていなくても同じ相手から逃げ続ける。
+		Result.Outcome = EBoarEscapeThreatHold::Holding;
+		return Result;
+	}
+
+	Result.Outcome = EBoarEscapeThreatHold::Escaped;
+	State.SessionStartTime = -1.0;
+	State.ThreatLostTime = -1.0;
+	return Result;
+}

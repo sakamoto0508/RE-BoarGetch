@@ -464,6 +464,12 @@ function save(folder, name, x, { peakDb = -3, loop = false, note = '', wet = 0.1
   mixAt(tr, bell(0.4, 3136, 8, 0.7), 1.0, 0.35);
   save('Capture', 'SFX_Capture_TransferToCage', tr, { peakDb: -3, wet: 0.18, note: '捕獲したBoarが檻へ転送される' });
 
+  // Same transfer without the closing "pon" chime: the zigzag and shimmer only, ending as the beam fades.
+  const trNoChime = buf(1.1);
+  mixAt(trNoChime, zig, 0, 0.7);
+  mixAt(trNoChime, filteredNoise(L, { mode: 'hp', fc: 3500, a: (t) => 0.35 * ahrEnv(t, L, 0.08, 0.3) }), 0, 0.5);
+  save('Capture', 'SFX_Capture_TransferToCage_NoChime', trNoChime, { peakDb: -3, wet: 0.18, note: '捕獲したBoarが檻へ転送される（最後のポン音なし）' });
+
   // Cage receive: three bell notes "kin-kon-kaan".
   const recv = seq([[1568, 0], [2349, 0.07], [3136, 0.14]], (hz) => bell(0.6, hz, 6, 1.0, 2), 0.6);
   save('Cage', 'SFX_Cage_BoarReceived', recv, { peakDb: -3, wet: 0.22, note: '檻にBoarが入った（収容確定）' });

@@ -60,7 +60,7 @@ public:
 	 * 前回の時刻（LastExitTime・LastPivotEndTime）、逃走の開始時刻、相手は、再入・再開の判定に使うため戻しません。
 	 * 戻す前に段階が動いていた（None以外だった）かを返します。 */
 	bool Reset();
-	
+
 	/** 再開用の控えを作ります（Resetの前に呼びます）。再開できない（無効・方向なし）ときは bValid=false です。 */
 	FBoarSuspendedEscape MakeSuspended(double Now, const FBoarEscapeTurnSettings& Settings) const;
 
@@ -72,6 +72,11 @@ public:
 
 	/** 控えた経過秒数を引き継いで、方向維持を再開します（別Stateにいた時間は数えません）。 */
 	void ResumeCommit(double Now, const FVector& Location, float CommitElapsed);
+
+	/** 逃げ切り判定を1フレーム進めます。見失った時刻・逃走の開始時刻を更新し、呼び出し側が反応すべき結果を返します。
+	 *  bActive：逃走中で相手がいる。bThreatPerceived：逃走相手を認識している。bOtherPerceived：別の相手を認識している。 */
+	FBoarEscapeThreatHoldResult UpdateThreatHold(double Now, bool bActive, bool bThreatPerceived, bool bOtherPerceived,
+	                                             const FBoarEscapeTurnSettings& Settings);
 
 private:
 	/** 逃走システムのRuntime状態。 */

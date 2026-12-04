@@ -994,60 +994,36 @@ void ABoarBase::UpdateEscapeThreatHold()
 {
 	const UWorld* World = GetWorld();
 	APawn* Threat = Cast<APawn>(const_cast<AActor*>(EscapeMotion.GetState().Threat.Get()));
-	if (!ActiveSettings.EscapeTurn.bEnabled || !bIsEscaping || World == nullptr || Threat == nullptr ||
-		EscapeMotion.GetState().SessionStartTime < 0.0)
+	const bool bActive = bIsEscaping && World != nullptr && Threat != nullptr;
+	const double Now = World ? World->GetTimeSeconds() : -1.0;
+	const bool bThreatPerceived = Threat != nullptr && PerceivedPlayer == Threat;
+	const bool bOtherPerceived = PerceivedPlayer != nullptr && !bThreatPerceived;
+	const FBoarEscapeThreatHoldResult Result = EscapeMotion.UpdateThreatHold(
+		Now, bActive, bThreatPerceived, bOtherPerceived, ActiveSettings.EscapeTurn);
+
+	if (IsEscapeTurnDebugEnabled())
 	{
-		EscapeMotion.GetMutableState().ThreatLostTime = -1.0;
-		return;
-	}
+		if (Result.bReacquired)
+			LogEscapeTurn(FString::Printf(TEXT("EscapeThreatReacquired 見失い%.2fs後に再認識 → 逃走継続"), Result.LostSeconds));
 
-	const double Now = World->GetTimeSeconds();
-
-	if (PerceivedPlayer == Threat)
-	{
-		// 通常の認識（視界・記憶範囲）で捉えている：見失い時間を戻す。
-		if (EscapeMotion.GetState().ThreatLostTime >= 0.0 && IsEscapeTurnDebugEnabled())
-			LogEscapeTurn(
-				FString::Printf(
-					TEXT("EscapeThreatReacquired 見失い%.2fs後に再認識 → 逃走継続"), Now - EscapeMotion.GetState().ThreatLostTime));
-
-		EscapeMotion.GetMutableState().ThreatLostTime = -1.0;
-		return;
-	}
-
-	if (PerceivedPlayer != nullptr)
-		return;
-
-	if (EscapeMotion.GetState().ThreatLostTime < 0.0)
-	{
-		EscapeMotion.GetMutableState().ThreatLostTime = Now;
-
-		if (IsEscapeTurnDebugEnabled())
+		if (Result.bJustLost)
 			LogEscapeTurn(FString::Printf(
 				TEXT("EscapeThreatLost 逃走相手を見失った（%.0fcm）→ 逃げ切り判定開始 lose=%.1fs min=%.1fs elapsed=%.2fs"),
 				FVector::Dist(GetActorLocation(), Threat->GetActorLocation()),
 				ActiveSettings.EscapeTurn.EscapeLoseDuration,
-				ActiveSettings.EscapeTurn.EscapeMinDuration, Now - EscapeMotion.GetState().SessionStartTime));
+				ActiveSettings.EscapeTurn.EscapeMinDuration, Result.SessionSeconds));
+
+		if (Result.Outcome == EBoarEscapeThreatHold::Escaped)
+			LogEscapeTurn(FString::Printf(TEXT("EscapeSucceeded 逃げ切り（見失って%.2fs・逃走%.2fs）→ 徘徊へ"),
+			                              Result.LostSeconds, Result.SessionSeconds));
 	}
 
-	const bool bWithinMinDuration = Now - EscapeMotion.GetState().SessionStartTime < ActiveSettings.EscapeTurn.
-		EscapeMinDuration;
-	const bool bWithinLoseDuration = Now - EscapeMotion.GetState().ThreatLostTime < ActiveSettings.EscapeTurn.
-		EscapeLoseDuration;
-	if (bWithinMinDuration || bWithinLoseDuration)
+	if (Result.Outcome == EBoarEscapeThreatHold::Holding)
 	{
 		// まだ逃げ切っていない：見えていなくても同じ相手から逃げ続ける。
 		PerceivedPlayer = Threat;
 		PerceivedPlayerDistance = FVector::Dist(GetActorLocation(), Threat->GetActorLocation());
-		return;
 	}
-
-	if (IsEscapeTurnDebugEnabled())
-		LogEscapeTurn(FString::Printf(TEXT("EscapeSucceeded 逃げ切り（見失って%.2fs・逃走%.2fs）→ 徘徊へ"),
-		                              Now - EscapeMotion.GetState().ThreatLostTime,
-		                              Now - EscapeMotion.GetState().SessionStartTime));
-	EscapeMotion.GetMutableState().SessionStartTime = -1.0;
-	EscapeMotion.GetMutableState().ThreatLostTime = -1.0;
 }
 
 void ABoarBase::SuspendEscape()
