@@ -108,7 +108,7 @@ void FBoarEscapeMotion::SetHeading(const FVector& Direction)
 	const FVector Flat = Direction.GetSafeNormal2D();
 	if (Flat.IsNearlyZero())
 		return;
-	
+
 	State.Heading = Flat;
 	State.bHasHeading = true;
 }
@@ -138,4 +138,32 @@ bool FBoarEscapeMotion::Reset()
 	State.PivotStartTime = -1.0;
 	State.PivotTurnRate = 0.0f;
 	return bWasActive;
+}
+
+FBoarSuspendedEscape FBoarEscapeMotion::MakeSuspended(double Now, const FBoarEscapeTurnSettings& Settings) const
+{
+	FBoarSuspendedEscape Out;
+	Out.bValid = Settings.bEnabled && State.bHasHeading;
+	Out.Heading = State.Heading;
+	Out.CommitElapsed = GetCommitElapsed(Now);
+	Out.Phase = State.Phase;
+	return Out;
+}
+
+void FBoarEscapeMotion::SetSuspended(const FBoarSuspendedEscape& Suspended)
+{
+	State.Suspended = Suspended;
+}
+
+FBoarSuspendedEscape FBoarEscapeMotion::ConsumeSuspended()
+{
+	const FBoarSuspendedEscape Suspended = State.Suspended;
+	State.Suspended.bValid = false;
+	return Suspended;
+}
+
+void FBoarEscapeMotion::ResumeCommit(double Now, const FVector& Location, float CommitElapsed)
+{
+	StartCommit(Now, Location, false);
+	State.CommitStartTime = Now - FMath::Max(0.0f, CommitElapsed);
 }

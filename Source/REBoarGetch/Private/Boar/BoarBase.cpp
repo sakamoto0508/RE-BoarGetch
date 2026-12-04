@@ -1054,27 +1054,23 @@ void ABoarBase::SuspendEscape()
 {
 	if (!bIsEscaping)
 		return;
+	const UWorld* World = GetWorld();
+	const double Now = World ? World->GetTimeSeconds() : -1.0;
+	const FBoarEscapeTurnSettings& Settings = ActiveSettings.EscapeTurn;
 	// 速度・回転・Montageを戻す前に、再開に必要な分だけ控える。
-	const bool bCanResume = ActiveSettings.EscapeTurn.bEnabled && EscapeMotion.GetState().bHasHeading;
-	const FVector Heading = EscapeMotion.GetState().Heading;
-	const float CommitElapsed = GetEscapeCommitElapsed();
-	const EBoarEscapeTurnPhase Phase = EscapeMotion.GetState().Phase;
-
+	const FBoarSuspendedEscape Snapshot = World ? EscapeMotion.MakeSuspended(Now, Settings) : FBoarSuspendedEscape();
 	// 通常の逃走終了と同じ復元（ResetEscapeMotion）を行う。旋回の途中でもMontage・速度倍率・向き追従は残さない。
 	SetEscaping(false);
 
-	if (!bCanResume)
+	if (!Snapshot.bValid)
 		return;
 
-	EscapeMotion.GetMutableState().Suspended.bValid = true;
-	EscapeMotion.GetMutableState().Suspended.Heading = Heading;
-	EscapeMotion.GetMutableState().Suspended.CommitElapsed = CommitElapsed;
-	EscapeMotion.GetMutableState().Suspended.Phase = Phase;
+	EscapeMotion.SetSuspended(Snapshot);
 
 	if (IsEscapeTurnDebugEnabled())
 		LogEscapeTurn(FString::Printf(
 			TEXT("EscapeSuspended (別Stateへ遷移) heading=%.0f committed=%.2fs phase=%s → %.2fs以内に同じ相手で戻れば再開"),
-			Heading.Rotation().Yaw, CommitElapsed, *EscapePhaseName(Phase),
+			Snapshot.Heading.Rotation().Yaw, Snapshot.CommitElapsed, *EscapePhaseName(Snapshot.Phase),
 			ActiveSettings.EscapeTurn.ContinueEscapeGraceDuration));
 }
 
@@ -1082,12 +1078,11 @@ bool ABoarBase::TryResumeEscape(const AActor* Threat)
 {
 	const FBoarEscapeTurnSettings& Settings = ActiveSettings.EscapeTurn;
 	const UWorld* World = GetWorld();
-	const bool bWasSuspended = EscapeMotion.GetState().Suspended.bValid;
-	EscapeMotion.GetMutableState().Suspended.bValid = false;
+	const FBoarSuspendedEscape Suspended = EscapeMotion.ConsumeSuspended();
 	const AActor* PreviousThreat = EscapeMotion.GetState().Threat.Get();
 	SetEscapeThreat(Threat);
 
-	if (!bWasSuspended || World == nullptr)
+	if (!Suspended.bValid || World == nullptr)
 		return false;
 
 	// 「同じ逃走か」は時間だけでなく、抜けた理由（SuspendEscapeは別Stateへの遷移でだけ呼ぶ）と相手でも判断する。
@@ -1113,11 +1108,11 @@ bool ABoarBase::TryResumeEscape(const AActor* Threat)
 		return false;
 	}
 
-	SetEscapeHeading(EscapeMotion.GetState().Suspended.Heading);
+	SetEscapeHeading(Suspended.Heading);
 	const float Delta = FRotator::NormalizeAxis(EscapeMotion.GetState().TurnTargetYaw - GetActorRotation().Yaw);
 	const bool bTurnRemaining = FMath::Abs(Delta) > 0.5f;
 
-	switch (EscapeMotion.GetState().Suspended.Phase)
+	switch (Suspended.Phase)
 	{
 	case EBoarEscapeTurnPhase::StartTurn:
 	case EBoarEscapeTurnPhase::Decelerate:
@@ -1129,7 +1124,7 @@ bool ABoarBase::TryResumeEscape(const AActor* Threat)
 			// 切り返しはMontage・停止を作り直すため踏ん張りからやり直す（減速は済んでいる）。逃走開始の旋回をやり直すことはない。
 			EscapeMotion.GetMutableState().TurnSign = Delta >= 0.0f ? 1.0f : -1.0f;
 			HoldOrientRotation();
-			const EBoarEscapeTurnPhase ResumePhase = EscapeMotion.GetState().Suspended.Phase ==
+			const EBoarEscapeTurnPhase ResumePhase = Suspended.Phase ==
 			                                         EBoarEscapeTurnPhase::StartTurn
 				                                         ? EBoarEscapeTurnPhase::StartTurn
 				                                         : EBoarEscapeTurnPhase::Brace;
@@ -1151,9 +1146,7 @@ bool ABoarBase::TryResumeEscape(const AActor* Threat)
 		break;
 	default:
 		// 走行中に抜けた：方向維持の経過秒数を引き継ぐ（別State中の時間は数えない）。
-		StartEscapeCommit(false);
-		EscapeMotion.GetMutableState().CommitStartTime = Now - FMath::Max(
-			0.0f, EscapeMotion.GetState().Suspended.CommitElapsed);
+		EscapeMotion.ResumeCommit(Now, GetActorLocation(), Suspended.CommitElapsed);
 		break;
 	}
 
@@ -1774,7 +1767,7 @@ void ABoarBase::StartEscapeCommit(bool bFromTurnEnd)
 		const double Now = World->GetTimeSeconds();
 		const FVector Location = GetActorLocation();
 		EscapeMotion.StartCommit(Now, Location, bFromTurnEnd);
-		
+
 		if (bFromTurnEnd && IsEscapeTurnDebugEnabled())
 		{
 			LogEscapeTurn(FString::Printf(

@@ -60,6 +60,18 @@ public:
 	 * 前回の時刻（LastExitTime・LastPivotEndTime）、逃走の開始時刻、相手は、再入・再開の判定に使うため戻しません。
 	 * 戻す前に段階が動いていた（None以外だった）かを返します。 */
 	bool Reset();
+	
+	/** 再開用の控えを作ります（Resetの前に呼びます）。再開できない（無効・方向なし）ときは bValid=false です。 */
+	FBoarSuspendedEscape MakeSuspended(double Now, const FBoarEscapeTurnSettings& Settings) const;
+
+	/** 控えを保存します（Resetの後に呼びます。Resetは控えを消すため）。 */
+	void SetSuspended(const FBoarSuspendedEscape& Suspended);
+
+	/** 控えを取り出して無効にします。控えがなかったときは bValid=false のものを返します。 */
+	FBoarSuspendedEscape ConsumeSuspended();
+
+	/** 控えた経過秒数を引き継いで、方向維持を再開します（別Stateにいた時間は数えません）。 */
+	void ResumeCommit(double Now, const FVector& Location, float CommitElapsed);
 
 private:
 	/** 逃走システムのRuntime状態。 */
