@@ -1,10 +1,41 @@
+#include "Boar/BoarDataAsset.h"
 #include "Boar/BoarEscapeMotion.h"
 
 bool FBoarEscapeMotion::IsPivoting() const
 {
-	return State.Phase==EBoarEscapeTurnPhase::Decelerate
-		|| State.Phase==EBoarEscapeTurnPhase::Brace
-		|| State.Phase==EBoarEscapeTurnPhase::Hold;
+	return State.Phase == EBoarEscapeTurnPhase::Decelerate
+		|| State.Phase == EBoarEscapeTurnPhase::Brace
+		|| State.Phase == EBoarEscapeTurnPhase::Hold;
+}
+
+bool FBoarEscapeMotion::IsMovementHeld() const
+{
+	return State.Phase == EBoarEscapeTurnPhase::StartTurn
+		|| State.Phase == EBoarEscapeTurnPhase::Brace
+		|| State.Phase == EBoarEscapeTurnPhase::Hold;
+}
+
+float FBoarEscapeMotion::GetTurnDirection() const
+{
+	return (IsPivoting() || State.Phase == EBoarEscapeTurnPhase::StartTurn)
+		       ? State.TurnSign
+		       : 0.0f;
+}
+
+float FBoarEscapeMotion::GetTurnRate(const FBoarEscapeTurnSettings& Settings) const
+{
+	switch (State.Phase)
+	{
+	case EBoarEscapeTurnPhase::StartTurn:
+		return Settings.StartTurnRateDegreesPerSecond;
+	case EBoarEscapeTurnPhase::Brace:
+		return Settings.bHoldHeadingDuringBrace
+			       ? 0.0f
+			       : State.PivotTurnRate;
+	case EBoarEscapeTurnPhase::Hold:
+		return State.PivotTurnRate;
+	default: return 0.0f;
+	}
 }
 
 float FBoarEscapeMotion::GetSpeedScale(const FBoarEscapeTurnSettings& Settings) const
@@ -13,8 +44,8 @@ float FBoarEscapeMotion::GetSpeedScale(const FBoarEscapeTurnSettings& Settings) 
 	{
 	case EBoarEscapeTurnPhase::Decelerate:
 		return Settings.DecelerateDuration > 0.0f
-				   ? 1.0f - FMath::Clamp(State.PhaseElapsed / Settings.DecelerateDuration, 0.0f, 1.0f)
-				   : 0.0f;
+			       ? 1.0f - FMath::Clamp(State.PhaseElapsed / Settings.DecelerateDuration, 0.0f, 1.0f)
+			       : 0.0f;
 
 	case EBoarEscapeTurnPhase::StartTurn:
 	case EBoarEscapeTurnPhase::Brace:
@@ -22,13 +53,44 @@ float FBoarEscapeMotion::GetSpeedScale(const FBoarEscapeTurnSettings& Settings) 
 		return 0.0f;
 	case EBoarEscapeTurnPhase::Accelerate:
 		return State.AccelerationDuration > 0.0f
-				   ? FMath::Lerp(State.AccelerationStartRatio, 1.0f,
-								 FMath::Clamp(State.PhaseElapsed / State.AccelerationDuration, 0.0f, 1.0f))
-				   : 1.0f;
+			       ? FMath::Lerp(State.AccelerationStartRatio, 1.0f,
+			                     FMath::Clamp(State.PhaseElapsed / State.AccelerationDuration, 0.0f, 1.0f))
+			       : 1.0f;
 
 	default:
 		return 1.0f;
 	}
+}
+
+float FBoarEscapeMotion::GetCommitElapsed(double Now) const
+{
+	return (State.CommitStartTime >= 0.0)
+		       ? static_cast<float>(Now - State.CommitStartTime)
+		       : -1.0f;
+}
+
+float FBoarEscapeMotion::GetCommitRemaining(double Now, const FBoarEscapeTurnSettings& Settings) const
+{
+	const float Elapsed = GetCommitElapsed(Now);
+	return Elapsed < 0.0f ? -1.0f : FMath::Max(0.0f, Settings.DirectionCommitDuration - Elapsed);
+}
+
+bool FBoarEscapeMotion::IsCommitExpired(double Now, const FBoarEscapeTurnSettings& Settings) const
+{
+	const float Elapsed = GetCommitElapsed(Now);
+	return Elapsed >= 0.0f && Elapsed >= Settings.DirectionCommitDuration;
+}
+
+float FBoarEscapeMotion::GetCommitDistance(const FVector& CurrentLocation) const
+{
+	return State.CommitStartTime >= 0.0
+		       ? FVector::Dist2D(CurrentLocation, State.CommitStartLocation)
+		       : -1.0f;
+}
+
+bool FBoarEscapeMotion::IsPivotCoolingDown(double Now, const FBoarEscapeTurnSettings& Settings) const
+{
+	return Now - State.LastPivotEndTime < Settings.MinPivotInterval;
 }
 
 float FBoarEscapeMotion::GetReferenceYawDelta(const FVector& Direction, float CurrentYaw) const
@@ -40,5 +102,3 @@ float FBoarEscapeMotion::GetReferenceYawDelta(const FVector& Direction, float Cu
 	const float ReferenceYaw = State.bHasHeading ? State.Heading.Rotation().Yaw : CurrentYaw;
 	return FRotator::NormalizeAxis(Direction.Rotation().Yaw - ReferenceYaw);
 }
-
-
