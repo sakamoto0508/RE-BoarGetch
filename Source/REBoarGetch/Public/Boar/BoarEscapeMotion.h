@@ -56,6 +56,11 @@ public:
 	/** 方向維持（N秒）を今から始めます。bFromTurnEnd：逃走開始旋回・切り返しを終えて走り出した（連続切り返し抑制の基準にもする）。 */
 	void StartCommit(double Now, const FVector& Location, bool bFromTurnEnd);
 
+	/** 逃走の段階・維持方向・方向維持・再開用の控えを戻します。 
+	 * 前回の時刻（LastExitTime・LastPivotEndTime）、逃走の開始時刻、相手は、再入・再開の判定に使うため戻しません。
+	 * 戻す前に段階が動いていた（None以外だった）かを返します。 */
+	bool Reset();
+
 private:
 	/** 逃走システムのRuntime状態。 */
 	FBoarEscapeMotionState State;

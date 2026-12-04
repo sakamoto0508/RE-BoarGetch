@@ -124,3 +124,18 @@ void FBoarEscapeMotion::StartCommit(double Now, const FVector& Location, bool bF
 		State.LastPivotEndTime = Now;
 	}
 }
+
+bool FBoarEscapeMotion::Reset()
+{
+	const bool bWasActive = State.Phase != EBoarEscapeTurnPhase::None;
+	State.PreviousPhase = State.Phase;
+	State.Phase = EBoarEscapeTurnPhase::None;
+	State.PhaseElapsed = 0.0f;
+	State.TurnSign = 0.0f;
+	State.bHasHeading = false;
+	State.Suspended.bValid = false;
+	State.CommitStartTime = -1.0;
+	State.PivotStartTime = -1.0;
+	State.PivotTurnRate = 0.0f;
+	return bWasActive;
+}

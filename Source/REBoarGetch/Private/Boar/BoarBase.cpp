@@ -1439,21 +1439,10 @@ float ABoarBase::GetEscapeTurnRateDegreesPerSecond() const
 
 void ABoarBase::ResetEscapeMotion()
 {
-	const bool bWasActive = EscapeMotion.GetState().Phase != EBoarEscapeTurnPhase::None;
 	RestoreOrientRotation();
-	EscapeMotion.GetMutableState().PreviousPhase = EscapeMotion.GetState().Phase;
-	EscapeMotion.GetMutableState().Phase = EBoarEscapeTurnPhase::None;
-	EscapeMotion.GetMutableState().PhaseElapsed = 0.0f;
-	EscapeMotion.GetMutableState().TurnSign = 0.0f;
-	EscapeMotion.GetMutableState().bHasHeading = false;
-	EscapeMotion.GetMutableState().Suspended.bValid = false;
-	EscapeMotion.GetMutableState().CommitStartTime = -1.0;
-	EscapeMotion.GetMutableState().PivotStartTime = -1.0;
-	EscapeMotion.GetMutableState().PivotTurnRate = 0.0f;
-
+	const bool bWasActive = EscapeMotion.Reset();
 	// 逃走中の旋回速度を使っていた場合は通常歩行の値へ戻す（逃走中なら逃走用のまま）。
 	ApplyEscapeRotationRate();
-
 	// 速度倍率を掛けていた場合だけ戻す。突進など他の処理が設定した速度には触れない。
 	if (bWasActive)
 	{
