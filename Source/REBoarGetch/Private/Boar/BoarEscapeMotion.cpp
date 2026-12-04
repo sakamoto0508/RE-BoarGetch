@@ -1,5 +1,5 @@
-#include "Boar/BoarDataAsset.h"
 #include "Boar/BoarEscapeMotion.h"
+#include "Boar/BoarDataAsset.h"
 
 bool FBoarEscapeMotion::IsPivoting() const
 {
@@ -101,4 +101,26 @@ float FBoarEscapeMotion::GetReferenceYawDelta(const FVector& Direction, float Cu
 	// 小さな方向変更を積み重ねて大きな切り返しを回避できてしまう。
 	const float ReferenceYaw = State.bHasHeading ? State.Heading.Rotation().Yaw : CurrentYaw;
 	return FRotator::NormalizeAxis(Direction.Rotation().Yaw - ReferenceYaw);
+}
+
+void FBoarEscapeMotion::SetHeading(const FVector& Direction)
+{
+	const FVector Flat = Direction.GetSafeNormal2D();
+	if (Flat.IsNearlyZero())
+		return;
+	
+	State.Heading = Flat;
+	State.bHasHeading = true;
+}
+
+void FBoarEscapeMotion::StartCommit(double Now, const FVector& Location, bool bFromTurnEnd)
+{
+	State.CommitStartTime = Now;
+	State.CommitStartLocation = Location;
+	// 旋回を終えて走り出した時刻を連続切り返しの抑制の基準にする（逃走開始・切り返しの両方）。
+	// 止まらずに方向だけ確定し直した場合（障害物復帰・再評価）は抑制の基準を動かさない。
+	if (bFromTurnEnd)
+	{
+		State.LastPivotEndTime = Now;
+	}
 }

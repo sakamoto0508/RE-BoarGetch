@@ -50,6 +50,12 @@ public:
 	/** 切り返しの判定角度（度）です。基準は維持方向、無ければ CurrentYaw です。 */
 	float GetReferenceYawDelta(const FVector& Direction, float CurrentYaw) const;
 
+	/** 維持方向を変えます。方向維持時間は変えません（新しい方向を確定するときはCommitEscapeHeadingを使います）。 */
+	void SetHeading(const FVector& Direction);
+
+	/** 方向維持（N秒）を今から始めます。bFromTurnEnd：逃走開始旋回・切り返しを終えて走り出した（連続切り返し抑制の基準にもする）。 */
+	void StartCommit(double Now, const FVector& Location, bool bFromTurnEnd);
+
 private:
 	/** 逃走システムのRuntime状態。 */
 	FBoarEscapeMotionState State;
