@@ -3,6 +3,9 @@
 #include "CoreMinimal.h"
 #include "Audio/BoarAudioTypes.h"
 #include "Gadget/GadgetBase.h"
+#include "Player/PlayerStamina.h"
+#include "Player/PlayerActionRules.h"
+#include "Component/PlayerAirNetDropComponent.h"
 #include "GameFramework/Character.h"
 #include "BoarPlayerCharacter.generated.h"
 
@@ -10,6 +13,7 @@ class UHealthComponent;
 class UGadgetComponent;
 class UCaptureComponent;
 class UPlayerHitReactionComponent;
+class UPlayerAirNetDropComponent;
 class UFootstepDustComponent;
 class UCameraComponent;
 class USpringArmComponent;
@@ -72,52 +76,6 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPlayerStunRecoveryStarted, float,
  * @param bInterrupted ダウン（HP0）・Actor破棄などで時間満了前に打ち切られた場合はtrueです。
  */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPlayerStunEnded, bool, bInterrupted);
-
-/** 空中アミ捕獲（Air Net Drop）の進行段階です。AnimBPや演出側から参照できます。 */
-UENUM(BlueprintType)
-enum class EAirNetDropPhase : uint8
-{
-	/** 空中アミ捕獲を実行していない状態です。 */
-	None,
-	/** 空中で一瞬ためる予備動作です。上昇を止めます。 */
-	Anticipation,
-	/** アミを前下へ振り下ろしながら急降下を開始する段階です。 */
-	Swing,
-	/** アミを前下へ構えたまま急降下している段階です。 */
-	Drop,
-	/** アミを引き戻して通常落下へ戻る段階です。急降下は終了済みです。 */
-	Recovery,
-	/** 着地の衝撃を受け止めて地上へ復帰する段階です。 */
-	Landing
-};
-
-/** アニメーションや入力可否の判断に使用するプレイヤーの行動状態です。 */
-UENUM(BlueprintType)
-enum class EPlayerActionState : uint8
-{
-	/** 地上で入力がなく待機している状態です。 */
-	Idle,
-	/** 通常速度で地上移動している状態です。 */
-	Walk,
-	/** ダッシュ速度で地上移動している状態です。 */
-	Run,
-	/** 1回目のジャンプで上昇している状態です。 */
-	Jump,
-	/** 2回目のジャンプで上昇している状態です。 */
-	DoubleJump,
-	/** 空中を落下している状態です。 */
-	Fall,
-	/** 被弾によって操作不能になっている状態です。 */
-	Stun,
-	/** ガジェットを使用している状態です。 */
-	UseGadget,
-	/** 捕獲処理を実行している状態です。 */
-	Capture,
-	/** ポーズ中の表示状態。中断前の実行状態は保持します。 */
-	Menu,
-	/** HP0でダウンした状態。GameOver演出のダウンアニメを再生し、通常状態へ戻りません。 */
-	Down
-};
 
 // プレイヤーキャラクターを管理するクラスです。
 // 主に以下の処理を担当します。
@@ -275,6 +233,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Player")
 	UPlayerHitReactionComponent* GetHitReactionComponent() const { return HitReactionComponent; }
 
+	/** 空中アミ捕獲を担当するComponentを取得します。 */
+	UFUNCTION(BlueprintPure, Category = "Player")
+	UPlayerAirNetDropComponent* GetAirNetDropComponent() const { return AirNetDropComponent; }
+
 	/** ダメージが成立した被弾（HP0のダウンを除く）の通知です。演出はこの結果を受けて再生します。 */
 	UPROPERTY(BlueprintAssignable, Category = "Player|Stun")
 	FOnPlayerHitReceived OnPlayerHitReceived;
@@ -307,11 +269,11 @@ public:
 
 	/** 空中アミ捕獲の進行段階を返します。使用開始時に空中だった場合だけNone以外になります。 */
 	UFUNCTION(BlueprintPure, Category = "Player|Gadget|AirNetDrop")
-	EAirNetDropPhase GetAirNetDropPhase() const { return AirNetDropPhase; }
+	EAirNetDropPhase GetAirNetDropPhase() const;
 
 	/** 空中アミ捕獲を実行中かを返します。 */
 	UFUNCTION(BlueprintPure, Category = "Player|Gadget|AirNetDrop")
-	bool IsAirNetDropActive() const { return AirNetDropPhase != EAirNetDropPhase::None; }
+	bool IsAirNetDropActive() const;
 
 	//-------------------------------------------------
 	// ---- ダッシュとスタミナ ----
@@ -323,7 +285,7 @@ public:
 
 	/** 現在のスタミナです。 */
 	UFUNCTION(BlueprintPure, Category = "Player|Stamina")
-	float GetCurrentStamina() const { return CurrentStamina; }
+	float GetCurrentStamina() const { return Stamina.GetCurrent(); }
 
 	/** スタミナの最大値です。 */
 	UFUNCTION(BlueprintPure, Category = "Player|Stamina")
@@ -331,7 +293,7 @@ public:
 
 	/** スタミナ切れでDashを禁止中か（再使用しきい値まで未回復か）を返します。 */
 	UFUNCTION(BlueprintPure, Category = "Player|Stamina")
-	bool IsDashLockedByExhaustion() const { return bDashExhausted; }
+	bool IsDashLockedByExhaustion() const { return Stamina.IsExhausted(); }
 
 	/** Dash速度を適用中かを返します。Dash入力の押下状態ではありません。 */
 	UFUNCTION(BlueprintPure, Category = "Player|Stamina")
@@ -429,143 +391,11 @@ private:
 	/** Gadget使用開始などGadget使用中は受け付けない行動入力を禁止する状態か確認します。 */
 	bool IsActionLocked() const;
 
-	//-------------------------------------------------
-	// Air Net Drop（空中アミ捕獲）
-	//-------------------------------------------------
+	/** 行動の可否・行動状態の判定に渡す、現在の状態を集めます。 */
+	FPlayerActionStatus MakeActionStatus() const;
 
-	/** 装備と移動状態だけから使用方式を決定します。演出欠落で地上用へ切り替えません。 */
-	bool ShouldStartAirNetDrop(const AGadgetBase* Gadget) const;
-
-	/** 使用開始前にNotifyを持つ必須Animationと再生先を検証します。副作用はありません。 */
-	bool HasAirNetDropPresentation() const;
-
-	/** 空中アミ捕獲の移動制御を開始し、予備動作を再生します。再生できない場合はfalseです。 */
-	bool BeginAirNetDrop();
-
-	/** 予備動作→振り下ろし→急降下→引き戻しの時間経過による段階遷移と、急降下の速度制御を行います。 */
-	void TickAirNetDrop(float DeltaSeconds);
-
-	/** 段階を切り替え、その段階のAnimationを再生します。再生できない場合はfalseです。 */
-	bool EnterAirNetDropPhase(EAirNetDropPhase NewPhase);
-
-	/** 急降下を開始します（上昇速度を打ち消し、初速を下向きに与えます）。 */
-	void BeginAirNetDropDive();
-
-	/** 急降下の時間上限で判定窓を閉じ、移動設定を戻して引き戻しへ進みます。 */
-	void BeginAirNetDropRecovery();
-
-	/** 着地時に急降下を止め、着地Animationへ切り替えます。 */
-	void HandleAirNetDropLanded();
-
-	/** 空中アミ捕獲で変更したCharacterMovementの値を元に戻します。複数回呼んでも安全です。 */
-	void RestoreAirNetDropMovement();
-
-	/** 空中アミ捕獲を終了します（移動値の復元・Montage停止）。EndGadgetUseの全経路から呼ばれ、複数回呼んでも安全です。 */
-	void EndAirNetDrop();
-
-	/** 空中アミ捕獲のAnimationをFullBodyスロットで再生し、終了通知を登録します。 */
-	bool PlayAirNetDropAnimation(UAnimSequenceBase* Animation, float PlayRate, int32 LoopCount, float StartTime);
-
-	/** 再生中の空中アミ捕獲Montageの終了通知を外します。段階切替時の割り込みを中断扱いにしないためです。 */
-	void ClearAirNetDropMontageDelegate();
-
-	/** 空中アミ捕獲Montageの終了通知です。引き戻し・着地の完了でガジェット使用を終了し、外部からの割り込みでは中断終了します。 */
-	void OnAirNetDropMontageEnded(UAnimMontage* Montage, bool bInterrupted);
-
-	/** 現在装備中の網ガジェットを返します。網以外ならnullptrです。 */
-	ANetGadget* GetEquippedNetGadget() const;
-
-	/** 空中アミ捕獲：予備動作のAnimationです。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|AirNetDrop|Animation", meta = (AllowPrivateAccess = "true"))
-	TObjectPtr<UAnimSequenceBase> AirNetDropAnticipationAnimation;
-
-	/** 空中アミ捕獲：前下への振り下ろしAnimationです。Capture ON NotifyはこのAnimation上にあります。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|AirNetDrop|Animation", meta = (AllowPrivateAccess = "true"))
-	TObjectPtr<UAnimSequenceBase> AirNetDropSwingAnimation;
-
-	/** 空中アミ捕獲：急降下中にループする構えAnimationです。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|AirNetDrop|Animation", meta = (AllowPrivateAccess = "true"))
-	TObjectPtr<UAnimSequenceBase> AirNetDropLoopAnimation;
-
-	/** 空中アミ捕獲：アミを引き戻して通常落下へ戻るAnimationです。Capture OFF Notifyを含みます。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|AirNetDrop|Animation", meta = (AllowPrivateAccess = "true"))
-	TObjectPtr<UAnimSequenceBase> AirNetDropRecoveryAnimation;
-
-	/** 空中アミ捕獲：着地Animationです。冒頭にアミを地面へ叩き付けるCapture ON/OFF Notifyを含みます。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|AirNetDrop|Animation", meta = (AllowPrivateAccess = "true"))
-	TObjectPtr<UAnimSequenceBase> AirNetDropLandAnimation;
-
-	/** 空中アミ捕獲のAnimationを再生するスロット名です（ABP_PlayerのSlotノード）。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|AirNetDrop|Animation", meta = (AllowPrivateAccess = "true"))
-	FName AirNetDropSlotName = TEXT("FullBody");
-
-	/** 段階間・開始終了時のブレンド秒数です。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|AirNetDrop|Animation", meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
-	float AirNetDropBlendTime = 0.08f;
-
-	/** 予備動作の秒数です。予備動作Animationはこの秒数に合わせて再生速度を変えます。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.02"))
-	float AirNetDropAnticipationDuration = 0.12f;
-
-	/** 予備動作中の上昇速度の上限(cm/s)です。ジャンプ上昇中に発動しても上昇が続かないようにします。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
-	float AirNetDropAnticipationMaxRiseSpeed = 120.0f;
-
-	/** 予備動作中の重力倍率（元のGravityScaleに乗算）です。小さいほど一瞬ためる感じが強くなります。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
-	float AirNetDropAnticipationGravityMultiplier = 0.35f;
-
-	/** 振り下ろしAnimationの再生速度です。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.1"))
-	float AirNetDropSwingPlayRate = 1.15f;
-
-	/** 急降下開始時の下向き初速(cm/s)です。すでにこれより速く落下している場合はその速度を維持します。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
-	float AirNetDropInitialDownSpeed = 900.0f;
-
-	/** 急降下中の下向き加速度(cm/s^2)です。急降下中は通常重力の代わりにこの値で加速します。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
-	float AirNetDropDownAcceleration = 5200.0f;
-
-	/** 急降下中の最大落下速度(cm/s)です。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
-	float AirNetDropMaxFallSpeed = 2400.0f;
-
-	/** 急降下を続ける最大秒数（振り下ろし開始から）です。高所では経過後に引き戻して通常落下へ戻ります。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.05"))
-	float AirNetDropMaxDiveDuration = 0.65f;
-
-	/** 空中アミ捕獲中のAirControl倍率です（元のAirControlに乗算）。0で空中の操作入力を受け付けません。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
-	float AirNetDropHorizontalControlMultiplier = 0.4f;
-
-	/** 急降下開始時に水平速度へ掛ける倍率です。1で発動時の水平移動をそのまま維持します。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.0", ClampMax = "1.0"))
-	float AirNetDropHorizontalVelocityScale = 0.75f;
-
-	/** 着地Animationを何秒で終えるかです。着地Animationはこの秒数に合わせて再生速度を変えます。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.05"))
-	float AirNetDropLandingRecoveryDuration = 0.35f;
-
-	/** 捕獲判定窓が閉じた後（引き戻し中）に着地した場合の、着地Animationの開始位置（秒）です。冒頭の叩き付けNotify(ON/OFF)より後ろから始め、閉じた判定窓を再び開かないようにします。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
-	float AirNetDropLandingSkipCaptureTime = 0.15f;
-
-	/** 現在の空中アミ捕獲の段階です。 */
-	EAirNetDropPhase AirNetDropPhase = EAirNetDropPhase::None;
-	/** 現在の段階に入ってからの経過秒数です。 */
-	float AirNetDropPhaseElapsed = 0.0f;
-	/** 急降下（振り下ろし開始）からの経過秒数です。 */
-	float AirNetDropDiveElapsed = 0.0f;
-	/** 空中アミ捕獲で変更したCharacterMovementの値を保持中かです。 */
-	bool bAirNetDropMovementOverridden = false;
-	/** 開始前のGravityScaleです。 */
-	float SavedAirNetDropGravityScale = 1.0f;
-	/** 開始前のAirControlです。 */
-	float SavedAirNetDropAirControl = 0.0f;
-	/** 現在の段階で再生しているMontageです。段階切替や外部の割り込みを識別します。 */
-	UPROPERTY(Transient)
-	TObjectPtr<UAnimMontage> AirNetDropMontage;
+	/** 空中アミ捕獲の終わりを受け、完了ならAnimation完了として、中断なら中断としてガジェット使用を終了します。 */
+	void HandleAirNetDropFinished(bool bAborted);
 
 	/** 地上のガジェット使用でBP（OnGadgetUseStarted）が開始したMontageです。中断時に止める対象を限定します。 */
 	UPROPERTY(Transient)
@@ -595,6 +425,10 @@ private:
 	/** 被弾・Stunの演出（衝撃波・Hit Flash・SE・Camera・しりもちAnimation・頭上VFX）を担当するComponentです。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components",meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UPlayerHitReactionComponent> HitReactionComponent;
+
+	/** 空中アミ捕獲（予備動作→振り下ろし→急降下→引き戻し／着地）の実行を担当するComponentです。調整値はこのComponentのDetailsで変更します。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components",meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UPlayerAirNetDropComponent> AirNetDropComponent;
 
 	/** 走行中の接地で足元に出す土煙（演出のみ）。量・勢い・色はこのComponentのDetailsで調整します。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components",meta = (AllowPrivateAccess = "true"))
@@ -709,19 +543,17 @@ private:
 	/** 現在ダッシュ速度を適用しているかを表します（Dash入力の押下状態とは別）。スタミナ切れではキーを押したままでもfalseへ戻り、押し直し（StartDash）以外では再びtrueになりません。 */
 	bool bIsDashing = false;
 
-	/** 現在のスタミナです。PostInitializeComponentsでMaxStaminaに初期化します。 */
-	float CurrentStamina = 100.0f;
-	/** 最後に実際に消費してからの経過秒数です（Tickの経過時間で進むためPause中は止まります）。 */
-	float TimeSinceStaminaDrain = 0.0f;
-	/** スタミナ切れでDashを終了し、再使用しきい値まで回復していない状態です。 */
-	bool bDashExhausted = false;
+	/** スタミナ（消費・回復・枯渇とDashの再使用禁止）です。PostInitializeComponentsで満タンにします。経過時間はTickで進むためPause中は止まります。 */
+	FPlayerStamina Stamina;
 	/** 最後に通知した値です。変化したときだけOnStaminaChangedを発火します。 */
 	float LastBroadcastStamina = -1.0f;
 	/** 通知の重複を避けるために保持する直近のダッシュロック状態。 */
 	bool bLastBroadcastDashLocked = false;
 
-	/** スタミナの消費・回復・枯渇判定を1フレーム分進めます。 */
+	/** Dash移動が成立しているかを見て、スタミナを1フレーム分進めます（計算はFPlayerStamina）。 */
 	void TickStamina(float DeltaSeconds);
+	/** BP既定値（Movement|Stamina）からスタミナの調整値を作ります。 */
+	FPlayerStaminaSettings MakeStaminaSettings() const;
 	/** 地上で移動入力があり、実際にDash移動が成立しているときだけtrueを返します。 */
 	bool ShouldDrainDashStamina() const;
 	/** スタミナ切れによる禁止中でなく、残量があればDashを開始できます。 */

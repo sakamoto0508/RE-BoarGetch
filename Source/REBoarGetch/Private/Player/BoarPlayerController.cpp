@@ -14,6 +14,7 @@
 #include "Player/BoarPlayerCharacter.h"
 #include "Stage/StageConfig.h"
 #include "UI/BoarHUDWidget.h"
+#include "UI/BoarHUDPresenterComponent.h"
 #include "UI/BoarResultWidget.h"
 #include "UI/BoarGameOverWidget.h"
 #include "GameMapsSettings.h"
@@ -37,6 +38,7 @@ ABoarPlayerController::ABoarPlayerController()
 	StageClearPresentation = CreateDefaultSubobject<UStageClearPresentationComponent>(TEXT("StageClearPresentation"));
 	GameOverPresentation = CreateDefaultSubobject<UGameOverPresentationComponent>(TEXT("GameOverPresentation"));
 	UIFlow = CreateDefaultSubobject<UBoarUIFlowComponent>(TEXT("UIFlow"));
+	HUDPresenter = CreateDefaultSubobject<UBoarHUDPresenterComponent>(TEXT("HUDPresenter"));
 	GameplayCamera = CreateDefaultSubobject<UBoarGameplayCameraComponent>(TEXT("GameplayCamera"));
 }
 
@@ -115,9 +117,17 @@ void ABoarPlayerController::OnPossess(APawn* InPawn)
 	// 場所ごとのジャンプ回数の上限（Lobbyでは二段ジャンプなし）。0なら元の設定へ戻す。
 	if (PlayerCharacter)
 		PlayerCharacter->SetJumpCountLimit(MaxJumpCountLimit);
-	BindPlayerHealth(PlayerCharacter);
-	BindPlayerStamina(PlayerCharacter);
-	BindPlayerGadgets(PlayerCharacter);
+	if (HUDPresenter)
+		HUDPresenter->BindCharacter(PlayerCharacter);
+}
+
+void ABoarPlayerController::OnUnPossess()
+{
+	Super::OnUnPossess();
+
+	// 離れたCharacterのHP・スタミナ・ガジェットの通知を受け取らないよう、HUDの購読を外す（HUDは最後の値のまま）。
+	if (HUDPresenter)
+		HUDPresenter->BindCharacter(nullptr);
 }
 
 void ABoarPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -128,37 +138,9 @@ void ABoarPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	while (!OwnedMappingContexts.IsEmpty())
 		RemoveOwnedMappingContext(OwnedMappingContexts.Last());
 	// Controller破棄後にDynamic Delegateからコールバックされないよう、
-	// BeginPlay/CreatePlayerHUD/OnPossessで登録した購読をすべて解除する。
-	if (ABoarGameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<ABoarGameMode>() : nullptr)
-	{
-		GameMode->OnCapturedBoarCountChanged.RemoveDynamic(
-			this,
-			&ABoarPlayerController::HandleCapturedBoarCountChanged);
-	}
-
-	if (ObservedHealthComponent)
-	{
-		ObservedHealthComponent->OnHealthChanged.RemoveDynamic(
-			this,
-			&ABoarPlayerController::HandleHealthChanged);
-		ObservedHealthComponent = nullptr;
-	}
-
-	if (ObservedStaminaCharacter)
-	{
-		ObservedStaminaCharacter->OnStaminaChanged.RemoveDynamic(
-			this,
-			&ABoarPlayerController::HandleStaminaChanged);
-		ObservedStaminaCharacter = nullptr;
-	}
-
-	if (ObservedGadgetComponent)
-	{
-		ObservedGadgetComponent->OnGadgetLoadoutChanged.RemoveDynamic(
-			this,
-			&ABoarPlayerController::HandleGadgetLoadoutChanged);
-		ObservedGadgetComponent = nullptr;
-	}
+	// CreatePlayerHUD/OnPossessで登録したHUDの購読をすべて解除する。
+	if (HUDPresenter)
+		HUDPresenter->Shutdown();
 
 	Super::EndPlay(EndPlayReason);
 }
@@ -295,214 +277,23 @@ namespace
 
 void ABoarPlayerController::RecreatePlayerHUD()
 {
-	if (!PlayerHUDWidget)
-		return;
+	if (HUDPresenter)
+		HUDPresenter->RecreateHUD(GetPlayerHUDWidgetClass(), GetBoarCharacter());
+}
 
-	// Result表示中の非表示や演出中の透明度を、作り直したHUDへ引き継ぐ。
-	const ESlateVisibility PreviousVisibility = PlayerHUDWidget->GetVisibility();
-	const float PreviousOpacity = PlayerHUDWidget->GetRenderOpacity();
-	PlayerHUDWidget->RemoveFromParent();
-	PlayerHUDWidget = nullptr;
-
-	CreatePlayerHUD();
-
-	if (PlayerHUDWidget)
-	{
-		PlayerHUDWidget->SetVisibility(PreviousVisibility);
-		PlayerHUDWidget->SetRenderOpacity(PreviousOpacity);
-	}
+TSubclassOf<UBoarHUDWidget> ABoarPlayerController::GetPlayerHUDWidgetClass() const
+{
+	// 比較用の旧HUDは、指定があるときだけ使う。未設定なら通常のHUDのまま。
+	return UBoarHUDPresenterComponent::ResolveHUDClass(PlayerHUDWidgetClass, LegacyPlayerHUDWidgetClass, GBoarUILegacyHUD != 0);
 }
 
 void ABoarPlayerController::CreatePlayerHUD()
 {
-	// HUDはローカル画面専用。Server Controller、生成済み、BP Class未設定の場合は何もしない。
-	if (!IsLocalController() || PlayerHUDWidget || PlayerHUDWidgetClass == nullptr)
+	// HUDはローカル画面専用。Server Controllerでは生成しない（生成済み・Class未設定はHUDPresenterが除外する）。
+	if (!IsLocalController() || !HUDPresenter)
 		return;
 
-	// 比較用の旧HUDは、指定があるときだけ使う。未設定なら通常のHUDのまま。
-	const TSubclassOf<UBoarHUDWidget> HUDClass = GBoarUILegacyHUD != 0 && LegacyPlayerHUDWidgetClass
-			? LegacyPlayerHUDWidgetClass
-			: PlayerHUDWidgetClass;
-
-	// Owning Playerをthisにすることで、Widgetが正しいLocalPlayer/Inputを参照できるようにする。
-	PlayerHUDWidget = CreateWidget<UBoarHUDWidget>(this, HUDClass);
-	if (PlayerHUDWidget == nullptr)
-	{
-		UE_LOG(LogREBoarGetch, Warning, TEXT("[HUD] PlayerのHUD Widgetを生成できませんでした"));
-		return;
-	}
-
-	// 通常HUDはResultより低いZOrderに置き、SelfHitTestInvisibleでゲーム入力を遮らない。
-	PlayerHUDWidget->AddToViewport(BoarUILayer::HUD);
-	PlayerHUDWidget->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-
-	if (ABoarGameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<ABoarGameMode>() : nullptr)
-	{
-		// 捕獲数はGameModeが正として管理するため、変更通知だけを購読する。
-		GameMode->OnCapturedBoarCountChanged.AddUniqueDynamic(
-			this,
-			&ABoarPlayerController::HandleCapturedBoarCountChanged);
-
-		// Delegateは次回変更時まで発火しないため、生成直後の初期値は明示的に反映する。
-		const UStageConfig* StageConfig = GameMode->GetStageConfig();
-		HandleCapturedBoarCountChanged(
-			GameMode->GetCapturedBoarCount(),
-			StageConfig ? StageConfig->TargetCaptureCount : 0);
-	}
-
-	// HUDがOnPossessより後に生成された場合にも対応できるよう、現在のPawnへここでも接続する。
-	BindPlayerHealth(GetBoarCharacter());
-	BindPlayerStamina(GetBoarCharacter());
-	BindPlayerGadgets(GetBoarCharacter());
-}
-
-void ABoarPlayerController::BindPlayerStamina(ABoarPlayerCharacter* PlayerCharacter)
-{
-	if (ObservedStaminaCharacter != PlayerCharacter)
-	{
-		// 破棄済み/非PossessのCharacterからスタミナ変更を受け取らないよう購読解除する。
-		if (ObservedStaminaCharacter)
-		{
-			ObservedStaminaCharacter->OnStaminaChanged.RemoveDynamic(
-				this,
-				&ABoarPlayerController::HandleStaminaChanged);
-		}
-
-		ObservedStaminaCharacter = PlayerCharacter;
-		if (ObservedStaminaCharacter)
-		{
-			// AddUniqueDynamicでOnPossess/CreatePlayerHUDの二経路から呼ばれても重複登録しない。
-			ObservedStaminaCharacter->OnStaminaChanged.AddUniqueDynamic(
-				this,
-				&ABoarPlayerController::HandleStaminaChanged);
-		}
-	}
-
-	// HUDの作り直しやRetry直後でも古い表示を残さないよう、現在値を即時反映する。
-	if (ObservedStaminaCharacter)
-	{
-		HandleStaminaChanged(
-			ObservedStaminaCharacter->GetCurrentStamina(),
-			ObservedStaminaCharacter->GetMaxStamina(),
-			ObservedStaminaCharacter->IsDashLockedByExhaustion());
-	}
-}
-
-void ABoarPlayerController::BindPlayerGadgets(ABoarPlayerCharacter* PlayerCharacter)
-{
-	// CharacterがBoarPlayerCharacterでない場合はnullptrとなり、既存購読だけを解除する。
-	UGadgetComponent* NewGadgetComponent =
-		PlayerCharacter ? PlayerCharacter->GetGadgetComponent() : nullptr;
-
-	if (ObservedGadgetComponent != NewGadgetComponent)
-	{
-		// Pawn切替前のComponentから通知が来ないよう、先に古いDelegateを外す。
-		if (ObservedGadgetComponent)
-		{
-			ObservedGadgetComponent->OnGadgetLoadoutChanged.RemoveDynamic(
-				this,
-				&ABoarPlayerController::HandleGadgetLoadoutChanged);
-		}
-
-		ObservedGadgetComponent = NewGadgetComponent;
-		if (ObservedGadgetComponent)
-		{
-			// AddUniqueDynamicでOnPossess/CreatePlayerHUDの二経路から呼ばれても重複登録しない。
-			ObservedGadgetComponent->OnGadgetLoadoutChanged.AddUniqueDynamic(
-				this,
-				&ABoarPlayerController::HandleGadgetLoadoutChanged);
-		}
-	}
-
-	// Component切替直後のスロット内容と選択Indexを、次の変更を待たずHUDへ反映する。
-	HandleGadgetLoadoutChanged();
-}
-
-void ABoarPlayerController::HandleGadgetLoadoutChanged()
-{
-	if (!PlayerHUDWidget || !ObservedGadgetComponent)
-		return;
-
-	TArray<TSubclassOf<AGadgetBase>> GadgetSlots;
-
-	// HUD仕様は4枠固定。空スロットはnullptrのClassとしてそのままWidgetへ渡す。
-	GadgetSlots.Reserve(ObservedGadgetComponent->GetGadgetSlotCount());
-
-	for (int32 SlotIndex = 0; SlotIndex < ObservedGadgetComponent->GetGadgetSlotCount(); ++SlotIndex)
-	{
-		GadgetSlots.Add(ObservedGadgetComponent->GetGadgetSlotClass(SlotIndex));
-	}
-
-	PlayerHUDWidget->UpdateGadgetSlots(
-		GadgetSlots,
-		ObservedGadgetComponent->GetCurrentGadgetSlotIndex());
-}
-
-void ABoarPlayerController::BindPlayerHealth(ABoarPlayerCharacter* PlayerCharacter)
-{
-	// Possess対象が変わったときに、HP通知元を古いCharacterから新しいCharacterへ切り替える。
-	UHealthComponent* NewHealthComponent =
-		PlayerCharacter ? PlayerCharacter->GetHealthComponent() : nullptr;
-
-	if (ObservedHealthComponent == NewHealthComponent)
-	{
-		// 同じComponentでもHUDが作り直された可能性があるため、現在値だけは再送する。
-		if (ObservedHealthComponent)
-		{
-			HandleHealthChanged(
-				ObservedHealthComponent->GetCurrentHealth(),
-				ObservedHealthComponent->GetMaxHealth());
-		}
-
-		return;
-	}
-
-	if (ObservedHealthComponent)
-	{
-		// 破棄済み/非PossessのCharacterからHP変更を受け取らないよう購読解除する。
-		ObservedHealthComponent->OnHealthChanged.RemoveDynamic(
-			this,
-			&ABoarPlayerController::HandleHealthChanged);
-	}
-
-	ObservedHealthComponent = NewHealthComponent;
-	if (ObservedHealthComponent)
-	{
-		ObservedHealthComponent->OnHealthChanged.AddUniqueDynamic(
-			this,
-			&ABoarPlayerController::HandleHealthChanged);
-		// 変更イベントは次にHPが変わるまで来ないため、Possess直後の値をすぐHUDへ反映する。
-		HandleHealthChanged(
-			ObservedHealthComponent->GetCurrentHealth(),
-			ObservedHealthComponent->GetMaxHealth());
-	}
-}
-
-void ABoarPlayerController::HandleCapturedBoarCountChanged(int32 CurrentCount, int32 TargetCount)
-{
-	if (PlayerHUDWidget)
-	{
-		// Controllerは値を加工せず、GameModeが通知した現在数と目標数を表示層へ中継する。
-		PlayerHUDWidget->UpdateCaptureCount(CurrentCount, TargetCount);
-	}
-}
-
-void ABoarPlayerController::HandleHealthChanged(float CurrentHealth, float MaxHealth)
-{
-	if (PlayerHUDWidget)
-	{
-		// HealthComponentのfloat値をそのままWidgetへ渡し、表示形式はWidget側へ任せる。
-		PlayerHUDWidget->UpdateHealth(CurrentHealth, MaxHealth);
-	}
-}
-
-void ABoarPlayerController::HandleStaminaChanged(float CurrentStamina, float MaxStamina, bool bDashLocked)
-{
-	if (PlayerHUDWidget)
-	{
-		// 表示形式（割合・色・透明度）はWidget側へ任せる。
-		PlayerHUDWidget->UpdateStamina(CurrentStamina, MaxStamina, bDashLocked);
-	}
+	HUDPresenter->CreateHUD(GetPlayerHUDWidgetClass(), GetBoarCharacter());
 }
 
 void ABoarPlayerController::HandleStageCleared(const FStageRunData& Run, int32 TargetCount, bool bSaveSucceeded)
@@ -514,11 +305,8 @@ void ABoarPlayerController::HandleStageCleared(const FStageRunData& Run, int32 T
 	// Enhanced Inputの各コールバックもこのフラグを見るため、Widget生成より先に入力を遮断する。
 	SetStageInputBlocked(true);
 
-	if (PlayerHUDWidget)
-	{
-		// Resultと通常HUDが重ならないよう非表示にする。Retry後はLevel開始時に再生成される。
-		PlayerHUDWidget->SetVisibility(ESlateVisibility::Collapsed);
-	}
+	// Resultと通常HUDが重ならないよう非表示にする。Retry後はLevel開始時に再生成される。
+	SetPlayerHUDHidden(true);
 
 	if (ABoarPlayerCharacter* PlayerCharacter = GetBoarCharacter())
 	{
@@ -566,14 +354,14 @@ void ABoarPlayerController::HandleStageCleared(const FStageRunData& Run, int32 T
 
 void ABoarPlayerController::SetPlayerHUDHidden(bool bHideHUD)
 {
-	if (PlayerHUDWidget)
-		PlayerHUDWidget->SetVisibility(bHideHUD ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
+	if (HUDPresenter)
+		HUDPresenter->SetHUDHidden(bHideHUD);
 }
 
 void ABoarPlayerController::SetPlayerHUDOpacity(float Opacity)
 {
-	if (PlayerHUDWidget)
-		PlayerHUDWidget->SetRenderOpacity(FMath::Clamp(Opacity, 0.f, 1.f));
+	if (HUDPresenter)
+		HUDPresenter->SetHUDOpacity(Opacity);
 }
 
 void ABoarPlayerController::HandleSaveRetryRequested()
@@ -674,8 +462,7 @@ void ABoarPlayerController::HandleStageGameOver()
 
 	SetStageInputBlocked(true);
 
-	if (PlayerHUDWidget)
-		PlayerHUDWidget->SetVisibility(ESlateVisibility::Collapsed);
+	SetPlayerHUDHidden(true);
 
 	UBoarGameOverWidget* Widget = GameOverWidgetClass
 			? CreateWidget<UBoarGameOverWidget>(this, UBoarCRTSettings::ResolveScreenClass(GameOverWidgetClass))
@@ -739,8 +526,7 @@ void ABoarPlayerController::HandleStageInitializationFailed(const FText& Reason)
 	bInitializationFailed = true;
 	SetStageInputBlocked(true);
 
-	if (PlayerHUDWidget)
-		PlayerHUDWidget->SetVisibility(ESlateVisibility::Collapsed);
+	SetPlayerHUDHidden(true);
 	// 理由の文言は呼び出し元（GameMode / FacilityGameMode）が直前にErrorで出力済みなので、ここでは状態だけを記録します。
 	UE_LOG(LogREBoarGetch, Error, TEXT("[WorldInit] %s: 初期化に失敗しました。エラー画面は出さず、ゲームは停止したままにします（自動リトライやLevel遷移はしません）。"),
 		*GetNameSafe(GetClass()));

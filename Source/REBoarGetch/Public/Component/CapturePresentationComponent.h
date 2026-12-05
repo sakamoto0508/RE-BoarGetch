@@ -6,6 +6,10 @@
 #include "Camera/CameraShakeBase.h"
 #include "Effects/ACFCameraEffectTypes.h"
 #include "ACFCameraSequence.h"
+#include "Presentation/CaptureAudio.h"
+#include "Presentation/CaptureTimeControl.h"
+#include "Presentation/CaptureCamera.h"
+#include "Presentation/CaptureVisual.h"
 #include "CapturePresentationComponent.generated.h"
 
 class ABoarBase;
@@ -102,18 +106,11 @@ struct FCaptureSlowedBoar
 	UPROPERTY()
 	TWeakObjectPtr<ABoarBase> Boar;
 
-	/** 減速前のMeshのGlobalAnimRateScaleと、このComponentが設定した値。 */
-	float OriginalAnimRate = 1.f;
-	/** 演出中にBoarへ適用したアニメーション速度倍率。 */
-	float AppliedAnimRate = 1.f;
+	/** MeshのGlobalAnimRateScaleの控え（減速前の値・設定した値・他の処理に変えられたか）。 */
+	FPresentationAnimRate AnimRate;
 
-	/** アニメーション倍率・移動時間倍率をこのComponentが設定中か。 */
-	bool bAnimApplied = false;
-	/** 捕獲個体の移動時間倍率を演出用に変更済みか。 */
-	bool bMoveApplied = false;
-
-	/** 他の処理がアニメーション倍率を変えたため、この演出では以後触らない。 */
-	bool bAnimOwnershipLost = false;
+	/** UBoarMovementComponentの移動時間倍率の控え。アニメーション倍率と同じく、自分が設定した値のまま残っているときだけ戻す。 */
+	FPresentationAnimRate MoveScale;
 };
 
 /** 捕獲確定（対象の後片付け）の後も、余韻の光粒子だけを短く残すテレポートVFX。 */
@@ -445,7 +442,9 @@ private:
 	// ---- 共有状態（周囲Boarの局所減速・Camera FOV・Camera Shake）の取得と解放 ----
 	// 解放は冪等で、このComponentが最後に設定した値のまま残っている場合だけ元の値へ戻します（他の演出が上書きした値は戻しません）。
 	void CollectLocalSlowTargets(const FVector& Center);
-	void ApplyLocalSlow(bool bHitStop);
+	void ApplyLocalSlow(ECaptureTimePhase Phase);
+	/** 局所減速の調整値を集めます。 */
+	FCaptureTimeControlSettings MakeTimeControlSettings() const;
 	void ReleaseLocalSlow();
 	void RestoreSlowedBoar(FCaptureSlowedBoar& Slowed);
 	void ApplyFieldOfView(float FOV);
@@ -475,6 +474,8 @@ private:
 	void ConfirmCaptureAudio(const TArray<ABoarBase*>& Confirmed);
 	void StopCaptureAudio(bool bKeepConfirmedTail = false);
 	UAudioComponent* SpawnCaptureAudio(USoundBase* Sound, float Volume, float Pitch = 1.f);
+	/** 捕獲音の段階の時刻（演出の調整値から求めます）。 */
+	FCaptureAudioTimeline MakeCaptureAudioTimeline() const;
 
 	// ---- 捕獲音（Capture Sounds）。未設定の音は鳴らしません。Net 1回につき1組だけ鳴らします。 ----
 
@@ -501,10 +502,8 @@ private:
 	/** 捕獲確定SEを停止・調整するための再生参照。 */
 	TWeakObjectPtr<UAudioComponent> CaptureConfirmVoice;
 
-	/** 捕獲音を鳴らしているNetで捕獲したBoar。確定通知にこのBoarが含まれていたら確定音を鳴らします。 */
-	TArray<TWeakObjectPtr<ABoarBase>> CaptureAudioTargets;
-	/** 捕獲音の進行を測る実時間（秒）。 */
-	float CaptureAudioAge = 0.f;
+	/** 捕獲音の進行（対象のBoar・実時間の経過・転送音のエンベロープ）。 */
+	FCaptureAudio CaptureAudio;
 
 	// ---- カメラ ----
 	void SpawnImpact(const FCaptureVisualTarget& Target);
@@ -546,6 +545,9 @@ private:
 
 	/** 命中からテレポート光を出し始めるまでの時間（データ化開始のTeleport Lead Time前）。 */
 	float GetTeleportStart() const;
+	/** 捕獲地点の演出の時刻・発光の調整値を集めます。 */
+	FCaptureVisualTimeline MakeVisualTimeline() const;
+	FCaptureGlowSettings MakeGlowSettings() const;
 
 	class UACFCameraSubsystem* GetACFSubsystem() const;
 
@@ -622,16 +624,8 @@ private:
 	float OrbitStartYaw = 0.f;
 	/** Orbit開始からの実時間（秒）。 */
 	float OrbitRealAge = 0.f;
-	/** Orbitで実際に回った角度の累積（度）。 */
-	float OrbitActualDegrees = 0.f;
-	/** Orbit回転差分の測定に使う前回のYaw（度）。 */
-	float OrbitPrevYaw = 0.f;
-	/** Orbit中に記録した注視点からの最低カメラ高（cm）。 */
-	float OrbitMinHeight = 0.f;
-	/** Orbit中に記録した注視点からの最高カメラ高（cm）。 */
-	float OrbitMaxHeight = 0.f;
-	/** Orbit回転差分の基準となるYawを取得済みか。 */
-	bool bOrbitHasPrevYaw = false;
+	/** 実カメラが注視点の周りを回った累積角と高さの記録。 */
+	FCaptureOrbitMeasure OrbitMeasure;
 	/** Orbit中に記録したカメラのワールド位置列（デバッグ用）。 */
 	TArray<FVector> OrbitTrail;
 

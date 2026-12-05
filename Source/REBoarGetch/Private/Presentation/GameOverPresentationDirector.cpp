@@ -1,4 +1,6 @@
 #include "Presentation/GameOverPresentationDirector.h"
+#include "Presentation/GameOverPresentationCurves.h"
+#include "Presentation/PresentationMontage.h"
 #include "REBoarGetch.h"
 #include "UI/BoarUILayers.h"
 
@@ -49,9 +51,6 @@ namespace GameOverPresentation
 	/** ダウンMontageの終端からこの秒数手前で一時停止し、倒れた姿勢を保つ（終端まで行くとAnimBPへ戻るため）。 */
 	constexpr float DownHoldBeforeEnd = .04f;
 
-	/** Montageが見た目に反映されているかを確認するまで待つフレーム数（Slotの重みは1フレーム遅れて入る）。 */
-	constexpr int32 MontageCheckFrame = 2;
-
 	/** CapsuleのHalf Heightが取れないときの既定値と、接地判定でCapsuleの下端からさらに調べる距離（cm）。 */
 	constexpr float DefaultCapsuleHalfHeight = 90.f;
 	constexpr float GroundProbeExtra = 12.f;
@@ -59,29 +58,9 @@ namespace GameOverPresentation
 	/** 空中でGameOverになったとき、着地を待つ最長時間（秒）。これを過ぎたら空中のまま止める。 */
 	constexpr float LandingWaitTimeout = 3.f;
 
-	/** カメラ側にいるとみなすBoarの向きの内積と、横へ逃がすときにカメラから離す割合。 */
-	constexpr float CameraSideDot = .3f;
-	constexpr float CameraSideAwayRatio = .3f;
-
 	/** カメラの注視点を寄せるときのSweep球の半径（cm）と、当たった位置から手前に戻す割合。 */
 	constexpr float FocusProbeRadius = 12.f;
 	constexpr float FocusProbeBackOff = .05f;
-
-	/** カメラの持ち上げとBoarの跳ね返りのEase Outの強さ。 */
-	constexpr float CameraRiseEaseExponent = 2.f;
-	constexpr float KnockbackEaseExponent = 2.f;
-
-	// ---- ガジェットの電源が落ちる発光 ----
-
-	/** 発光が最大になるまでの時間（秒）と、減衰カーブの指数。 */
-	constexpr float GlowRiseTime = .07f;
-	constexpr float GlowDecayExponent = 1.6f;
-
-	/** 減衰の後半（この割合以降）で明滅させる。Sinの角速度とその閾値、明滅中の明るさの倍率。 */
-	constexpr float GlowFlickerStartRatio = .35f;
-	constexpr float GlowFlickerSpeed = 47.f;
-	constexpr float GlowFlickerThreshold = -.25f;
-	constexpr float GlowFlickerDim = .3f;
 }
 
 UBoarGameOverEffectWidget* AGameOverPresentationDirector::EnsureEffectWidget()
@@ -177,16 +156,18 @@ void AGameOverPresentationDirector::AddHitStopTarget(USkeletalMeshComponent* Mes
 
 	FHitStopTarget& T = HitStopTargets.AddDefaulted_GetRef();
 	T.Mesh = Mesh;
-	T.OriginalAnimRate = Mesh->GlobalAnimRateScale;
-	T.AppliedAnimRate = T.OriginalAnimRate * HitStopTimeScale;
-	Mesh->GlobalAnimRateScale = T.AppliedAnimRate;
+	if (const TOptional<float> Rate = T.AnimRate.Apply(Mesh->GlobalAnimRateScale, HitStopTimeScale))
+	{
+		Mesh->GlobalAnimRateScale = *Rate;
+	}
 
 	if (Movement)
 	{
 		T.Movement = Movement;
-		T.OriginalMoveScale = Movement->GetPresentationTimeScale();
-		Movement->SetPresentationTimeScale(T.OriginalMoveScale * HitStopTimeScale);
-		T.AppliedMoveScale = Movement->GetPresentationTimeScale();
+		if (const TOptional<float> Scale = T.MoveScale.Apply(Movement->GetPresentationTimeScale(), HitStopTimeScale))
+		{
+			Movement->SetPresentationTimeScale(*Scale);
+		}
 	}
 }
 
@@ -198,17 +179,22 @@ void AGameOverPresentationDirector::EndHitStop()
 	bHitStopActive = false;
 
 	// 自分が設定した値のまま残っているものだけを戻し、他の処理が変えた値は上書きしない。
-	for (const FHitStopTarget& T : HitStopTargets)
+	for (FHitStopTarget& T : HitStopTargets)
 	{
-		if (USkeletalMeshComponent* Mesh = T.Mesh.Get(); Mesh && FMath::IsNearlyEqual(Mesh->GlobalAnimRateScale, T.AppliedAnimRate))
+		if (USkeletalMeshComponent* Mesh = T.Mesh.Get())
 		{
-			Mesh->GlobalAnimRateScale = T.OriginalAnimRate;
+			if (const TOptional<float> Original = T.AnimRate.Restore(Mesh->GlobalAnimRateScale))
+			{
+				Mesh->GlobalAnimRateScale = *Original;
+			}
 		}
 
-		if (UBoarMovementComponent* Movement = T.Movement.Get();
-			Movement && FMath::IsNearlyEqual(Movement->GetPresentationTimeScale(), T.AppliedMoveScale))
+		if (UBoarMovementComponent* Movement = T.Movement.Get())
 		{
-			Movement->SetPresentationTimeScale(T.OriginalMoveScale);
+			if (const TOptional<float> Original = T.MoveScale.Restore(Movement->GetPresentationTimeScale()))
+			{
+				Movement->SetPresentationTimeScale(*Original);
+			}
 		}
 	}
 
@@ -264,19 +250,9 @@ void AGameOverPresentationDirector::KnockBackNearbyBoars(float Radius, float Dis
 		if (It->IsCaptured() || FVector::Dist2D(It->GetActorLocation(), P) > Radius)
 			continue;
 
-		FVector Dir = (It->GetActorLocation() - P).GetSafeNormal2D();
-		if (Dir.IsNearlyZero())
-		{
-			Dir = -Player->GetActorForwardVector().GetSafeNormal2D();
-		}
-
 		// カメラとプレイヤーの間にいるBoarは横へ逃がし、ダウンの見え方を遮らないようにします。
-		if (!ToCamera.IsNearlyZero() && FVector::DotProduct(Dir, ToCamera) > CameraSideDot)
-		{
-			const FVector Side = FVector::CrossProduct(FVector::UpVector, ToCamera);
-			const float SideSign = FVector::DotProduct(Dir, Side) >= 0.f ? 1.f : -1.f;
-			Dir = (Side * SideSign - ToCamera * CameraSideAwayRatio).GetSafeNormal2D();
-		}
+		const FVector Dir = FGameOverPresentationCurves::GetKnockbackDirection(
+			P, It->GetActorLocation(), Player->GetActorForwardVector(), ToCamera);
 
 		Knockbacks.Add({*It, It->GetActorLocation(), Dir * Distance});
 	}
@@ -328,30 +304,17 @@ void AGameOverPresentationDirector::UpdateDown()
 	if (!Anim)
 		return;
 
-	if (bAllowSingleNodeFallback && ++MontageCheckFrames == MontageCheckFrame)
+	if (bAllowSingleNodeFallback && ++MontageCheckFrames == FPresentationMontage::SlotCheckFrame)
 	{
 		// Slotが現在のAnimGraph経路に無いとMontageは見た目に反映されません。その場合は同じアニメをSingle Nodeで再生します。
-		const FName Slot = DownMontage->SlotAnimTracks.IsEmpty() ? NAME_None : DownMontage->SlotAnimTracks[0].SlotName;
-
-		UAnimSequenceBase* Sequence = DownAnimation.Get();
-		if (!Sequence && !DownMontage->SlotAnimTracks.IsEmpty()
-			&& !DownMontage->SlotAnimTracks[0].AnimTrack.AnimSegments.IsEmpty())
+		if (UAnimSequenceBase* Sequence = FPresentationMontage::SwitchToSingleNodeIfSlotInactive(
+			*Player->GetMesh(), *DownMontage, DownAnimation.Get(), FMath::Max(MinDownPlayRate, DownPlayRate)))
 		{
-			Sequence = DownMontage->SlotAnimTracks[0].AnimTrack.AnimSegments[0].GetAnimReference();
-		}
-
-		if (Sequence && Anim->GetSlotNodeGlobalWeight(Slot) <= KINDA_SMALL_NUMBER)
-		{
-			const float Position = Anim->Montage_GetPosition(DownMontage);
-			Anim->Montage_Stop(0.f, DownMontage);
-			Player->GetMesh()->PlayAnimation(Sequence, false);
-			Player->GetMesh()->SetPosition(Position, false);
-			Player->GetMesh()->SetPlayRate(FMath::Max(MinDownPlayRate, DownPlayRate));
 			bSingleNode = bDownHeld = true;
 
 			UE_LOG(LogREBoarGetch, Log,
 				TEXT("[GameOver] Slot '%s' がAnimGraphで有効ではないため、%s を単体ノードとして再生します。"),
-				*Slot.ToString(), *GetNameSafe(Sequence));
+				*FPresentationMontage::GetSlotName(*DownMontage).ToString(), *GetNameSafe(Sequence));
 			return;
 		}
 	}
@@ -404,33 +367,19 @@ void AGameOverPresentationDirector::BeginGadgetGlowDecay(float DecayTime)
 
 void AGameOverPresentationDirector::UpdateGadgetGlow(float Dt)
 {
-	using namespace GameOverPresentation;
-
 	if (!GadgetGlowMID)
 		return;
 
 	GlowAge += Dt;
 
-	if (GlowAge > GlowRiseTime + GlowDecay)
+	if (FGameOverPresentationCurves::IsGadgetGlowFinished(GlowAge, GlowDecay))
 	{
 		// 発光が消えたら元のOverlayへ戻します（電源が落ちた状態）。
 		RestoreGadgetGlow();
 		return;
 	}
 
-	// 短く立ち上がってから、指数カーブで減衰する。
-	float Amount = GlowAge < GlowRiseTime
-		? GlowAge / GlowRiseTime
-		: FMath::Pow(1.f - (GlowAge - GlowRiseTime) / GlowDecay, GlowDecayExponent);
-
-	// 後半は電源が不安定になったように短く明滅させます。
-	const bool bFlickerPhase = GlowAge > GlowRiseTime + GlowDecay * GlowFlickerStartRatio;
-	if (bFlickerPhase && FMath::Sin(GlowAge * GlowFlickerSpeed) < GlowFlickerThreshold)
-	{
-		Amount *= GlowFlickerDim;
-	}
-
-	GadgetGlowMID->SetScalarParameterValue(TEXT("GlowAmount"), FMath::Clamp(Amount, 0.f, 1.f));
+	GadgetGlowMID->SetScalarParameterValue(TEXT("GlowAmount"), FGameOverPresentationCurves::GetGadgetGlowAmount(GlowAge, GlowDecay));
 }
 
 void AGameOverPresentationDirector::RestoreGadgetGlow()
@@ -563,19 +512,13 @@ void AGameOverPresentationDirector::UpdateCamera(float Dt)
 		return;
 
 	CameraAge += Dt;
-	const float T = FMath::Clamp(CameraAge / CameraDuration, 0.f, 1.f);
-	const float Retreat = CameraCurve
-		? FMath::Clamp(CameraCurve->GetFloatValue(T), 0.f, 1.f)
-		: FMath::InterpEaseOut(0.f, 1.f, T, CameraEaseExponent);
+	const FGameOverCameraSample Sample = FGameOverPresentationCurves::SampleCamera(
+		CameraAge, CameraDuration, CameraRiseDuration, CameraCurve, CameraEaseExponent);
+	const float Retreat = Sample.Retreat;
+	const float Rise = Sample.Rise;
 
-	const float Rise = FMath::InterpEaseOut(0.f, 1.f,
-		FMath::Clamp(CameraAge / CameraRiseDuration, 0.f, 1.f), CameraRiseEaseExponent);
-
-	// 操作入力は遮断済みなので、演出がControl Rotationを直接動かします（急回転を避け、Yawはわずかに回り込むだけ）。
-	FRotator Rot = StartControlRotation;
-	Rot.Pitch = FMath::Lerp(StartControlRotation.Pitch, FMath::Min(CameraEndPitch, StartControlRotation.Pitch), Rise);
-	Rot.Yaw = StartControlRotation.Yaw + CameraYawDrift * Retreat;
-	PC->SetControlRotation(Rot);
+	// 操作入力は遮断済みなので、演出がControl Rotationを直接動かします。
+	PC->SetControlRotation(FGameOverPresentationCurves::GetCameraRotation(StartControlRotation, CameraEndPitch, CameraYawDrift, Sample));
 
 	Arm->TargetArmLength = OrigArmLength + PullBackDistance * Retreat;
 	Arm->SocketOffset = FMath::Lerp(OrigSocketOffset, FVector::ZeroVector, Rise);
@@ -618,15 +561,13 @@ void AGameOverPresentationDirector::UpdateKnockback(float Dt)
 
 	KnockAge += Dt;
 	const float T = FMath::Clamp(KnockAge / KnockDuration, 0.f, 1.f);
-	const float Move = FMath::InterpEaseOut(0.f, 1.f, T, GameOverPresentation::KnockbackEaseExponent);
 
 	for (const FKnockback& K : Knockbacks)
 	{
 		if (AActor* A = K.Actor.Get())
 		{
-			// 水平に押し出しながら、Sinカーブで小さく跳ねる。
 			// Sweepで壁・檻に当たったらそこで止まります（めり込み防止）。
-			A->SetActorLocation(K.Start + K.Offset * Move + FVector(0, 0, KnockHop * FMath::Sin(PI * T)), true);
+			A->SetActorLocation(FGameOverPresentationCurves::GetKnockbackLocation(K.Start, K.Offset, KnockHop, T), true);
 		}
 	}
 
@@ -641,7 +582,7 @@ void AGameOverPresentationDirector::UpdateEffects(float Dt)
 	if (bHUDFading)
 	{
 		HUDFadeAge += Dt;
-		const float Hud = 1.f - FMath::Clamp(HUDFadeAge / HUDFadeDuration, 0.f, 1.f);
+		const float Hud = FGameOverPresentationCurves::GetHUDOpacity(HUDFadeAge, HUDFadeDuration);
 
 		if (ABoarPlayerController* PC = GetPresentationController())
 		{
@@ -661,18 +602,18 @@ void AGameOverPresentationDirector::UpdateEffects(float Dt)
 
 	// 赤いフラッシュは2乗カーブで素早く消える。
 	FlashAge += Dt;
-	EffectWidget->SetFlashAlpha(FlashPeak * FMath::Square(1.f - FMath::Clamp(FlashAge / FlashDuration, 0.f, 1.f)));
+	EffectWidget->SetFlashAlpha(FGameOverPresentationCurves::GetFlashAlpha(FlashPeak, FlashAge, FlashDuration));
 
 	if (bWarning)
 	{
 		WarningAge += Dt;
-		const float Warning = FMath::SmoothStep(0.f, 1.f, WarningAge / WarningFade);
+		const float Warning = FGameOverPresentationCurves::GetWarningAlpha(WarningAge, WarningFade);
 		EffectWidget->SetWarningAlpha(Warning);
 		EffectWidget->SetVignetteAlpha(VignetteAlpha * Warning);
 	}
 
 	NoiseAge += Dt;
-	EffectWidget->SetNoiseAmount(NoiseAge <= NoiseDuration ? NoiseIntensity * (1.f - NoiseAge / NoiseDuration) : 0.f);
+	EffectWidget->SetNoiseAmount(FGameOverPresentationCurves::GetNoiseAmount(NoiseIntensity, NoiseAge, NoiseDuration));
 }
 
 void AGameOverPresentationDirector::TickPresentation(float Dt)
@@ -775,7 +716,7 @@ void AGameOverPresentationDirector::UpdateCameraDarken(float Dt)
 	DarkenAge += Dt;
 
 	// 視界がゆっくり狭まって暗くなる（Ease In-Out）。GameOver UI表示中もこの暗さを保つ。
-	DarkenPostProcess->BlendWeight = FMath::SmoothStep(0.f, 1.f, DarkenAge / DarkenFade);
+	DarkenPostProcess->BlendWeight = FGameOverPresentationCurves::GetDarkenWeight(DarkenAge, DarkenFade);
 }
 
 void AGameOverPresentationDirector::EndPlay(const EEndPlayReason::Type Reason)
@@ -807,16 +748,10 @@ void AGameOverPresentationDirector::EndPlay(const EEndPlayReason::Type Reason)
 		}
 	}
 
-	if (ABoarPlayerCharacter* Player = GetPresentationPlayer())
+	if (ABoarPlayerCharacter* Player = GetPresentationPlayer(); Player && Player->GetMesh())
 	{
-		if (bSingleNode)
-		{
-			Player->GetMesh()->SetAnimationMode(EAnimationMode::AnimationBlueprint);
-		}
-		else if (UAnimInstance* Anim = Player->GetMesh()->GetAnimInstance(); Anim && DownMontage && bDownStarted)
-		{
-			Anim->Montage_Stop(GameOverPresentation::StopDownMontageBlend, DownMontage);
-		}
+		FPresentationMontage::Stop(*Player->GetMesh(), DownMontage, bSingleNode, bDownStarted,
+			GameOverPresentation::StopDownMontageBlend);
 	}
 
 	if (ABoarPlayerController* PC = GetPresentationController())

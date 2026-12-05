@@ -3,28 +3,10 @@
 #include "Boar/BoarBase.h"
 #include "Cage/Cage.h"
 
-#include "AIController.h"
-#include "GameFramework/CharacterMovementComponent.h"
 #include "StateTreeExecutionContext.h"
 
 namespace BoarAttackCage
 {
-	/** CharacterMovementが無いときの旋回速度（度/秒）。CharacterMovementのRotation Rateの既定値と同じ。 */
-	constexpr float FallbackTurnRate = 360.0f;
-
-	/** 旋回速度の範囲で指定方向へ向き直らせる。 */
-	void TurnTowards(ABoarBase* Boar, const FVector& Direction, float DeltaTime)
-	{
-		if (Direction.IsNearlyZero())
-			return;
-
-		const UCharacterMovementComponent* Movement = Boar->GetCharacterMovement();
-		const float TurnRate = Movement ? Movement->RotationRate.Yaw : FallbackTurnRate;
-		const FRotator NewRotation = FMath::RInterpConstantTo(
-			Boar->GetActorRotation(), Direction.Rotation(), DeltaTime, TurnRate);
-		Boar->SetActorRotation(FRotator(0.0f, NewRotation.Yaw, 0.0f));
-	}
-
 	/** 檻への水平方向。檻が無効なら零ベクトルを返す。 */
 	FVector GetDirectionToCage(const ABoarBase* Boar, const ACage* Cage)
 	{
@@ -59,22 +41,8 @@ EStateTreeRunStatus FStateTreeBoarAttackTask::EnterState(FStateTreeExecutionCont
 	InstanceData.bCleanupCompleted = false;
 
 	// 攻撃終了時に必ず戻せるよう、変更前の速度と回転設定を保存してから移動を停止する。
-	if (UCharacterMovementComponent* Movement = Boar->GetCharacterMovement())
-	{
-		InstanceData.OriginalWalkSpeed = Movement->MaxWalkSpeed;
-		InstanceData.bOriginalOrientRotationToMovement = Movement->bOrientRotationToMovement;
-		InstanceData.bOriginalUseControllerDesiredRotation = Movement->bUseControllerDesiredRotation;
-		Movement->StopMovementImmediately();
-	}
-
-	if (AAIController* Controller = Cast<AAIController>(Boar->GetController()))
-	{
-		Controller->StopMovement();
-	}
-
-	Boar->OnAttackTelegraphStarted(
-		Boar->GetAttackTelegraphDuration(), Boar->GetAttackTelegraphPlayRate());
-	Boar->PlayAttackTelegraphSound();
+	FBoarAttackUtilities::SaveAndStopMovement(*Boar, InstanceData.SavedMovement);
+	FBoarAttackUtilities::PlayTelegraph(*Boar);
 	return EStateTreeRunStatus::Running;
 }
 
@@ -92,7 +60,6 @@ EStateTreeRunStatus FStateTreeBoarAttackTask::Tick(
 
 	const float SafeDeltaTime = FMath::Max(DeltaTime, 0.0f);
 	InstanceData.PhaseElapsedTime += SafeDeltaTime;
-	UCharacterMovementComponent* Movement = Boar->GetCharacterMovement();
 	const FVector ToCage = BoarAttackCage::GetDirectionToCage(Boar, Cage);
 
 	switch (InstanceData.Phase)
@@ -106,7 +73,7 @@ EStateTreeRunStatus FStateTreeBoarAttackTask::Tick(
 		}
 
 		// 予兆中はその場に留まり、旋回速度の範囲で檻へ向き直る（瞬時に向きを変えない）。
-		BoarAttackCage::TurnTowards(Boar, ToCage, SafeDeltaTime);
+		FBoarAttackUtilities::TurnTowards(*Boar, ToCage, SafeDeltaTime);
 
 		if (InstanceData.PhaseElapsedTime < Boar->GetAttackTelegraphDuration())
 			return EStateTreeRunStatus::Running;
@@ -115,16 +82,7 @@ EStateTreeRunStatus FStateTreeBoarAttackTask::Tick(
 		InstanceData.ChargeDirection = ToCage;
 		InstanceData.Phase = EBoarChargeAttackPhase::Charge;
 		InstanceData.PhaseElapsedTime = 0.0f;
-		Boar->SetActorRotation(InstanceData.ChargeDirection.Rotation());
-
-		if (Movement)
-		{
-			Movement->MaxWalkSpeed = Boar->GetChargeSpeed();
-		}
-
-		Boar->BeginChargeHitTracking();
-		Boar->OnChargeStarted();
-		Boar->PlayBoarSound(Boar->GetAudioSettings().ChargeStart);
+		FBoarAttackUtilities::StartCharge(*Boar, InstanceData.ChargeDirection, InstanceData.SavedMovement);
 		return EStateTreeRunStatus::Running;
 
 	case EBoarChargeAttackPhase::Charge:
@@ -166,29 +124,20 @@ EStateTreeRunStatus FStateTreeBoarAttackTask::Tick(
 		// 檻の方を向いたまま、檻から離れる方向へ所定距離だけ後退する。
 		// 檻が壊れた場合は突進方向の逆へ下がる。
 		const FVector FaceDirection = ToCage.IsNearlyZero() ? InstanceData.ChargeDirection : ToCage;
-		BoarAttackCage::TurnTowards(Boar, FaceDirection, SafeDeltaTime);
+		FBoarAttackUtilities::TurnTowards(*Boar, FaceDirection, SafeDeltaTime);
 
-		// 壁などで後退できない場合に止まり続けないよう、想定時間の1.5倍＋0.2秒で打ち切る。
-		const float RetreatSpeed = FMath::Max(Boar->GetAttackRetreatSpeed(), 1.0f);
-		constexpr float RetreatTimeScale = 1.5f;
-		constexpr float RetreatTimeMargin = 0.2f;
-		const float RetreatTimeLimit = Boar->GetAttackRetreatDistance() / RetreatSpeed * RetreatTimeScale + RetreatTimeMargin;
-		const bool bReachedDistance = FVector::DistSquared2D(Boar->GetActorLocation(), InstanceData.RetreatStartLocation)
-			>= FMath::Square(Boar->GetAttackRetreatDistance());
-
-		if (!bReachedDistance && InstanceData.PhaseElapsedTime < RetreatTimeLimit)
+		// 壁などで後退できない場合に止まり続けないよう、想定時間を超えたら打ち切る。
+		const float RetreatTimeLimit = FBoarAttackUtilities::GetRetreatTimeLimit(
+			Boar->GetAttackRetreatDistance(), Boar->GetAttackRetreatSpeed());
+		if (FBoarAttackUtilities::ShouldKeepRetreating(InstanceData.RetreatStartLocation, Boar->GetActorLocation(),
+				Boar->GetAttackRetreatDistance(), InstanceData.PhaseElapsedTime, RetreatTimeLimit))
 		{
 			Boar->AddMovementInput(-FaceDirection, 1.0f);
 			return EStateTreeRunStatus::Running;
 		}
 
-		RestoreRotationSettings(InstanceData, Boar);
-
-		if (Movement)
-		{
-			Movement->StopMovementImmediately();
-			Movement->MaxWalkSpeed = InstanceData.OriginalWalkSpeed;
-		}
+		FBoarAttackUtilities::RestoreRotation(*Boar, InstanceData.SavedMovement);
+		FBoarAttackUtilities::StopAndRestoreSpeed(*Boar, InstanceData.SavedMovement);
 
 		// 連続突進にならないよう必ず硬直を挟み、完了後はStateTreeへ判断を返す。
 		InstanceData.Phase = EBoarChargeAttackPhase::Recovery;
@@ -198,7 +147,7 @@ EStateTreeRunStatus FStateTreeBoarAttackTask::Tick(
 
 	case EBoarChargeAttackPhase::Recovery:
 		// 硬直中も檻の方を向かせ、終了時に檻が視野角内に残るようにする。
-		BoarAttackCage::TurnTowards(Boar, ToCage, SafeDeltaTime);
+		FBoarAttackUtilities::TurnTowards(*Boar, ToCage, SafeDeltaTime);
 
 		if (InstanceData.PhaseElapsedTime < Boar->GetAttackRecoveryDuration())
 			return EStateTreeRunStatus::Running;
@@ -225,37 +174,11 @@ void FStateTreeBoarAttackTask::ExitState(
 void FStateTreeBoarAttackTask::BeginRetreat(
 	FInstanceDataType& InstanceData, ABoarBase* Boar) const
 {
-	Boar->EndChargeHitTracking();
-
-	if (UCharacterMovementComponent* Movement = Boar->GetCharacterMovement())
-	{
-		Movement->StopMovementImmediately();
-		Movement->MaxWalkSpeed = Boar->GetAttackRetreatSpeed();
-
-		// 後退中は移動方向ではなく檻の方を向かせるため、移動による自動回転を止める。
-		// これをしないと後ろへ下がる際に180°振り向き、檻が視野角外へ外れて認識を失う。
-		Movement->bOrientRotationToMovement = false;
-		Movement->bUseControllerDesiredRotation = false;
-	}
-
 	InstanceData.Phase = EBoarChargeAttackPhase::Retreat;
 	InstanceData.PhaseElapsedTime = 0.0f;
-	InstanceData.RetreatStartLocation = Boar->GetActorLocation();
-
-	// 突進アニメーションを突進終了に合わせて終了させる。
 	InstanceData.bChargeFinishedNotified = true;
-	Boar->OnChargeAttackFinished();
-	Boar->PlayBoarSound(Boar->GetAudioSettings().ChargeEnd);
-}
-
-void FStateTreeBoarAttackTask::RestoreRotationSettings(
-	const FInstanceDataType& InstanceData, ABoarBase* Boar) const
-{
-	if (UCharacterMovementComponent* Movement = Boar->GetCharacterMovement())
-	{
-		Movement->bOrientRotationToMovement = InstanceData.bOriginalOrientRotationToMovement;
-		Movement->bUseControllerDesiredRotation = InstanceData.bOriginalUseControllerDesiredRotation;
-	}
+	FBoarAttackUtilities::StartRetreat(*Boar, InstanceData.SavedMovement);
+	InstanceData.RetreatStartLocation = Boar->GetActorLocation();
 }
 
 void FStateTreeBoarAttackTask::FinishAttack(
@@ -266,14 +189,7 @@ void FStateTreeBoarAttackTask::FinishAttack(
 		return;
 
 	InstanceData.bCleanupCompleted = true;
-	Boar->EndChargeHitTracking();
-	RestoreRotationSettings(InstanceData, Boar);
-
-	if (UCharacterMovementComponent* Movement = Boar->GetCharacterMovement())
-	{
-		Movement->StopMovementImmediately();
-		Movement->MaxWalkSpeed = InstanceData.OriginalWalkSpeed;
-	}
+	FBoarAttackUtilities::RestoreAfterAttack(*Boar, InstanceData.SavedMovement);
 
 	// 予兆中・突進中に中断された場合も、アニメーションを通常状態へ戻す。
 	if (!InstanceData.bChargeFinishedNotified)

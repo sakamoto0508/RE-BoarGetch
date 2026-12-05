@@ -32,6 +32,8 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Stage/SpecialCoin.h"
+#include "Component/BoarDiscoveryIconComponent.h"
+#include "Curves/CurveFloat.h"
 #include "Settings/LevelEditorPlaySettings.h"
 #include "Editor.h"
 #include "PlayInEditorDataTypes.h"
@@ -512,6 +514,41 @@ bool UBoarUIAuthoringLibrary::DrawVerificationWidgetComponent(UWidgetComponent* 
 	Component->RequestRedraw();
 	Component->TickComponent(1.f / 60.f, LEVELTICK_All, nullptr);
 	return Component->GetUserWidgetObject() != nullptr || Component->GetSlateWidget().IsValid();
+}
+
+bool UBoarUIAuthoringLibrary::PreviewVerificationDiscoveryIcon(UBoarDiscoveryIconComponent* Component, float Elapsed)
+{
+	if (!Component || !Component->IsRegistered())
+		return false;
+
+	// 撮影用のWorldはTickしないため、再表示間隔を外して表示を始め、指定時刻の見た目をその場で当てます。
+	Component->LastShowTime = -1.0e9;
+	if (!Component->ShowIcon())
+		return false;
+
+	Component->Elapsed = Elapsed;
+	Component->ApplyPose(FBoarDiscoveryIconCurve::Evaluate(Elapsed, Component->Timeline));
+
+	// Texture・Materialの非同期コンパイル中は既定の市松模様で描かれるため、撮影前に済ませておく。
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	IStreamingManager::Get().StreamAllResources(5.f);
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::SetCurveFloatKeys(UCurveFloat* Curve, const TArray<FVector2D>& Keys)
+{
+	if (!Curve)
+		return false;
+
+	Curve->Modify();
+	Curve->FloatCurve.Reset();
+	for (const FVector2D& Key : Keys)
+	{
+		const FKeyHandle Handle = Curve->FloatCurve.AddKey(static_cast<float>(Key.X), static_cast<float>(Key.Y));
+		Curve->FloatCurve.SetKeyInterpMode(Handle, RCIM_Linear);
+	}
+	Curve->PostEditChange();
+	return true;
 }
 
 bool UBoarUIAuthoringLibrary::SetVerificationText(UUserWidget* Widget, FName TextName, const FText& Text)

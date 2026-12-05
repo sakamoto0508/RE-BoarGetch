@@ -32,6 +32,7 @@ Boar/SFX_Boar_StaminaExhausted.wav	1.07s	Boarスタミナ切れ（捕獲チャ�
 Boar/SFX_Boar_TiredLoop.wav	1.20s	LOOP	Boar疲労停止中のループ（Loopingを有効に）
 Boar/SFX_Boar_StaminaRecovered.wav	0.64s	Boarスタミナ回復（逃走再開）
 Capture/SFX_Capture_TransferToCage.wav	1.54s	捕獲したBoarが檻へ転送される
+Capture/SFX_Capture_TransferToCage_NoChime.wav	1.46s	捕獲したBoarが檻へ転送される（最後のポン音なし）
 Cage/SFX_Cage_BoarReceived.wav	0.80s	檻にBoarが入った（収容確定）
 Cage/SFX_Cage_BoarReleased.wav	0.84s	檻からBoarが逃げた
 Cage/SFX_Cage_Restored.wav	0.81s	檻の復旧

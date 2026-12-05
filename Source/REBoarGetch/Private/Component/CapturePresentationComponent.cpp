@@ -31,89 +31,19 @@
 
 namespace CapturePresentation
 {
-	/** 0除算を避けるための最小の長さ（秒）。 */
-	constexpr float MinDuration = .01f;
-	constexpr float MinAudioDuration = .001f;
-
-	// ---- 発光・リング・データ化の見た目のカーブ（Materialの見た目に合わせて調整済みの値） ----
-
-	/** 命中直後（フラッシュなし）とデータ化開始時の発光量。この間をSmoothStepで上げる。 */
-	constexpr float GlowAmountStart = .15f;
-	constexpr float GlowAmountPeak = 1.f;
-
-	/** 捕獲リングの不透明度と、出現時に広がる倍率（開始→最大）と広がりきるまでの時間（秒）。 */
-	constexpr float RingAlphaOnSpawn = .82f;
-	constexpr float RingAlpha = .8f;
-	constexpr float RingScaleStart = .45f;
-	constexpr float RingScaleEnd = 1.25f;
-	constexpr float RingExpandTime = .22f;
-
-	/** DataMaterialのDissolveProgress: Dissolve中に0→0.84、転送完了でさらに+0.17（1を少し超えて完全に消える）。 */
-	constexpr float DissolveProgressAtDissolveEnd = .84f;
-	constexpr float DissolveProgressFinishAdd = .17f;
-
-	/** DataMaterialの発光量: Dissolve開始時に1＋この値、Dissolve終了時に1へ下げる。 */
-	constexpr float DataGlowExtra = .45f;
-
-	/** Cage受信リングの不透明度・Scale（VFXScaleに対する倍率）・広がり方。 */
-	constexpr float ReceptionAlpha = .9f;
-	constexpr float ReceptionSpawnScale = .65f;
-	constexpr float ReceptionScaleStart = .3f;
-	constexpr float ReceptionScaleEnd = .85f;
-
-	/** FOV Punch Inで設定できる視野角の範囲（度）。 */
-	constexpr float MinFieldOfView = 5.f;
-	constexpr float MaxFieldOfView = 170.f;
-
-	/** 減速倍率の下限。0にするとアニメーション・移動が完全に止まって復帰計算が崩れるため。 */
-	constexpr float MinSlowRate = .001f;
-
 	/** 複数体捕獲の強調が、最初の捕獲からこの秒数以内（同じフレームの複数Hit）なら通常のEffectを即座に置き換える。 */
 	constexpr float SameFrameMultiCaptureWindow = .05f;
 
 	/** 収容でこれ以上（cm）動いたBoarだけをCage受信演出の対象にする。 */
 	constexpr float HousedMoveTolerance = 1.f;
 
-	// ---- テレポートVFXに渡すBoarの大きさ ----
-
-	/** MeshのBoundsが取れないときの既定値と、小さすぎるBoundsに対する下限（cm）。 */
-	constexpr float TeleportDefaultRadius = 60.f;
-	constexpr float TeleportDefaultHeight = 100.f;
-	constexpr float TeleportMinRadius = 20.f;
-	constexpr float TeleportMinHeight = 30.f;
-
-	/** User.CommitTime の下限（秒）。 */
-	constexpr float TeleportMinCommitTime = .05f;
-
 	// ---- Orbitの事前確認 ----
 
-	/** 軌道上を調べる最少の点数と、Sweepする球の半径（cm）。 */
-	constexpr int32 MinOrbitProbeSamples = 4;
+	/** 軌道上をSweepする球の半径（cm）。調べる点の数はFCaptureCameraが決める。 */
 	constexpr float OrbitProbeRadius = 12.f;
 
 	/** デバッグ表示で計画した螺旋を描く分割数。 */
 	constexpr int32 DebugSpiralSegments = 32;
-
-	// ---- 捕獲音（転送音Transfer Rise Soundのエンベロープ） ----
-
-	/** 命中音のピッチの揺らぎ幅（毎回少しだけ変えて単調にしない）。 */
-	constexpr float ImpactPitchMin = .97f;
-	constexpr float ImpactPitchMax = 1.03f;
-
-	/** 転送音の開始時の音量・ピッチ・Low Pass周波数（Hz）。 */
-	constexpr float TransferRiseBaseVolume = .12f;
-	constexpr float TransferRiseBasePitch = .78f;
-	constexpr float TransferRiseBaseLowPass = 450.f;
-
-	/** 各段階（包み込み Envelop / 上昇 Rise / 収束 Collapse）が転送音へ足す量。 */
-	constexpr float TransferRisePitchEnvelop = .12f;
-	constexpr float TransferRisePitchRise = .53f;
-	constexpr float TransferRisePitchCollapse = .13f;
-	constexpr float TransferRiseLowPassEnvelop = 350.f;
-	constexpr float TransferRiseLowPassRise = 2600.f;
-	constexpr float TransferRiseLowPassCollapse = 650.f;
-	constexpr float TransferRiseVolumeEnvelop = .23f;
-	constexpr float TransferRiseVolumeRise = .47f;
 
 	// ---- 既定のCamera Shake（BP_CaptureSuccessCameraShakeのClass Defaultsで上書きできる） ----
 
@@ -155,7 +85,27 @@ UCapturePresentationComponent::UCapturePresentationComponent()
 
 float UCapturePresentationComponent::GetTotalDuration() const
 {
-	return HitStopDuration + SlowDuration + CaptureDissolveDuration + TransferFinishDuration;
+	return MakeVisualTimeline().GetTotal();
+}
+
+FCaptureVisualTimeline UCapturePresentationComponent::MakeVisualTimeline() const
+{
+	FCaptureVisualTimeline Timeline;
+	Timeline.DataStart = HitStopDuration + SlowDuration;
+	Timeline.DissolveDuration = CaptureDissolveDuration;
+	Timeline.FinishDuration = TransferFinishDuration;
+	return Timeline;
+}
+
+FCaptureGlowSettings UCapturePresentationComponent::MakeGlowSettings() const
+{
+	FCaptureGlowSettings Settings;
+	Settings.StartColor = GlowStartColor;
+	Settings.PeakColor = GlowPeakColor;
+	Settings.HitFlashDuration = HitFlashDuration;
+	Settings.HitFlashColor = HitFlashColor;
+	Settings.HitFlashGlowAmount = HitFlashGlowAmount;
+	return Settings;
 }
 
 void UCapturePresentationComponent::BeginPlay()
@@ -255,9 +205,9 @@ bool UCapturePresentationComponent::PresentCapturedBoar(ABoarBase* Boar, bool bS
 		T.Glow = UMaterialInstanceDynamic::Create(GlowMaterial, this);
 
 		// 命中の瞬間は白いフラッシュから始め、UpdateTargetで通常の発光へ戻す。
-		const bool bFlash = HitFlashDuration > 0.f;
-		T.Glow->SetScalarParameterValue(TEXT("GlowAmount"), bFlash ? HitFlashGlowAmount : GlowAmountStart);
-		T.Glow->SetVectorParameterValue(TEXT("GlowColor"), bFlash ? HitFlashColor : GlowStartColor);
+		const FCaptureGlowSample Glow = FCaptureVisual::SampleGlow(0.f, MakeVisualTimeline(), MakeGlowSettings());
+		T.Glow->SetScalarParameterValue(TEXT("GlowAmount"), Glow.Amount);
+		T.Glow->SetVectorParameterValue(TEXT("GlowColor"), Glow.Color);
 		T.Mesh->SetOverlayMaterial(T.Glow);
 	}
 
@@ -273,7 +223,7 @@ bool UCapturePresentationComponent::PresentCapturedBoar(ABoarBase* Boar, bool bS
 		if (T.VFX)
 		{
 			T.VFX->SetVariableLinearColor(TEXT("User.Color"),
-				FLinearColor(CaptureColor.R, CaptureColor.G, CaptureColor.B, RingAlphaOnSpawn));
+				FLinearColor(CaptureColor.R, CaptureColor.G, CaptureColor.B, FCaptureVisual::RingAlphaOnSpawn));
 			T.VFX->SetAgeUpdateMode(ENiagaraAgeUpdateMode::DesiredAge);
 			T.VFX->SetCanRenderWhileSeeking(true);
 			T.VFX->Activate(true);
@@ -298,9 +248,10 @@ bool UCapturePresentationComponent::PresentCapturedBoar(ABoarBase* Boar, bool bS
 	{
 		BeginCaptureAudio(Boar);
 	}
-	else if (!CaptureAudioTargets.IsEmpty())
+	else
 	{
-		CaptureAudioTargets.Add(Boar);
+		// 捕獲音を鳴らしているNetの2体目以降も、確定音の対象に加える。
+		CaptureAudio.AddTarget(Boar);
 	}
 
 	if (bSharedFeedback && !bSharedActive)
@@ -345,7 +296,7 @@ bool UCapturePresentationComponent::PresentCapturedBoar(ABoarBase* Boar, bool bS
 		// World全体の時間は変えず、捕獲地点の周囲にいる未捕獲Boarだけを減速する。
 		SlowedBoars.Reset();
 		CollectLocalSlowTargets(T.CaptureLocation);
-		ApplyLocalSlow(HitStopDuration > 0);
+		ApplyLocalSlow(HitStopDuration > 0 ? ECaptureTimePhase::HitStop : ECaptureTimePhase::Slow);
 
 		if (!bOrbitStarted && PC->PlayerCameraManager && CameraShake && !CameraShake->HasAnyClassFlags(CLASS_Abstract))
 		{
@@ -356,21 +307,13 @@ bool UCapturePresentationComponent::PresentCapturedBoar(ABoarBase* Boar, bool bS
 	{
 		// 同じ演出中に別の地点で捕獲した場合も、その周囲を同じ減速へ加える（共有演出は開始し直さない）。
 		CollectLocalSlowTargets(T.CaptureLocation);
-		ApplyLocalSlow(SharedAge < HitStopDuration);
+		ApplyLocalSlow(FCaptureTimeControl::GetPhase(SharedAge, MakeTimeControlSettings()));
 
 		// 同じNetで捕獲したBoarが増えたら、Orbitの中心をBoar群の中心へ移す（Orbitは1つのまま、Spiral Orbitが滑らかに追う）。
 		if (bFocusOnGroupCenter && IsValid(FocusProxy) && !FocusPoints.IsEmpty())
 		{
 			FocusPoints.Add(ComputeFocusPoint(Boar));
-
-			FVector Sum = FVector::ZeroVector;
-
-			for (const FVector& P : FocusPoints)
-			{
-				Sum += P;
-			}
-
-			FocusProxy->SetActorLocation(Sum / FocusPoints.Num());
+			FocusProxy->SetActorLocation(FCaptureCamera::GetGroupCenter(FocusPoints));
 		}
 	}
 
@@ -396,64 +339,51 @@ UAudioComponent* UCapturePresentationComponent::SpawnCaptureAudio(USoundBase* So
 	return nullptr;
 }
 
+FCaptureAudioTimeline UCapturePresentationComponent::MakeCaptureAudioTimeline() const
+{
+	FCaptureAudioTimeline Timeline;
+	Timeline.TeleportStart = GetTeleportStart();
+	Timeline.CollapseStart = HitStopDuration + SlowDuration + CaptureDissolveDuration;
+	Timeline.End = GetTotalDuration();
+	return Timeline;
+}
+
 void UCapturePresentationComponent::BeginCaptureAudio(ABoarBase* Boar)
 {
-	using namespace CapturePresentation;
-
 	StopCaptureAudio();
 
-	CaptureAudioTargets.Add(Boar);
-	CaptureAudioAge = 0.f;
-	NetHitVoice = SpawnCaptureAudio(NetHitSound, 1.f, FMath::FRandRange(ImpactPitchMin, ImpactPitchMax));
+	CaptureAudio.Begin(Boar);
+	NetHitVoice = SpawnCaptureAudio(NetHitSound, 1.f, FMath::FRandRange(FCaptureAudio::ImpactPitchMin, FCaptureAudio::ImpactPitchMax));
 
 	// 軌道が省略されても、同じ実時間で進む転送フェーズに追従する。
-	TransferRiseVoice = SpawnCaptureAudio(TransferRiseSound, TransferRiseBaseVolume, TransferRiseBasePitch);
+	const FCaptureTransferRiseSample Start = FCaptureAudio::GetTransferRiseStart();
+	TransferRiseVoice = SpawnCaptureAudio(TransferRiseSound, Start.Volume, Start.Pitch);
 	if (UAudioComponent* Voice = TransferRiseVoice.Get())
 	{
 		Voice->SetLowPassFilterEnabled(true);
-		Voice->SetLowPassFilterFrequency(TransferRiseBaseLowPass);
+		Voice->SetLowPassFilterFrequency(Start.LowPassFrequency);
 	}
 }
 
 void UCapturePresentationComponent::UpdateCaptureAudio(float RealDelta)
 {
-	using namespace CapturePresentation;
-
-	CaptureAudioAge += RealDelta;
+	CaptureAudio.Advance(RealDelta);
 
 	UAudioComponent* Voice = TransferRiseVoice.Get();
 	if (!Voice)
 		return;
 
-	const float TeleportStart = GetTeleportStart();
-	const float CollapseStart = HitStopDuration + SlowDuration + CaptureDissolveDuration;
-	const float End = GetTotalDuration();
-
-	// 3つの段階をそれぞれ0→1の進行度にする。
-	// Envelop: 命中〜テレポート開始、Rise: テレポート開始〜データ化終了、Collapse: データ化終了〜捕獲確定。
-	const float Envelop = FMath::Clamp(CaptureAudioAge / FMath::Max(MinAudioDuration, TeleportStart), 0.f, 1.f);
-	const float Rise = FMath::SmoothStep(0.f, 1.f, FMath::Clamp(
-		(CaptureAudioAge - TeleportStart) / FMath::Max(MinAudioDuration, CollapseStart - TeleportStart), 0.f, 1.f));
-	const float Collapse = FMath::SmoothStep(0.f, 1.f, FMath::Clamp(
-		(CaptureAudioAge - CollapseStart) / FMath::Max(MinAudioDuration, End - CollapseStart), 0.f, 1.f));
-
-	Voice->SetPitchMultiplier(TransferRiseBasePitch
-		+ TransferRisePitchEnvelop * Envelop
-		+ TransferRisePitchRise * Rise
-		+ TransferRisePitchCollapse * Collapse);
-
-	Voice->SetLowPassFilterFrequency(TransferRiseBaseLowPass
-		+ TransferRiseLowPassEnvelop * Envelop
-		+ TransferRiseLowPassRise * Rise
-		- TransferRiseLowPassCollapse * Collapse);
+	const FCaptureAudioTimeline Timeline = MakeCaptureAudioTimeline();
+	const FCaptureTransferRiseSample Sample = CaptureAudio.Sample(Timeline);
+	Voice->SetPitchMultiplier(Sample.Pitch);
+	Voice->SetLowPassFilterFrequency(Sample.LowPassFrequency);
 
 	if (auto* Audio = GetWorld()->GetGameInstance()->GetSubsystem<UBoarAudioManagerSubsystem>())
 	{
-		const float Envelope = (TransferRiseBaseVolume + TransferRiseVolumeEnvelop * Envelop + TransferRiseVolumeRise * Rise) * (1.f - Collapse);
-		Voice->SetVolumeMultiplier(Audio->GetMasterVolume() * Audio->GetSoundEffectVolume() * Envelope);
+		Voice->SetVolumeMultiplier(Audio->GetMasterVolume() * Audio->GetSoundEffectVolume() * Sample.Volume);
 	}
 
-	if (CaptureAudioAge >= End)
+	if (CaptureAudio.IsTransferFinished(Timeline))
 	{
 		Voice->Stop();
 		TransferRiseVoice.Reset();
@@ -462,12 +392,12 @@ void UCapturePresentationComponent::UpdateCaptureAudio(float RealDelta)
 
 void UCapturePresentationComponent::ConfirmCaptureAudio(const TArray<ABoarBase*>& Confirmed)
 {
-	if (CaptureAudioTargets.IsEmpty())
+	if (!CaptureAudio.IsActive())
 		return;
 
-	const bool bAnyAudioTargetConfirmed = Confirmed.ContainsByPredicate([this](ABoarBase* Boar)
+	const bool bAnyAudioTargetConfirmed = Confirmed.ContainsByPredicate([this](const ABoarBase* Boar)
 	{
-		return CaptureAudioTargets.Contains(TWeakObjectPtr<ABoarBase>(Boar));
+		return CaptureAudio.Contains(Boar);
 	});
 
 	if (!bAnyAudioTargetConfirmed)
@@ -475,7 +405,8 @@ void UCapturePresentationComponent::ConfirmCaptureAudio(const TArray<ABoarBase*>
 
 	StopCaptureAudio();
 
-	USoundBase* ConfirmSound = SameUseCaptureCount >= MultiCaptureThreshold ? MultiCaptureConfirmSound.Get() : CaptureConfirmSound.Get();
+	USoundBase* ConfirmSound = FCaptureAudio::UseMultiCaptureConfirm(SameUseCaptureCount, MultiCaptureThreshold)
+		? MultiCaptureConfirmSound.Get() : CaptureConfirmSound.Get();
 	CaptureConfirmVoice = SpawnCaptureAudio(ConfirmSound, 1.f);
 }
 
@@ -499,7 +430,7 @@ void UCapturePresentationComponent::StopCaptureAudio(bool bKeepConfirmedTail)
 		Stop(CaptureConfirmVoice);
 	}
 
-	CaptureAudioTargets.Reset();
+	CaptureAudio.Reset();
 }
 
 void UCapturePresentationComponent::SpawnImpact(const FCaptureVisualTarget& T)
@@ -592,8 +523,7 @@ FVector UCapturePresentationComponent::ComputeFocusPoint(const ABoarBase* Boar) 
 	if (const USkeletalMeshComponent* Mesh = Boar->GetMesh())
 	{
 		// 足元(0)〜頭頂(1)のうちFocusHeightRatioの高さ。
-		const FBoxSphereBounds B = Mesh->Bounds;
-		return FVector(B.Origin.X, B.Origin.Y, B.Origin.Z - B.BoxExtent.Z + 2.f * B.BoxExtent.Z * FocusHeightRatio);
+		return FCaptureCamera::GetFocusFromBounds(Mesh->Bounds.Origin, Mesh->Bounds.BoxExtent, FocusHeightRatio);
 	}
 
 	return Boar->GetActorLocation();
@@ -634,22 +564,11 @@ const UACFCameraNode_SpiralOrbit* UCapturePresentationComponent::FindSpiralOrbit
 
 float UCapturePresentationComponent::ComputeOrbitStartYaw(const UACFCameraNode_SpiralOrbit& Orbit, const FVector& Focus) const
 {
-	// UACFCameraNode_SpiralOrbitの開始角と同じ規則（デバッグ表示と事前確認を実際の軌道と一致させる）。
-	float Yaw = Orbit.StartAngleOffset;
 	const auto* PC = Cast<APlayerController>(GetOwner());
-
-	if (Orbit.StartMode == EACFCameraSpiralStart::ControlRotation && PC)
-	{
-		// カメラの真後ろ（Control RotationのYaw＋180度）から回り始める。
-		Yaw += PC->GetControlRotation().Yaw + 180.f;
-	}
-	else if (Orbit.StartMode == EACFCameraSpiralStart::FollowTarget && PC && PC->GetPawn())
-	{
-		const FVector To = PC->GetPawn()->GetActorLocation() - Focus;
-		Yaw += FVector(To.X, To.Y, 0.0).IsNearlyZero() ? 0.f : static_cast<float>(To.Rotation().Yaw);
-	}
-
-	return Yaw;
+	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	const FVector PawnLocation = Pawn ? Pawn->GetActorLocation() : FVector::ZeroVector;
+	return FCaptureCamera::GetOrbitStartYaw(Orbit.StartMode, Orbit.StartAngleOffset,
+		PC ? TOptional<float>(PC->GetControlRotation().Yaw) : TOptional<float>(), Pawn ? &PawnLocation : nullptr, Focus);
 }
 
 bool UCapturePresentationComponent::IsOrbitFeasible(const UACFCameraSequence* Sequence, const FVector& Focus, const ABoarBase* Boar) const
@@ -677,26 +596,26 @@ bool UCapturePresentationComponent::IsOrbitFeasible(const UACFCameraSequence* Se
 
 	// 螺旋の軌道を等間隔（各区間の中央）で調べ、注視点からカメラ位置までの途中で何かに当たる点を数える。
 	const float StartYaw = ComputeOrbitStartYaw(*Orbit, Focus);
-	const int32 Samples = FMath::Max(MinOrbitProbeSamples, OrbitProbeSamples);
+	const int32 Samples = FCaptureCamera::GetProbeSampleCount(OrbitProbeSamples);
 	int32 Blocked = 0;
 
 	for (int32 I = 0; I < Samples; ++I)
 	{
-		const float SampleTime = Orbit->Duration * (I + .5f) / Samples;
+		const float SampleTime = FCaptureCamera::GetProbeSampleTime(I, Samples, Orbit->Duration);
 		const FACFCameraSpiralSample S = Orbit->SampleSpiral(Focus, StartYaw, SampleTime);
 		const float Distance = FVector::Dist(S.LookAt, S.Location);
 
 		FHitResult Hit;
 		const bool bHit = World->SweepSingleByChannel(Hit, S.LookAt, S.Location, FQuat::Identity, ECC_Camera,
 			FCollisionShape::MakeSphere(OrbitProbeRadius), Query);
-		if (bHit && Hit.Distance < Distance * OrbitMinClearanceRatio)
+		if (FCaptureCamera::IsProbeBlocked(bHit, Hit.Distance, Distance, OrbitMinClearanceRatio))
 		{
 			++Blocked;
 		}
 	}
 
 	const float Fraction = static_cast<float>(Blocked) / Samples;
-	const bool bFeasible = Fraction <= OrbitMaxBlockedFraction;
+	const bool bFeasible = FCaptureCamera::IsOrbitFeasible(Blocked, Samples, OrbitMaxBlockedFraction);
 
 	UE_LOG(LogREBoarGetch, Log, TEXT("[CaptureOrbit] 事前確認: %d/%d 点が塞がり（%.0f%%、上限 %.0f%%）-> %s"),
 		Blocked, Samples, Fraction * 100.f, OrbitMaxBlockedFraction * 100.f,
@@ -758,10 +677,8 @@ bool UCapturePresentationComponent::PlayFocusCamera(UACFCameraSequence* Sequence
 	OrbitFocusAtStart = Target->GetActorLocation();
 	const UACFCameraNode_SpiralOrbit* Orbit = FindSpiralOrbit(Sequence);
 	OrbitStartYaw = Orbit ? ComputeOrbitStartYaw(*Orbit, OrbitFocusAtStart) : 0.f;
-	OrbitRealAge = OrbitActualDegrees = 0.f;
-	OrbitMinHeight = TNumericLimits<float>::Max();
-	OrbitMaxHeight = TNumericLimits<float>::Lowest();
-	bOrbitHasPrevYaw = false;
+	OrbitRealAge = 0.f;
+	OrbitMeasure.Reset();
 	OrbitTrail.Reset();
 
 	StartOrbitSound(Orbit);
@@ -871,10 +788,8 @@ void UCapturePresentationComponent::UpdateFocusCamera(float RealDelta)
 	if (!Cameras || !Cameras->IsCameraSequencePlaying(ActiveFocus))
 	{
 		// Shotが終わりReturn BlendでTPSへ戻り始めた（またはACF側で終了した）。実カメラの計測結果を1行残す。
-		const float MinHeight = OrbitMinHeight == TNumericLimits<float>::Max() ? 0.f : OrbitMinHeight;
-		const float MaxHeight = OrbitMaxHeight == TNumericLimits<float>::Lowest() ? 0.f : OrbitMaxHeight;
 		UE_LOG(LogREBoarGetch, Log, TEXT("[CaptureOrbit] 終了: カメラは注視点の周りを %.0f 度移動、高さ %.0f -> %.0f cm、%.2f 秒（実時間）"),
-			OrbitActualDegrees, MinHeight, MaxHeight, OrbitRealAge);
+			OrbitMeasure.Degrees, OrbitMeasure.GetMinHeightOrZero(), OrbitMeasure.GetMaxHeightOrZero(), OrbitRealAge);
 
 		ReleaseFocusCamera(false);
 		return;
@@ -887,19 +802,7 @@ void UCapturePresentationComponent::UpdateFocusCamera(float RealDelta)
 	// 実際に描画されたカメラ位置を注視点基準の円柱座標で測る（Yawは巻き戻して累積する）。
 	if (PC && PC->PlayerCameraManager)
 	{
-		const FVector Rel = PC->PlayerCameraManager->GetCameraLocation() - Focus;
-		const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(Rel.Y, Rel.X));
-
-		if (bOrbitHasPrevYaw)
-		{
-			OrbitActualDegrees += FMath::Abs(FMath::FindDeltaAngleDegrees(OrbitPrevYaw, Yaw));
-		}
-
-		OrbitPrevYaw = Yaw;
-		bOrbitHasPrevYaw = true;
-
-		OrbitMinHeight = FMath::Min(OrbitMinHeight, static_cast<float>(Rel.Z));
-		OrbitMaxHeight = FMath::Max(OrbitMaxHeight, static_cast<float>(Rel.Z));
+		OrbitMeasure.AddCameraOffset(PC->PlayerCameraManager->GetCameraLocation() - Focus);
 
 		if (CaptureOrbitDebug::Enabled)
 		{
@@ -987,8 +890,8 @@ void UCapturePresentationComponent::UpdateFocusCamera(float RealDelta)
 			TEXT("[CaptureOrbit] %s  handle=%s shot=%d t=%.2f/%.2f  progress=%.0f%%  angle(ideal)=%.0f/%.0f deg  angle(actual)=%.0f deg\n")
 			TEXT("radius(ideal)=%.0f  height(ideal)=%.0f  height(actual)=%.0f..%.0f  focus=%s  VFX=%s"),
 			CameraPhase, *ActiveFocus.ToString(), State.ShotIndex, State.ShotTime, State.ShotDuration, Ideal.Progress * 100.f,
-			Ideal.AngleTravelled, Orbit ? Orbit->RotationDegrees : 0.f, OrbitActualDegrees, Ideal.Radius, Ideal.Height,
-			OrbitMinHeight, OrbitMaxHeight, *Focus.ToCompactString(), VFXPhase));
+			Ideal.AngleTravelled, Orbit ? Orbit->RotationDegrees : 0.f, OrbitMeasure.Degrees, Ideal.Radius, Ideal.Height,
+			OrbitMeasure.MinHeight, OrbitMeasure.MaxHeight, *Focus.ToCompactString(), VFXPhase));
 	}
 #endif
 }
@@ -1032,44 +935,37 @@ void UCapturePresentationComponent::DestroyLingering()
 
 float UCapturePresentationComponent::GetTeleportStart() const
 {
-	return FMath::Max(0.f, HitStopDuration + SlowDuration - TeleportLeadTime);
+	return FCaptureVisual::GetTeleportStart(MakeVisualTimeline(), TeleportLeadTime);
 }
 
 void UCapturePresentationComponent::StartTeleport(FCaptureVisualTarget& T)
 {
-	using namespace CapturePresentation;
-
 	T.bTeleportStarted = true;
 
 	if (!TeleportVFX || !T.Boar.IsValid())
 		return;
 
 	// 足元を原点に、Boarの大きさをUser Parameterで渡す。Actorには付けない（Boarが消えても位置が残る）。
-	FVector Foot = T.CaptureLocation;
-	float Radius = TeleportDefaultRadius;
-	float Height = TeleportDefaultHeight;
-
+	TOptional<TPair<FVector, FVector>> Bounds;
 	if (T.Mesh.IsValid())
 	{
-		const FBoxSphereBounds Bounds = T.Mesh->Bounds;
-		Foot = FVector(Bounds.Origin.X, Bounds.Origin.Y, Bounds.Origin.Z - Bounds.BoxExtent.Z);
-		Radius = FMath::Max(TeleportMinRadius, FMath::Max(Bounds.BoxExtent.X, Bounds.BoxExtent.Y));
-		Height = FMath::Max(TeleportMinHeight, Bounds.BoxExtent.Z * 2.f);
+		Bounds.Emplace(T.Mesh->Bounds.Origin, T.Mesh->Bounds.BoxExtent);
 	}
+	const FCaptureTeleportShape Shape = FCaptureVisual::GetTeleportShape(T.CaptureLocation, Bounds.GetPtrOrNull());
 
-	T.TeleportVFX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, TeleportVFX, Foot, FRotator::ZeroRotator,
+	T.TeleportVFX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, TeleportVFX, Shape.Foot, FRotator::ZeroRotator,
 		FVector::OneVector, false, false);
 	if (!T.TeleportVFX)
 		return;
 
 	T.TeleportVFX->SetVariableLinearColor(TEXT("User.Color"), TeleportColor);
 	T.TeleportVFX->SetVariableLinearColor(TEXT("User.CoreColor"), TeleportCoreColor);
-	T.TeleportVFX->SetVariableFloat(TEXT("User.Radius"), Radius * TeleportVFXScale);
-	T.TeleportVFX->SetVariableFloat(TEXT("User.Height"), Height * TeleportVFXScale);
+	T.TeleportVFX->SetVariableFloat(TEXT("User.Radius"), Shape.Radius * TeleportVFXScale);
+	T.TeleportVFX->SetVariableFloat(TEXT("User.Height"), Shape.Height * TeleportVFXScale);
 
 	// Niagara内の時刻：0=テレポート開始、User.CommitTime=捕獲確定（Boar消失・Cage収容。Gameplayの時刻のまま）、
 	// その後User.TailDurationで光柱が弱まり粒子が上空へ抜ける。
-	const float CommitTime = FMath::Max(TeleportMinCommitTime, GetTotalDuration() - GetTeleportStart());
+	const float CommitTime = FCaptureVisual::GetTeleportCommitTime(MakeVisualTimeline(), GetTeleportStart());
 	T.TeleportVFX->SetVariableFloat(TEXT("User.CommitTime"), CommitTime);
 	T.TeleportVFX->SetVariableFloat(TEXT("User.TransferDuration"), CommitTime);
 	T.TeleportVFX->SetVariableFloat(TEXT("User.TailDuration"), TeleportTailDuration);
@@ -1103,16 +999,24 @@ void UCapturePresentationComponent::CollectLocalSlowTargets(const FVector& Cente
 	}
 }
 
+FCaptureTimeControlSettings UCapturePresentationComponent::MakeTimeControlSettings() const
+{
+	FCaptureTimeControlSettings Settings;
+	Settings.HitStopDuration = HitStopDuration;
+	Settings.SlowDuration = SlowDuration;
+	Settings.HitStopAnimRate = HitStopAnimRate;
+	Settings.SlowAnimRate = SlowAnimRate;
+	Settings.bMatchMovementToAnimation = bMatchMovementToAnimation;
+	Settings.HitStopMoveScale = HitStopMoveScale;
+	Settings.SlowMoveScale = SlowMoveScale;
+	return Settings;
+}
+
 // アニメーションはMeshのGlobalAnimRateScale、移動はUBoarMovementComponentの移動時間倍率で減速する。
 // MaxWalkSpeedは変えないので、ApplyMovementSpeedや攻撃Taskの速度設定・保存と競合せず、毎Tickの再計算でも打ち消されない。
-void UCapturePresentationComponent::ApplyLocalSlow(bool bHitStop)
+void UCapturePresentationComponent::ApplyLocalSlow(ECaptureTimePhase Phase)
 {
-	using CapturePresentation::MinSlowRate;
-
-	const float AnimRate = FMath::Clamp(bHitStop ? HitStopAnimRate : SlowAnimRate, MinSlowRate, 1.f);
-	const float MoveScale = bMatchMovementToAnimation
-		? AnimRate
-		: FMath::Clamp(bHitStop ? HitStopMoveScale : SlowMoveScale, MinSlowRate, 1.f);
+	const FCaptureTimeScale Scale = FCaptureTimeControl::GetScale(Phase, MakeTimeControlSettings());
 
 	for (int32 I = SlowedBoars.Num() - 1; I >= 0; --I)
 	{
@@ -1132,35 +1036,22 @@ void UCapturePresentationComponent::ApplyLocalSlow(bool bHitStop)
 			continue;
 		}
 
-		if (USkeletalMeshComponent* Mesh = Boar->GetMesh(); Mesh && !S.bAnimOwnershipLost)
+		// 他の処理が倍率を変えていたら、以後このBoarのアニメーション倍率は触らない。
+		if (USkeletalMeshComponent* Mesh = Boar->GetMesh())
 		{
-			if (!S.bAnimApplied)
+			if (const TOptional<float> Rate = S.AnimRate.Apply(Mesh->GlobalAnimRateScale, Scale.AnimRate))
 			{
-				// 初回: 元の倍率を控える。
-				S.OriginalAnimRate = Mesh->GlobalAnimRateScale;
-			}
-			else if (!FMath::IsNearlyEqual(Mesh->GlobalAnimRateScale, S.AppliedAnimRate))
-			{
-				// 自分が設定した値から変わっている = 他の処理が倍率を変えた。以後は触らない。
-				S.bAnimOwnershipLost = true;
-			}
-
-			if (!S.bAnimOwnershipLost)
-			{
-				Mesh->GlobalAnimRateScale = S.OriginalAnimRate * AnimRate;
-				S.AppliedAnimRate = Mesh->GlobalAnimRateScale;
-				S.bAnimApplied = true;
-			}
-			else
-			{
-				S.bAnimApplied = false;
+				Mesh->GlobalAnimRateScale = *Rate;
 			}
 		}
 
+		// 移動時間倍率も同じ扱い（GameOverのヒットストップなど、他の処理が倍率を変えたら以後は触らない）。
 		if (auto* Movement = Cast<UBoarMovementComponent>(Boar->GetCharacterMovement()))
 		{
-			Movement->SetPresentationTimeScale(MoveScale);
-			S.bMoveApplied = true;
+			if (const TOptional<float> MoveRate = S.MoveScale.Apply(Movement->GetPresentationTimeScale(), Scale.MoveScale))
+			{
+				Movement->SetPresentationTimeScale(*MoveRate);
+			}
 		}
 	}
 }
@@ -1169,24 +1060,32 @@ void UCapturePresentationComponent::ApplyLocalSlow(bool bHitStop)
 void UCapturePresentationComponent::RestoreSlowedBoar(FCaptureSlowedBoar& S)
 {
 	ABoarBase* Boar = S.Boar.Get();
+	USkeletalMeshComponent* Mesh = IsValid(Boar) ? Boar->GetMesh() : nullptr;
 
-	if (S.bAnimApplied && IsValid(Boar) && Boar->GetMesh()
-		&& FMath::IsNearlyEqual(Boar->GetMesh()->GlobalAnimRateScale, S.AppliedAnimRate))
+	if (Mesh)
 	{
-		Boar->GetMesh()->GlobalAnimRateScale = S.OriginalAnimRate;
-	}
-
-	// 移動時間倍率を設定するのは捕獲演出だけなので、通常値へ戻す。
-	if (S.bMoveApplied && IsValid(Boar))
-	{
-		if (auto* Movement = Cast<UBoarMovementComponent>(Boar->GetCharacterMovement()))
+		if (const TOptional<float> Original = S.AnimRate.Restore(Mesh->GlobalAnimRateScale))
 		{
-			Movement->SetPresentationTimeScale(1.f);
+			Mesh->GlobalAnimRateScale = *Original;
 		}
 	}
+	else
+	{
+		S.AnimRate.bApplied = false;
+	}
 
-	S.bAnimApplied = false;
-	S.bMoveApplied = false;
+	UBoarMovementComponent* Movement = IsValid(Boar) ? Cast<UBoarMovementComponent>(Boar->GetCharacterMovement()) : nullptr;
+	if (Movement)
+	{
+		if (const TOptional<float> Original = S.MoveScale.Restore(Movement->GetPresentationTimeScale()))
+		{
+			Movement->SetPresentationTimeScale(*Original);
+		}
+	}
+	else
+	{
+		S.MoveScale.bApplied = false;
+	}
 }
 
 // 全対象を復元する。対象リストは残すので、Pause解除後は同じBoarへ再び適用できる（次の共有演出の開始時に作り直す）。
@@ -1391,7 +1290,7 @@ void UCapturePresentationComponent::OnTargetDestroyed(AActor* Actor)
 
 	if (Targets.IsEmpty())
 	{
-		if (!CaptureAudioTargets.IsEmpty())
+		if (CaptureAudio.IsActive())
 		{
 			StopCaptureAudio();
 		}
@@ -1471,12 +1370,12 @@ void UCapturePresentationComponent::StartCageReception(const FVector& Location)
 	FCaptureReception R;
 	R.VFX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, System,
 		Location - FVector(0, 0, CaptureRingHeightOffset),
-		FRotator::ZeroRotator, FVector(VFXScale * ReceptionSpawnScale), false, false);
+		FRotator::ZeroRotator, FVector(VFXScale * FCaptureVisual::ReceptionSpawnScale), false, false);
 
 	if (R.VFX)
 	{
 		R.VFX->SetVariableLinearColor(TEXT("User.Color"),
-			FLinearColor(ReceptionColor.R, ReceptionColor.G, ReceptionColor.B, ReceptionAlpha));
+			FLinearColor(ReceptionColor.R, ReceptionColor.G, ReceptionColor.B, FCaptureVisual::ReceptionAlpha));
 		R.VFX->SetAgeUpdateMode(ENiagaraAgeUpdateMode::DesiredAge);
 		R.VFX->SetCanRenderWhileSeeking(true);
 		R.VFX->Activate(true);
@@ -1528,7 +1427,7 @@ void UCapturePresentationComponent::OnWorldTick(UWorld* World, ELevelTick TickTy
 		UpdateSharedFeedback(RealDelta);
 	}
 
-	if (!CaptureAudioTargets.IsEmpty())
+	if (CaptureAudio.IsActive())
 	{
 		UpdateCaptureAudio(RealDelta);
 	}
@@ -1545,7 +1444,7 @@ void UCapturePresentationComponent::OnWorldTick(UWorld* World, ELevelTick TickTy
 
 	CommitFinishedCaptures(Mode, Finished);
 
-	if (Targets.IsEmpty() && !CaptureAudioTargets.IsEmpty())
+	if (Targets.IsEmpty() && CaptureAudio.IsActive())
 	{
 		StopCaptureAudio();
 	}
@@ -1563,9 +1462,10 @@ void UCapturePresentationComponent::UpdateSharedFeedback(float RealDelta)
 	SharedAge += RealDelta;
 
 	// Hit Stop → Slow → 通常速度。毎回値を設定し直すので、Pause解除後も同じ段階の減速へ戻る。
-	if (SharedAge < HitStopDuration + SlowDuration)
+	if (const ECaptureTimePhase Phase = FCaptureTimeControl::GetPhase(SharedAge, MakeTimeControlSettings());
+		Phase != ECaptureTimePhase::Normal)
 	{
-		ApplyLocalSlow(SharedAge < HitStopDuration);
+		ApplyLocalSlow(Phase);
 	}
 	else
 	{
@@ -1575,8 +1475,7 @@ void UCapturePresentationComponent::UpdateSharedFeedback(float RealDelta)
 	if (Camera.IsValid())
 	{
 		// Sinカーブで一度狭めてから元の視野角へ戻す。
-		const float P = FMath::Clamp(SharedAge / FMath::Max(MinDuration, CameraDuration), 0.f, 1.f);
-		ApplyFieldOfView(FMath::Clamp(OriginalFOV - CameraZoomAmount * FMath::Sin(P * PI), MinFieldOfView, MaxFieldOfView));
+		ApplyFieldOfView(FCaptureCamera::GetPunchInFieldOfView(OriginalFOV, CameraZoomAmount, SharedAge, CameraDuration));
 	}
 
 	if (SharedAge >= FMath::Max(GetTotalDuration(), CameraDuration))
@@ -1604,29 +1503,15 @@ void UCapturePresentationComponent::UpdateTargets(float RealDelta, TArray<TWeakO
 // 1体分の発光・リング・データ化・データ粒子を進める。演出が終わった（または対象が無効になった）らtrue。
 bool UCapturePresentationComponent::UpdateTarget(FCaptureVisualTarget& T, float RealDelta)
 {
-	using namespace CapturePresentation;
-
 	T.Age += RealDelta;
-	const float DataStart = HitStopDuration + SlowDuration;
-	const float P = FMath::Clamp(T.Age / FMath::Max(MinDuration, DataStart), 0.f, 1.f);
+	const FCaptureVisualTimeline Timeline = MakeVisualTimeline();
 
 	// ---- 発光 ----
 	if (T.Glow)
 	{
-		const float Envelope = FMath::Lerp(GlowAmountStart, GlowAmountPeak, FMath::SmoothStep(0.f, 1.f, P));
-		FLinearColor Color = FMath::Lerp(GlowStartColor, GlowPeakColor, P);
-		float Amount = Envelope;
-
-		// 命中直後の白いフラッシュから通常の発光へ戻す。
-		if (HitFlashDuration > 0.f && T.Age < HitFlashDuration)
-		{
-			const float F = FMath::SmoothStep(0.f, 1.f, T.Age / HitFlashDuration);
-			Amount = FMath::Lerp(HitFlashGlowAmount, Envelope, F);
-			Color = FMath::Lerp(HitFlashColor, Color, F);
-		}
-
-		T.Glow->SetScalarParameterValue(TEXT("GlowAmount"), Amount);
-		T.Glow->SetVectorParameterValue(TEXT("GlowColor"), Color);
+		const FCaptureGlowSample Glow = FCaptureVisual::SampleGlow(T.Age, Timeline, MakeGlowSettings());
+		T.Glow->SetScalarParameterValue(TEXT("GlowAmount"), Glow.Amount);
+		T.Glow->SetVectorParameterValue(TEXT("GlowColor"), Glow.Color);
 	}
 
 	// ---- 捕獲リング（広がってから、転送完了に向けて薄くなる） ----
@@ -1634,13 +1519,10 @@ bool UCapturePresentationComponent::UpdateTarget(FCaptureVisualTarget& T, float 
 	{
 		T.VFX->SetDesiredAge(T.Age);
 
-		const float RingEnvelope = FMath::Clamp(
-			(GetTotalDuration() - T.Age) / FMath::Max(MinDuration, TransferFinishDuration), 0.f, 1.f);
-		const float RingExpand = FMath::Clamp(T.Age / RingExpandTime, 0.f, 1.f);
-
-		T.VFX->SetWorldScale3D(FVector(VFXScale * FMath::Lerp(RingScaleStart, RingScaleEnd, RingExpand)));
+		const FCaptureRingSample Ring = FCaptureVisual::SampleRing(T.Age, Timeline);
+		T.VFX->SetWorldScale3D(FVector(VFXScale * Ring.ScaleMultiplier));
 		T.VFX->SetVariableLinearColor(TEXT("User.Color"),
-			FLinearColor(CaptureColor.R, CaptureColor.G, CaptureColor.B, RingAlpha * RingEnvelope));
+			FLinearColor(CaptureColor.R, CaptureColor.G, CaptureColor.B, Ring.Alpha));
 	}
 
 	// ---- 青白いテレポート光：データ化の少し前に出し、転送完了（捕獲確定）で終わる ----
@@ -1655,35 +1537,29 @@ bool UCapturePresentationComponent::UpdateTarget(FCaptureVisualTarget& T, float 
 	}
 
 	// ---- データ化（Dissolve → 上昇しながら吸い込まれる） ----
-	if (T.Age >= DataStart && !T.bDataStarted)
+	if (T.Age >= Timeline.DataStart && !T.bDataStarted)
 	{
 		StartDataConversion(T);
 	}
 
 	if (T.bDataStarted)
 	{
-		const float DataAge = FMath::Max(0.f, T.Age - DataStart);
-		const float DissolveP = FMath::Clamp(DataAge / FMath::Max(MinDuration, CaptureDissolveDuration), 0.f, 1.f);
-		const float FinishP = FMath::Clamp(
-			(DataAge - CaptureDissolveDuration) / FMath::Max(MinDuration, TransferFinishDuration), 0.f, 1.f);
+		const float DataAge = FMath::Max(0.f, T.Age - Timeline.DataStart);
+		const FCaptureDataSample Data = FCaptureVisual::SampleData(DataAge, Timeline, TransferEndWidthScale);
 
 		if (T.DataMaterial)
 		{
-			const float DissolveProgress = FMath::Lerp(0.f, DissolveProgressAtDissolveEnd, DissolveP)
-				+ DissolveProgressFinishAdd * FinishP;
-
-			T.DataMaterial->SetScalarParameterValue(TEXT("DissolveProgress"), DissolveProgress);
-			T.DataMaterial->SetScalarParameterValue(TEXT("GlowAmount"), 1.f + DataGlowExtra * (1.f - DissolveP));
+			T.DataMaterial->SetScalarParameterValue(TEXT("DissolveProgress"), Data.DissolveProgress);
+			T.DataMaterial->SetScalarParameterValue(TEXT("GlowAmount"), Data.GlowAmount);
 		}
 
 		if (IsValid(T.DataMesh) && T.Mesh.IsValid())
 		{
-			T.DataMesh->SetRelativeLocation(T.Mesh->GetRelativeLocation() + FVector(0, 0, TransferRiseDistance * FinishP));
+			T.DataMesh->SetRelativeLocation(T.Mesh->GetRelativeLocation() + FVector(0, 0, TransferRiseDistance * Data.RiseProgress));
 
 			// 上昇しながら横方向に細く吸い込まれる（残像Proxyだけを変形し、元のMeshは変えない）。
-			const float Width = FMath::Lerp(1.f, TransferEndWidthScale, FMath::SmoothStep(0.f, 1.f, FinishP));
 			const FVector Base = T.Mesh->GetRelativeScale3D();
-			T.DataMesh->SetRelativeScale3D(FVector(Base.X * Width, Base.Y * Width, Base.Z));
+			T.DataMesh->SetRelativeScale3D(FVector(Base.X * Data.WidthScale, Base.Y * Data.WidthScale, Base.Z));
 		}
 
 		if (IsValid(T.DataVFX))
@@ -1741,8 +1617,6 @@ void UCapturePresentationComponent::CommitFinishedCaptures(ABoarGameMode* Mode,
 // Cage受信エフェクトを進め、終わったものを破棄する。全演出が終わったら収容数を再通知する。
 void UCapturePresentationComponent::UpdateReceptions(float RealDelta, ABoarGameMode* Mode)
 {
-	using namespace CapturePresentation;
-
 	const bool bHadReceptions = !Receptions.IsEmpty();
 
 	for (int32 I = Receptions.Num() - 1; I >= 0; --I)
@@ -1755,10 +1629,10 @@ void UCapturePresentationComponent::UpdateReceptions(float RealDelta, ABoarGameM
 			R.VFX->SetDesiredAge(R.Age);
 
 			// 広がりながら薄くなる。
-			const float Fade = 1.f - FMath::Clamp(R.Age / FMath::Max(MinDuration, CageReceptionDuration), 0.f, 1.f);
+			const FCaptureRingSample Ring = FCaptureVisual::SampleReception(R.Age, CageReceptionDuration);
 			R.VFX->SetVariableLinearColor(TEXT("User.Color"),
-				FLinearColor(ReceptionColor.R, ReceptionColor.G, ReceptionColor.B, ReceptionAlpha * Fade));
-			R.VFX->SetWorldScale3D(FVector(VFXScale * FMath::Lerp(ReceptionScaleStart, ReceptionScaleEnd, 1.f - Fade)));
+				FLinearColor(ReceptionColor.R, ReceptionColor.G, ReceptionColor.B, Ring.Alpha));
+			R.VFX->SetWorldScale3D(FVector(VFXScale * Ring.ScaleMultiplier));
 		}
 
 		if (R.Age >= CageReceptionDuration || !IsValid(R.VFX))

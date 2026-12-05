@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Presentation/BoarPresentationDirector.h"
+#include "Presentation/PresentationAnimRate.h"
 #include "GameOverPresentationDirector.generated.h"
 
 class UAnimMontage;
@@ -281,14 +282,10 @@ private:
 		TWeakObjectPtr<USkeletalMeshComponent> Mesh;
 		/** 移動を減速したBoarのMovementへの弱参照。Playerなど対象外のときは空。 */
 		TWeakObjectPtr<UBoarMovementComponent> Movement;
-		/** 減速前のMeshのGlobalAnimRateScale。 */
-		float OriginalAnimRate = 1.f;
-		/** この演出が設定したGlobalAnimRateScale。違う値に変わっていたら他の処理の値なので戻さない。 */
-		float AppliedAnimRate = 1.f;
-		/** 減速前の移動時間倍率。 */
-		float OriginalMoveScale = 1.f;
-		/** この演出が設定した移動時間倍率。 */
-		float AppliedMoveScale = 1.f;
+		/** MeshのGlobalAnimRateScaleの控え。違う値に変わっていたら他の処理の値なので戻さない。 */
+		FPresentationAnimRate AnimRate;
+		/** 移動時間倍率の控え。 */
+		FPresentationAnimRate MoveScale;
 	};
 
 	/** ヒットストップで減速中の対象。解除時に元へ戻してから空にする。 */

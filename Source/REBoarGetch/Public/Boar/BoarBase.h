@@ -3,141 +3,25 @@
 #include "CoreMinimal.h"
 #include "AITypes.h"
 #include "Boar/BoarDataAsset.h"
+#include "Boar/BoarEscapeMotionTypes.h"
+#include "Boar/BoarEscapeMotion.h"
 #include "GameFramework/Character.h"
 #include "Navigation/PathFollowingComponent.h"
 #include "BoarBase.generated.h"
 
 class UCaptureComponent;
 class UFootstepDustComponent;
+class UBoarDiscoveryIconComponent;
 class ACage;
 class APawn;
 class UAnimSequenceBase;
 class UAnimMontage;
 class UAudioComponent;
 class USoundBase;
+class ABoarBase;
 
-/** 逃走開始の旋回と、逃走中の大きな切り返しの段階です。AnimBPはこれを読んで見た目を切り替えます。 */
-UENUM(BlueprintType)
-enum class EBoarEscapeTurnPhase : uint8
-{
-	/** 通常の走行です。 */
-	None,
-	/** 逃走開始時、その場で素早く逃走方向へ向きを変えています。 */
-	StartTurn,
-	/** 切り返しのため減速しています。 */
-	Decelerate,
-	/** 停止して踏ん張りながら、切り返し先へ向きを変えています。 */
-	Brace,
-	/** 踏ん張った姿勢で止まったまま、切り返し先への向き変えを終えます（終わったら加速へ）。 */
-	Hold,
-	/** 逃走開始・切り返しの後に加速しています。 */
-	Accelerate,
-};
-
-/** 切り返し（BrakeAndPivot）を始めた理由です。処理は共通で、デバッグと調整の区別にだけ使います。 */
-UENUM(BlueprintType)
-enum class EBoarEscapePivotReason : uint8
-{
-	None,
-	/** 方向維持時間（N秒）の終わりの再評価で、プレイヤーから離れる方向が維持方向と大きく違う（回り込まれた）。 */
-	Reevaluate,
-	/** 進路の先が障害物・NavMesh端で、到達可能な別方向へ大きく向きを変える。 */
-	NaturalObstacle,
-};
-
-/** SuspendEscapeで控えた逃走です。同じ相手の逃走へすぐ戻ったとき（TryResumeEscape）に再開するために使います。 */
-struct FBoarSuspendedEscape
-{
-	/** 再開できる控えがあるか。falseなら他の値は使いません。 */
-	bool bValid = false;
-	/** 控えた時点の維持方向（水平の単位ベクトル）。 */
-	FVector Heading = FVector::ForwardVector;
-	/** 控えた時点の方向維持の経過秒数です。旋回中に控えたときは負の値です。 */
-	float CommitElapsed = -1.0f;
-	/** 控えた時点の旋回・切り返しの段階。 */
-	EBoarEscapeTurnPhase Phase = EBoarEscapeTurnPhase::None;
-};
-
-/**
- * ABoarBaseの逃走モーションの状態です（逃走開始の旋回・大きな切り返し・方向維持・逃げ切り判定）。
- * 判断（いつ・どちらへ逃げるか）はEscape Taskが持ち、ここには段階の進行と移動・向きの制御に必要な値だけを置きます。
- * ResetEscapeMotion（逃走の終了・捕獲・解放）で戻すのは段階・方向・控えなど一部だけです。前回の時刻（LastExitTime・
- * LastPivotEndTime）、逃走の開始時刻・相手、旋回先は、終了直後の再入・再開の判定に使うため残します。
- */
-USTRUCT()
-struct FBoarEscapeMotionState
-{
-	GENERATED_BODY()
-
-	// ---- 旋回・切り返しの段階 ----
-	/** 現在の旋回・切り返しの段階です。 */
-	UPROPERTY(VisibleInstanceOnly, Category = "EscapeTurn")
-	EBoarEscapeTurnPhase Phase = EBoarEscapeTurnPhase::None;
-	/** 直前の段階です（加速の開始が切り返しの後か、逃走開始の旋回の後かを見た目側で区別するため）。 */
-	EBoarEscapeTurnPhase PreviousPhase = EBoarEscapeTurnPhase::None;
-	/** 現在の段階に入ってからの経過秒数です。 */
-	float PhaseElapsed = 0.0f;
-	/** 旋回開始時に固定した目標Yaw（度）です。旋回中に再抽選しません。 */
-	float TurnTargetYaw = 0.0f;
-	/** 旋回の向き（+1右 / -1左、旋回していないときは0）です。 */
-	float TurnSign = 0.0f;
-	/** 加速を始める速度割合（0〜1）です（逃走開始と切り返しで異なる）。 */
-	float AccelerationStartRatio = 1.0f;
-	/** 目標速度まで加速する時間（秒）。 */
-	float AccelerationDuration = 0.0f;
-	/** 今回の切り返しの旋回速度（度/秒）です。踏ん張り（Brace）の開始時に、残り角度をBrace＋Holdの時間で回り切れる値に決めます。 */
-	float PivotTurnRate = 0.0f;
-
-	// ---- 向き追従 ----
-	/** 向き追従（bOrientRotationToMovement）を止める前の値です。 */
-	bool bSavedOrientRotationToMovement = true;
-	/** 旋回中に向き追従を止めているか。 */
-	bool bOrientRotationHeld = false;
-
-	// ---- 維持方向と方向維持（N秒） ----
-	/** 維持している逃走方向（水平の単位ベクトル）です。ResetEscapeMotionで無効にします。 */
-	FVector Heading = FVector::ForwardVector;
-	/** Headingが設定済みか。 */
-	bool bHasHeading = false;
-	/** 方向維持の開始時刻（ゲーム時間・秒）です。旋回中は-1です。 */
-	double CommitStartTime = -1.0;
-	/** 方向維持を始めたワールド座標。 */
-	FVector CommitStartLocation = FVector::ZeroVector;
-
-	// ---- 前回の時刻（連続切り返しの抑制・再入の判定） ----
-	/** 前回の切り返しを始めた時刻（ゲーム時間・秒）。 */
-	double LastPivotTime = -1.0e9;
-	/** 前回の切り返し・逃走開始旋回を終えて再加速を始めた時刻です。連続切り返しの抑制（MinPivotInterval）の基準です。 */
-	double LastPivotEndTime = -1.0e9;
-	/** 前回、逃走Stateを抜けた時刻（ゲーム時間・秒）。 */
-	double LastExitTime = -1.0e9;
-	/** 直近の切り返しの理由です。 */
-	EBoarEscapePivotReason LastPivotReason = EBoarEscapePivotReason::None;
-
-	// ---- 逃走の継続（逃げ切り判定） ----
-	/** 今回の逃走を始めた時刻（ゲーム時間・秒）。逃げ切って終えたら負の値です。 */
-	double SessionStartTime = -1.0;
-	/** 逃走相手を見失った時刻（ゲーム時間・秒）。見えている間は負の値です。 */
-	double ThreatLostTime = -1.0;
-	/** 逃げている相手です。見失っても直前の相手を保持します（寿命は延ばさない）。 */
-	TWeakObjectPtr<const AActor> Threat;
-	/** 別Stateへの遷移で控えた逃走です。 */
-	FBoarSuspendedEscape Suspended;
-
-	// ---- デバッグ計測（捕獲チャンスが届く距離だったかの検証用） ----
-	/** 今回の切り返しの開始時刻（ゲーム時間・秒）。 */
-	double PivotStartTime = -1.0;
-	/** 切り返し開始時の逃走相手との水平距離（cm）。 */
-	float PivotStartThreatDistance = -1.0f;
-	/** 切り返し中の逃走相手との最短水平距離（cm）。 */
-	float PivotMinThreatDistance = -1.0f;
-	/** 切り返しで止まった（踏ん張りを始めた）時刻（ゲーム時間・秒）。 */
-	double PivotHeldStartTime = -1.0;
-	/** 逃走開始の旋回の発動回数。 */
-	int32 StartTurnCount = 0;
-	/** 切り返しの発動回数。 */
-	int32 PivotCount = 0;
-};
+/** Boarがプレイヤーを「認識していない→認識した」に変わった瞬間の通知です。 */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBoarPlayerDiscoveredSignature, ABoarBase*, Boar, APawn*, DiscoveredPlayer);
 
 /** 種別設定に従って知覚・行動・スタミナ・捕獲状態を管理する。 */
 UCLASS()
@@ -180,6 +64,13 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Boar|AI")
 	bool RefreshPerceptionTargets();
+
+	/**
+	 * プレイヤーを新たに認識した瞬間（RefreshPerceptionTargetsの中）に1回だけ呼ばれます。認識が続いている間は呼ばれません。
+	 * 発見SE（Audio.Alert）の有無やAlertCooldownとは独立で、演出側の間引きは受け手が決めます。捕獲されると状態を戻し、解放後の最初の発見でも呼ばれます。
+	 */
+	UPROPERTY(BlueprintAssignable, Category = "Boar|AI")
+	FBoarPlayerDiscoveredSignature OnPlayerDiscovered;
 
 	/** 現在認識中のプレイヤーです。 */
 	UFUNCTION(BlueprintPure, Category = "Boar|AI")
@@ -367,8 +258,8 @@ public:
 	 * 維持している逃走方向（逃走の大方向）です。逃走開始・切り返し・障害物復帰・N秒ごとの再評価のときだけ更新し、
 	 * NavMesh経路の小さな曲がりやActorの向きの揺れでは変えません。切り返し角度の比較基準にも使います。
 	 */
-	bool HasEscapeHeading() const { return Escape.bHasHeading; }
-	FVector GetEscapeHeading() const { return Escape.Heading; }
+	bool HasEscapeHeading() const { return EscapeMotion.HasHeading(); }
+	FVector GetEscapeHeading() const { return EscapeMotion.GetHeading(); }
 	/** 維持方向を変えます。方向維持時間は変えません（新しい方向を確定するときはCommitEscapeHeadingを使います）。 */
 	void SetEscapeHeading(const FVector& Direction);
 	/**
@@ -380,7 +271,7 @@ public:
 	float GetEscapeReferenceYawDelta(const FVector& Direction) const;
 
 	/** 逃げている相手（認識中のプレイヤー）を設定します。Escape TaskのTickから渡します（距離のデバッグ表示用）。 */
-	void SetEscapeThreat(const AActor* Threat) { if (Threat != nullptr) Escape.Threat = Threat; }
+	void SetEscapeThreat(const AActor* Threat) { EscapeMotion.SetThreat(Threat); }
 
 	/** 方向維持の経過秒数と、その間の移動距離（cm）です。始まっていないときは負の値です。 */
 	float GetEscapeCommitElapsed() const;
@@ -401,7 +292,7 @@ public:
 
 	/** 直近の切り返しの理由です（AnimBP・デバッグ用）。 */
 	UFUNCTION(BlueprintPure, Category = "Boar|Animation")
-	EBoarEscapePivotReason GetEscapePivotReason() const { return Escape.LastPivotReason; }
+	EBoarEscapePivotReason GetEscapePivotReason() const { return EscapeMotion.GetLastPivotReason(); }
 
 	/** 連続切り返しの抑制中か返します（前回の切り返し・逃走開始旋回を終えてからMinPivotInterval未満）。 */
 	bool IsEscapePivotCoolingDown() const;
@@ -414,7 +305,7 @@ public:
 
 	/** 逃走開始の旋回・切り返しの段階です。 */
 	UFUNCTION(BlueprintPure, Category = "Boar|Animation")
-	EBoarEscapeTurnPhase GetEscapeTurnPhase() const { return Escape.Phase; }
+	EBoarEscapeTurnPhase GetEscapeTurnPhase() const { return EscapeMotion.GetPhase(); }
 
 	/** 旋回方向です。+1で右（時計回り）、-1で左、旋回していないときは0です。 */
 	UFUNCTION(BlueprintPure, Category = "Boar|Animation")
@@ -499,6 +390,16 @@ private:
 	friend class FBoarGameplayRegressionTest;
 	/** 種別設定を初期化済みか。 */
 	bool bSettingsInitialized = false;
+	
+	/** 逃走状態と逃走ロジックを管理する。 */
+	FBoarEscapeMotion EscapeMotion;
+
+	// ---- 旋回中の向き追従（MovementComponentの設定の控え。逃走状態ではなくエンジン側の状態なのでActorが持つ） ----
+	/** 向き追従（bOrientRotationToMovement）を止める前の値です。 */
+	bool bSavedOrientRotationToMovement = true;
+	/** 旋回中に向き追従を止めているか。 */
+	bool bOrientRotationHeld = false;
+
 	/** 距離・視野角・遮蔽・絶対発見距離から対象を認識できるか判定します。 */
 	bool CanDetectTarget(const AActor* TargetActor, float Distance) const;
 
@@ -573,11 +474,7 @@ private:
 	/** 旋回Montageを止めるときのBlend Out時間です。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Boar|Animation|EscapeTurn", meta = (AllowPrivateAccess = "true", ClampMin = "0.0", Units = "Seconds"))
 	float EscapeTurnBlendOutTime = 0.12f;
-
-	/** 逃走モーション（旋回・切り返し・方向維持・控えた逃走・デバッグ計測）の状態。逃走の状態はすべてここに置きます。 */
-	UPROPERTY(VisibleInstanceOnly, Category = "Boar|AI|EscapeTurn", meta = (AllowPrivateAccess = "true"))
-	FBoarEscapeMotionState Escape;
-
+	
 	/** アニメ診断ログ（Boar.AI.AnimDebug）を0.2秒ごとに出すTimerです。CVarが有効な間だけ張ります。 */
 	FTimerHandle AnimDebugTimerHandle;
 	/** Timerから呼ばれ、アニメ診断ログを1行出します。 */
@@ -594,6 +491,10 @@ private:
 	/** 走行中の接地で足元に出す土煙（演出のみ）。既定ではBlue Boar（EscapeSpecialist）の速い移動中だけ出します。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Boar|Components", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UFootstepDustComponent> FootstepDustComponent;
+
+	/** プレイヤーを発見した瞬間に頭上へ出す「！」（演出のみ）。Normal／Red／Blueで共通です。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Boar|Components", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UBoarDiscoveryIconComponent> DiscoveryIconComponent;
 
 	/** 檻から解放するときにNavMesh上の出現地点を探す半径です。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Boar|Capture",
@@ -668,6 +569,8 @@ private:
 
 	/** 警戒音を「認識していない→認識した」の変化でだけ鳴らすための前回状態です。 */
 	bool bPlayerAwareForAudio = false;
+	/** OnPlayerDiscoveredを「認識していない→認識した」の変化でだけ呼ぶための前回状態です。捕獲時にfalseへ戻します。 */
+	bool bPlayerAwareForDiscovery = false;
 	/** 警戒音の再生間隔を制御する最終再生時刻（秒）。 */
 	double LastAlertSoundTime = -1.0e9;
 };

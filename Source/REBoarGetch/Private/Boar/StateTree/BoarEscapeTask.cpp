@@ -1,90 +1,78 @@
 #include "Boar/StateTree/BoarEscapeTask.h"
 
 #include "Boar/BoarBase.h"
+#include "Boar/BoarEscapePlanner.h"
 
 #include "AIController.h"
 #include "NavigationSystem.h"
+#include "NavFilters/NavigationQueryFilter.h"
 #include "Navigation/PathFollowingComponent.h"
 #include "StateTreeExecutionContext.h"
 
 namespace
 {
-	/** ランダムな逃走先を探す半径の倍率（Escape Distanceに掛ける）。少し広めに探して、近すぎる点はMinimum Escape Distanceで除く。 */
-	constexpr float RandomEscapeSearchRadiusScale = 1.5f;
-
-	/** Playerを認識していないとき、維持方向を優先させるために脅威を置く距離（cm、維持方向の真後ろ）。 */
-	constexpr float VirtualThreatDistance = 100.0f;
-
-	/** 真後ろから左右交互に広げる候補角度です。先頭は従来の真後ろ方向です。 */
-	constexpr float EscapeCandidateAngles[] = {0.0f, 35.0f, -35.0f, 70.0f, -70.0f, 105.0f, -105.0f};
-
-	/** 方向候補がすべて使えない場合に試すランダム地点の数です。 */
-	constexpr int32 RandomEscapeAttempts = 8;
-
-	/**
-	 * プレイヤーから離れる逃走先をNavMesh上で探す。
-	 * NavMesh端で現在地付近へ投影された候補や、プレイヤーへ近づく候補は除外する。
-	 */
-	bool FindEscapeLocation(const ABoarBase& Boar, const FVector& ThreatLocation,
-		UNavigationSystemV1& Nav, float MinEscapeDistance, float MinEscapeDistanceRatio, FVector& OutLocation)
+	/** 実際のNavigationSystemでIBoarEscapeNavQueryに答えます。探索の計算はFBoarEscapePlannerが持ちます。 */
+	class FNavMeshEscapeQuery final : public IBoarEscapeNavQuery
 	{
-		const float EscapeDistance = Boar.GetEscapeRange();
-		if (EscapeDistance <= KINDA_SMALL_NUMBER)
-			return false;
-
-		const FVector BoarLocation = Boar.GetActorLocation();
-		FVector AwayDirection = (BoarLocation - ThreatLocation).GetSafeNormal2D();
-
-		// プレイヤーと重なっている場合は正面へ抜ける。
-		if (AwayDirection.IsNearlyZero())
+	public:
+		FNavMeshEscapeQuery(const ABoarBase& InBoar, UNavigationSystemV1& InNav)
+			: Boar(InBoar), Nav(InNav)
 		{
-			AwayDirection = Boar.GetActorForwardVector().GetSafeNormal2D();
 		}
 
-		// 即座に移動完了しないよう、近すぎる投影結果は採用しない。
-		const float MinimumEscapeDistanceSq = FMath::Square(FMath::Min(MinEscapeDistance, EscapeDistance * MinEscapeDistanceRatio));
-		const float CurrentThreatDistanceSq = FVector::DistSquared2D(BoarLocation, ThreatLocation);
-
-		for (const float Angle : EscapeCandidateAngles)
+		virtual bool ProjectPoint(const FVector& Point, FVector& OutLocation) const override
 		{
-			const FVector Direction = AwayDirection.RotateAngleAxis(Angle, FVector::UpVector);
 			FNavLocation Result;
-
-			if (!Nav.ProjectPointToNavigation(BoarLocation + Direction * EscapeDistance, Result))
-				continue;
-			if (FVector::DistSquared(BoarLocation, Result.Location) < MinimumEscapeDistanceSq)
-				continue;
-			if (FVector::DistSquared2D(Result.Location, ThreatLocation) <= CurrentThreatDistanceSq)
-				continue;
+			if (!Nav.ProjectPointToNavigation(Point, Result))
+				return false;
 
 			OutLocation = Result.Location;
 			return true;
 		}
 
-		// 角に追い込まれた場合は周囲の到達可能地点から、プレイヤーから最も遠いものを選ぶ。
-		// プレイヤーより遠くならない地点しかなくても、停止し続けるよりは移動を優先する。
-		bool bFound = false;
-		float BestThreatDistanceSq = -1.0f;
-
-		for (int32 Attempt = 0; Attempt < RandomEscapeAttempts; ++Attempt)
+		virtual bool Raycast(const FVector& Start, const FVector& End, FVector& OutHitLocation) const override
 		{
-			FNavLocation Result;
-
-			if (!Nav.GetRandomReachablePointInRadius(BoarLocation, EscapeDistance * RandomEscapeSearchRadiusScale, Result))
-				continue;
-			if (FVector::DistSquared(BoarLocation, Result.Location) < MinimumEscapeDistanceSq)
-				continue;
-
-			const float ThreatDistanceSq = FVector::DistSquared2D(Result.Location, ThreatLocation);
-			if (ThreatDistanceSq > BestThreatDistanceSq)
-			{
-				BestThreatDistanceSq = ThreatDistanceSq;
-				OutLocation = Result.Location;
-				bFound = true;
-			}
+			// 経路探索と同じNavMesh・Filterで調べるため、BoarのControllerを問い合わせ元にする。
+			return UNavigationSystemV1::NavigationRaycast(Boar.GetWorld(), Start, End, OutHitLocation, {}, Boar.GetController());
 		}
 
-		return bFound;
+		virtual bool RandomReachablePoint(const FVector& Origin, float Radius, FVector& OutLocation) const override
+		{
+			FNavLocation Result;
+			if (!Nav.GetRandomReachablePointInRadius(Origin, Radius, Result))
+				return false;
+
+			OutLocation = Result.Location;
+			return true;
+		}
+
+		virtual bool HasPath(const FVector& Start, const FVector& End) const override
+		{
+			// MoveToと同じNavData・Filterで、途中までの経路を認めずに調べる。
+			const ANavigationData* NavData = Nav.GetNavDataForProps(Boar.GetNavAgentPropertiesRef(), Start);
+			if (NavData == nullptr)
+				return false;
+
+			const AAIController* Controller = Cast<AAIController>(Boar.GetController());
+			FPathFindingQuery Query(Controller, *NavData, Start, End,
+				UNavigationQueryFilter::GetQueryFilter(*NavData, Controller,
+					Controller ? Controller->GetDefaultNavigationFilterClass() : nullptr));
+			Query.SetAllowPartialPaths(false);
+			return Nav.TestPathSync(Query);
+		}
+
+	private:
+		const ABoarBase& Boar;
+		UNavigationSystemV1& Nav;
+	};
+
+	/** プレイヤーから離れる逃走先をNavMesh上で探す（FBoarEscapePlanner::FindEscapeLocation）。 */
+	bool FindEscapeLocation(const ABoarBase& Boar, const FVector& ThreatLocation,
+		UNavigationSystemV1& Nav, float MinEscapeDistance, float MinEscapeDistanceRatio, FVector& OutLocation)
+	{
+		const FNavMeshEscapeQuery Query(Boar, Nav);
+		return FBoarEscapePlanner::FindEscapeLocation(Query, Boar.GetActorLocation(), Boar.GetActorForwardVector(),
+			ThreatLocation, Boar.GetEscapeRange(), MinEscapeDistance, MinEscapeDistanceRatio, OutLocation);
 	}
 
 	/** スタミナ切れで停止すべき状態か返す。減速のみの設定では逃走を続ける。 */
@@ -93,107 +81,22 @@ namespace
 		return Boar.ShouldStopWhileRecoveringStamina() && Boar.IsStaminaRecovering();
 	}
 
-	/** 維持方向の延長で試す角度です。NavMeshの曲がり・障害物の縁を避ける程度の小さな振れ幅（止まらずに曲がれる範囲）に留めます。 */
-	constexpr float HeadingCandidateAngles[] = {0.0f, 20.0f, -20.0f};
-	/** 直進できないときに探す到達可能な方向です（維持方向からの角度）。 */
-	constexpr float OpenDirectionAngles[] = {30.0f, -30.0f, 60.0f, -60.0f, 90.0f, -90.0f, 120.0f, -120.0f, 150.0f, -150.0f, 180.0f};
-	/** NavMesh Raycastが壁に当たったとき、壁際ぎりぎりを目的地にしないよう手前へ戻す距離(cm)です。 */
-	constexpr float HeadingWallPullback = 50.0f;
-
-	/**
-	 * Startから方向DirectionへNavMesh上を直線で進める距離（最大Length）を返す。壁・NavMesh端に当たったら手前で止める。
-	 * NavMesh上に投影できない場合は0を返す。
-	 */
-	float NavClearDistance(ABoarBase& Boar, const FVector& Start, const FVector& Direction, float Length)
-	{
-		FVector Hit;
-
-		if (UNavigationSystemV1::NavigationRaycast(&Boar, Start, Start + Direction * Length, Hit, {}, Boar.GetController()))
-		{
-			return FMath::Max(0.0f, FVector::Dist2D(Start, Hit) - HeadingWallPullback);
-		}
-
-		return Length;
-	}
-
-	/**
-	 * 維持している逃走方向へ、次の直進区間の逃走先を延長する（CommittedRun）。小さな方向修正（±20°）だけを許し、
-	 * NavMesh上の直線でMinimumDistance以上進めなければ失敗（＝直進できない）とする。
-	 */
-	bool FindLocationAlongHeading(ABoarBase& Boar, const FVector& Heading, UNavigationSystemV1& Nav,
+	/** 維持方向へ次の直進区間の逃走先を延長する（FBoarEscapePlanner::FindLocationAlongHeading）。 */
+	bool FindLocationAlongHeading(const ABoarBase& Boar, const FVector& Heading, UNavigationSystemV1& Nav,
 		float Length, float MinimumDistance, FVector& OutLocation)
 	{
-		FNavLocation Start;
-
-		if (Length <= KINDA_SMALL_NUMBER || !Nav.ProjectPointToNavigation(Boar.GetActorLocation(), Start))
-			return false;
-
-		for (const float Angle : HeadingCandidateAngles)
-		{
-			const FVector Direction = Heading.RotateAngleAxis(Angle, FVector::UpVector);
-			const float Clear = NavClearDistance(Boar, Start.Location, Direction, Length);
-			if (Clear < MinimumDistance)
-				continue;
-
-			FNavLocation Result;
-
-			if (!Nav.ProjectPointToNavigation(Start.Location + Direction * Clear, Result))
-				continue;
-
-			OutLocation = Result.Location;
-			return true;
-		}
-
-		return false;
+		const FNavMeshEscapeQuery Query(Boar, Nav);
+		return FBoarEscapePlanner::FindLocationAlongHeading(Query, Boar.GetActorLocation(), Heading, Length, MinimumDistance,
+			OutLocation);
 	}
 
-	/**
-	 * 維持方向へ直進できないとき、到達可能（NavMesh上を直線でMinimumDistance以上進める）な別方向を探す。
-	 * プレイヤーから離れる方向を最優先し、開けている方向・今の向きに近い方向を次に評価する。
-	 */
-	bool FindOpenDirection(ABoarBase& Boar, const FVector& Heading, const FVector& ThreatLocation, UNavigationSystemV1& Nav,
+	/** 維持方向へ直進できないとき、到達可能な別方向を探す（FBoarEscapePlanner::FindOpenDirection）。 */
+	bool FindOpenDirection(const ABoarBase& Boar, const FVector& Heading, const FVector& ThreatLocation, UNavigationSystemV1& Nav,
 		float Length, float MinimumDistance, FVector& OutDirection, FVector& OutLocation)
 	{
-		FNavLocation Start;
-
-		if (Length <= KINDA_SMALL_NUMBER || !Nav.ProjectPointToNavigation(Boar.GetActorLocation(), Start))
-			return false;
-
-		const FVector AwayDirection = (Start.Location - ThreatLocation).GetSafeNormal2D();
-
-		float BestScore = -BIG_NUMBER;
-		bool bFound = false;
-
-		for (const float Angle : OpenDirectionAngles)
-		{
-			const FVector Direction = Heading.RotateAngleAxis(Angle, FVector::UpVector);
-			const float Clear = NavClearDistance(Boar, Start.Location, Direction, Length);
-			if (Clear < MinimumDistance)
-				continue;
-
-			// 評価の重み: プレイヤーから離れる(1.0) ＞ 開けている(0.8) ＞ 今の向きに近い(0.3)。
-			constexpr float AwayWeight = 1.0f;
-			constexpr float ClearanceWeight = 0.8f;
-			constexpr float KeepHeadingWeight = 0.3f;
-			const float Score = AwayWeight * FVector::DotProduct(Direction, AwayDirection)
-				+ ClearanceWeight * (Clear / Length)
-				+ KeepHeadingWeight * FVector::DotProduct(Direction, Heading);
-
-			if (Score <= BestScore)
-				continue;
-
-			FNavLocation Result;
-
-			if (!Nav.ProjectPointToNavigation(Start.Location + Direction * Clear, Result))
-				continue;
-
-			BestScore = Score;
-			OutDirection = Direction;
-			OutLocation = Result.Location;
-			bFound = true;
-		}
-
-		return bFound;
+		const FNavMeshEscapeQuery Query(Boar, Nav);
+		return FBoarEscapePlanner::FindOpenDirection(Query, Boar.GetActorLocation(), Heading, ThreatLocation, Length,
+			MinimumDistance, OutDirection, OutLocation);
 	}
 
 	/** 逃走先をどう決めたかです。デバッグログと呼び出し側の適用方法に使います。 */
@@ -397,7 +300,9 @@ namespace
 		}
 
 		// プレイヤーを認識していないときは、維持方向に近い方向を優先する（脅威を維持方向の真後ろに置いて評価する）。
-		const FVector ScoreThreatLocation = Threat != nullptr ? Threat->GetActorLocation() : BoarLocation - Heading * VirtualThreatDistance;
+		const FVector ThreatLocation = Threat != nullptr ? Threat->GetActorLocation() : FVector::ZeroVector;
+		const FVector ScoreThreatLocation = FBoarEscapePlanner::GetScoreThreatLocation(
+			Threat != nullptr ? &ThreatLocation : nullptr, BoarLocation, Heading);
 		FVector OpenDirection;
 		FVector OpenLocation;
 
