@@ -84,8 +84,12 @@ bool FBoarGameplayRegressionTest::RunTest(const FString& Parameters)
 	const FVector BeforeVelocity = Move->Velocity;
 	const float BeforeGravity = Move->GravityScale;
 	const float BeforeControl = Move->AirControl;
-	Player->AirNetDropSwingAnimation = nullptr;
-	TestTrue(TEXT("演出欠落でも空中の使用方式を維持"), Player->ShouldStartAirNetDrop(Net));
+	UPlayerAirNetDropComponent* AirNetDrop = Player->GetAirNetDropComponent();
+	if (!TestNotNull(TEXT("空中アミComponent"), AirNetDrop))
+		return false;
+
+	AirNetDrop->SwingAnimation = nullptr;
+	TestTrue(TEXT("演出欠落でも空中の使用方式を維持"), AirNetDrop->ShouldStart(Net));
 	Player->StartGadgetUse();
 	TestTrue(TEXT("演出欠落の拒否で速度を消さない"), Move->Velocity.Equals(BeforeVelocity));
 	TestEqual(TEXT("拒否で重力を変えない"), Move->GravityScale, BeforeGravity);
@@ -95,21 +99,21 @@ bool FBoarGameplayRegressionTest::RunTest(const FString& Parameters)
 	// Swingの長さにかかわらず、Swing/Dropのどちらでも上限が判定窓と移動設定を復元する。
 	for (EAirNetDropPhase Phase : {EAirNetDropPhase::Swing, EAirNetDropPhase::Drop})
 	{
-		Player->AirNetDropPhase = Phase;
+		AirNetDrop->Phase = Phase;
 		Player->bIsGadgetInUse = true;
-		Player->bAirNetDropMovementOverridden = true;
-		Player->SavedAirNetDropGravityScale = BeforeGravity;
-		Player->SavedAirNetDropAirControl = BeforeControl;
-		Player->AirNetDropMaxDiveDuration = .05f;
-		Player->AirNetDropDiveElapsed = 0.f;
+		AirNetDrop->bMovementOverridden = true;
+		AirNetDrop->SavedGravityScale = BeforeGravity;
+		AirNetDrop->SavedAirControl = BeforeControl;
+		AirNetDrop->MaxDiveDuration = .05f;
+		AirNetDrop->DiveElapsed = 0.f;
 		Move->GravityScale = 0.f;
 		Move->AirControl = 0.f;
 		Move->Velocity.Z = -900.f;
 		Net->BeginCaptureWindow();
-		Player->TickAirNetDrop(.1f);
+		AirNetDrop->TickDrop(.1f);
 		TestTrue(
 			TEXT("上限で急降下段階を抜ける"),
-			Player->AirNetDropPhase != EAirNetDropPhase::Swing && Player->AirNetDropPhase != EAirNetDropPhase::Drop);
+			AirNetDrop->GetPhase() != EAirNetDropPhase::Swing && AirNetDrop->GetPhase() != EAirNetDropPhase::Drop);
 		TestEqual(TEXT("重力を復元"), Move->GravityScale, BeforeGravity);
 		TestEqual(TEXT("空中操作を復元"), Move->AirControl, BeforeControl);
 		TestEqual(TEXT("上限を超えたフレームで追加加速しない"), Move->Velocity.Z, -900.0);

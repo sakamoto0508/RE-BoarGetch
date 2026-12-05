@@ -231,12 +231,12 @@ bool FBoarNetStunInterruptTest::RunTest(const FString& Parameters)
 	Net = FreshNet();
 	Move->SetMovementMode(MOVE_Falling);
 	Player->bIsGadgetInUse = true;
-	Player->AirNetDropPhase = EAirNetDropPhase::Swing;
+	Player->GetAirNetDropComponent()->Phase = EAirNetDropPhase::Swing;
 	FireNotify(NotifyOn);
 	TestTrue(TEXT("空中アミ使用中はNotify ONで開く"), Net->IsCaptureWindowActive());
 	Player->BeginStun();
 	TestFalse(TEXT("空中アミのStunで判定窓を閉じる"), Net->IsCaptureWindowActive());
-	TestTrue(TEXT("空中アミの段階も終了"), Player->AirNetDropPhase == EAirNetDropPhase::None);
+	TestTrue(TEXT("空中アミの段階も終了"), Player->GetAirNetDropPhase() == EAirNetDropPhase::None);
 	FireNotify(NotifyOn);
 	TestFalse(TEXT("空中アミのStun後も開かない"), Net->IsCaptureWindowActive());
 	Player->EndStun();

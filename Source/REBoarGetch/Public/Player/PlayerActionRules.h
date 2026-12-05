@@ -1,0 +1,90 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "PlayerActionRules.generated.h"
+
+/** アニメーションや入力可否の判断に使用するプレイヤーの行動状態です。 */
+UENUM(BlueprintType)
+enum class EPlayerActionState : uint8
+{
+	/** 地上で入力がなく待機している状態です。 */
+	Idle,
+	/** 通常速度で地上移動している状態です。 */
+	Walk,
+	/** ダッシュ速度で地上移動している状態です。 */
+	Run,
+	/** 1回目のジャンプで上昇している状態です。 */
+	Jump,
+	/** 2回目のジャンプで上昇している状態です。 */
+	DoubleJump,
+	/** 空中を落下している状態です。 */
+	Fall,
+	/** 被弾によって操作不能になっている状態です。 */
+	Stun,
+	/** ガジェットを使用している状態です。 */
+	UseGadget,
+	/** 捕獲処理を実行している状態です。 */
+	Capture,
+	/** ポーズ中の表示状態。中断前の実行状態は保持します。 */
+	Menu,
+	/** HP0でダウンした状態。GameOver演出のダウンアニメを再生し、通常状態へ戻りません。 */
+	Down
+};
+
+/** 行動の可否と行動状態を決めるための、その時点のPlayerの状態です。値はCharacterが集めて渡します。 */
+struct FPlayerActionStatus
+{
+	/** Stageの進行が許可されているか（Stage開始前・停止中・Clear/GameOver後はfalse）。 */
+	bool bStageProgressAllowed = true;
+	/** 被弾Stun中か。 */
+	bool bStunned = false;
+	/** HP0でダウンしているか。 */
+	bool bDowned = false;
+	/** ガジェット使用中か。 */
+	bool bGadgetInUse = false;
+	/** 使用開始時に確定した、使用中の移動可否です。 */
+	bool bGadgetUseAllowsMovement = false;
+	/** 使用中のガジェットがHold型か（OneShot型ならfalse）。 */
+	bool bGadgetUseIsHold = false;
+	/** 空中アミ捕獲を実行中か。 */
+	bool bAirNetDropActive = false;
+	/** CharacterMovementが空中（Falling）か。 */
+	bool bFalling = false;
+	/** Dash速度を適用中か。 */
+	bool bDashing = false;
+};
+
+/**
+ * Playerの行動の可否と、地上・空中の行動状態の決め方です。WorldもActorも持ちません。
+ * 状態の適用（SetPlayerActionState）・入力の処理はCharacterが行います。
+ */
+struct REBOARGETCH_API FPlayerActionRules
+{
+	/**
+	 * Gadgetの使用状態に関係なく、すべての行動入力を止める状態か（Stage停止・Stun・Downed）。
+	 * 操作ごとの許可判定は必ずこの条件を含みます。
+	 */
+	static bool IsGameplayBlocked(const FPlayerActionStatus& Status);
+
+	/** 移動・ジャンプ・ダッシュを受け付けられるか。使用中は開始時に保存した移動可否に従います。 */
+	static bool CanUseMovement(const FPlayerActionStatus& Status);
+
+	/** プレイ中のクイックSlot切替を受け付けられるか。Hold使用中は可、OneShot使用中（アミ・空中アミ）は不可です。 */
+	static bool CanSwitchGadgetSlot(const FPlayerActionStatus& Status);
+
+	/** Gadget使用開始・捕獲など、Gadget使用中は受け付けない行動入力を止める状態か。 */
+	static bool IsActionLocked(const FPlayerActionStatus& Status);
+
+	/**
+	 * 地上での行動状態を決めます（使用中はUseGadget、入力なしはIdle、入力ありはDashに応じてRun/Walk）。
+	 * 行動が止まっている・空中にいるときは変えないため、未設定を返します。
+	 */
+	static TOptional<EPlayerActionState> ResolveGroundState(const FPlayerActionStatus& Status, bool bHasMoveInput);
+
+	/**
+	 * 移動モードが変わったときの行動状態を決めます。空中なら二段ジャンプ後はDoubleJump、それ以外はFall、地上ならResolveGroundStateに従います。
+	 * Stun・Downed・捕獲中（CurrentStateがCapture）は変えないため、未設定を返します。空中アミ捕獲中はCharacterが先に扱います。
+	 */
+	static TOptional<EPlayerActionState> ResolveMovementModeState(
+		const FPlayerActionStatus& Status, EPlayerActionState CurrentState, int32 JumpCount, bool bHasMoveInput);
+};

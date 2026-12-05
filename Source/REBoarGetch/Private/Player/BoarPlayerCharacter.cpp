@@ -10,6 +10,7 @@
 #include "Component/GadgetComponent.h"
 #include "Component/CaptureComponent.h"
 #include "Component/PlayerHitReactionComponent.h"
+#include "Component/PlayerAirNetDropComponent.h"
 #include "Component/FootstepDustComponent.h"
 #include "Component/BoarPlayerMovementComponent.h"
 
@@ -20,8 +21,6 @@
 #include "Gadget/NetGadget.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
-#include "Animation/AnimSequenceBase.h"
-#include "UObject/ConstructorHelpers.h"
 #include "TimerManager.h"
 #include "Engine/World.h"
 
@@ -30,34 +29,14 @@ namespace BoarPlayer
 	/** Capsuleが無いときに使う大きさ（UEの標準的なCharacterと同じ、cm）。 */
 	constexpr float FallbackCapsuleRadius = 34.0f;
 	constexpr float FallbackCapsuleHalfHeight = 88.0f;
-
-	/** 空中アミの急降下ループのループ回数。着地でLandingへ切り替えるまで回し続けるための、実質無限の値。 */
-	constexpr int32 AirNetDropLoopCount = 1000;
 }
 
 ABoarPlayerCharacter::ABoarPlayerCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<UBoarPlayerMovementComponent>(CharacterMovementComponentName))
 {
-	// Tickはダッシュスタミナの消費・回復と、空中アミ捕獲中の急降下制御に使う。
+	// Tickはダッシュスタミナの消費・回復と、空中アミ捕獲中の急降下制御（AirNetDropComponentへ委譲）に使う。
 	// Pause中はTickしない（bTickEvenWhenPaused=false）ため、回復待ち時間も進まない。
 	PrimaryActorTick.bCanEverTick = true;
-
-	// 空中アミ捕獲のAnimation既定値。BP_PlayerCharacterのClass Defaultsで差し替え可能。
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> AirAnticipation(
-		TEXT("/Game/Animation/Player/AirNetDrop/A_Player_AirNetDrop_Anticipation"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> AirSwing(
-		TEXT("/Game/Animation/Player/AirNetDrop/A_Player_AirNetDrop_Swing"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> AirLoop(
-		TEXT("/Game/Animation/Player/AirNetDrop/A_Player_AirNetDrop_DropLoop"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> AirRecovery(
-		TEXT("/Game/Animation/Player/AirNetDrop/A_Player_AirNetDrop_Recovery"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> AirLand(
-		TEXT("/Game/Animation/Player/AirNetDrop/A_Player_AirNetDrop_Land"));
-	AirNetDropAnticipationAnimation = AirAnticipation.Object;
-	AirNetDropSwingAnimation = AirSwing.Object;
-	AirNetDropLoopAnimation = AirLoop.Object;
-	AirNetDropRecoveryAnimation = AirRecovery.Object;
-	AirNetDropLandAnimation = AirLand.Object;
 
 	//-------------------------------------------------
 	// Components
@@ -70,6 +49,9 @@ ABoarPlayerCharacter::ABoarPlayerCharacter(const FObjectInitializer& ObjectIniti
 
 	// 被弾・Stunの演出はGameplay結果のEventを受けて再生する。
 	HitReactionComponent = CreateDefaultSubobject<UPlayerHitReactionComponent>(TEXT("HitReactionComponent"));
+
+	// 空中アミ捕獲の段階進行・急降下・Animation。使用開始の可否とガジェット使用の終了はCharacterが行う。
+	AirNetDropComponent = CreateDefaultSubobject<UPlayerAirNetDropComponent>(TEXT("AirNetDropComponent"));
 
 	// 走行の土煙（演出のみ）。Walk（〜250cm/s）では出さず、Run（500）で軽く、Dash（900）でやや強く。
 	FootstepDustComponent = CreateDefaultSubobject<UFootstepDustComponent>(TEXT("FootstepDustComponent"));
@@ -122,9 +104,12 @@ void ABoarPlayerCharacter::PostInitializeComponents()
 
 	// BP側でMaxStaminaを上書きしていても、開始時は満タンから始める。
 	// OnPossessがBeginPlayより先に来てもHUDが正しい初期値を受け取れるよう、ここで確定させる。
-	CurrentStamina = MaxStamina;
-	TimeSinceStaminaDrain = StaminaRegenDelay;
-	bDashExhausted = false;
+	Stamina.Reset(MakeStaminaSettings());
+
+	if (AirNetDropComponent)
+	{
+		AirNetDropComponent->OnFinished.BindUObject(this, &ABoarPlayerCharacter::HandleAirNetDropFinished);
+	}
 }
 
 void ABoarPlayerCharacter::BeginPlay()
@@ -178,9 +163,9 @@ void ABoarPlayerCharacter::Tick(float DeltaSeconds)
 
 	TickStamina(DeltaSeconds);
 
-	if (AirNetDropPhase != EAirNetDropPhase::None)
+	if (IsAirNetDropActive())
 	{
-		TickAirNetDrop(DeltaSeconds);
+		AirNetDropComponent->TickDrop(DeltaSeconds);
 	}
 }
 
@@ -189,12 +174,12 @@ void ABoarPlayerCharacter::OnMovementModeChanged(EMovementMode PrevMovementMode,
 	Super::OnMovementModeChanged(PrevMovementMode, PreviousCustomMode);
 
 	// 空中アミ捕獲中はUseGadget状態を上書きせず、着地だけを専用処理へ渡す。
-	if (AirNetDropPhase != EAirNetDropPhase::None)
+	if (IsAirNetDropActive())
 	{
 		const UCharacterMovementComponent* Move = GetCharacterMovement();
 		if (Move && Move->IsMovingOnGround())
 		{
-			HandleAirNetDropLanded();
+			AirNetDropComponent->HandleLanded();
 		}
 		else if (Move && !Move->IsFalling())
 		{
@@ -205,16 +190,11 @@ void ABoarPlayerCharacter::OnMovementModeChanged(EMovementMode PrevMovementMode,
 		return;
 	}
 
-	if (bIsStunned || bIsDowned || CurrentActionState == EPlayerActionState::Capture)
-		return;
-
-	if (GetCharacterMovement() && GetCharacterMovement()->IsFalling())
+	if (const TOptional<EPlayerActionState> NewState = FPlayerActionRules::ResolveMovementModeState(
+			MakeActionStatus(), CurrentActionState, JumpCurrentCount, bHadMoveInput))
 	{
-		SetPlayerActionState(JumpCurrentCount >= 2 ? EPlayerActionState::DoubleJump : EPlayerActionState::Fall);
-		return;
+		SetPlayerActionState(*NewState);
 	}
-
-	UpdateGroundActionState(bHadMoveInput);
 }
 
 void ABoarPlayerCharacter::Move(const FVector2D& Input)
@@ -230,9 +210,7 @@ void ABoarPlayerCharacter::Move(const FVector2D& Input)
 	const FVector DesiredDirection = Forward * Input.Y + Right * Input.X;
 
 	// 空中アミ捕獲の空中段階だけは、倍率を掛けたAirControlで操作を受け付ける（倍率0なら従来どおり入力無効）。
-	const bool bAirNetDropSteering = AirNetDropPhase != EAirNetDropPhase::None &&
-		AirNetDropPhase != EAirNetDropPhase::Landing && AirNetDropHorizontalControlMultiplier > 0.0f &&
-		!bIsDowned;
+	const bool bAirNetDropSteering = AirNetDropComponent && AirNetDropComponent->AllowsAirSteering() && !bIsDowned;
 	// 使用中の移動可否は使用開始時に保存したCanMoveWhileUsingに従う（アミ等は従来どおり拒否）。
 	if (!CanUseMovementActions() && !bAirNetDropSteering)
 		return;
@@ -305,7 +283,7 @@ void ABoarPlayerCharacter::StartJump()
 void ABoarPlayerCharacter::StopJump()
 {
 	UCharacterMovementComponent* Move = GetCharacterMovement();
-	if (Move && Move->IsFalling() && Move->Velocity.Z > 0.f && !bAirNetDropMovementOverridden)
+	if (Move && Move->IsFalling() && Move->Velocity.Z > 0.f && !(AirNetDropComponent && AirNetDropComponent->IsMovementOverridden()))
 	{
 		Move->Velocity.Z *= JumpCutMultiplier;
 	}
@@ -324,11 +302,11 @@ void ABoarPlayerCharacter::StartGadgetUse()
 			return;
 
 		// 空中かどうかは使用開始のこの時点で確定させ、途中で上昇→下降に変わっても地上用へ切り替えない。
-		const bool bAirNetDrop = ShouldStartAirNetDrop(CurrentGadget);
+		const bool bAirNetDrop = AirNetDropComponent && AirNetDropComponent->ShouldStart(CurrentGadget);
 
 		// Notifyが捕獲窓を管理する現行仕様では、素材欠落時に別の判定を代用しない。
 		// 使用開始・Cooldown・速度変更より前に拒否し、通常の空中移動をそのまま保つ。
-		if (bAirNetDrop && !HasAirNetDropPresentation())
+		if (bAirNetDrop && !AirNetDropComponent->HasPresentation())
 		{
 			UE_LOG(LogREBoarGetch, Warning, TEXT("[AirNetDrop] 必要なアニメーションかAnimInstanceが無いため、移動とクールダウンを変えずに使用を却下しました。"));
 			return;
@@ -366,7 +344,7 @@ void ABoarPlayerCharacter::StartGadgetUse()
 		if (bAirNetDrop)
 		{
 			// 空中用AnimationはC++側でFullBodyスロットへ再生する（BPの地上用Montageは再生しない）。
-			if (!BeginAirNetDrop())
+			if (!AirNetDropComponent->Begin())
 			{
 				UE_LOG(LogREBoarGetch, Warning, TEXT("[AirNetDrop] アニメーションを再生できないため、ガジェットの使用を終了します"));
 				EndGadgetUse(true);
@@ -443,7 +421,7 @@ bool ABoarPlayerCharacter::CanOpenNetCaptureWindow(const ANetGadget* Gadget, int
 		return false;
 	// 地上アミは今回の使用で開始したMontageのNotifyだけを受け付ける（BlendOut中の古いインスタンスを除外）。
 	// 空中アミは段階ごとにC++がMontageを差し替えるため、使用中・空中段階であることで判断する。
-	if (AirNetDropPhase == EAirNetDropPhase::None && MontageInstanceID != INDEX_NONE &&
+	if (!IsAirNetDropActive() && MontageInstanceID != INDEX_NONE &&
 		GadgetUseMontageInstanceID != INDEX_NONE && MontageInstanceID != GadgetUseMontageInstanceID)
 		return false;
 
@@ -550,12 +528,23 @@ void ABoarPlayerCharacter::ApplyGroundMoveSpeed()
 bool ABoarPlayerCharacter::CanStartDash() const
 {
 	// 自発的に止めた場合は残量があれば再使用でき、枯渇した場合だけしきい値まで禁止する。
-	return !bDashExhausted && CurrentStamina > 0.0f;
+	return Stamina.CanStartDash();
+}
+
+FPlayerStaminaSettings ABoarPlayerCharacter::MakeStaminaSettings() const
+{
+	FPlayerStaminaSettings Settings;
+	Settings.MaxStamina = MaxStamina;
+	Settings.DrainPerSecond = DashDrainPerSecond;
+	Settings.RegenPerSecond = StaminaRegenPerSecond;
+	Settings.RegenDelay = StaminaRegenDelay;
+	Settings.RestartThresholdRatio = DashRestartThresholdRatio;
+	return Settings;
 }
 
 bool ABoarPlayerCharacter::ShouldDrainDashStamina() const
 {
-	if (!bIsDashing || CurrentStamina <= 0.0f || bMenuOpen)
+	if (!bIsDashing || Stamina.GetCurrent() <= 0.0f || bMenuOpen)
 		return false;
 	// Stun・Downed・Stage停止・移動不可のガジェット使用中は消費しない。
 	if (!CanUseMovementActions())
@@ -587,16 +576,11 @@ void ABoarPlayerCharacter::TickStamina(float DeltaSeconds)
 	if (DeltaSeconds <= 0.0f)
 		return;
 
+	// 消費・回復・枯渇の計算はFPlayerStaminaが行い、ここではDash移動が成立しているか（どう扱うか）だけを決める。
+	EPlayerStaminaTickMode Mode = EPlayerStaminaTickMode::Regen;
 	if (ShouldDrainDashStamina())
 	{
-		// 消費・回復ともにDeltaSecondsで積算し、フレームレートに依存しない。
-		CurrentStamina = FMath::Max(0.0f, CurrentStamina - DashDrainPerSecond * DeltaSeconds);
-		TimeSinceStaminaDrain = 0.0f;
-
-		if (CurrentStamina <= 0.0f)
-		{
-			EndDashByExhaustion();
-		}
+		Mode = EPlayerStaminaTickMode::Drain;
 	}
 	else
 	{
@@ -607,30 +591,12 @@ void ABoarPlayerCharacter::TickStamina(float DeltaSeconds)
 		const bool bCarryingDashInAir = bIsDashing && Move && Move->IsFalling() &&
 			FVector(GetVelocity().X, GetVelocity().Y, 0.0f).SizeSquared() > FMath::Square(WalkSpeed);
 		if (bCarryingDashInAir)
-		{
-			TimeSinceStaminaDrain = 0.0f;
-		}
-		else
-		{
-			// 回復開始の瞬間がフレームの途中でも、遅延を超えた分の時間だけ回復させる。
-			const float PrevElapsed = TimeSinceStaminaDrain;
-			TimeSinceStaminaDrain = PrevElapsed + DeltaSeconds;
-			const float RegenSeconds = FMath::Clamp(
-				TimeSinceStaminaDrain - FMath::Max(PrevElapsed, StaminaRegenDelay), 0.0f, DeltaSeconds);
-			if (RegenSeconds > 0.0f && CurrentStamina < MaxStamina)
-			{
-				CurrentStamina = FMath::Min(MaxStamina, CurrentStamina + StaminaRegenPerSecond * RegenSeconds);
-			}
-
-			// 長時間放置しても値が際限なく増えないよう、遅延を超えた状態のまま上限を設ける。
-			TimeSinceStaminaDrain = FMath::Min(TimeSinceStaminaDrain, StaminaRegenDelay + 1.0f);
-		}
+			Mode = EPlayerStaminaTickMode::Hold;
 	}
 
-	// 枯渇後の禁止はしきい値まで回復したら解除する。Dashの再開はStartDash（押し直し）だけが行う。
-	if (bDashExhausted && CurrentStamina >= MaxStamina * DashRestartThresholdRatio)
+	if (Stamina.Tick(DeltaSeconds, Mode, MakeStaminaSettings()))
 	{
-		bDashExhausted = false;
+		EndDashByExhaustion();
 	}
 
 	BroadcastStaminaChanged();
@@ -638,8 +604,7 @@ void ABoarPlayerCharacter::TickStamina(float DeltaSeconds)
 
 void ABoarPlayerCharacter::EndDashByExhaustion()
 {
-	bDashExhausted = true;
-
+	// Dashの禁止（しきい値まで）はFPlayerStaminaが枯渇と同時に設定済み。ここではDashを止めるだけ。
 	if (!bIsDashing)
 		return;
 	// 急停止させず、Shiftを離したときと同じDash→Walkの速度遷移（CMCの既定の減速）に任せる。
@@ -650,12 +615,14 @@ void ABoarPlayerCharacter::EndDashByExhaustion()
 
 void ABoarPlayerCharacter::BroadcastStaminaChanged(bool bForce)
 {
-	if (!bForce && CurrentStamina == LastBroadcastStamina && bDashExhausted == bLastBroadcastDashLocked)
+	const float CurrentStamina = Stamina.GetCurrent();
+	const bool bDashLocked = Stamina.IsExhausted();
+	if (!bForce && CurrentStamina == LastBroadcastStamina && bDashLocked == bLastBroadcastDashLocked)
 		return;
 
 	LastBroadcastStamina = CurrentStamina;
-	bLastBroadcastDashLocked = bDashExhausted;
-	OnStaminaChanged.Broadcast(CurrentStamina, MaxStamina, bDashExhausted);
+	bLastBroadcastDashLocked = bDashLocked;
+	OnStaminaChanged.Broadcast(CurrentStamina, MaxStamina, bDashLocked);
 }
 
 // イノシシとの接触時に呼ばれる
@@ -858,7 +825,7 @@ void ABoarPlayerCharacter::Landed(const FHitResult& Hit)
 	Super::Landed(Hit);
 
 	// 着地音は1回の着地で通常／強着地のどちらか一方だけ。被弾の尻もち（HitReaction）と空中アミの叩き付けは各専用音に任せる。
-	if (!bIsStunned && !bIsDowned && AirNetDropPhase == EAirNetDropPhase::None)
+	if (!bIsStunned && !bIsDowned && !IsAirNetDropActive())
 	{
 		const float FallSpeed = -GetVelocity().Z;
 		if (FallSpeed >= PlayerAudio.MinLandSpeed)
@@ -996,8 +963,11 @@ void ABoarPlayerCharacter::EndGadgetUse(bool bWasInterrupted)
 	}
 
 	// 空中アミ捕獲の急降下・移動値・Montageをどの終了経路でも必ず元に戻す。
-	const bool bWasAirNetDrop = AirNetDropPhase != EAirNetDropPhase::None;
-	EndAirNetDrop();
+	const bool bWasAirNetDrop = IsAirNetDropActive();
+	if (AirNetDropComponent)
+	{
+		AirNetDropComponent->End();
+	}
 
 	if (GadgetComponent)
 	{
@@ -1043,27 +1013,11 @@ void ABoarPlayerCharacter::EndGadgetUse(bool bWasInterrupted)
 
 void ABoarPlayerCharacter::UpdateGroundActionState(bool bHasMoveInput)
 {
-	if (IsGameplayActionBlocked())
-		return;
-
-	if (GetCharacterMovement() && GetCharacterMovement()->IsFalling())
-		return;
-
-	// 使用中の地上状態はUseGadgetを維持する。移動可能な使用でジャンプ後に着地した場合もここで戻す。
-	if (bIsGadgetInUse)
+	// 行動が止まっている・空中にいるときは変えない。
+	if (const TOptional<EPlayerActionState> NewState = FPlayerActionRules::ResolveGroundState(MakeActionStatus(), bHasMoveInput))
 	{
-		SetPlayerActionState(EPlayerActionState::UseGadget);
-		return;
+		SetPlayerActionState(*NewState);
 	}
-
-	if (!bHasMoveInput)
-	{
-		SetPlayerActionState(EPlayerActionState::Idle);
-		return;
-	}
-
-	// 地上で移動入力がある場合は、ダッシュ状態に応じてWalkまたはRunを設定する。
-	SetPlayerActionState(bIsDashing ? EPlayerActionState::Run : EPlayerActionState::Walk);
 }
 
 void ABoarPlayerCharacter::SetPlayerActionState(EPlayerActionState NewState)
@@ -1071,333 +1025,63 @@ void ABoarPlayerCharacter::SetPlayerActionState(EPlayerActionState NewState)
 	CurrentActionState = NewState;
 }
 
+FPlayerActionStatus ABoarPlayerCharacter::MakeActionStatus() const
+{
+	FPlayerActionStatus Status;
+	Status.bStageProgressAllowed = ABoarGameMode::IsStageProgressAllowed(this);
+	Status.bStunned = bIsStunned;
+	Status.bDowned = bIsDowned;
+	Status.bGadgetInUse = bIsGadgetInUse;
+	Status.bGadgetUseAllowsMovement = bGadgetUseAllowsMovement;
+	Status.bGadgetUseIsHold = CurrentGadgetUseStyle == EGadgetUseStyle::Hold;
+	Status.bAirNetDropActive = IsAirNetDropActive();
+	Status.bFalling = GetCharacterMovement() && GetCharacterMovement()->IsFalling();
+	Status.bDashing = bIsDashing;
+	return Status;
+}
+
 bool ABoarPlayerCharacter::IsGameplayActionBlocked() const
 {
-	if (!ABoarGameMode::IsStageProgressAllowed(this))
-		return true;
-
-	return bIsStunned || bIsDowned;
+	return FPlayerActionRules::IsGameplayBlocked(MakeActionStatus());
 }
 
 bool ABoarPlayerCharacter::CanUseMovementActions() const
 {
-	if (IsGameplayActionBlocked())
-		return false;
-
-	return !bIsGadgetInUse || bGadgetUseAllowsMovement;
+	return FPlayerActionRules::CanUseMovement(MakeActionStatus());
 }
 
 bool ABoarPlayerCharacter::CanSwitchGadgetSlot() const
 {
-	if (IsGameplayActionBlocked())
-		return false;
-	if (!bIsGadgetInUse)
-		return true;
-	// OneShot（アミの振り・捕獲判定窓・空中アミ）は途中で切り替えず、完了または中断経路を待つ。
-	return CurrentGadgetUseStyle == EGadgetUseStyle::Hold && AirNetDropPhase == EAirNetDropPhase::None;
+	return FPlayerActionRules::CanSwitchGadgetSlot(MakeActionStatus());
 }
 
 bool ABoarPlayerCharacter::IsActionLocked() const
 {
-	return IsGameplayActionBlocked() || bIsGadgetInUse;
+	return FPlayerActionRules::IsActionLocked(MakeActionStatus());
 }
 
 //-------------------------------------------------
 // Air Net Drop（空中アミ捕獲）
 //-------------------------------------------------
 
-ANetGadget* ABoarPlayerCharacter::GetEquippedNetGadget() const
+EAirNetDropPhase ABoarPlayerCharacter::GetAirNetDropPhase() const
 {
-	return GadgetComponent ? Cast<ANetGadget>(GadgetComponent->GetCurrentGadget()) : nullptr;
+	return AirNetDropComponent ? AirNetDropComponent->GetPhase() : EAirNetDropPhase::None;
 }
 
-bool ABoarPlayerCharacter::ShouldStartAirNetDrop(const AGadgetBase* Gadget) const
+bool ABoarPlayerCharacter::IsAirNetDropActive() const
 {
-	const UCharacterMovementComponent* Move = GetCharacterMovement();
-
-	// Jump上昇中・二段ジャンプ中・落下中はいずれもFalling。
-	return Cast<ANetGadget>(Gadget) && Move && Move->IsFalling();
+	return AirNetDropComponent && AirNetDropComponent->IsDropActive();
 }
 
-bool ABoarPlayerCharacter::HasAirNetDropPresentation() const
+void ABoarPlayerCharacter::HandleAirNetDropFinished(bool bAborted)
 {
-	return AirNetDropAnticipationAnimation &&
-		AirNetDropSwingAnimation && AirNetDropLoopAnimation && AirNetDropRecoveryAnimation && AirNetDropLandAnimation &&
-		GetMesh() && GetMesh()->GetAnimInstance();
-}
-
-bool ABoarPlayerCharacter::BeginAirNetDrop()
-{
-	UCharacterMovementComponent* Move = GetCharacterMovement();
-	if (Move == nullptr)
-		return false;
-
-	// 押しっぱなしのジャンプ入力で上昇が再加算されないようにする（ジャンプ回数は変更しない）。
-	StopJumping();
-
-	SavedAirNetDropGravityScale = Move->GravityScale;
-	SavedAirNetDropAirControl = Move->AirControl;
-	bAirNetDropMovementOverridden = true;
-	Move->AirControl = SavedAirNetDropAirControl * AirNetDropHorizontalControlMultiplier;
-
-	// 予備動作：上昇を止め、重力を弱めて一瞬ためる。
-	Move->Velocity.Z = FMath::Min(Move->Velocity.Z, AirNetDropAnticipationMaxRiseSpeed);
-	Move->GravityScale = SavedAirNetDropGravityScale * AirNetDropAnticipationGravityMultiplier;
-
-	AirNetDropDiveElapsed = 0.0f;
-	return EnterAirNetDropPhase(EAirNetDropPhase::Anticipation);
-}
-
-void ABoarPlayerCharacter::TickAirNetDrop(float DeltaSeconds)
-{
-	AirNetDropPhaseElapsed += DeltaSeconds;
-	UCharacterMovementComponent* Move = GetCharacterMovement();
-	if (Move && Move->IsFalling() &&
-		(AirNetDropPhase == EAirNetDropPhase::Swing || AirNetDropPhase == EAirNetDropPhase::Drop))
+	if (bAborted)
 	{
-		// Swingも急降下中として数える。見た目の再生速度・長さにかかわらず、
-		// Gameplayの上限に達したフレームでは追加加速・掃引より先に終了する。
-		AirNetDropDiveElapsed += FMath::Max(DeltaSeconds, 0.0f);
-
-		if (AirNetDropDiveElapsed >= FMath::Max(0.0f, AirNetDropMaxDiveDuration))
-		{
-			BeginAirNetDropRecovery();
-			return;
-		}
-	}
-
-	// 網が1フレームで大きく動くため、判定窓が開いている間は移動量を掃引して取りこぼしを防ぐ。
-	if (ANetGadget* NetGadget = GetEquippedNetGadget())
-	{
-		NetGadget->SweepCaptureWindow();
-	}
-
-	if (Move == nullptr || !Move->IsFalling())
-		return;
-
-	switch (AirNetDropPhase)
-	{
-	case EAirNetDropPhase::Anticipation:
-	{
-		Move->Velocity.Z = FMath::Min(Move->Velocity.Z, AirNetDropAnticipationMaxRiseSpeed);
-
-		// 次のAnimationへクロスフェードできるよう、ブレンド時間ぶん早めに切り替える。
-		if (AirNetDropPhaseElapsed >= FMath::Max(0.0f, AirNetDropAnticipationDuration - AirNetDropBlendTime))
-		{
-			BeginAirNetDropDive();
-
-			if (!EnterAirNetDropPhase(EAirNetDropPhase::Swing))
-				EndGadgetUse(true);
-		}
-		break;
-	}
-	case EAirNetDropPhase::Swing:
-	case EAirNetDropPhase::Drop:
-	{
-		// 急降下：通常重力の代わりに設定加速度で加速し、最大落下速度で止める。
-		Move->Velocity.Z = FMath::Max(Move->Velocity.Z - AirNetDropDownAcceleration * DeltaSeconds, -AirNetDropMaxFallSpeed);
-
-		if (AirNetDropPhase == EAirNetDropPhase::Swing)
-		{
-			const float SwingDuration = AirNetDropSwingAnimation->GetPlayLength() / FMath::Max(0.1f, AirNetDropSwingPlayRate);
-			if (AirNetDropPhaseElapsed >= FMath::Max(0.0f, SwingDuration - AirNetDropBlendTime))
-			{
-				if (!EnterAirNetDropPhase(EAirNetDropPhase::Drop))
-					EndGadgetUse(true);
-			}
-		}
-		break;
-	}
-	default:
-		break;
-	}
-}
-
-void ABoarPlayerCharacter::BeginAirNetDropRecovery()
-{
-	// Capture OFF Notifyが未到達でも、時間上限を過ぎて捕獲性能を延長しない。
-	if (ANetGadget* NetGadget = GetEquippedNetGadget())
-		NetGadget->EndCaptureWindow();
-
-	RestoreAirNetDropMovement();
-
-	if (!EnterAirNetDropPhase(EAirNetDropPhase::Recovery))
-		EndGadgetUse(true);
-}
-
-void ABoarPlayerCharacter::BeginAirNetDropDive()
-{
-	UCharacterMovementComponent* Move = GetCharacterMovement();
-	if (Move == nullptr)
-		return;
-
-	// 急降下中の加速は設定値で管理するため、通常重力は止める（終了時にRestoreで戻す）。
-	Move->GravityScale = 0.0f;
-	Move->Velocity.Z = FMath::Min(Move->Velocity.Z, -AirNetDropInitialDownSpeed);
-	Move->Velocity.X *= AirNetDropHorizontalVelocityScale;
-	Move->Velocity.Y *= AirNetDropHorizontalVelocityScale;
-	AirNetDropDiveElapsed = 0.0f;
-}
-
-bool ABoarPlayerCharacter::EnterAirNetDropPhase(EAirNetDropPhase NewPhase)
-{
-	AirNetDropPhase = NewPhase;
-	AirNetDropPhaseElapsed = 0.0f;
-
-	switch (NewPhase)
-	{
-	case EAirNetDropPhase::Anticipation:
-	{
-		// 予備動作Animationは設定秒数に合わせて再生速度を変える。
-		const float Length = AirNetDropAnticipationAnimation->GetPlayLength();
-		return PlayAirNetDropAnimation(AirNetDropAnticipationAnimation, Length / FMath::Max(0.02f, AirNetDropAnticipationDuration), 1, 0.0f);
-	}
-	case EAirNetDropPhase::Swing:
-		return PlayAirNetDropAnimation(AirNetDropSwingAnimation, AirNetDropSwingPlayRate, 1, 0.0f);
-	case EAirNetDropPhase::Drop:
-		// 着地か最大急降下時間まで構えを保持する。
-		return PlayAirNetDropAnimation(AirNetDropLoopAnimation, 1.0f, BoarPlayer::AirNetDropLoopCount, 0.0f);
-	case EAirNetDropPhase::Recovery:
-		return PlayAirNetDropAnimation(AirNetDropRecoveryAnimation, 1.0f, 1, 0.0f);
-	default:
-		return false;
-	}
-}
-
-void ABoarPlayerCharacter::HandleAirNetDropLanded()
-{
-	if (AirNetDropPhase == EAirNetDropPhase::None || AirNetDropPhase == EAirNetDropPhase::Landing)
-		return;
-
-	// 着地後に急降下の速度制御が残らないよう、先に移動値を戻す。
-	RestoreAirNetDropMovement();
-
-	// 振り下ろし前・振り下ろし中・急降下中の着地はアミを地面へ叩き付ける（冒頭のNotifyで判定窓ON→OFF）。
-	// 引き戻し中は判定窓が閉じているため、叩き付けNotifyより後ろから再生して再び開かない。
-	const bool bSlam = AirNetDropPhase != EAirNetDropPhase::Recovery;
-	if (!bSlam)
-	{
-		if (ANetGadget* NetGadget = GetEquippedNetGadget())
-		{
-			NetGadget->EndCaptureWindow();
-		}
-	}
-
-	AirNetDropPhase = EAirNetDropPhase::Landing;
-	AirNetDropPhaseElapsed = 0.0f;
-	const float Length = AirNetDropLandAnimation->GetPlayLength();
-	const float StartTime = bSlam ? 0.0f : FMath::Min(AirNetDropLandingSkipCaptureTime, Length);
-	const float PlayRate = Length / FMath::Max(0.05f, AirNetDropLandingRecoveryDuration);
-	if (!PlayAirNetDropAnimation(AirNetDropLandAnimation, PlayRate, 1, StartTime))
-	{
-		EndGadgetUse(true);
-	}
-}
-
-void ABoarPlayerCharacter::RestoreAirNetDropMovement()
-{
-	if (!bAirNetDropMovementOverridden)
-		return;
-
-	bAirNetDropMovementOverridden = false;
-
-	if (UCharacterMovementComponent* Move = GetCharacterMovement())
-	{
-		Move->GravityScale = SavedAirNetDropGravityScale;
-		Move->AirControl = SavedAirNetDropAirControl;
-	}
-}
-
-void ABoarPlayerCharacter::EndAirNetDrop()
-{
-	RestoreAirNetDropMovement();
-
-	if (AirNetDropPhase == EAirNetDropPhase::None)
-		return;
-
-	AirNetDropPhase = EAirNetDropPhase::None;
-	AirNetDropPhaseElapsed = 0.0f;
-	AirNetDropDiveElapsed = 0.0f;
-
-	// 中断時（被弾・Stage終了など）は再生中のAnimationを止める。完了済みなら何もしない。
-	UAnimMontage* Montage = AirNetDropMontage;
-	ClearAirNetDropMontageDelegate();
-	AirNetDropMontage = nullptr;
-	UAnimInstance* AnimInstance = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
-	if (AnimInstance && Montage && AnimInstance->Montage_IsPlaying(Montage))
-	{
-		AnimInstance->Montage_Stop(AirNetDropBlendTime, Montage);
-	}
-}
-
-bool ABoarPlayerCharacter::PlayAirNetDropAnimation(UAnimSequenceBase* Animation, float PlayRate, int32 LoopCount, float StartTime)
-{
-	UAnimInstance* AnimInstance = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
-	if (AnimInstance == nullptr || Animation == nullptr)
-		return false;
-
-	// 前段階のMontageは次の再生で割り込み終了するため、中断扱いにならないよう先に通知を外す。
-	ClearAirNetDropMontageDelegate();
-	UAnimMontage* Montage = AnimInstance->PlaySlotAnimationAsDynamicMontage(Animation, AirNetDropSlotName,
-		AirNetDropBlendTime, AirNetDropBlendTime, PlayRate, LoopCount, -1.0f, StartTime);
-	AirNetDropMontage = Montage;
-
-	if (Montage == nullptr)
-		return false;
-
-	FOnMontageEnded EndedDelegate;
-	EndedDelegate.BindUObject(this, &ABoarPlayerCharacter::OnAirNetDropMontageEnded);
-	AnimInstance->Montage_SetEndDelegate(EndedDelegate, Montage);
-	return true;
-}
-
-void ABoarPlayerCharacter::ClearAirNetDropMontageDelegate()
-{
-	UAnimInstance* AnimInstance = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
-
-	// ブレンドアウト中のインスタンスにも届くよう、再生中かどうかに関わらず外す。
-	if (AnimInstance && AirNetDropMontage)
-	{
-		FOnMontageEnded Unbound;
-		AnimInstance->Montage_SetEndDelegate(Unbound, AirNetDropMontage);
-	}
-}
-
-void ABoarPlayerCharacter::OnAirNetDropMontageEnded(UAnimMontage* Montage, bool bInterrupted)
-{
-	if (Montage != AirNetDropMontage || AirNetDropPhase == EAirNetDropPhase::None)
-		return;
-
-	AirNetDropMontage = nullptr;
-
-	if (bInterrupted)
-	{
-		// GameOver・Clear演出など外部のMontageに割り込まれた場合は中断終了する。
 		EndGadgetUse(true);
 		return;
 	}
 
-	switch (AirNetDropPhase)
-	{
-	case EAirNetDropPhase::Anticipation:
-		// 通常はTick側が先に切り替えるが、低FPSでAnimationが先に終わった場合もここで進める。
-		BeginAirNetDropDive();
-
-		if (!EnterAirNetDropPhase(EAirNetDropPhase::Swing))
-			EndGadgetUse(true);
-
-		break;
-	case EAirNetDropPhase::Swing:
-		if (!EnterAirNetDropPhase(EAirNetDropPhase::Drop))
-			EndGadgetUse(true);
-
-		break;
-	case EAirNetDropPhase::Drop:
-		BeginAirNetDropRecovery();
-		break;
-	default:
-		// 引き戻し・着地の完了で空中アミ捕獲を終える。
-		FinishGadgetUseAnimation(false);
-		break;
-	}
+	// 引き戻し・着地の完了で空中アミ捕獲を終える。
+	FinishGadgetUseAnimation(false);
 }
