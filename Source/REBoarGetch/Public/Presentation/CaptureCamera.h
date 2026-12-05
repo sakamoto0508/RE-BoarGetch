@@ -1,0 +1,71 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Nodes/ACFCameraNode_SpiralOrbit.h"
+
+/**
+ * 捕獲演出のカメラの計算（注視点・Orbitの開始角・Orbitの事前確認の判定・FOV Punch In）です。WorldもActorも持ちません。
+ * Boarの大きさ・Playerの向き・Sweepの結果は捕獲演出Componentが集めて渡し、カメラの再生・適用もComponentが行います。
+ */
+struct REBOARGETCH_API FCaptureCamera
+{
+	/** FOV Punch Inで設定できる視野角の範囲（度）。 */
+	static constexpr float MinFieldOfView = 5.f;
+	static constexpr float MaxFieldOfView = 170.f;
+
+	/** Orbitの事前確認で軌道上を調べる最少の点数。 */
+	static constexpr int32 MinOrbitProbeSamples = 4;
+
+	/** 足元(0)〜頭頂(1)のうちHeightRatioの高さにある、Boundsの中心の真上・真下の点です。 */
+	static FVector GetFocusFromBounds(const FVector& Origin, const FVector& BoxExtent, float HeightRatio);
+
+	/** 複数の注視点の中心です（空ならゼロ）。 */
+	static FVector GetGroupCenter(TConstArrayView<FVector> Points);
+
+	/**
+	 * UACFCameraNode_SpiralOrbitの開始角と同じ規則で、Orbitを始めるYawを求めます（デバッグ表示と事前確認を実際の軌道と一致させるため）。
+	 * @param ControlYaw Control RotationのYaw。Player Controllerが無ければ未設定です。
+	 * @param PawnLocation PlayerのPawnの位置。Pawnが無ければnullptrです。
+	 */
+	static float GetOrbitStartYaw(EACFCameraSpiralStart StartMode, float StartAngleOffset,
+		TOptional<float> ControlYaw, const FVector* PawnLocation, const FVector& Focus);
+
+	/** 事前確認で調べる点の数です（設定値が少なすぎても最少の点数は調べます）。 */
+	static int32 GetProbeSampleCount(int32 ConfiguredSamples);
+
+	/** 事前確認のI番目の点の時刻です（軌道を等分した各区間の中央）。 */
+	static float GetProbeSampleTime(int32 Index, int32 SampleCount, float OrbitDuration);
+
+	/** 注視点からカメラ位置へのSweepが、必要な余白より手前で当たったら塞がっている点です。 */
+	static bool IsProbeBlocked(bool bHit, float HitDistance, float CameraDistance, float MinClearanceRatio);
+
+	/** 塞がった点の割合が上限以下ならOrbitを再生します。 */
+	static bool IsOrbitFeasible(int32 BlockedCount, int32 SampleCount, float MaxBlockedFraction);
+
+	/** ACFが無いときのFOV Punch In：Sinカーブで一度狭めてから元の視野角へ戻します。 */
+	static float GetPunchInFieldOfView(float OriginalFOV, float ZoomAmount, float Age, float Duration);
+};
+
+/** Orbit中に実際に描画されたカメラ位置を、注視点基準の円柱座標で測った記録です（ログ・デバッグ用）。 */
+struct REBOARGETCH_API FCaptureOrbitMeasure
+{
+	/** 注視点の周りを移動した角度の合計（度）。Yawは巻き戻して累積します。 */
+	float Degrees = 0.f;
+	/** 注視点からの高さの最小・最大（cm）。まだ測っていなければ±最大値です。 */
+	float MinHeight = TNumericLimits<float>::Max();
+	float MaxHeight = TNumericLimits<float>::Lowest();
+
+	/** 測り直します。 */
+	void Reset();
+
+	/** 注視点からカメラ位置への差を1回分記録します。 */
+	void AddCameraOffset(const FVector& Offset);
+
+	/** 測っていなければ0の、高さの最小・最大です（終了ログ用）。 */
+	float GetMinHeightOrZero() const { return bHasSample ? MinHeight : 0.f; }
+	float GetMaxHeightOrZero() const { return bHasSample ? MaxHeight : 0.f; }
+
+private:
+	float PrevYaw = 0.f;
+	bool bHasSample = false;
+};
