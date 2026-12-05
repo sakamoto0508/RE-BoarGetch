@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Boar/BoarAttackUtilities.h"
 #include "StateTreeTaskBase.h"
 #include "Boar/StateTree/BoarAttackTask.h"
 #include "BoarAttackPlayerTask.generated.h"
@@ -34,14 +35,8 @@ struct FBoarAttackPlayerTaskInstanceData
 	/** 後退開始位置です。 */
 	FVector RetreatStartLocation = FVector::ZeroVector;
 
-	/** タスク開始前の移動速度です。 */
-	float OriginalWalkSpeed = 0.0f;
-
-	/** タスク開始前の、移動方向へ自動回転する設定です。 */
-	bool bOriginalOrientRotationToMovement = false;
-
-	/** タスク開始前の、Controllerの向きへ自動回転する設定です。 */
-	bool bOriginalUseControllerDesiredRotation = false;
+	/** タスク開始前の移動設定（速度・自動回転）の控えです。 */
+	FBoarAttackMovementSnapshot SavedMovement;
 
 	/** 突進終了通知を送信済みかです。 */
 	bool bChargeFinishedNotified = false;
@@ -90,9 +85,6 @@ private:
 
 	/** 共通の開始条件を満たしたタスクの攻撃予兆を開始します。 */
 	void BeginTelegraph(FInstanceDataType& InstanceData, ABoarBase* Boar) const;
-
-	/** 後退中に変更した自動回転の設定を元へ戻します。 */
-	void RestoreRotationSettings(const FInstanceDataType& InstanceData, ABoarBase* Boar) const;
 
 	/** 後退終了後、対象の認識状態にかかわらず硬直へ移ります。 */
 	void BeginRecovery(FInstanceDataType& InstanceData, ABoarBase* Boar) const;

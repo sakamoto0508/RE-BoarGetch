@@ -56,7 +56,7 @@ bool FBoarGameplayRegressionTest::RunTest(const FString& Parameters)
 	Attack.Phase = EBoarChargeAttackPhase::Retreat;
 	Attack.bCleanupCompleted = false;
 	Attack.bChargeFinishedNotified = true;
-	Attack.OriginalWalkSpeed = Boar->GetCharacterMovement()->MaxWalkSpeed;
+	Attack.SavedMovement.WalkSpeed = Boar->GetCharacterMovement()->MaxWalkSpeed;
 	Task.TickAttack(Attack, .01f);
 	TestTrue(TEXT("認識中でも必ず硬直へ進む"), Attack.Phase == EBoarChargeAttackPhase::Recovery);
 	TestTrue(TEXT("硬直時間中は終了しない"), Task.TickAttack(Attack, .1f) == EStateTreeRunStatus::Running);
