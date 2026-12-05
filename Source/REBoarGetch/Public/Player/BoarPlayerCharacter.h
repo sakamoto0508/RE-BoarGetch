@@ -15,6 +15,7 @@ class UCaptureComponent;
 class UPlayerHitReactionComponent;
 class UPlayerAirNetDropComponent;
 class UFootstepDustComponent;
+class UPlayerJumpDustComponent;
 class UCameraComponent;
 class USpringArmComponent;
 class UPrimitiveComponent;
@@ -121,8 +122,10 @@ protected:
 	virtual void Tick(float DeltaSeconds) override;
 	/** 地上・上昇・落下への遷移に合わせてプレイヤー行動状態を更新します。 */
 	virtual void OnMovementModeChanged(EMovementMode PrevMovementMode, uint8 PreviousCustomMode) override;
-	/** 空中被弾のStunは着地してから残り時間の計測を始めます。 */
+	/** 空中被弾のStunは着地してから残り時間の計測を始めます。着地SE・着地の土煙もここで1回だけ通知します。 */
 	virtual void Landed(const FHitResult& Hit) override;
+	/** ジャンプが実際に成立したとき（入力の受付ではなく跳躍速度の適用後）に、土煙の演出へ地上／空中ジャンプを通知します。 */
+	virtual void OnJumped_Implementation() override;
 	/** Level遷移・Retry・破棄でStunのTimerと状態を残さず、演出側へ終了を通知します。 */
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
@@ -433,6 +436,10 @@ private:
 	/** 走行中の接地で足元に出す土煙（演出のみ）。量・勢い・色はこのComponentのDetailsで調整します。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components",meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UFootstepDustComponent> FootstepDustComponent;
+
+	/** ジャンプ・二段ジャンプ・着地で足元に出す土煙（演出のみ）。量・広がり・色はこのComponentのDetailsで調整します。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components",meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UPlayerJumpDustComponent> JumpDustComponent;
 
 	/** 独自のカメラ制御用Component。（Aim・LockOnなどを担当） */
 	//UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components",meta = (AllowPrivateAccess = "true"))
