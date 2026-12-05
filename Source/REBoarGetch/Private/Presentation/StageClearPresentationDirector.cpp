@@ -1,4 +1,6 @@
 #include "Presentation/StageClearPresentationDirector.h"
+#include "Presentation/PresentationMontage.h"
+#include "Presentation/StageClearPresentationCurves.h"
 #include "REBoarGetch.h"
 #include "UI/BoarUILayers.h"
 
@@ -27,35 +29,16 @@ namespace StageClearPresentation
 	/** CapsuleのHalf Heightが取れないときの既定値（cm）。 */
 	constexpr float DefaultCapsuleHalfHeight = 90.f;
 
-	// ---- 勝利カメラの向きの選び方 ----
-
-	/** 基本の左右の向きで塞がっていたとき、さらに外側へ振る角度（度）。 */
-	constexpr float CameraFallbackYawStep = 45.f;
+	// ---- 勝利カメラ ----
 
 	/** カメラの最終位置までのSweep球と、現在のカメラから開始位置までのSweep球の半径（cm）。 */
 	constexpr float CameraProbeRadius = 15.f;
 	constexpr float BlendPathProbeRadius = 10.f;
 
-	/** 現在のカメラから開始位置までが通る向きを優先するための加点と、より良いとみなす最小の差。 */
-	constexpr float ClearBlendPathBonus = .5f;
-	constexpr float BetterScoreMargin = .05f;
-
-	/** 壁の手前で止めるとき、当たった位置からさらに手前に戻す距離（cm）。 */
-	constexpr float RetreatWallMargin = 20.f;
-
 	// ---- アニメーション ----
-
-	/** Montageが見た目に反映されているかを確認するまで待つフレーム数（Slotの重みは1フレーム遅れて入る）。 */
-	constexpr int32 MontageCheckFrame = 2;
-
-	/** 勝利Montageを止める位置: 終端からBlend Out＋この秒数手前（最低でもこの秒数手前）。 */
-	constexpr float MontageHoldMargin = .05f;
 
 	/** 演出終了時に勝利Montageを止めるBlend時間（秒）。 */
 	constexpr float StopMontageBlend = .1f;
-
-	/** 代替ジャンプの滞空時間（秒）。 */
-	constexpr float FallbackJumpDuration = .55f;
 
 	// ---- VFX ----
 
@@ -73,13 +56,6 @@ namespace StageClearPresentation
 	constexpr float TransferVFXLift = 2.f;
 	constexpr float TransferVFXScale = .7f;
 	constexpr float TransferVFXAlpha = .85f;
-
-	/** 発光の開始時の明るさと、分解の最後に1を少し超えて完全に消すためのDissolveProgressの終点。 */
-	constexpr float GlowStartAmount = .1f;
-	constexpr float DissolveProgressEnd = 1.02f;
-
-	/** 分解開始時にDataMaterialの発光へ足す量（終了時には0）。 */
-	constexpr float DissolveGlowExtra = .5f;
 
 	/** 0除算・極端に短い演出を避けるための各時間の下限（秒）。 */
 	constexpr float MinRampDuration = .01f;
@@ -204,13 +180,8 @@ void AStageClearPresentationDirector::BeginVictoryShot()
 	const FVector Forward = Player->GetActorForwardVector().GetSafeNormal2D();
 
 	// 斜め前の片側→反対側→それぞれさらに外側→真正面の順に試す。
-	const float Candidates[] = {
-		CameraYawOffset,
-		-CameraYawOffset,
-		CameraYawOffset + CameraFallbackYawStep,
-		-CameraYawOffset - CameraFallbackYawStep,
-		0.f
-	};
+	const TStaticArray<float, FStageClearPresentationCurves::CameraCandidateCount> Candidates =
+		FStageClearPresentationCurves::GetCameraYawCandidates(CameraYawOffset);
 
 	float BestFraction = -1.f;
 	float BestScore = -1.f;
@@ -235,8 +206,8 @@ void AStageClearPresentationDirector::BeginVictoryShot()
 		const bool bBlendBlocked = GetWorld()->SweepTestByChannel(CurrentCamera, Start, FQuat::Identity, ECC_Camera,
 			FCollisionShape::MakeSphere(BlendPathProbeRadius), Params);
 
-		const float Score = Fraction + (bBlendBlocked ? 0.f : ClearBlendPathBonus);
-		if (Score > BestScore + BetterScoreMargin)
+		const float Score = FStageClearPresentationCurves::ScoreCameraCandidate(Fraction, bBlendBlocked);
+		if (FStageClearPresentationCurves::IsBetterCameraScore(Score, BestScore))
 		{
 			BestScore = Score;
 			BestFraction = Fraction;
@@ -249,10 +220,8 @@ void AStageClearPresentationDirector::BeginVictoryShot()
 	}
 
 	// 最終位置まで通らない場合は、通れる距離だけ後退します（近距離側は維持）。
-	const float Full = FVector(CameraDistance + RetreatDistance, 0, CameraHeight + RetreatHeight).Size();
-	const float Near = FVector(CameraDistance, 0, CameraHeight).Size();
-	const float Allowed = FMath::Max(Near, Full * BestFraction - RetreatWallMargin);
-	const float Scale = Full > Near ? FMath::Clamp((Allowed - Near) / (Full - Near), 0.f, 1.f) : 1.f;
+	const float Scale = FStageClearPresentationCurves::GetRetreatScale(
+		CameraDistance, CameraHeight, RetreatDistance, RetreatHeight, BestFraction);
 	MaxRetreatDistance = RetreatDistance * Scale;
 	MaxRetreatHeight = RetreatHeight * Scale;
 
@@ -284,19 +253,19 @@ void AStageClearPresentationDirector::BeginVictoryShot()
 
 FVector AStageClearPresentationDirector::ComputeCameraLocation(float A) const
 {
-	return VictoryFocusPoint
-		+ CameraDirection * (CameraDistance + MaxRetreatDistance * A)
-		+ FVector(0, 0, CameraHeight + MaxRetreatHeight * A);
+	FStageClearCameraLayout Layout;
+	Layout.FocusPoint = VictoryFocusPoint;
+	Layout.Direction = CameraDirection;
+	Layout.Distance = CameraDistance;
+	Layout.Height = CameraHeight;
+	Layout.RetreatDistance = MaxRetreatDistance;
+	Layout.RetreatHeight = MaxRetreatHeight;
+	return FStageClearPresentationCurves::GetCameraLocation(Layout, A);
 }
 
 float AStageClearPresentationDirector::EvaluateRetreat(float T) const
 {
-	T = FMath::Clamp(T, 0.f, 1.f);
-
-	if (RetreatCurve)
-		return FMath::Clamp(RetreatCurve->GetFloatValue(T), 0.f, 1.f);
-
-	return FMath::InterpEaseInOut(0.f, 1.f, T, RetreatEaseExponent);
+	return FStageClearPresentationCurves::EvaluateRetreat(T, RetreatCurve, RetreatEaseExponent);
 }
 
 void AStageClearPresentationDirector::UpdateCamera(float A)
@@ -337,34 +306,19 @@ void AStageClearPresentationDirector::UpdateMontage()
 	if (!Player)
 		return;
 
-	if (bMontagePlaying && !bSingleNodePlayback && bAllowSingleNodeFallback && ++MontageCheckFrames == MontageCheckFrame)
+	if (bMontagePlaying && !bSingleNodePlayback && bAllowSingleNodeFallback
+		&& ++MontageCheckFrames == FPresentationMontage::SlotCheckFrame)
 	{
 		// Slotが現在のAnimGraph経路に無いとMontageは見た目に反映されません。その場合は同じアニメをSingle Nodeで再生します。
-		UAnimInstance* Anim = Player->GetMesh()->GetAnimInstance();
-		const FName Slot = VictoryMontage->SlotAnimTracks.IsEmpty()
-			? NAME_None
-			: VictoryMontage->SlotAnimTracks[0].SlotName;
-
-		UAnimSequenceBase* Sequence = VictoryAnimation.Get();
-		if (!Sequence && !VictoryMontage->SlotAnimTracks.IsEmpty()
-			&& !VictoryMontage->SlotAnimTracks[0].AnimTrack.AnimSegments.IsEmpty())
+		if (UAnimSequenceBase* Sequence = FPresentationMontage::SwitchToSingleNodeIfSlotInactive(
+			*Player->GetMesh(), *VictoryMontage, VictoryAnimation.Get(), MontagePlayRate))
 		{
-			Sequence = VictoryMontage->SlotAnimTracks[0].AnimTrack.AnimSegments[0].GetAnimReference();
-		}
-
-		if (Anim && Sequence && Anim->GetSlotNodeGlobalWeight(Slot) <= KINDA_SMALL_NUMBER)
-		{
-			const float Position = Anim->Montage_GetPosition(VictoryMontage);
-			Anim->Montage_Stop(0.f, VictoryMontage);
-			Player->GetMesh()->PlayAnimation(Sequence, false);
-			Player->GetMesh()->SetPosition(Position, false);
-			Player->GetMesh()->SetPlayRate(MontagePlayRate);
 			bSingleNodePlayback = true;
 			bMontageHeld = true; // 非ループのSingle Nodeは最終フレームで停止し、掲げた姿勢を保持します。
 
 			UE_LOG(LogREBoarGetch, Log,
 				TEXT("[StageClear] Slot '%s' がAnimGraphで有効ではないため、%s を単体ノードとして再生します。"),
-				*Slot.ToString(), *GetNameSafe(Sequence));
+				*FPresentationMontage::GetSlotName(*VictoryMontage).ToString(), *GetNameSafe(Sequence));
 		}
 	}
 
@@ -372,8 +326,8 @@ void AStageClearPresentationDirector::UpdateMontage()
 	{
 		// 最終ポーズ（網を掲げた姿勢）で止め、消失が終わるまで通常AnimBPへ戻しません。
 		UAnimInstance* Anim = Player->GetMesh()->GetAnimInstance();
-		const float HoldAt = VictoryMontage->GetPlayLength()
-			- FMath::Max(MontageHoldMargin, VictoryMontage->BlendOut.GetBlendTime() + MontageHoldMargin);
+		const float HoldAt = FStageClearPresentationCurves::GetMontageHoldPosition(
+			VictoryMontage->GetPlayLength(), VictoryMontage->BlendOut.GetBlendTime());
 
 		if (Anim && Anim->Montage_IsPlaying(VictoryMontage) && Anim->Montage_GetPosition(VictoryMontage) >= HoldAt)
 		{
@@ -385,8 +339,7 @@ void AStageClearPresentationDirector::UpdateMontage()
 	if (bFallbackJump)
 	{
 		// Montageが無いときは、Meshを上下させるだけの小さなジャンプで代用する。
-		const float JumpProgress = FMath::Clamp((MontageAge - FallbackJumpDelay) / FallbackJumpDuration, 0.f, 1.f);
-		const float H = FallbackJumpHeight * FMath::Sin(PI * JumpProgress);
+		const float H = FStageClearPresentationCurves::GetFallbackJumpHeight(MontageAge, FallbackJumpDelay, FallbackJumpHeight);
 		Player->GetMesh()->SetRelativeLocation(MeshOriginalRelativeLocation + FVector(0, 0, H));
 	}
 }
@@ -448,7 +401,7 @@ void AStageClearPresentationDirector::BeginGlow(float RampDuration)
 
 	GlowMID = UMaterialInstanceDynamic::Create(GlowMaterial, this);
 	GlowMID->SetVectorParameterValue(TEXT("GlowColor"), DataColor);
-	GlowMID->SetScalarParameterValue(TEXT("GlowAmount"), GlowStartAmount);
+	GlowMID->SetScalarParameterValue(TEXT("GlowAmount"), FStageClearPresentationCurves::GetGlowAmount(0.f, GlowRamp));
 
 	for (FStageClearHiddenMesh& M : HiddenMeshes)
 	{
@@ -682,8 +635,7 @@ void AStageClearPresentationDirector::TickPresentation(float Dt)
 	if (bGlowing && GlowMID && !bDissolving)
 	{
 		GlowAge += Dt;
-		GlowMID->SetScalarParameterValue(TEXT("GlowAmount"),
-			FMath::Lerp(GlowStartAmount, 1.f, FMath::SmoothStep(0.f, GlowRamp, GlowAge)));
+		GlowMID->SetScalarParameterValue(TEXT("GlowAmount"), FStageClearPresentationCurves::GetGlowAmount(GlowAge, GlowRamp));
 	}
 
 	// ---- 分解 ----
@@ -693,15 +645,15 @@ void AStageClearPresentationDirector::TickPresentation(float Dt)
 
 		if (!bDissolveFinished)
 		{
-			const float P = FMath::Clamp(DissolveAge / DissolveDuration, 0.f, 1.f);
+			const FStageClearDissolveSample Sample = FStageClearPresentationCurves::SampleDissolve(DissolveAge, DissolveDuration);
 
 			if (DataMID)
 			{
-				DataMID->SetScalarParameterValue(TEXT("DissolveProgress"), FMath::Lerp(0.f, DissolveProgressEnd, P));
-				DataMID->SetScalarParameterValue(TEXT("GlowAmount"), 1.f + DissolveGlowExtra * (1.f - P));
+				DataMID->SetScalarParameterValue(TEXT("DissolveProgress"), Sample.Progress);
+				DataMID->SetScalarParameterValue(TEXT("GlowAmount"), Sample.GlowAmount);
 			}
 
-			if (P >= 1.f)
+			if (DissolveAge >= DissolveDuration)
 			{
 				FinishDissolve();
 			}
@@ -720,8 +672,8 @@ void AStageClearPresentationDirector::TickPresentation(float Dt)
 		RetreatAge += Dt;
 		UpdateCamera(EvaluateRetreat(RetreatAge / RetreatDuration));
 
-		const float FadeStart = RetreatDuration - ParticleFadeDuration;
-		const float ParticleAlpha = 1.f - FMath::Clamp((RetreatAge - FadeStart) / ParticleFadeDuration, 0.f, 1.f);
+		const float FadeStart = FStageClearPresentationCurves::GetParticleFadeStart(RetreatDuration, ParticleFadeDuration);
+		const float ParticleAlpha = FStageClearPresentationCurves::GetParticleAlpha(RetreatAge, RetreatDuration, ParticleFadeDuration);
 
 		if (IsValid(FragmentComponent))
 		{
@@ -769,14 +721,8 @@ void AStageClearPresentationDirector::RestoreVisuals()
 			Player->GetMesh()->SetRelativeLocation(MeshOriginalRelativeLocation);
 		}
 
-		if (bSingleNodePlayback)
-		{
-			Player->GetMesh()->SetAnimationMode(EAnimationMode::AnimationBlueprint);
-		}
-		else if (UAnimInstance* Anim = Player->GetMesh()->GetAnimInstance(); Anim && VictoryMontage && bMontagePlaying)
-		{
-			Anim->Montage_Stop(StageClearPresentation::StopMontageBlend, VictoryMontage);
-		}
+		FPresentationMontage::Stop(*Player->GetMesh(), VictoryMontage, bSingleNodePlayback, bMontagePlaying,
+			StageClearPresentation::StopMontageBlend);
 	}
 
 	DestroyParticles();
