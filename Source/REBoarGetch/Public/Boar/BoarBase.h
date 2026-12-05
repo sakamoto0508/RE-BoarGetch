@@ -11,12 +11,17 @@
 
 class UCaptureComponent;
 class UFootstepDustComponent;
+class UBoarDiscoveryIconComponent;
 class ACage;
 class APawn;
 class UAnimSequenceBase;
 class UAnimMontage;
 class UAudioComponent;
 class USoundBase;
+class ABoarBase;
+
+/** Boarがプレイヤーを「認識していない→認識した」に変わった瞬間の通知です。 */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBoarPlayerDiscoveredSignature, ABoarBase*, Boar, APawn*, DiscoveredPlayer);
 
 /** 種別設定に従って知覚・行動・スタミナ・捕獲状態を管理する。 */
 UCLASS()
@@ -59,6 +64,13 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Boar|AI")
 	bool RefreshPerceptionTargets();
+
+	/**
+	 * プレイヤーを新たに認識した瞬間（RefreshPerceptionTargetsの中）に1回だけ呼ばれます。認識が続いている間は呼ばれません。
+	 * 発見SE（Audio.Alert）の有無やAlertCooldownとは独立で、演出側の間引きは受け手が決めます。捕獲されると状態を戻し、解放後の最初の発見でも呼ばれます。
+	 */
+	UPROPERTY(BlueprintAssignable, Category = "Boar|AI")
+	FBoarPlayerDiscoveredSignature OnPlayerDiscovered;
 
 	/** 現在認識中のプレイヤーです。 */
 	UFUNCTION(BlueprintPure, Category = "Boar|AI")
@@ -480,6 +492,10 @@ private:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Boar|Components", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UFootstepDustComponent> FootstepDustComponent;
 
+	/** プレイヤーを発見した瞬間に頭上へ出す「！」（演出のみ）。Normal／Red／Blueで共通です。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Boar|Components", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UBoarDiscoveryIconComponent> DiscoveryIconComponent;
+
 	/** 檻から解放するときにNavMesh上の出現地点を探す半径です。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Boar|Capture",
 		meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
@@ -553,6 +569,8 @@ private:
 
 	/** 警戒音を「認識していない→認識した」の変化でだけ鳴らすための前回状態です。 */
 	bool bPlayerAwareForAudio = false;
+	/** OnPlayerDiscoveredを「認識していない→認識した」の変化でだけ呼ぶための前回状態です。捕獲時にfalseへ戻します。 */
+	bool bPlayerAwareForDiscovery = false;
 	/** 警戒音の再生間隔を制御する最終再生時刻（秒）。 */
 	double LastAlertSoundTime = -1.0e9;
 };

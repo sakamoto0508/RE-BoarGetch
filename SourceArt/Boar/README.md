@@ -22,6 +22,7 @@ Mesh・Skeletonは作り直さず、`UEExport/` にUEから書き出したIdle�
 設計値（DataAssetの実値に合わせてある。値を変えた場合は該当スクリプトの速度も合わせる）：
 
 - A_Boar_Trot 4.5m/s（BaseWalkSpeed 450）/ A_Boar_Run 6.75m/s（青の逃走 450×1.5）/ A_Boar_Charge 10m/s（ChargeSpeed 1000）
+- A_Boar_Walk 1.5m/s・0.467秒ループ（Normalの徘徊 BaseWalkSpeed 150。`build_walk.py`）。BS_BoarLocomotion_V2 の歩きのサンプル（X=0.333）に等倍で置き、Idleのサンプルは歩きと周期がそろうRateScale（0.0714）にしてある。UEへの取り込みは `Scripts/setup_walk.py`（Editorを閉じて `Tools/Verification/run_ue_py.sh "$PWD/SourceArt/Boar/Scripts/setup_walk.py"`）
 - A_Boar_AttackTelegraph 1.0秒（ABPが予兆時間に合わせて再生速度を調整）
 - A_Boar_ChargeRecovery 1.0秒（後退 300cm/s・200cm に同期）
 - A_Boar_PivotTurn_L・R 0.6秒ループ（逃走開始の旋回用。旋回150度/秒で足滑り0。`build_pivot.py`、AKI-152）

@@ -9,6 +9,7 @@
 #include "Animation/AnimSequenceBase.h"
 #include "BrainComponent.h"
 #include "Cage/Cage.h"
+#include "Component/BoarDiscoveryIconComponent.h"
 #include "Component/CaptureComponent.h"
 #include "Component/FootstepDustComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -148,6 +149,9 @@ ABoarBase::ABoarBase(const FObjectInitializer& ObjectInitializer)
 	FootstepDustComponent->StreakLength = 90.0f;
 	FootstepDustComponent->Spread = 0.45f;
 	FootstepDustComponent->MinIntervalPerFoot = 0.08f;
+
+	DiscoveryIconComponent = CreateDefaultSubobject<UBoarDiscoveryIconComponent>(TEXT("DiscoveryIconComponent"));
+	DiscoveryIconComponent->SetupAttachment(GetRootComponent());
 }
 
 // Blueprintの既定値を含めてActorが完成した後にDataAsset設定を適用する。
@@ -316,6 +320,9 @@ bool ABoarBase::CaptureWithFeedback(bool bSharedFeedback)
 	StopBoarLoopingSounds();
 	SetActorTickEnabled(false);
 
+	// 捕獲中は認識更新が止まるため、捕獲前の「認識中」が残ると解放後の最初の発見を通知できない。
+	bPlayerAwareForDiscovery = false;
+
 	// 捕獲に成功したBoarは、演出が終わるまで元の位置に残す。確定を待つか即時確定するかはGameModeが決める。
 	ABoarGameMode::BeginCaptureResolution(this, bSharedFeedback);
 	return true;
@@ -397,6 +404,15 @@ bool ABoarBase::RefreshPerceptionTargets()
 		PlayBoarSound(ActiveSettings.Audio.Alert);
 	}
 	bPlayerAwareForAudio = bAwareNow;
+
+	// 発見通知は警戒音のCooldownや音の設定に縛られず、遷移のたびに出す（連打の間引きは受け手の演出が決める）。
+	// 受け手の処理中に再び認識更新が呼ばれても二重に通知しないよう、前回状態を先に更新してから通知する。
+	const bool bNewlyDiscovered = bAwareNow && !bPlayerAwareForDiscovery;
+	bPlayerAwareForDiscovery = bAwareNow;
+	if (bNewlyDiscovered)
+	{
+		OnPlayerDiscovered.Broadcast(this, PerceivedPlayer);
+	}
 
 	// 視界条件を満たす檻のうち、一番近い対象を取得する。
 	for (TActorIterator<ACage> It(World); It; ++It)

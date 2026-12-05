@@ -138,6 +138,20 @@ public:
 	static bool DrawVerificationWidgetComponent(class UWidgetComponent* Component);
 
 	/**
+	 * 検証用：Boarの発見アイコンを、表示開始からElapsed秒の見た目で止めて表示します（Tickしない撮影用のWorld向け）。
+	 * 再表示間隔は無視します。表示できなければfalse。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool PreviewVerificationDiscoveryIcon(class UBoarDiscoveryIconComponent* Component, float Elapsed);
+
+	/**
+	 * Curve FloatのKeyを、渡した(時刻, 値)の並びで丸ごと置き換えます（直線補間）。PythonからはRichCurveのKeyを編集できないため使います。
+	 * 保存はしません。Curveが無ければfalse。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
+	static bool SetCurveFloatKeys(class UCurveFloat* Curve, const TArray<FVector2D>& Keys);
+
+	/**
 	 * 検証用：一覧のPanel（PanelName）へ行Widget（UBoarLoadoutEntryの派生）を追加し、ラベル・選択・操作可否を設定します。
 	 * Gadget Lab・図鑑の一覧を、進行データの無いEditor Worldでも見た目だけ再現するために使います。追加した数を返します。
 	 */
