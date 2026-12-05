@@ -1,6 +1,12 @@
 #include "Boar/BoarEscapeMotion.h"
 #include "Boar/BoarDataAsset.h"
 
+namespace
+{
+	/** 切り返しの旋回時間の下限（秒）。0に近いと角速度が発散するため。 */
+	constexpr float MinPivotTurnTime = 0.05f;
+}
+
 bool FBoarEscapeMotion::IsPivoting() const
 {
 	return State.Phase == EBoarEscapeTurnPhase::Decelerate
@@ -220,4 +226,116 @@ FBoarEscapeThreatHoldResult FBoarEscapeMotion::UpdateThreatHold(double Now, bool
 	State.SessionStartTime = -1.0;
 	State.ThreatLostTime = -1.0;
 	return Result;
+}
+
+bool FBoarEscapeMotion::SetPhase(EBoarEscapeTurnPhase NewPhase, double Now, float CurrentYaw,
+                                 const FBoarEscapeTurnSettings& Settings)
+{
+	const bool bChanged = State.Phase != NewPhase;
+	if (bChanged)
+		State.PreviousPhase = State.Phase;
+
+	State.Phase = NewPhase;
+	State.PhaseElapsed = 0.0f;
+
+	if (NewPhase == EBoarEscapeTurnPhase::Brace)
+	{
+		// 切り返しで止まった時刻（デバッグ計測）。踏ん張りからやり直す再開では最初の値を残す。
+		if (State.PivotStartTime >= 0.0 && State.PivotHeldStartTime < 0.0)
+			State.PivotHeldStartTime = Now;
+
+		// 旋回に使える時間で、残りの角度を回り切る速度にする（再開時も残り角度から決め直す）。
+		// 踏ん張り中に向きを変えない設定では、踏ん張りの後の停止時間だけで回る（停止時間・旋回を終える時刻は同じ）。
+		float RemainingYaw = FRotator::NormalizeAxis(State.TurnTargetYaw - CurrentYaw) * State.TurnSign;
+		if (RemainingYaw < 0.0f)
+			RemainingYaw += 360.0f;
+
+		const float TurnTime = Settings.bHoldHeadingDuringBrace
+			                       ? Settings.PivotStopDuration - FMath::Min(Settings.BraceDuration, Settings.PivotStopDuration)
+			                       : Settings.PivotStopDuration;
+		State.PivotTurnRate = RemainingYaw / FMath::Max(TurnTime, MinPivotTurnTime);
+	}
+
+	if (NewPhase == EBoarEscapeTurnPhase::None)
+		State.TurnSign = 0.0f;
+
+	return bChanged;
+}
+
+void FBoarEscapeMotion::AdvancePhase(float DeltaSeconds)
+{
+	State.PhaseElapsed += DeltaSeconds;
+}
+
+void FBoarEscapeMotion::SetAcceleration(float StartRatio, float Duration)
+{
+	State.AccelerationStartRatio = StartRatio;
+	State.AccelerationDuration = Duration;
+}
+
+void FBoarEscapeMotion::BeginSession(double Now)
+{
+	// 逃走の継続時間（最短時間・逃げ切り判定）はここから数える。同じ逃走への再入では数え直さない。
+	State.SessionStartTime = Now;
+	State.ThreatLostTime = -1.0;
+}
+
+void FBoarEscapeMotion::BeginStartTurn(float TargetYaw, float YawDelta)
+{
+	State.TurnTargetYaw = TargetYaw;
+	State.TurnSign = YawDelta >= 0.0f ? 1.0f : -1.0f;
+	++State.StartTurnCount;
+}
+
+void FBoarEscapeMotion::BeginPivot(double Now, float TargetYaw, float YawDelta, EBoarEscapePivotReason Reason,
+                                   float ThreatDistance)
+{
+	// 旋回先と回転方向はここで固定し、旋回中にプレイヤーが動いても引き直さない。
+	State.TurnTargetYaw = TargetYaw;
+	State.TurnSign = YawDelta >= 0.0f ? 1.0f : -1.0f;
+	State.LastPivotTime = Now;
+	State.LastPivotReason = Reason;
+	++State.PivotCount;
+
+	// 旋回速度は踏ん張り（Brace）の開始時に、その時点の残り角度から決める（SetPhase）。
+	State.PivotTurnRate = 0.0f;
+
+	// デバッグ：捕獲チャンスが届く距離で起きたかを後で比べられるよう、開始時の距離を残す。
+	State.PivotStartTime = Now;
+	State.PivotHeldStartTime = -1.0;
+	State.PivotStartThreatDistance = ThreatDistance;
+	State.PivotMinThreatDistance = ThreatDistance;
+
+	// 方向維持（N秒）は旋回を終えて走り出してから始め直す。
+	State.CommitStartTime = -1.0;
+}
+
+void FBoarEscapeMotion::SetTurnDirection(float YawDelta)
+{
+	State.TurnSign = YawDelta >= 0.0f ? 1.0f : -1.0f;
+}
+
+void FBoarEscapeMotion::MarkExit(double Now)
+{
+	State.LastExitTime = Now;
+}
+
+void FBoarEscapeMotion::SetThreat(const AActor* Threat)
+{
+	if (Threat != nullptr)
+		State.Threat = Threat;
+}
+
+void FBoarEscapeMotion::TrackPivotThreatDistance(float ThreatDistance)
+{
+	if (State.PivotStartTime < 0.0 || ThreatDistance < 0.0f)
+		return;
+
+	if (State.PivotMinThreatDistance < 0.0f || ThreatDistance < State.PivotMinThreatDistance)
+		State.PivotMinThreatDistance = ThreatDistance;
+}
+
+void FBoarEscapeMotion::EndPivotTiming()
+{
+	State.PivotStartTime = -1.0;
 }

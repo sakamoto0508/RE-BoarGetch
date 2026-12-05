@@ -259,7 +259,7 @@ public:
 	float GetEscapeReferenceYawDelta(const FVector& Direction) const;
 
 	/** 逃げている相手（認識中のプレイヤー）を設定します。Escape TaskのTickから渡します（距離のデバッグ表示用）。 */
-	void SetEscapeThreat(const AActor* Threat) { if (Threat != nullptr) EscapeMotion.GetMutableState().Threat = Threat; }
+	void SetEscapeThreat(const AActor* Threat) { EscapeMotion.SetThreat(Threat); }
 
 	/** 方向維持の経過秒数と、その間の移動距離（cm）です。始まっていないときは負の値です。 */
 	float GetEscapeCommitElapsed() const;
@@ -381,7 +381,13 @@ private:
 	
 	/** 逃走状態と逃走ロジックを管理する。 */
 	FBoarEscapeMotion EscapeMotion;
-	
+
+	// ---- 旋回中の向き追従（MovementComponentの設定の控え。逃走状態ではなくエンジン側の状態なのでActorが持つ） ----
+	/** 向き追従（bOrientRotationToMovement）を止める前の値です。 */
+	bool bSavedOrientRotationToMovement = true;
+	/** 旋回中に向き追従を止めているか。 */
+	bool bOrientRotationHeld = false;
+
 	/** 距離・視野角・遮蔽・絶対発見距離から対象を認識できるか判定します。 */
 	bool CanDetectTarget(const AActor* TargetActor, float Distance) const;
 

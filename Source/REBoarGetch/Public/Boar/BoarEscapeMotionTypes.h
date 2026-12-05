@@ -105,12 +105,6 @@ struct FBoarEscapeMotionState
 	/** 今回の切り返しの旋回速度（度/秒）です。踏ん張り（Brace）の開始時に、残り角度をBrace＋Holdの時間で回り切れる値に決めます。 */
 	float PivotTurnRate = 0.0f;
 
-	// ---- 向き追従 ----
-	/** 向き追従（bOrientRotationToMovement）を止める前の値です。 */
-	bool bSavedOrientRotationToMovement = true;
-	/** 旋回中に向き追従を止めているか。 */
-	bool bOrientRotationHeld = false;
-
 	// ---- 維持方向と方向維持（N秒） ----
 	/** 維持している逃走方向（水平の単位ベクトル）です。ResetEscapeMotionで無効にします。 */
 	FVector Heading = FVector::ForwardVector;

@@ -5,15 +5,16 @@
 
 struct FBoarEscapeTurnSettings;
 
-/** 逃走時の状態遷移・方向維持・旋回を管理する。 */
+/**
+ * 逃走時の状態遷移・方向維持・旋回を管理する。WorldやActorは持たず、時刻（Now：ゲーム時間・秒）・向き・位置は引数で受け取る。
+ * 状態の書き換えはこのクラスの関数だけで行い、エンジン側の操作（向き・速度・Montage・停止）とログは呼び出し側（ABoarBase）が行う。
+ */
 class REBOARGETCH_API FBoarEscapeMotion
 {
 public:
 	// ---- 状態の窓口 ----
 	/** 逃走状態を読みます。 */
 	const FBoarEscapeMotionState& GetState() const { return State; }
-	/** 移行中だけの書き込み口です。*/
-	FBoarEscapeMotionState& GetMutableState() { return State; }
 
 	// ---- 旋回・切り返しの段階 ----
 	/** 切り返し中（減速〜旋回）か返します。 */
@@ -77,6 +78,44 @@ public:
 	 *  bActive：逃走中で相手がいる。bThreatPerceived：逃走相手を認識している。bOtherPerceived：別の相手を認識している。 */
 	FBoarEscapeThreatHoldResult UpdateThreatHold(double Now, bool bActive, bool bThreatPerceived, bool bOtherPerceived,
 	                                             const FBoarEscapeTurnSettings& Settings);
+
+	// ---- 段階の進行 ----
+	/** 段階を切り替えます。変わったかを返します。Braceに入るときは、残りの角度（CurrentYawから旋回先まで）から旋回速度を決めます。
+	 *  Noneに入るときは旋回方向を0にします。 */
+	bool SetPhase(EBoarEscapeTurnPhase NewPhase, double Now, float CurrentYaw, const FBoarEscapeTurnSettings& Settings);
+
+	/** 現在の段階の経過秒数を進めます。 */
+	void AdvancePhase(float DeltaSeconds);
+
+	/** 逃走開始・切り返しの後の加速（開始時の速度割合と加速時間）を決めます。 */
+	void SetAcceleration(float StartRatio, float Duration);
+
+	// ---- 逃走の開始・終了 ----
+	/** 新しい逃走を始めます。逃げ切り判定の開始時刻をNowにし、見失った時刻を消します。 */
+	void BeginSession(double Now);
+
+	/** 逃走開始の旋回の旋回先と方向を決めます。YawDelta：今の向きから旋回先までの角度（正で右）。 */
+	void BeginStartTurn(float TargetYaw, float YawDelta);
+
+	/** 切り返しを始めます。旋回先・方向・理由・回数・計測値を記録し、方向維持を止めます（旋回を終えて走り出してから始め直す）。
+	 *  旋回速度は踏ん張り（Brace）の開始時に決めます。 */
+	void BeginPivot(double Now, float TargetYaw, float YawDelta, EBoarEscapePivotReason Reason, float ThreatDistance);
+
+	/** 中断した旋回を再開するときの旋回方向を、残りの角度から決め直します。 */
+	void SetTurnDirection(float YawDelta);
+
+	/** 逃走Stateを抜けた時刻を記録します（直後の再入を「継続」と判定するため）。 */
+	void MarkExit(double Now);
+
+	/** 逃走相手を設定します。nullptrなら直前の相手を残します。 */
+	void SetThreat(const AActor* Threat);
+
+	// ---- デバッグ計測 ----
+	/** 切り返し中の逃走相手との最短距離を更新します。負の距離（相手なし）は無視します。 */
+	void TrackPivotThreatDistance(float ThreatDistance);
+
+	/** 切り返しの計測を終えます（加速を終えたとき）。 */
+	void EndPivotTiming();
 
 private:
 	/** 逃走システムのRuntime状態。 */

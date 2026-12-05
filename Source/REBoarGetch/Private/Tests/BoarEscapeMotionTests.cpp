@@ -4,7 +4,7 @@
 #include "Boar/BoarDataAsset.h"
 
 // FBoarEscapeMotionはWorldもActorも使わないため、時刻と位置を引数で渡して判定だけを確かめる。
-// 逃走の開始（SessionStartTime・段階の設定）はまだABoarBase側にあるので、準備ではGetMutableStateで状態を直接作る。
+// 状態は公開されている関数（BeginSession・SetPhaseなど）だけで作る。
 
 namespace BoarEscapeMotionTests
 {
@@ -34,7 +34,7 @@ bool FBoarEscapeMotionThreatHoldTest::RunTest(const FString& Parameters)
 	// 1) 見失う → 再認識 → また見失う → 逃げ切る、の一連の流れ。
 	{
 		FBoarEscapeMotion Motion;
-		Motion.GetMutableState().SessionStartTime = 0.0;
+		Motion.BeginSession(0.0);
 		auto Hold = [&](double Now, bool bThreatPerceived, bool bOtherPerceived = false)
 		{
 			return Motion.UpdateThreatHold(Now, true, bThreatPerceived, bOtherPerceived, Settings);
@@ -81,7 +81,7 @@ bool FBoarEscapeMotionThreatHoldTest::RunTest(const FString& Parameters)
 	// 2) 見失い猶予を過ぎても、最低逃走時間内は逃げ続ける。
 	{
 		FBoarEscapeMotion Motion;
-		Motion.GetMutableState().SessionStartTime = 0.0;
+		Motion.BeginSession(0.0);
 		Motion.UpdateThreatHold(0.1, true, false, false, Settings);
 		FBoarEscapeThreatHoldResult Result = Motion.UpdateThreatHold(2.5, true, false, false, Settings);
 		TestTrue(TEXT("見失い猶予を過ぎても最低逃走時間内はHolding"), Result.Outcome == EBoarEscapeThreatHold::Holding);
@@ -94,7 +94,7 @@ bool FBoarEscapeMotionThreatHoldTest::RunTest(const FString& Parameters)
 		FBoarEscapeTurnSettings Instant = Settings;
 		Instant.EscapeLoseDuration = 0.0f;
 		FBoarEscapeMotion Motion;
-		Motion.GetMutableState().SessionStartTime = 0.0;
+		Motion.BeginSession(0.0);
 		const FBoarEscapeThreatHoldResult Result = Motion.UpdateThreatHold(5.0, true, false, false, Instant);
 		TestTrue(TEXT("同じフレームで見失い始めた"), Result.bJustLost);
 		TestTrue(TEXT("同じフレームで逃げ切った"), Result.Outcome == EBoarEscapeThreatHold::Escaped);
@@ -104,7 +104,7 @@ bool FBoarEscapeMotionThreatHoldTest::RunTest(const FString& Parameters)
 	// 4) 無効なとき（逃走していない・設定オフ・逃走が始まっていない）はInactiveで、見失った時刻を消す。
 	{
 		FBoarEscapeMotion Motion;
-		Motion.GetMutableState().SessionStartTime = 0.0;
+		Motion.BeginSession(0.0);
 		Motion.UpdateThreatHold(1.0, true, false, false, Settings);
 		TestTrue(TEXT("準備：見失った時刻がある"), Motion.GetState().ThreatLostTime >= 0.0);
 		FBoarEscapeThreatHoldResult Result = Motion.UpdateThreatHold(1.5, false, false, false, Settings);
@@ -132,19 +132,22 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarEscapeMotionResetTest, "REBoarGetch.Spec.E
 
 bool FBoarEscapeMotionResetTest::RunTest(const FString& Parameters)
 {
+	using namespace BoarEscapeMotionTests;
+	const FBoarEscapeTurnSettings Settings = MakeSettings();
+
+	// 逃走中に切り返して踏ん張っている状態を作る。
 	FBoarEscapeMotion Motion;
-	FBoarEscapeMotionState& Setup = Motion.GetMutableState();
-	Setup.Phase = EBoarEscapeTurnPhase::Brace;
-	Setup.PhaseElapsed = 0.3f;
-	Setup.TurnSign = 1.0f;
-	Setup.PivotTurnRate = 90.0f;
-	Setup.PivotStartTime = 2.0;
-	Setup.Suspended.bValid = true;
-	Setup.LastExitTime = 5.0;
-	Setup.LastPivotEndTime = 4.0;
-	Setup.SessionStartTime = 1.0;
+	Motion.BeginSession(1.0);
 	Motion.SetHeading(FVector(0.0, 1.0, 0.0));
-	Motion.StartCommit(3.0, FVector::ZeroVector, false);
+	Motion.StartCommit(4.0, FVector::ZeroVector, true); // 前回の旋回終了：4.0
+	Motion.BeginPivot(4.5, 90.0f, 90.0f, EBoarEscapePivotReason::Reevaluate, 300.0f);
+	Motion.SetPhase(EBoarEscapeTurnPhase::Brace, 4.6, 0.0f, Settings);
+	Motion.AdvancePhase(0.3f);
+	FBoarSuspendedEscape Snapshot;
+	Snapshot.bValid = true;
+	Motion.SetSuspended(Snapshot);
+	Motion.MarkExit(5.0);
+	TestTrue(TEXT("準備：切り返しの旋回速度が決まっている"), Motion.GetState().PivotTurnRate > 0.0f);
 
 	TestTrue(TEXT("段階が動いていたらtrue"), Motion.Reset());
 
@@ -252,6 +255,90 @@ bool FBoarEscapeMotionCommitTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("旋回の終了時刻を記録する"), Motion.GetState().LastPivotEndTime, 200.0);
 	TestTrue(TEXT("旋回の直後は抑制する"), Motion.IsPivotCoolingDown(201.0, Settings));
 	TestFalse(TEXT("MinPivotIntervalを過ぎたら抑制しない"), Motion.IsPivotCoolingDown(201.3, Settings));
+	return true;
+}
+// 段階の進行：切り返しの開始・踏ん張りでの旋回速度・計測・Noneでの旋回方向の解除。
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarEscapeMotionPhaseTest, "REBoarGetch.Spec.EscapeMotion.Phase",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FBoarEscapeMotionPhaseTest::RunTest(const FString& Parameters)
+{
+	using namespace BoarEscapeMotionTests;
+	FBoarEscapeTurnSettings Settings = MakeSettings();
+	Settings.PivotStopDuration = 0.6f;
+	Settings.BraceDuration = 0.2f;
+	Settings.bHoldHeadingDuringBrace = true;
+
+	// 1) 切り返しの開始：旋回先・方向・計測値を記録し、方向維持を止める。
+	FBoarEscapeMotion Motion;
+	Motion.SetHeading(FVector(1.0, 0.0, 0.0));
+	Motion.StartCommit(10.0, FVector::ZeroVector, false);
+	Motion.BeginPivot(10.0, 90.0f, 90.0f, EBoarEscapePivotReason::NaturalObstacle, 400.0f);
+	const FBoarEscapeMotionState& State = Motion.GetState();
+	TestEqual(TEXT("旋回先"), State.TurnTargetYaw, 90.0f);
+	TestEqual(TEXT("右回り"), State.TurnSign, 1.0f);
+	TestTrue(TEXT("切り返しの理由"), State.LastPivotReason == EBoarEscapePivotReason::NaturalObstacle);
+	TestEqual(TEXT("切り返しの回数"), State.PivotCount, 1);
+	TestEqual(TEXT("旋回速度は踏ん張りで決めるので0"), State.PivotTurnRate, 0.0f);
+	TestTrue(TEXT("切り返し中は方向維持を止める"), State.CommitStartTime < 0.0);
+	TestEqual(TEXT("開始時の相手との距離"), State.PivotStartThreatDistance, 400.0f);
+
+	// 2) 減速 → 踏ん張り：残り角度を、踏ん張りの後の停止時間（0.6-0.2=0.4秒）で回り切る速度にする。
+	TestTrue(TEXT("段階が変わったらtrue"), Motion.SetPhase(EBoarEscapeTurnPhase::Decelerate, 10.0, 0.0f, Settings));
+	Motion.AdvancePhase(0.25f);
+	TestEqual(TEXT("経過秒数を進める"), State.PhaseElapsed, 0.25f, Tolerance);
+	Motion.SetPhase(EBoarEscapeTurnPhase::Brace, 10.3, 0.0f, Settings);
+	TestEqual(TEXT("段階を変えたら経過秒数は0"), State.PhaseElapsed, 0.0f);
+	TestTrue(TEXT("直前の段階"), State.PreviousPhase == EBoarEscapeTurnPhase::Decelerate);
+	TestEqual(TEXT("踏ん張り中は向きを変えない設定：90度を0.4秒で"), State.PivotTurnRate, 225.0f, Tolerance);
+	TestEqual(TEXT("止まった時刻を記録する"), State.PivotHeldStartTime, 10.3);
+	TestEqual(TEXT("踏ん張り中は向きを変えない"), Motion.GetTurnRate(Settings), 0.0f);
+	TestFalse(TEXT("同じ段階ならfalse"), Motion.SetPhase(EBoarEscapeTurnPhase::Brace, 10.4, 45.0f, Settings));
+	TestEqual(TEXT("踏ん張りからやり直しても止まった時刻は最初の値"), State.PivotHeldStartTime, 10.3);
+	TestEqual(TEXT("やり直しでは残り角度（45度）から決め直す"), State.PivotTurnRate, 112.5f, Tolerance);
+
+	FBoarEscapeTurnSettings TurnWhileBracing = Settings;
+	TurnWhileBracing.bHoldHeadingDuringBrace = false;
+	Motion.SetPhase(EBoarEscapeTurnPhase::Brace, 10.5, 0.0f, TurnWhileBracing);
+	TestEqual(TEXT("踏ん張り中も向きを変える設定：停止時間全体（0.6秒）で"), State.PivotTurnRate, 150.0f, Tolerance);
+
+	// 3) 左回りで逆側を向いているときは、決めた回転方向のまま遠回りする（旋回方向は引き直さない）。
+	Motion.BeginPivot(11.0, 90.0f, -90.0f, EBoarEscapePivotReason::Reevaluate, 300.0f);
+	Motion.SetPhase(EBoarEscapeTurnPhase::Brace, 11.0, 0.0f, TurnWhileBracing);
+	TestEqual(TEXT("左回りで90度先へは270度回る"), State.PivotTurnRate, 270.0f / 0.6f, Tolerance);
+	Motion.SetTurnDirection(30.0f);
+	TestEqual(TEXT("再開時は残りの角度から旋回方向を決め直す"), State.TurnSign, 1.0f);
+
+	// 4) 計測：切り返し中だけ最短距離を更新し、加速を終えたら計測を止める。
+	Motion.TrackPivotThreatDistance(-1.0f);
+	TestEqual(TEXT("相手がいない（負の距離）は無視"), State.PivotMinThreatDistance, 300.0f);
+	Motion.TrackPivotThreatDistance(150.0f);
+	Motion.TrackPivotThreatDistance(200.0f);
+	TestEqual(TEXT("最短距離だけ残す"), State.PivotMinThreatDistance, 150.0f);
+	Motion.EndPivotTiming();
+	Motion.TrackPivotThreatDistance(50.0f);
+	TestEqual(TEXT("計測を止めたら更新しない"), State.PivotMinThreatDistance, 150.0f);
+
+	// 5) 加速 → None：旋回方向を0に戻す。
+	Motion.SetAcceleration(0.4f, 0.8f);
+	TestEqual(TEXT("加速の開始割合"), State.AccelerationStartRatio, 0.4f);
+	TestEqual(TEXT("加速時間"), State.AccelerationDuration, 0.8f);
+	Motion.SetPhase(EBoarEscapeTurnPhase::Accelerate, 12.0, 90.0f, Settings);
+	Motion.SetPhase(EBoarEscapeTurnPhase::None, 12.8, 90.0f, Settings);
+	TestEqual(TEXT("Noneでは旋回方向を0にする"), State.TurnSign, 0.0f);
+	TestEqual(TEXT("旋回していなければ旋回方向は0"), Motion.GetTurnDirection(), 0.0f);
+
+	// 6) 逃走開始の旋回・逃走の開始と終了・相手。
+	FBoarEscapeMotion Start;
+	Start.BeginStartTurn(-120.0f, -120.0f);
+	TestEqual(TEXT("逃走開始の旋回は左回り"), Start.GetState().TurnSign, -1.0f);
+	TestEqual(TEXT("逃走開始の旋回の回数"), Start.GetState().StartTurnCount, 1);
+	Start.BeginSession(3.0);
+	TestEqual(TEXT("逃走の開始時刻"), Start.GetState().SessionStartTime, 3.0);
+	Start.MarkExit(7.0);
+	TestEqual(TEXT("逃走Stateを抜けた時刻"), Start.GetState().LastExitTime, 7.0);
+	Start.SetThreat(nullptr);
+	TestFalse(TEXT("相手がnullptrなら設定しない"), Start.GetState().Threat.IsValid());
 	return true;
 }
 #endif
