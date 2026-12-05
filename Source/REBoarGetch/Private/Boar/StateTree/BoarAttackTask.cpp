@@ -82,7 +82,7 @@ EStateTreeRunStatus FStateTreeBoarAttackTask::Tick(
 		InstanceData.ChargeDirection = ToCage;
 		InstanceData.Phase = EBoarChargeAttackPhase::Charge;
 		InstanceData.PhaseElapsedTime = 0.0f;
-		FBoarAttackUtilities::StartCharge(*Boar, InstanceData.ChargeDirection);
+		FBoarAttackUtilities::StartCharge(*Boar, InstanceData.ChargeDirection, InstanceData.SavedMovement);
 		return EStateTreeRunStatus::Running;
 
 	case EBoarChargeAttackPhase::Charge:
@@ -177,7 +177,7 @@ void FStateTreeBoarAttackTask::BeginRetreat(
 	InstanceData.Phase = EBoarChargeAttackPhase::Retreat;
 	InstanceData.PhaseElapsedTime = 0.0f;
 	InstanceData.bChargeFinishedNotified = true;
-	FBoarAttackUtilities::StartRetreat(*Boar);
+	FBoarAttackUtilities::StartRetreat(*Boar, InstanceData.SavedMovement);
 	InstanceData.RetreatStartLocation = Boar->GetActorLocation();
 }
 
@@ -189,7 +189,7 @@ void FStateTreeBoarAttackTask::FinishAttack(
 		return;
 
 	InstanceData.bCleanupCompleted = true;
-	FBoarAttackUtilities::RestoreAll(*Boar, InstanceData.SavedMovement);
+	FBoarAttackUtilities::RestoreAfterAttack(*Boar, InstanceData.SavedMovement);
 
 	// 予兆中・突進中に中断された場合も、アニメーションを通常状態へ戻す。
 	if (!InstanceData.bChargeFinishedNotified)

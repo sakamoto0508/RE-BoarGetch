@@ -1045,10 +1045,13 @@ void UCapturePresentationComponent::ApplyLocalSlow(ECaptureTimePhase Phase)
 			}
 		}
 
+		// 移動時間倍率も同じ扱い（GameOverのヒットストップなど、他の処理が倍率を変えたら以後は触らない）。
 		if (auto* Movement = Cast<UBoarMovementComponent>(Boar->GetCharacterMovement()))
 		{
-			Movement->SetPresentationTimeScale(Scale.MoveScale);
-			S.bMoveApplied = true;
+			if (const TOptional<float> MoveRate = S.MoveScale.Apply(Movement->GetPresentationTimeScale(), Scale.MoveScale))
+			{
+				Movement->SetPresentationTimeScale(*MoveRate);
+			}
 		}
 	}
 }
@@ -1071,16 +1074,18 @@ void UCapturePresentationComponent::RestoreSlowedBoar(FCaptureSlowedBoar& S)
 		S.AnimRate.bApplied = false;
 	}
 
-	// 移動時間倍率を設定するのは捕獲演出だけなので、通常値へ戻す。
-	if (S.bMoveApplied && IsValid(Boar))
+	UBoarMovementComponent* Movement = IsValid(Boar) ? Cast<UBoarMovementComponent>(Boar->GetCharacterMovement()) : nullptr;
+	if (Movement)
 	{
-		if (auto* Movement = Cast<UBoarMovementComponent>(Boar->GetCharacterMovement()))
+		if (const TOptional<float> Original = S.MoveScale.Restore(Movement->GetPresentationTimeScale()))
 		{
-			Movement->SetPresentationTimeScale(1.f);
+			Movement->SetPresentationTimeScale(*Original);
 		}
 	}
-
-	S.bMoveApplied = false;
+	else
+	{
+		S.MoveScale.bApplied = false;
+	}
 }
 
 // 全対象を復元する。対象リストは残すので、Pause解除後は同じBoarへ再び適用できる（次の共有演出の開始時に作り直す）。

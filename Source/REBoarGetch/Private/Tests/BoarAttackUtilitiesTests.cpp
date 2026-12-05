@@ -55,4 +55,25 @@ bool FBoarAttackUtilitiesTurnTest::RunTest(const FString& Parameters)
 	          FBoarAttackUtilities::GetTurnedYaw(Facing, Left, 0.f, 360.f), 0.f, Tolerance);
 	return true;
 }
+// 移動速度の復元：攻撃が最後に書いた速度が残っているときだけ戻す。
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarAttackUtilitiesRestoreSpeedTest, "REBoarGetch.Spec.BoarAttackUtilities.RestoreSpeed",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FBoarAttackUtilitiesRestoreSpeedTest::RunTest(const FString& Parameters)
+{
+	FBoarAttackMovementSnapshot Snapshot;
+	TestFalse(TEXT("控えが無ければ戻さない"), FBoarAttackUtilities::ShouldRestoreWalkSpeed(Snapshot, 0.f));
+
+	Snapshot.bSaved = true;
+	Snapshot.WalkSpeed = 300.f;
+	TestFalse(TEXT("攻撃が速度を書いていなければ戻さない"), FBoarAttackUtilities::ShouldRestoreWalkSpeed(Snapshot, 300.f));
+
+	Snapshot.AppliedWalkSpeed = 900.f;
+	TestTrue(TEXT("突進の速度が残っていれば戻す"), FBoarAttackUtilities::ShouldRestoreWalkSpeed(Snapshot, 900.f));
+	TestFalse(TEXT("攻撃中に別の処理が書き換えた速度は戻さない"), FBoarAttackUtilities::ShouldRestoreWalkSpeed(Snapshot, 450.f));
+
+	Snapshot.bSaved = false;
+	TestFalse(TEXT("控えを取れなかった攻撃では速度を書いていても戻さない"), FBoarAttackUtilities::ShouldRestoreWalkSpeed(Snapshot, 900.f));
+	return true;
+}
 #endif

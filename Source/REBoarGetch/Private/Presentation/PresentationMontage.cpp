@@ -41,9 +41,12 @@ void FPresentationMontage::Stop(USkeletalMeshComponent& Mesh, UAnimMontage* Mont
 {
 	if (bSingleNode)
 	{
-		Mesh.SetAnimationMode(EAnimationMode::AnimationBlueprint);
+		if (Mesh.GetAnimationMode() == EAnimationMode::AnimationSingleNode)
+		{
+			Mesh.SetAnimationMode(EAnimationMode::AnimationBlueprint);
+		}
 	}
-	else if (UAnimInstance* Anim = Mesh.GetAnimInstance(); Anim && Montage && bMontageStarted)
+	else if (UAnimInstance* Anim = Mesh.GetAnimInstance(); Anim && Montage && bMontageStarted && Anim->Montage_IsActive(Montage))
 	{
 		Anim->Montage_Stop(BlendOutTime, Montage);
 	}

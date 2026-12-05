@@ -102,7 +102,12 @@ bool UPlayerAirNetDropComponent::Begin()
 	Move->GravityScale = SavedGravityScale * AnticipationGravityMultiplier;
 
 	DiveElapsed = 0.0f;
-	return EnterPhase(EAirNetDropPhase::Anticipation);
+	if (EnterPhase(EAirNetDropPhase::Anticipation))
+		return true;
+
+	// 再生できなかった：変更した移動値と段階をここで戻す（失敗した開始で状態を残さない）。
+	End();
+	return false;
 }
 
 void UPlayerAirNetDropComponent::TickDrop(float DeltaSeconds)
@@ -207,6 +212,9 @@ bool UPlayerAirNetDropComponent::EnterPhase(EAirNetDropPhase NewPhase)
 	{
 	case EAirNetDropPhase::Anticipation:
 	{
+		if (AnticipationAnimation == nullptr)
+			return false;
+
 		// 予備動作Animationは設定秒数に合わせて再生速度を変える。
 		const float Length = AnticipationAnimation->GetPlayLength();
 		return PlayAnimation(AnticipationAnimation, Length / FMath::Max(0.02f, AnticipationDuration), 1, 0.0f);
@@ -244,6 +252,12 @@ void UPlayerAirNetDropComponent::HandleLanded()
 
 	Phase = EAirNetDropPhase::Landing;
 	PhaseElapsed = 0.0f;
+	if (LandAnimation == nullptr)
+	{
+		Abort();
+		return;
+	}
+
 	const float Length = LandAnimation->GetPlayLength();
 	const float StartTime = bSlam ? 0.0f : FMath::Min(LandingSkipCaptureTime, Length);
 	const float PlayRate = Length / FMath::Max(0.05f, LandingRecoveryDuration);
@@ -287,6 +301,12 @@ void UPlayerAirNetDropComponent::End()
 	{
 		AnimInstance->Montage_Stop(BlendTime, Playing);
 	}
+}
+
+void UPlayerAirNetDropComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	End();
+	Super::EndPlay(EndPlayReason);
 }
 
 bool UPlayerAirNetDropComponent::PlayAnimation(UAnimSequenceBase* Animation, float PlayRate, int32 LoopCount, float StartTime)

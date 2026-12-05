@@ -40,6 +40,10 @@ bool FBoarEscapePlanner::FindEscapeLocation(const IBoarEscapeNavQuery& Nav, cons
 	const float MinimumEscapeDistanceSq = FMath::Square(FMath::Min(MinEscapeDistance, EscapeDistance * MinEscapeDistanceRatio));
 	const float CurrentThreatDistanceSq = FVector::DistSquared2D(BoarLocation, ThreatLocation);
 
+	// 経路の確認はNavMesh上の位置から行う（投影できなければ今の位置のまま問い合わせる）。
+	FVector PathStart = BoarLocation;
+	Nav.ProjectPoint(BoarLocation, PathStart);
+
 	for (const float Angle : EscapeCandidateAngles)
 	{
 		const FVector Direction = AwayDirection.RotateAngleAxis(Angle, FVector::UpVector);
@@ -50,6 +54,9 @@ bool FBoarEscapePlanner::FindEscapeLocation(const IBoarEscapeNavQuery& Nav, cons
 		if (FVector::DistSquared(BoarLocation, Result) < MinimumEscapeDistanceSq)
 			continue;
 		if (FVector::DistSquared2D(Result, ThreatLocation) <= CurrentThreatDistanceSq)
+			continue;
+		// 投影できても、壁の向こうや段差の上など経路がつながらない場所へは逃げられない（経路探索は条件を満たした候補だけに行う）。
+		if (!Nav.HasPath(PathStart, Result))
 			continue;
 
 		OutLocation = Result;

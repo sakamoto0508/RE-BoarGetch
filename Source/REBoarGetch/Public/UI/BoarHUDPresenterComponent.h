@@ -74,13 +74,14 @@ public:
 	/** 購読中のすべての通知を解除します。持ち主のEndPlayで呼び、破棄後にDelegateから呼ばれないようにします。 */
 	void Shutdown();
 
-	UHealthComponent* GetObservedHealth() const { return ObservedHealth; }
-	ABoarPlayerCharacter* GetObservedStaminaCharacter() const { return ObservedStaminaCharacter; }
-	UGadgetComponent* GetObservedGadgets() const { return ObservedGadgets; }
+	UHealthComponent* GetObservedHealth() const { return ObservedHealth.Get(); }
+	ABoarPlayerCharacter* GetObservedStaminaCharacter() const { return ObservedStaminaCharacter.Get(); }
+	UGadgetComponent* GetObservedGadgets() const { return ObservedGadgets.Get(); }
+	ABoarGameMode* GetObservedGameMode() const { return ObservedGameMode.Get(); }
 
 private:
-	/** 捕獲数はGameModeが正として管理するため、変更通知を購読して現在値を反映します。 */
-	void BindGameMode();
+	/** 捕獲数はGameModeが正として管理するため、変更通知を購読して現在値を反映します（nullptrなら購読を外すだけ）。 */
+	void BindGameMode(ABoarGameMode* GameMode);
 
 	/** 持ち主のWorldのステージ用GameModeです（Lobby等ではnullptr）。 */
 	ABoarGameMode* GetStageGameMode() const;
@@ -105,15 +106,17 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UBoarHUDWidget> HUDWidget;
 
+	// 購読先は寿命を延ばさないよう弱参照で持つ（通知元の方が先に破棄されることがある）。
+
 	/** 現在購読中のHP Componentです。Possess切り替え時の解除に使用します。 */
-	UPROPERTY(Transient)
-	TObjectPtr<UHealthComponent> ObservedHealth;
+	TWeakObjectPtr<UHealthComponent> ObservedHealth;
 
 	/** 現在スタミナ通知を購読中のCharacterです。Possess切り替え時の解除に使用します。 */
-	UPROPERTY(Transient)
-	TObjectPtr<ABoarPlayerCharacter> ObservedStaminaCharacter;
+	TWeakObjectPtr<ABoarPlayerCharacter> ObservedStaminaCharacter;
 
 	/** 現在購読中のGadget Componentです。Possess切り替え時の解除に使用します。 */
-	UPROPERTY(Transient)
-	TObjectPtr<UGadgetComponent> ObservedGadgets;
+	TWeakObjectPtr<UGadgetComponent> ObservedGadgets;
+
+	/** 捕獲数の通知を購読中のGameModeです。解除は購読した相手から行います（終了時にWorldから探し直さない）。 */
+	TWeakObjectPtr<ABoarGameMode> ObservedGameMode;
 };

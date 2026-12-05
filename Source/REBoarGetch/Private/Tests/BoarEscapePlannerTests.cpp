@@ -19,6 +19,9 @@ namespace BoarEscapePlannerTests
 		/** RandomReachablePointが順に返す地点です（空なら見つからない）。 */
 		TArray<FVector> RandomPoints;
 
+		/** 設定するとX座標がこの値以上の範囲は、投影はできるが経路がつながらない離れ島になります。 */
+		TOptional<double> IslandMinX;
+
 		virtual bool ProjectPoint(const FVector& Point, FVector& OutLocation) const override
 		{
 			if (!Contains(Point))
@@ -56,6 +59,11 @@ namespace BoarEscapePlannerTests
 
 			OutLocation = RandomPoints[NextRandom++ % RandomPoints.Num()];
 			return true;
+		}
+
+		virtual bool HasPath(const FVector& Start, const FVector& End) const override
+		{
+			return Contains(End) && !(IslandMinX.IsSet() && End.X >= *IslandMinX);
 		}
 
 	private:
@@ -128,7 +136,17 @@ bool FBoarEscapePlannerEscapeLocationTest::RunTest(const FString& Parameters)
 		          FBoarEscapePlanner::FindEscapeLocation(Closed, Boar, Forward, Threat, 1000.0f, 300.0f, 0.5f, Location));
 	}
 
-	// 5) 逃走距離0の種別は探さない。
+	// 5) 投影できても経路がつながらない候補（離れ島）は使わず、次の候補へ回る。
+	{
+		FBoxNavQuery Island(-5000.0f, 5000.0f, 5000.0f);
+		Island.IslandMinX = 800.0;
+		TestTrue(TEXT("離れ島があっても見つかる"),
+		         FBoarEscapePlanner::FindEscapeLocation(Island, Boar, Forward, Threat, 1000.0f, 300.0f, 0.5f, Location));
+		TestEqual(TEXT("離れ島の候補（0度・±35度）を飛ばし70度へ"), YawOf(Location - Boar), 70.0f, Tolerance);
+		TestTrue(TEXT("選んだ地点へは経路がつながる"), Island.HasPath(Boar, Location));
+	}
+
+	// 6) 逃走距離0の種別は探さない。
 	{
 		const FBoxNavQuery Open(-5000.0f, 5000.0f, 5000.0f);
 		TestFalse(TEXT("逃走距離0なら探さない"),

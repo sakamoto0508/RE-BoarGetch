@@ -38,7 +38,7 @@ public:
 	/** 満タンにして、すぐ回復できる状態から始めます。 */
 	void Reset(const FPlayerStaminaSettings& Settings);
 
-	/** 1フレーム分進めます。このフレームでスタミナが尽きたらtrueを返します（Dashを止める合図）。 */
+	/** 1フレーム分進めます。残量があった状態からこのフレームで尽きたときだけtrueを返します（Dashを止める合図。0のまま消費しても再度は返しません）。 */
 	bool Tick(float DeltaSeconds, EPlayerStaminaTickMode Mode, const FPlayerStaminaSettings& Settings);
 
 	/** スタミナ切れによる禁止中でなく、残量があればDashを始められます。 */

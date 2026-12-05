@@ -140,6 +140,8 @@ protected:
 	virtual void BeginPlay() override;
 	/** PossessしたプレイヤーのHP変更通知をHUDへ接続します。 */
 	virtual void OnPossess(APawn* InPawn) override;
+	/** Possess解除時に、HUDの購読を解除して離れたCharacterの通知を受け取らないようにします。 */
+	virtual void OnUnPossess() override;
 	/** PlayerController終了時にHUD用イベント購読を解除します。 */
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	/** 設定済みInput ActionをEnhanced Input Componentへ登録します。未設定Actionは安全に無視します。 */

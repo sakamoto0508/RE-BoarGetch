@@ -339,3 +339,145 @@ void FBoarEscapeMotion::EndPivotTiming()
 {
 	State.PivotStartTime = -1.0;
 }
+
+bool FBoarEscapeMotion::IsTurnInProgress() const
+{
+	return State.Phase != EBoarEscapeTurnPhase::None && State.Phase != EBoarEscapeTurnPhase::Accelerate;
+}
+
+float FBoarEscapeMotion::GetRemainingTurnYaw(float CurrentYaw) const
+{
+	return FRotator::NormalizeAxis(State.TurnTargetYaw - CurrentYaw);
+}
+
+FBoarEscapeRotationStep FBoarEscapeMotion::StepRotation(float CurrentYaw, float RateDegreesPerSecond, float DeltaSeconds) const
+{
+	// 固定した回転方向に沿った残り角度。逆回りで近道し直さないよう0〜360で測る。
+	float Remaining = GetRemainingTurnYaw(CurrentYaw) * State.TurnSign;
+	if (Remaining < 0.0f)
+		Remaining += 360.0f;
+
+	FBoarEscapeRotationStep Step;
+
+	// 残り0.5度未満（360度付近も含む）なら到達したとみなし、目標の向きへそろえる。
+	constexpr float ArrivedToleranceDeg = 0.5f;
+	if (Remaining <= ArrivedToleranceDeg || Remaining >= 360.0f - ArrivedToleranceDeg)
+	{
+		Step.Yaw = State.TurnTargetYaw;
+		Step.bReached = true;
+		return Step;
+	}
+
+	const float Delta = FMath::Min(RateDegreesPerSecond * DeltaSeconds, Remaining);
+	Step.Yaw = CurrentYaw + Delta * State.TurnSign;
+	Step.bReached = Remaining - Delta <= ArrivedToleranceDeg;
+	return Step;
+}
+
+TOptional<float> FBoarEscapeMotion::GetPhaseRotationRate(const FBoarEscapeTurnSettings& Settings) const
+{
+	switch (State.Phase)
+	{
+	case EBoarEscapeTurnPhase::StartTurn:
+		return Settings.StartTurnRateDegreesPerSecond;
+	case EBoarEscapeTurnPhase::Brace:
+		// 前脚を突っ張って止まる間は向きを変えない（bHoldHeadingDuringBrace）。無効時は踏ん張りながら向きを変える。
+		if (Settings.bHoldHeadingDuringBrace)
+			return {};
+		return State.PivotTurnRate;
+	case EBoarEscapeTurnPhase::Hold:
+		return State.PivotTurnRate;
+	default:
+		return {};
+	}
+}
+
+EBoarEscapeTurnStep FBoarEscapeMotion::EvaluateTurnStep(bool bTurnReached, const FBoarEscapeTurnSettings& Settings) const
+{
+	switch (State.Phase)
+	{
+	case EBoarEscapeTurnPhase::StartTurn:
+		return bTurnReached ? EBoarEscapeTurnStep::StartTurnFinished : EBoarEscapeTurnStep::Continue;
+	case EBoarEscapeTurnPhase::Decelerate:
+		return State.PhaseElapsed >= Settings.DecelerateDuration ? EBoarEscapeTurnStep::EnterBrace : EBoarEscapeTurnStep::Continue;
+	case EBoarEscapeTurnPhase::Brace:
+		return State.PhaseElapsed >= FMath::Min(Settings.BraceDuration, Settings.PivotStopDuration)
+			       ? EBoarEscapeTurnStep::EnterHold
+			       : EBoarEscapeTurnStep::Continue;
+	case EBoarEscapeTurnPhase::Hold:
+		// 回り切ったかではなく停止時間で走り出す（回り切れなかった分は呼び出し側が合わせ切る）。
+		return State.PhaseElapsed >= FMath::Max(Settings.PivotStopDuration - Settings.BraceDuration, 0.0f)
+			       ? EBoarEscapeTurnStep::PivotTurnFinished
+			       : EBoarEscapeTurnStep::Continue;
+	case EBoarEscapeTurnPhase::Accelerate:
+		return State.PhaseElapsed >= State.AccelerationDuration
+			       ? EBoarEscapeTurnStep::AccelerationFinished
+			       : EBoarEscapeTurnStep::Continue;
+	default:
+		return EBoarEscapeTurnStep::Continue;
+	}
+}
+
+FBoarEscapeResumeDecision FBoarEscapeMotion::BeginResume(double Now, const AActor* Threat, bool bCaptured, float CurrentYaw,
+                                                         const FVector& Location, const FBoarEscapeTurnSettings& Settings)
+{
+	const FBoarSuspendedEscape Suspended = ConsumeSuspended();
+	const AActor* PreviousThreat = State.Threat.Get();
+	SetThreat(Threat);
+
+	FBoarEscapeResumeDecision Decision;
+	if (!Suspended.bValid || Now < 0.0)
+		return Decision;
+
+	// 「同じ逃走か」は時間だけでなく、抜けた理由（控えは別Stateへの遷移でだけ作る）と相手でも判断する。
+	Decision.Gap = GetSecondsSinceExit(Now);
+
+	if (!Settings.bEnabled)
+		Decision.Result = EBoarEscapeResumeResult::Disabled;
+	else if (bCaptured)
+		Decision.Result = EBoarEscapeResumeResult::Captured;
+	else if (Threat == nullptr || PreviousThreat != Threat)
+		Decision.Result = EBoarEscapeResumeResult::DifferentThreat;
+	else if (Decision.Gap > Settings.ContinueEscapeGraceDuration)
+		Decision.Result = EBoarEscapeResumeResult::GapTooLong;
+	else if (State.SessionStartTime < 0.0)
+		Decision.Result = EBoarEscapeResumeResult::AlreadyEscaped;
+	else
+		Decision.Result = EBoarEscapeResumeResult::Unavailable; // 下で再開の仕方を決める
+
+	if (Decision.Result != EBoarEscapeResumeResult::Unavailable)
+		return Decision;
+
+	SetHeading(Suspended.Heading);
+	const float Delta = GetRemainingTurnYaw(CurrentYaw);
+	constexpr float TurnRemainingToleranceDeg = 0.5f;
+
+	switch (Suspended.Phase)
+	{
+	case EBoarEscapeTurnPhase::StartTurn:
+	case EBoarEscapeTurnPhase::Decelerate:
+	case EBoarEscapeTurnPhase::Brace:
+	case EBoarEscapeTurnPhase::Hold:
+		if (FMath::Abs(Delta) > TurnRemainingToleranceDeg)
+		{
+			// 旋回の途中で抜けた：旋回先は固定したまま、同じ種類の旋回を続ける。
+			// 切り返しはMontage・停止を作り直すため踏ん張りからやり直す（減速は済んでいる）。逃走開始の旋回をやり直すことはない。
+			SetTurnDirection(Delta);
+			Decision.Result = EBoarEscapeResumeResult::ContinueTurn;
+			Decision.ResumePhase = Suspended.Phase == EBoarEscapeTurnPhase::StartTurn
+				                       ? EBoarEscapeTurnPhase::StartTurn
+				                       : EBoarEscapeTurnPhase::Brace;
+			Decision.RemainingYaw = Delta;
+			return Decision;
+		}
+
+		// 旋回は終わっていた：走り出しと同じく方向維持をここから始める。
+		Decision.Result = EBoarEscapeResumeResult::RestartCommit;
+		return Decision;
+	default:
+		// 走行中に抜けた：方向維持の経過秒数を引き継ぐ（別State中の時間は数えない）。
+		ResumeCommit(Now, Location, Suspended.CommitElapsed);
+		Decision.Result = EBoarEscapeResumeResult::ResumedCommit;
+		return Decision;
+	}
+}

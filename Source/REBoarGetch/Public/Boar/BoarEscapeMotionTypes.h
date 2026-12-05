@@ -60,6 +60,74 @@ struct FBoarSuspendedEscape
 	EBoarEscapeTurnPhase Phase = EBoarEscapeTurnPhase::None;
 };
 
+/** 旋回を1フレーム進めた結果です（FBoarEscapeMotion::StepRotation）。 */
+struct FBoarEscapeRotationStep
+{
+	/** 進めた後のYaw（度）。到達したときは旋回先のYawそのものです。 */
+	float Yaw = 0.0f;
+	/** 旋回先に到達したか（残り0.5度以下）。 */
+	bool bReached = false;
+};
+
+/** 旋回・切り返しの段階を1フレーム進めたときに、呼び出し側が行う切り替えです（FBoarEscapeMotion::EvaluateTurnStep）。 */
+enum class EBoarEscapeTurnStep : uint8
+{
+	/** 今の段階を続ける。 */
+	Continue,
+	/** 逃走開始の旋回を回り切った（逃走開始の加速へ）。 */
+	StartTurnFinished,
+	/** 減速を終えた（踏ん張りへ。慣性で滑らないよう止め切る）。 */
+	EnterBrace,
+	/** 踏ん張りを終えた（止まったままの旋回へ）。 */
+	EnterHold,
+	/** 切り返しの停止時間を終えた（回り切れなかった分を合わせてから、切り返しの加速へ）。 */
+	PivotTurnFinished,
+	/** 加速を終えた（通常の走行へ）。 */
+	AccelerationFinished,
+};
+
+/** 控えた逃走へ戻れるか（FBoarEscapeMotion::BeginResume）の結果です。 */
+enum class EBoarEscapeResumeResult : uint8
+{
+	/** 控えが無い・Worldが無い（ログを出さずに新しい逃走として始める）。 */
+	Unavailable,
+	/** 旋回・切り返しが無効。 */
+	Disabled,
+	/** 捕獲済み。 */
+	Captured,
+	/** 相手がいない・別の相手。 */
+	DifferentThreat,
+	/** 抜けてから時間が経ちすぎた。 */
+	GapTooLong,
+	/** 逃げ切って終えた逃走（次は新しい逃走）。 */
+	AlreadyEscaped,
+	/** 旋回の途中で抜けた：同じ種類の旋回を続ける（ResumePhaseへ入り、止まる）。 */
+	ContinueTurn,
+	/** 旋回は終わっていた：方向維持を今から始める（走り出しと同じ）。 */
+	RestartCommit,
+	/** 走行中に抜けた：方向維持の経過秒数を引き継いで再開した。 */
+	ResumedCommit,
+};
+
+/** FBoarEscapeMotion::BeginResumeの結果です。 */
+struct FBoarEscapeResumeDecision
+{
+	EBoarEscapeResumeResult Result = EBoarEscapeResumeResult::Unavailable;
+	/** 逃走Stateを抜けてからの秒数（ログ用）。Worldが無いときは0です。 */
+	double Gap = 0.0;
+	/** ContinueTurnのとき入る段階（逃走開始の旋回はStartTurn、切り返しは踏ん張りからやり直すのでBrace）。 */
+	EBoarEscapeTurnPhase ResumePhase = EBoarEscapeTurnPhase::None;
+	/** ContinueTurnのときの残りの角度（度、ログ用）。 */
+	float RemainingYaw = 0.0f;
+
+	/** 同じ逃走として再開したか（ContinueTurn・RestartCommit・ResumedCommit）。 */
+	bool IsResumed() const
+	{
+		return Result == EBoarEscapeResumeResult::ContinueTurn || Result == EBoarEscapeResumeResult::RestartCommit
+			|| Result == EBoarEscapeResumeResult::ResumedCommit;
+	}
+};
+
 /** FBoarEscapeMotion::UpdateThreatHoldの結果です。秒数は判定で時刻を消す前の値なので、呼び出し側はこれをログに使います。 */
 struct FBoarEscapeThreatHoldResult
 {

@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 
 /**
- * 逃走先の探索に使うNavMeshへの問い合わせです。FBoarEscapePlannerはこの3つだけを通してNavMeshを見るため、
+ * 逃走先の探索に使うNavMeshへの問い合わせです。FBoarEscapePlannerはこれらだけを通してNavMeshを見るため、
  * 実際のゲームではNavigationSystemに、テストでは平面・壁だけの簡単な地形に差し替えられます。
  */
 class REBOARGETCH_API IBoarEscapeNavQuery
@@ -19,6 +19,9 @@ public:
 
 	/** Originから半径Radius以内の到達可能な地点を1つ選びます。見つからなければfalseです。 */
 	virtual bool RandomReachablePoint(const FVector& Origin, float Radius, FVector& OutLocation) const = 0;
+
+	/** StartからEndまでNavMesh上の経路が最後までつながっているか調べます（途中までの経路はfalse）。 */
+	virtual bool HasPath(const FVector& Start, const FVector& End) const = 0;
 };
 
 /**

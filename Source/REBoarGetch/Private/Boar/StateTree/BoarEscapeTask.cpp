@@ -5,6 +5,7 @@
 
 #include "AIController.h"
 #include "NavigationSystem.h"
+#include "NavFilters/NavigationQueryFilter.h"
 #include "Navigation/PathFollowingComponent.h"
 #include "StateTreeExecutionContext.h"
 
@@ -43,6 +44,21 @@ namespace
 
 			OutLocation = Result.Location;
 			return true;
+		}
+
+		virtual bool HasPath(const FVector& Start, const FVector& End) const override
+		{
+			// MoveToと同じNavData・Filterで、途中までの経路を認めずに調べる。
+			const ANavigationData* NavData = Nav.GetNavDataForProps(Boar.GetNavAgentPropertiesRef(), Start);
+			if (NavData == nullptr)
+				return false;
+
+			const AAIController* Controller = Cast<AAIController>(Boar.GetController());
+			FPathFindingQuery Query(Controller, *NavData, Start, End,
+				UNavigationQueryFilter::GetQueryFilter(*NavData, Controller,
+					Controller ? Controller->GetDefaultNavigationFilterClass() : nullptr));
+			Query.SetAllowPartialPaths(false);
+			return Nav.TestPathSync(Query);
 		}
 
 	private:

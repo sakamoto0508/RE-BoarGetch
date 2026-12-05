@@ -341,4 +341,250 @@ bool FBoarEscapeMotionPhaseTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("相手がnullptrなら設定しない"), Start.GetState().Threat.IsValid());
 	return true;
 }
+
+// 旋回の計算：決めた回転方向に沿って進め、旋回先の手前0.5度で到達とする。
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarEscapeMotionRotationTest, "REBoarGetch.Spec.EscapeMotion.Rotation",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FBoarEscapeMotionRotationTest::RunTest(const FString& Parameters)
+{
+	using namespace BoarEscapeMotionTests;
+
+	FBoarEscapeMotion Right;
+	Right.BeginStartTurn(90.0f, 90.0f);
+	TestEqual(TEXT("残りの角度"), Right.GetRemainingTurnYaw(30.0f), 60.0f, Tolerance);
+
+	FBoarEscapeRotationStep Step = Right.StepRotation(0.0f, 360.0f, 0.1f);
+	TestEqual(TEXT("旋回速度の分だけ右へ回る"), Step.Yaw, 36.0f, Tolerance);
+	TestFalse(TEXT("まだ到達していない"), Step.bReached);
+
+	Step = Right.StepRotation(80.0f, 360.0f, 0.1f);
+	TestEqual(TEXT("旋回先を越えて回らない"), Step.Yaw, 90.0f, Tolerance);
+	TestTrue(TEXT("回り切ったら到達"), Step.bReached);
+
+	Step = Right.StepRotation(89.7f, 0.0f, 0.1f);
+	TestTrue(TEXT("残り0.5度未満は到達"), Step.bReached);
+	TestEqual(TEXT("到達したら旋回先にそろえる"), Step.Yaw, 90.0f, Tolerance);
+
+	Step = Right.StepRotation(89.0f, 6.0f, 0.1f);
+	TestTrue(TEXT("このフレームで残り0.5度以下まで回れば到達"), Step.bReached);
+	TestEqual(TEXT("到達しても進めた分だけ回る"), Step.Yaw, 89.6f, Tolerance);
+
+	// 左回りに決めたら、右の方が近くても遠回りする（旋回方向を引き直さない）。
+	FBoarEscapeMotion Left;
+	Left.BeginStartTurn(90.0f, -270.0f);
+	Step = Left.StepRotation(0.0f, 90.0f, 1.0f);
+	TestEqual(TEXT("左回りは決めた方向のまま"), Step.Yaw, -90.0f, Tolerance);
+	TestFalse(TEXT("遠回りの途中は未到達"), Step.bReached);
+	return true;
+}
+
+// 状態遷移全体：逃走開始の旋回 → 加速 → 走行、切り返しの減速 → 踏ん張り → 停止旋回 → 加速 → 走行。
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarEscapeMotionTurnStepTest, "REBoarGetch.Spec.EscapeMotion.TurnStep",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FBoarEscapeMotionTurnStepTest::RunTest(const FString& Parameters)
+{
+	using namespace BoarEscapeMotionTests;
+	FBoarEscapeTurnSettings Settings = MakeSettings();
+	Settings.StartTurnRateDegreesPerSecond = 540.0f;
+	Settings.DecelerateDuration = 0.15f;
+	Settings.BraceDuration = 0.2f;
+	Settings.PivotStopDuration = 0.6f;
+	Settings.bHoldHeadingDuringBrace = true;
+
+	// ABoarBase::TickEscapeTurnと同じ順番：経過秒数を進める → 向きを変える段階なら回す → 切り替えを決める。
+	FBoarEscapeMotion Motion;
+	float Yaw = 0.0f;
+	auto Tick = [&](float Dt)
+	{
+		Motion.AdvancePhase(Dt);
+		bool bReached = false;
+		if (const TOptional<float> Rate = Motion.GetPhaseRotationRate(Settings))
+		{
+			const FBoarEscapeRotationStep Step = Motion.StepRotation(Yaw, *Rate, Dt);
+			Yaw = Step.Yaw;
+			bReached = Step.bReached;
+		}
+		return Motion.EvaluateTurnStep(bReached, Settings);
+	};
+
+	TestTrue(TEXT("走行中（None）は何もしない"), Tick(1.0f) == EBoarEscapeTurnStep::Continue);
+	TestFalse(TEXT("走行中は旋回途中ではない"), Motion.IsTurnInProgress());
+
+	// 1) 逃走開始の旋回：180度を540度/秒で回る（約0.33秒）。
+	Motion.BeginStartTurn(180.0f, 180.0f);
+	Motion.SetPhase(EBoarEscapeTurnPhase::StartTurn, 0.0, Yaw, Settings);
+	TestTrue(TEXT("逃走開始の旋回は旋回途中"), Motion.IsTurnInProgress());
+	TestEqual(TEXT("逃走開始の旋回の速度"), Motion.GetPhaseRotationRate(Settings).Get(0.0f), 540.0f);
+	TestTrue(TEXT("回り切るまで続ける"), Tick(0.2f) == EBoarEscapeTurnStep::Continue);
+	TestTrue(TEXT("回り切ったら加速へ"), Tick(0.2f) == EBoarEscapeTurnStep::StartTurnFinished);
+	TestEqual(TEXT("旋回先を向いている"), Yaw, 180.0f, Tolerance);
+
+	Motion.SetAcceleration(0.5f, 0.3f);
+	Motion.SetPhase(EBoarEscapeTurnPhase::Accelerate, 0.4, Yaw, Settings);
+	TestFalse(TEXT("加速中は旋回途中ではない（新しい切り返しを始められる）"), Motion.IsTurnInProgress());
+	TestFalse(TEXT("加速中は向きを変えない"), Motion.GetPhaseRotationRate(Settings).IsSet());
+	TestTrue(TEXT("加速時間の途中"), Tick(0.2f) == EBoarEscapeTurnStep::Continue);
+	TestTrue(TEXT("加速時間を過ぎたら走行へ"), Tick(0.1f) == EBoarEscapeTurnStep::AccelerationFinished);
+	Motion.SetPhase(EBoarEscapeTurnPhase::None, 0.7, Yaw, Settings);
+
+	// 2) 切り返し：左へ90度（180 → 90）。
+	Motion.BeginPivot(1.0, 90.0f, -90.0f, EBoarEscapePivotReason::Reevaluate, 500.0f);
+	Motion.SetPhase(EBoarEscapeTurnPhase::Decelerate, 1.0, Yaw, Settings);
+	TestFalse(TEXT("減速中は向きを変えない"), Motion.GetPhaseRotationRate(Settings).IsSet());
+	TestTrue(TEXT("減速時間の途中"), Tick(0.1f) == EBoarEscapeTurnStep::Continue);
+	TestTrue(TEXT("減速を終えたら踏ん張りへ"), Tick(0.06f) == EBoarEscapeTurnStep::EnterBrace);
+
+	Motion.SetPhase(EBoarEscapeTurnPhase::Brace, 1.15, Yaw, Settings);
+	TestFalse(TEXT("踏ん張り中に向きを保つ設定では回さない"), Motion.GetPhaseRotationRate(Settings).IsSet());
+	TestTrue(TEXT("踏ん張りの途中"), Tick(0.1f) == EBoarEscapeTurnStep::Continue);
+	TestEqual(TEXT("踏ん張り中は向きが変わらない"), Yaw, 180.0f, Tolerance);
+	TestTrue(TEXT("踏ん張りを終えたら停止旋回へ"), Tick(0.1f) == EBoarEscapeTurnStep::EnterHold);
+
+	Motion.SetPhase(EBoarEscapeTurnPhase::Hold, 1.35, Yaw, Settings);
+	TestEqual(TEXT("停止旋回は踏ん張りで決めた速度（90度を0.4秒）"), Motion.GetPhaseRotationRate(Settings).Get(0.0f), 225.0f, Tolerance);
+	TestTrue(TEXT("停止時間の途中"), Tick(0.2f) == EBoarEscapeTurnStep::Continue);
+	TestEqual(TEXT("左へ回っている"), Yaw, 135.0f, Tolerance);
+	TestTrue(TEXT("停止時間を終えたら切り返しの加速へ"), Tick(0.25f) == EBoarEscapeTurnStep::PivotTurnFinished);
+	TestEqual(TEXT("切り返し先を向いている"), Yaw, 90.0f, Tolerance);
+
+	// 3) 停止時間は回り切ったかに関係なく終わる（回り切れなかった分は呼び出し側が合わせる）。
+	FBoarEscapeMotion Slow;
+	Slow.BeginPivot(2.0, 90.0f, 90.0f, EBoarEscapePivotReason::NaturalObstacle, 500.0f);
+	Slow.SetPhase(EBoarEscapeTurnPhase::Hold, 2.0, 0.0f, Settings);
+	Slow.AdvancePhase(0.45f);
+	TestTrue(TEXT("未到達でも停止時間で走り出す"), Slow.EvaluateTurnStep(false, Settings) == EBoarEscapeTurnStep::PivotTurnFinished);
+
+	// 4) 踏ん張り中も向きを変える設定。
+	FBoarEscapeTurnSettings TurnWhileBracing = Settings;
+	TurnWhileBracing.bHoldHeadingDuringBrace = false;
+	Slow.SetPhase(EBoarEscapeTurnPhase::Brace, 2.5, 0.0f, TurnWhileBracing);
+	TestTrue(TEXT("踏ん張り中も回す"), Slow.GetPhaseRotationRate(TurnWhileBracing).IsSet());
+	return true;
+}
+
+// 控えた逃走への再開：見送る理由と、再開の仕方（旋回の続き・方向維持のやり直し・引き継ぎ）。
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarEscapeMotionResumeDecisionTest, "REBoarGetch.Spec.EscapeMotion.ResumeDecision",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FBoarEscapeMotionResumeDecisionTest::RunTest(const FString& Parameters)
+{
+	using namespace BoarEscapeMotionTests;
+	FBoarEscapeTurnSettings Settings = MakeSettings();
+	Settings.ContinueEscapeGraceDuration = 0.5f;
+
+	const AActor* Player = NewObject<AActor>(GetTransientPackage());
+	const AActor* Other = NewObject<AActor>(GetTransientPackage());
+	const FVector Forward(1.0, 0.0, 0.0);
+
+	// 逃走中（相手あり）に別Stateへ移って控えた状態を作る（ABoarBase::SuspendEscapeと同じ順番）。
+	auto MakeSuspendedMotion = [&](EBoarEscapeTurnPhase Phase, float TargetYaw)
+	{
+		FBoarEscapeMotion Motion;
+		Motion.SetThreat(Player);
+		Motion.BeginSession(0.0);
+		Motion.SetHeading(Forward);
+		if (Phase == EBoarEscapeTurnPhase::StartTurn)
+			Motion.BeginStartTurn(TargetYaw, TargetYaw);
+		else if (Phase != EBoarEscapeTurnPhase::None)
+			Motion.BeginPivot(5.0, TargetYaw, TargetYaw, EBoarEscapePivotReason::Reevaluate, 300.0f);
+		else
+			Motion.StartCommit(5.0, FVector::ZeroVector, true);
+		Motion.SetPhase(Phase, 5.0, 0.0f, Settings);
+		const FBoarSuspendedEscape Snapshot = Motion.MakeSuspended(5.4, Settings);
+		Motion.MarkExit(5.4);
+		Motion.Reset();
+		Motion.SetSuspended(Snapshot);
+		return Motion;
+	};
+	auto Resume = [&](FBoarEscapeMotion& Motion, double Now, const AActor* Threat, bool bCaptured = false,
+	                  float Yaw = 0.0f, const FBoarEscapeTurnSettings* Override = nullptr)
+	{
+		return Motion.BeginResume(Now, Threat, bCaptured, Yaw, FVector(100.0, 0.0, 0.0), Override ? *Override : Settings);
+	};
+
+	// 1) 見送り。
+	{
+		FBoarEscapeMotion Motion;
+		TestTrue(TEXT("控えが無ければUnavailable"), Resume(Motion, 6.0, Player).Result == EBoarEscapeResumeResult::Unavailable);
+	}
+	{
+		FBoarEscapeMotion Motion = MakeSuspendedMotion(EBoarEscapeTurnPhase::None, 0.0f);
+		TestTrue(TEXT("Worldが無ければUnavailable"), Resume(Motion, -1.0, Player).Result == EBoarEscapeResumeResult::Unavailable);
+		TestFalse(TEXT("見送っても控えは取り出される"), Motion.ConsumeSuspended().bValid);
+	}
+	{
+		FBoarEscapeMotion Motion = MakeSuspendedMotion(EBoarEscapeTurnPhase::None, 0.0f);
+		FBoarEscapeTurnSettings Disabled = Settings;
+		Disabled.bEnabled = false;
+		TestTrue(TEXT("無効ならDisabled"), Resume(Motion, 5.6, Player, false, 0.0f, &Disabled).Result == EBoarEscapeResumeResult::Disabled);
+	}
+	{
+		FBoarEscapeMotion Motion = MakeSuspendedMotion(EBoarEscapeTurnPhase::None, 0.0f);
+		TestTrue(TEXT("捕獲済みならCaptured"), Resume(Motion, 5.6, Player, true).Result == EBoarEscapeResumeResult::Captured);
+	}
+	{
+		FBoarEscapeMotion Motion = MakeSuspendedMotion(EBoarEscapeTurnPhase::None, 0.0f);
+		TestTrue(TEXT("別の相手ならDifferentThreat"), Resume(Motion, 5.6, Other).Result == EBoarEscapeResumeResult::DifferentThreat);
+		TestTrue(TEXT("相手は新しい相手へ更新する"), Motion.GetThreat() == Other);
+	}
+	{
+		FBoarEscapeMotion Motion = MakeSuspendedMotion(EBoarEscapeTurnPhase::None, 0.0f);
+		TestTrue(TEXT("相手がいなければDifferentThreat"), Resume(Motion, 5.6, nullptr).Result == EBoarEscapeResumeResult::DifferentThreat);
+	}
+	{
+		FBoarEscapeMotion Motion = MakeSuspendedMotion(EBoarEscapeTurnPhase::None, 0.0f);
+		const FBoarEscapeResumeDecision Late = Resume(Motion, 6.0, Player);
+		TestTrue(TEXT("猶予を過ぎたらGapTooLong"), Late.Result == EBoarEscapeResumeResult::GapTooLong);
+		TestEqual(TEXT("抜けてからの秒数"), static_cast<float>(Late.Gap), 0.6f, Tolerance);
+		TestFalse(TEXT("見送りは再開ではない"), Late.IsResumed());
+	}
+	{
+		FBoarEscapeMotion Motion = MakeSuspendedMotion(EBoarEscapeTurnPhase::None, 0.0f);
+		// 逃げ切って終えた（逃走の開始時刻が消えた）。
+		Motion.UpdateThreatHold(5.0, true, false, false, Settings);
+		Motion.UpdateThreatHold(100.0, true, false, false, Settings);
+		Motion.MarkExit(100.0);
+		TestTrue(TEXT("逃げ切った逃走はAlreadyEscaped"), Resume(Motion, 100.2, Player).Result == EBoarEscapeResumeResult::AlreadyEscaped);
+	}
+
+	// 2) 走行中に抜けた：方向維持の経過秒数を引き継ぐ。
+	{
+		FBoarEscapeMotion Motion = MakeSuspendedMotion(EBoarEscapeTurnPhase::None, 0.0f);
+		const FBoarEscapeResumeDecision Decision = Resume(Motion, 5.6, Player);
+		TestTrue(TEXT("走行中ならResumedCommit"), Decision.Result == EBoarEscapeResumeResult::ResumedCommit);
+		TestTrue(TEXT("再開した"), Decision.IsResumed());
+		TestTrue(TEXT("維持方向を戻す"), Motion.HasHeading() && Motion.GetHeading().Equals(Forward));
+		TestEqual(TEXT("方向維持は控えた0.4秒から続く"), Motion.GetCommitElapsed(5.6), 0.4f, Tolerance);
+		TestEqual(TEXT("再開位置から距離を測り直す"), Motion.GetCommitDistance(FVector(100.0, 0.0, 0.0)), 0.0f, Tolerance);
+	}
+
+	// 3) 切り返しの途中で抜けた：踏ん張りからやり直す。
+	{
+		FBoarEscapeMotion Motion = MakeSuspendedMotion(EBoarEscapeTurnPhase::Hold, 90.0f);
+		const FBoarEscapeResumeDecision Decision = Resume(Motion, 5.6, Player, false, 30.0f);
+		TestTrue(TEXT("旋回が残っていればContinueTurn"), Decision.Result == EBoarEscapeResumeResult::ContinueTurn);
+		TestTrue(TEXT("切り返しは踏ん張りから"), Decision.ResumePhase == EBoarEscapeTurnPhase::Brace);
+		TestEqual(TEXT("残りの角度"), Decision.RemainingYaw, 60.0f, Tolerance);
+		TestEqual(TEXT("旋回方向は右"), Motion.GetState().TurnSign, 1.0f);
+	}
+
+	// 4) 逃走開始の旋回の途中で抜けた：逃走開始の旋回を続ける。
+	{
+		FBoarEscapeMotion Motion = MakeSuspendedMotion(EBoarEscapeTurnPhase::StartTurn, -120.0f);
+		const FBoarEscapeResumeDecision Decision = Resume(Motion, 5.6, Player, false, -10.0f);
+		TestTrue(TEXT("逃走開始の旋回の続き"), Decision.Result == EBoarEscapeResumeResult::ContinueTurn);
+		TestTrue(TEXT("逃走開始の旋回から"), Decision.ResumePhase == EBoarEscapeTurnPhase::StartTurn);
+		TestEqual(TEXT("左回り"), Motion.GetState().TurnSign, -1.0f);
+	}
+
+	// 5) 旋回は回り切っていた：方向維持をやり直す。
+	{
+		FBoarEscapeMotion Motion = MakeSuspendedMotion(EBoarEscapeTurnPhase::Brace, 90.0f);
+		TestTrue(TEXT("回り切っていればRestartCommit"),
+		         Resume(Motion, 5.6, Player, false, 89.8f).Result == EBoarEscapeResumeResult::RestartCommit);
+	}
+	return true;
+}
 #endif

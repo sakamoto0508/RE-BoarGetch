@@ -121,6 +121,15 @@ void ABoarPlayerController::OnPossess(APawn* InPawn)
 		HUDPresenter->BindCharacter(PlayerCharacter);
 }
 
+void ABoarPlayerController::OnUnPossess()
+{
+	Super::OnUnPossess();
+
+	// 離れたCharacterのHP・スタミナ・ガジェットの通知を受け取らないよう、HUDの購読を外す（HUDは最後の値のまま）。
+	if (HUDPresenter)
+		HUDPresenter->BindCharacter(nullptr);
+}
+
 void ABoarPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	if (UIFlow)

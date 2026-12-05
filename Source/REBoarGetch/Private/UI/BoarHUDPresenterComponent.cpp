@@ -40,7 +40,7 @@ void UBoarHUDPresenterComponent::CreateHUD(TSubclassOf<UBoarHUDWidget> WidgetCla
 	HUDWidget->AddToViewport(BoarUILayer::HUD);
 	HUDWidget->SetVisibility(GetHUDVisibility(false));
 
-	BindGameMode();
+	BindGameMode(GetStageGameMode());
 
 	// HUDがOnPossessより後に生成された場合にも対応できるよう、現在のPawnへここでも接続する。
 	BindCharacter(PlayerCharacter);
@@ -88,71 +88,68 @@ void UBoarHUDPresenterComponent::BindCharacter(ABoarPlayerCharacter* PlayerChara
 
 void UBoarHUDPresenterComponent::BindHealth(UHealthComponent* HealthComponent)
 {
-	if (ObservedHealth != HealthComponent)
+	if (ObservedHealth.Get() != HealthComponent)
 	{
-		if (ObservedHealth)
+		if (UHealthComponent* Previous = ObservedHealth.Get())
 		{
-			// 破棄済み/非PossessのCharacterからHP変更を受け取らないよう購読解除する。
-			ObservedHealth->OnHealthChanged.RemoveDynamic(this, &UBoarHUDPresenterComponent::HandleHealthChanged);
+			// 非PossessのCharacterからHP変更を受け取らないよう購読解除する（破棄済みなら購読も消えている）。
+			Previous->OnHealthChanged.RemoveDynamic(this, &UBoarHUDPresenterComponent::HandleHealthChanged);
 		}
 
 		ObservedHealth = HealthComponent;
-		if (ObservedHealth)
+		if (HealthComponent)
 		{
-			ObservedHealth->OnHealthChanged.AddUniqueDynamic(this, &UBoarHUDPresenterComponent::HandleHealthChanged);
+			HealthComponent->OnHealthChanged.AddUniqueDynamic(this, &UBoarHUDPresenterComponent::HandleHealthChanged);
 		}
 	}
 
 	// 変更イベントは次にHPが変わるまで来ないため、現在値をすぐHUDへ反映する（同じComponentでもHUDが作り直された可能性がある）。
-	if (ObservedHealth)
+	if (const UHealthComponent* Current = ObservedHealth.Get())
 	{
-		HandleHealthChanged(ObservedHealth->GetCurrentHealth(), ObservedHealth->GetMaxHealth());
+		HandleHealthChanged(Current->GetCurrentHealth(), Current->GetMaxHealth());
 	}
 }
 
 void UBoarHUDPresenterComponent::BindStamina(ABoarPlayerCharacter* PlayerCharacter)
 {
-	if (ObservedStaminaCharacter != PlayerCharacter)
+	if (ObservedStaminaCharacter.Get() != PlayerCharacter)
 	{
-		// 破棄済み/非PossessのCharacterからスタミナ変更を受け取らないよう購読解除する。
-		if (ObservedStaminaCharacter)
+		// 非PossessのCharacterからスタミナ変更を受け取らないよう購読解除する。
+		if (ABoarPlayerCharacter* Previous = ObservedStaminaCharacter.Get())
 		{
-			ObservedStaminaCharacter->OnStaminaChanged.RemoveDynamic(this, &UBoarHUDPresenterComponent::HandleStaminaChanged);
+			Previous->OnStaminaChanged.RemoveDynamic(this, &UBoarHUDPresenterComponent::HandleStaminaChanged);
 		}
 
 		ObservedStaminaCharacter = PlayerCharacter;
-		if (ObservedStaminaCharacter)
+		if (PlayerCharacter)
 		{
 			// AddUniqueDynamicでOnPossess/HUD生成の二経路から呼ばれても重複登録しない。
-			ObservedStaminaCharacter->OnStaminaChanged.AddUniqueDynamic(this, &UBoarHUDPresenterComponent::HandleStaminaChanged);
+			PlayerCharacter->OnStaminaChanged.AddUniqueDynamic(this, &UBoarHUDPresenterComponent::HandleStaminaChanged);
 		}
 	}
 
 	// HUDの作り直しやRetry直後でも古い表示を残さないよう、現在値を即時反映する。
-	if (ObservedStaminaCharacter)
+	if (const ABoarPlayerCharacter* Current = ObservedStaminaCharacter.Get())
 	{
-		HandleStaminaChanged(
-			ObservedStaminaCharacter->GetCurrentStamina(),
-			ObservedStaminaCharacter->GetMaxStamina(),
-			ObservedStaminaCharacter->IsDashLockedByExhaustion());
+		HandleStaminaChanged(Current->GetCurrentStamina(), Current->GetMaxStamina(), Current->IsDashLockedByExhaustion());
 	}
 }
 
 void UBoarHUDPresenterComponent::BindGadgets(UGadgetComponent* GadgetComponent)
 {
-	if (ObservedGadgets != GadgetComponent)
+	if (ObservedGadgets.Get() != GadgetComponent)
 	{
 		// Pawn切替前のComponentから通知が来ないよう、先に古いDelegateを外す。
-		if (ObservedGadgets)
+		if (UGadgetComponent* Previous = ObservedGadgets.Get())
 		{
-			ObservedGadgets->OnGadgetLoadoutChanged.RemoveDynamic(this, &UBoarHUDPresenterComponent::HandleGadgetLoadoutChanged);
+			Previous->OnGadgetLoadoutChanged.RemoveDynamic(this, &UBoarHUDPresenterComponent::HandleGadgetLoadoutChanged);
 		}
 
 		ObservedGadgets = GadgetComponent;
-		if (ObservedGadgets)
+		if (GadgetComponent)
 		{
 			// AddUniqueDynamicでOnPossess/HUD生成の二経路から呼ばれても重複登録しない。
-			ObservedGadgets->OnGadgetLoadoutChanged.AddUniqueDynamic(this, &UBoarHUDPresenterComponent::HandleGadgetLoadoutChanged);
+			GadgetComponent->OnGadgetLoadoutChanged.AddUniqueDynamic(this, &UBoarHUDPresenterComponent::HandleGadgetLoadoutChanged);
 		}
 	}
 
@@ -162,37 +159,28 @@ void UBoarHUDPresenterComponent::BindGadgets(UGadgetComponent* GadgetComponent)
 
 void UBoarHUDPresenterComponent::Shutdown()
 {
-	if (ABoarGameMode* GameMode = GetStageGameMode())
-	{
-		GameMode->OnCapturedBoarCountChanged.RemoveDynamic(this, &UBoarHUDPresenterComponent::HandleCapturedBoarCountChanged);
-	}
-
-	if (ObservedHealth)
-	{
-		ObservedHealth->OnHealthChanged.RemoveDynamic(this, &UBoarHUDPresenterComponent::HandleHealthChanged);
-		ObservedHealth = nullptr;
-	}
-
-	if (ObservedStaminaCharacter)
-	{
-		ObservedStaminaCharacter->OnStaminaChanged.RemoveDynamic(this, &UBoarHUDPresenterComponent::HandleStaminaChanged);
-		ObservedStaminaCharacter = nullptr;
-	}
-
-	if (ObservedGadgets)
-	{
-		ObservedGadgets->OnGadgetLoadoutChanged.RemoveDynamic(this, &UBoarHUDPresenterComponent::HandleGadgetLoadoutChanged);
-		ObservedGadgets = nullptr;
-	}
+	BindGameMode(nullptr);
+	BindCharacter(nullptr);
 }
 
-void UBoarHUDPresenterComponent::BindGameMode()
+void UBoarHUDPresenterComponent::BindGameMode(ABoarGameMode* GameMode)
 {
-	ABoarGameMode* GameMode = GetStageGameMode();
+	if (ObservedGameMode.Get() != GameMode)
+	{
+		if (ABoarGameMode* Previous = ObservedGameMode.Get())
+		{
+			Previous->OnCapturedBoarCountChanged.RemoveDynamic(this, &UBoarHUDPresenterComponent::HandleCapturedBoarCountChanged);
+		}
+
+		ObservedGameMode = GameMode;
+		if (GameMode)
+		{
+			GameMode->OnCapturedBoarCountChanged.AddUniqueDynamic(this, &UBoarHUDPresenterComponent::HandleCapturedBoarCountChanged);
+		}
+	}
+
 	if (!GameMode)
 		return;
-
-	GameMode->OnCapturedBoarCountChanged.AddUniqueDynamic(this, &UBoarHUDPresenterComponent::HandleCapturedBoarCountChanged);
 
 	// Delegateは次回変更時まで発火しないため、生成直後の初期値は明示的に反映する。
 	const UStageConfig* StageConfig = GameMode->GetStageConfig();
@@ -207,19 +195,20 @@ ABoarGameMode* UBoarHUDPresenterComponent::GetStageGameMode() const
 
 void UBoarHUDPresenterComponent::HandleGadgetLoadoutChanged()
 {
-	if (!HUDWidget || !ObservedGadgets)
+	const UGadgetComponent* Gadgets = ObservedGadgets.Get();
+	if (!HUDWidget || !Gadgets)
 		return;
 
 	// HUD仕様は4枠固定。空スロットはnullptrのClassとしてそのままWidgetへ渡す。
 	TArray<TSubclassOf<AGadgetBase>> GadgetSlots;
-	GadgetSlots.Reserve(ObservedGadgets->GetGadgetSlotCount());
+	GadgetSlots.Reserve(Gadgets->GetGadgetSlotCount());
 
-	for (int32 SlotIndex = 0; SlotIndex < ObservedGadgets->GetGadgetSlotCount(); ++SlotIndex)
+	for (int32 SlotIndex = 0; SlotIndex < Gadgets->GetGadgetSlotCount(); ++SlotIndex)
 	{
-		GadgetSlots.Add(ObservedGadgets->GetGadgetSlotClass(SlotIndex));
+		GadgetSlots.Add(Gadgets->GetGadgetSlotClass(SlotIndex));
 	}
 
-	HUDWidget->UpdateGadgetSlots(GadgetSlots, ObservedGadgets->GetCurrentGadgetSlotIndex());
+	HUDWidget->UpdateGadgetSlots(GadgetSlots, Gadgets->GetCurrentGadgetSlotIndex());
 }
 
 void UBoarHUDPresenterComponent::HandleCapturedBoarCountChanged(int32 CurrentCount, int32 TargetCount)

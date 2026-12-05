@@ -42,6 +42,9 @@ bool FPlayerStaminaDrainTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("0未満にならない"), Stamina.GetCurrent(), 0.0f);
 	TestTrue(TEXT("尽きたらDashを禁止"), Stamina.IsExhausted());
 	TestFalse(TEXT("禁止中はDashを始められない"), Stamina.CanStartDash());
+	TestFalse(TEXT("0のまま消費しても尽きた合図は繰り返さない"), Stamina.Tick(0.1f, EPlayerStaminaTickMode::Drain, Settings));
+	TestTrue(TEXT("0のまま消費しても禁止は続く"), Stamina.IsExhausted());
+	TestEqual(TEXT("0のまま消費しても0のまま"), Stamina.GetCurrent(), 0.0f);
 
 	// 回復待ち（0.7秒）の後、しきい値（25）まで回復したら禁止を解除する。
 	Stamina.Tick(0.7f, EPlayerStaminaTickMode::Regen, Settings);

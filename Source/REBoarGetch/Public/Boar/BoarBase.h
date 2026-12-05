@@ -246,8 +246,8 @@ public:
 	 * 維持している逃走方向（逃走の大方向）です。逃走開始・切り返し・障害物復帰・N秒ごとの再評価のときだけ更新し、
 	 * NavMesh経路の小さな曲がりやActorの向きの揺れでは変えません。切り返し角度の比較基準にも使います。
 	 */
-	bool HasEscapeHeading() const { return EscapeMotion.GetState().bHasHeading; }
-	FVector GetEscapeHeading() const { return EscapeMotion.GetState().Heading; }
+	bool HasEscapeHeading() const { return EscapeMotion.HasHeading(); }
+	FVector GetEscapeHeading() const { return EscapeMotion.GetHeading(); }
 	/** 維持方向を変えます。方向維持時間は変えません（新しい方向を確定するときはCommitEscapeHeadingを使います）。 */
 	void SetEscapeHeading(const FVector& Direction);
 	/**
@@ -280,7 +280,7 @@ public:
 
 	/** 直近の切り返しの理由です（AnimBP・デバッグ用）。 */
 	UFUNCTION(BlueprintPure, Category = "Boar|Animation")
-	EBoarEscapePivotReason GetEscapePivotReason() const { return EscapeMotion.GetState().LastPivotReason; }
+	EBoarEscapePivotReason GetEscapePivotReason() const { return EscapeMotion.GetLastPivotReason(); }
 
 	/** 連続切り返しの抑制中か返します（前回の切り返し・逃走開始旋回を終えてからMinPivotInterval未満）。 */
 	bool IsEscapePivotCoolingDown() const;
@@ -293,7 +293,7 @@ public:
 
 	/** 逃走開始の旋回・切り返しの段階です。 */
 	UFUNCTION(BlueprintPure, Category = "Boar|Animation")
-	EBoarEscapeTurnPhase GetEscapeTurnPhase() const { return EscapeMotion.GetState().Phase; }
+	EBoarEscapeTurnPhase GetEscapeTurnPhase() const { return EscapeMotion.GetPhase(); }
 
 	/** 旋回方向です。+1で右（時計回り）、-1で左、旋回していないときは0です。 */
 	UFUNCTION(BlueprintPure, Category = "Boar|Animation")

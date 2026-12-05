@@ -17,7 +17,9 @@ bool FPlayerStamina::Tick(float DeltaSeconds, EPlayerStaminaTickMode Mode, const
 	switch (Mode)
 	{
 	case EPlayerStaminaTickMode::Drain:
+	{
 		// 消費・回復ともにDeltaSecondsで積算し、フレームレートに依存しない。
+		const float Previous = Current;
 		Current = FMath::Max(0.0f, Current - Settings.DrainPerSecond * DeltaSeconds);
 		TimeSinceDrain = 0.0f;
 
@@ -25,9 +27,11 @@ bool FPlayerStamina::Tick(float DeltaSeconds, EPlayerStaminaTickMode Mode, const
 		{
 			// 枯渇したらしきい値まで回復するまでDashを禁止する。
 			bExhausted = true;
-			bJustExhausted = true;
+			// 合図は残量があった状態から尽きたフレームだけ返す（0のまま消費を続けても繰り返さない）。
+			bJustExhausted = Previous > 0.0f;
 		}
 		break;
+	}
 	case EPlayerStaminaTickMode::Hold:
 		// Dashジャンプ連打で無償回復しないよう、回復待ちも進めない。
 		TimeSinceDrain = 0.0f;

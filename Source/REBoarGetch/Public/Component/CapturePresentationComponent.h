@@ -109,8 +109,8 @@ struct FCaptureSlowedBoar
 	/** MeshのGlobalAnimRateScaleの控え（減速前の値・設定した値・他の処理に変えられたか）。 */
 	FPresentationAnimRate AnimRate;
 
-	/** 移動時間倍率を演出用に変更済みか。 */
-	bool bMoveApplied = false;
+	/** UBoarMovementComponentの移動時間倍率の控え。アニメーション倍率と同じく、自分が設定した値のまま残っているときだけ戻す。 */
+	FPresentationAnimRate MoveScale;
 };
 
 /** 捕獲確定（対象の後片付け）の後も、余韻の光粒子だけを短く残すテレポートVFX。 */

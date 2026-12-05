@@ -29,6 +29,11 @@ struct REBOARGETCH_API FPresentationMontage
 	static UAnimSequenceBase* SwitchToSingleNodeIfSlotInactive(USkeletalMeshComponent& Mesh, UAnimMontage& Montage,
 		UAnimSequenceBase* Preferred, float PlayRate);
 
-	/** 演出終了時の後片付けです。Single NodeならAnimBPへ戻し、Montageを再生していたら止めます。 */
+	/**
+	 * 演出終了時の後片付けです。この演出が変えたものだけを戻します。
+	 * - Single Nodeへ切り替えていて、今もSingle NodeならAnimBPへ戻します（切り替えはAnimBPで動くプレイヤーにだけ行うため、戻し先はAnimBP）。
+	 *   演出中に別の処理がAnimation Modeを変えていたら、そちらを優先して触りません。
+	 * - Montageを再生していて、今もそのMontageが有効（最終姿勢で保持中を含む）なら止めます（既に終わったMontageには触りません）。
+	 */
 	static void Stop(USkeletalMeshComponent& Mesh, UAnimMontage* Montage, bool bSingleNode, bool bMontageStarted, float BlendOutTime);
 };

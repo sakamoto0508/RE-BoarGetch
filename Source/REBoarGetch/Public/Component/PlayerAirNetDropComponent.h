@@ -76,7 +76,10 @@ public:
 	/** 使用開始前にNotifyを持つ必須Animationと再生先を検証します。副作用はありません。 */
 	bool HasPresentation() const;
 
-	/** 移動制御を開始し、予備動作を再生します。再生できない場合はfalseです。 */
+	/**
+	 * 移動制御を開始し、予備動作を再生します。
+	 * 再生できない場合は変更した移動値を戻し、段階をNoneへ戻してからfalseを返します（呼び出し側がEndを呼ばなくても状態は残りません）。
+	 */
 	bool Begin();
 
 	/** 予備動作→振り下ろし→急降下→引き戻しの時間経過による段階遷移と、急降下の速度制御を行います。実行中だけ呼びます。 */
@@ -87,6 +90,9 @@ public:
 
 	/** 終了します（移動値の復元・Montage停止）。ガジェット使用の終了処理の全経路から呼ばれ、複数回呼んでも安全です。 */
 	void End();
+
+	/** 実行中に破棄された（Level遷移・Characterの破棄など）ときも、移動値とMontageの終了通知を残しません。終了通知（OnFinished）は送りません。 */
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
 	/** 段階を切り替え、その段階のAnimationを再生します。再生できない場合はfalseです。 */

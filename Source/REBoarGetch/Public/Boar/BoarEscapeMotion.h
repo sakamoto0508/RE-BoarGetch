@@ -16,6 +16,60 @@ public:
 	/** 逃走状態を読みます。 */
 	const FBoarEscapeMotionState& GetState() const { return State; }
 
+	/** 現在の段階です。 */
+	EBoarEscapeTurnPhase GetPhase() const { return State.Phase; }
+
+	/** 直前の段階です（加速の開始が切り返しの後か、逃走開始の旋回の後かの区別に使います）。 */
+	EBoarEscapeTurnPhase GetPreviousPhase() const { return State.PreviousPhase; }
+
+	/** 逃げている相手です（見失っても直前の相手を返します）。 */
+	const AActor* GetThreat() const { return State.Threat.Get(); }
+
+	/** 旋回開始時に固定した旋回先のYaw（度）です。 */
+	float GetTurnTargetYaw() const { return State.TurnTargetYaw; }
+
+	/** 維持方向が設定済みか返します。 */
+	bool HasHeading() const { return State.bHasHeading; }
+
+	/** 維持している逃走方向です。 */
+	const FVector& GetHeading() const { return State.Heading; }
+
+	/** 直近の切り返しの理由です。 */
+	EBoarEscapePivotReason GetLastPivotReason() const { return State.LastPivotReason; }
+
+	/** 旋回・切り返しの途中（Noneでも加速でもない）か返します。この間は新しい切り返しを始めません。 */
+	bool IsTurnInProgress() const;
+
+	/** 逃走Stateを抜けてからの秒数です。 */
+	double GetSecondsSinceExit(double Now) const { return Now - State.LastExitTime; }
+
+	// ---- 旋回の計算 ----
+	/** 今の向きから旋回先までの角度（度、-180〜180）です。 */
+	float GetRemainingTurnYaw(float CurrentYaw) const;
+
+	/**
+	 * 決めた回転方向（TurnSign）に沿って、旋回速度の分だけ旋回先へ向きを進めます。逆回りで近道し直しません。
+	 * 残り0.5度未満なら旋回先のYawにそろえて到達とします。状態は変えません（向きの適用は呼び出し側）。
+	 */
+	FBoarEscapeRotationStep StepRotation(float CurrentYaw, float RateDegreesPerSecond, float DeltaSeconds) const;
+
+	/** 今の段階で向きを変える速度（度/秒）です。向きを変えない段階（減速・加速・None、踏ん張り中に向きを保つ設定の踏ん張り）は未設定です。 */
+	TOptional<float> GetPhaseRotationRate(const FBoarEscapeTurnSettings& Settings) const;
+
+	/** 段階の経過秒数と旋回の到達（bTurnReached：このフレームの旋回で到達した）から、次に行う切り替えを決めます。状態は変えません。 */
+	EBoarEscapeTurnStep EvaluateTurnStep(bool bTurnReached, const FBoarEscapeTurnSettings& Settings) const;
+
+	// ---- 控えた逃走への再開 ----
+	/**
+	 * 控えた逃走へ戻れるかを判断し、戻れるなら維持方向・旋回方向・方向維持を再開します（控えは必ず取り出し、相手は更新します）。
+	 * 「同じ逃走か」は抜けてからの時間だけでなく、相手と、逃げ切って終えていないかでも判断します。
+	 * @param Now ゲーム時間（秒）。Worldが無いときは負の値を渡します（Unavailable）。
+	 * @param Location ResumedCommitのとき、方向維持の距離を測り直す起点です。
+	 * @return ContinueTurnとRestartCommitは、段階の切り替え・停止・方向維持の開始を呼び出し側が行います。
+	 */
+	FBoarEscapeResumeDecision BeginResume(double Now, const AActor* Threat, bool bCaptured, float CurrentYaw, const FVector& Location,
+	                                      const FBoarEscapeTurnSettings& Settings);
+
 	// ---- 旋回・切り返しの段階 ----
 	/** 切り返し中（減速〜旋回）か返します。 */
 	bool IsPivoting() const;
