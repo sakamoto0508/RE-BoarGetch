@@ -48,6 +48,9 @@ public:
 	/** GameOver確定（HP0）後からGameOver UI表示までのダウン演出です。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Presentation")
 	TObjectPtr<class UGameOverPresentationComponent> GameOverPresentation;
+	/** 常時表示HUDの生成と、Character・GameModeの変更通知のHUDへの中継を担当します。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="UI")
+	TObjectPtr<class UBoarHUDPresenterComponent> HUDPresenter;
 	/** 通常TPSカメラのACF Requestを所有します（ACF無効・Preset未設定ならSpringArmカメラのまま）。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Camera")
 	TObjectPtr<class UBoarGameplayCameraComponent> GameplayCamera;
@@ -214,24 +217,11 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "UI")
 	TSubclassOf<UBoarHUDWidget> LegacyPlayerHUDWidgetClass;
 
-	/** 現在表示中のゲームプレイHUDです。 */
-	UPROPERTY(Transient)
-	TObjectPtr<UBoarHUDWidget> PlayerHUDWidget;
-
-	/** 現在購読中のHP Componentです。Possess切り替え時の解除に使用します。 */
-	UPROPERTY(Transient)
-	TObjectPtr<UHealthComponent> ObservedHealthComponent;
-
-	/** 現在スタミナ通知を購読中のCharacterです。Possess切り替え時の解除に使用します。 */
-	UPROPERTY(Transient)
-	TObjectPtr<ABoarPlayerCharacter> ObservedStaminaCharacter;
-
-	/** 現在購読中のGadget Componentです。Possess切り替え時の解除に使用します。 */
-	UPROPERTY(Transient)
-	TObjectPtr<UGadgetComponent> ObservedGadgetComponent;
-
-	/** ローカルControllerにHUDを一度だけ生成し、初期値の反映とイベント購読を行います。 */
+	/** ローカルControllerにHUDを一度だけ生成し、初期値の反映とイベント購読を行います（実体はHUDPresenter）。 */
 	void CreatePlayerHUD();
+
+	/** 使うHUD Classです（コンソール変数 Boar.UI.LegacyHUD で旧HUDに切り替え）。 */
+	TSubclassOf<UBoarHUDWidget> GetPlayerHUDWidgetClass() const;
 
 public:
 	/**
@@ -244,31 +234,6 @@ private:
 
 	/** Level開始時にリザルト画面で設定した入力ロックを解除します。 */
 	void RestoreGameplayInputState();
-
-	/** HP通知の購読先を指定Characterへ付け替え、現在HPを即時反映します。 */
-	void BindPlayerHealth(ABoarPlayerCharacter* PlayerCharacter);
-
-	/** スタミナ通知の購読先を指定Characterへ付け替え、現在スタミナを即時反映します。 */
-	void BindPlayerStamina(ABoarPlayerCharacter* PlayerCharacter);
-
-	/** ガジェット通知の購読先を指定Characterへ付け替え、現在4スロットを即時反映します。 */
-	void BindPlayerGadgets(ABoarPlayerCharacter* PlayerCharacter);
-
-	/** 現在の4スロットと選択枠をHUDへ反映します。 */
-	UFUNCTION()
-	void HandleGadgetLoadoutChanged();
-
-	/** 捕獲数変更通知をHUDへ反映します。 */
-	UFUNCTION()
-	void HandleCapturedBoarCountChanged(int32 CurrentCount, int32 TargetCount);
-
-	/** HP変更通知をHUDへ反映します。 */
-	UFUNCTION()
-	void HandleHealthChanged(float CurrentHealth, float MaxHealth);
-
-	/** スタミナ変更通知をHUDへ反映します。計算はCharacter側で完了しています。 */
-	UFUNCTION()
-	void HandleStaminaChanged(float CurrentStamina, float MaxStamina, bool bDashLocked);
 
 	/** ステージクリア時に表示するWidget Blueprintクラスです。 */
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|UI")
