@@ -30,6 +30,12 @@
 
 ロビーからステージへ入り、クリアまたはゲームオーバー後に再挑戦・ロビーへ戻る進行を構築しています。捕獲記録、ステージ達成状況、装備など、ラン中だけの状態と継続保存する状態を区別しています。
 
+## 開発ツール
+
+- [共通の検証手順](Tools/Verification/README.md)
+- [捕獲演出ツール](Tools/CapturePresentation/README.md)
+- [RetroRenderの設定・バックアップ手順](Plugins/RetroRender/README.md)
+
 ## 自動テストの実装例
 
 - [StageProgressTests.cpp](Source/REBoarGetch/Private/Tests/StageProgressTests.cpp)：終了優先順位、入力ロック、挑戦中データ・セーブのシリアライズ、出現定義を検証
