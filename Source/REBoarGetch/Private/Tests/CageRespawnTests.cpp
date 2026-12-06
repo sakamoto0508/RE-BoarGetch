@@ -6,8 +6,8 @@
 #include "Engine/World.h"
 #include "TimerManager.h"
 
-// 檻の破壊→全解放→設定時間後の自動復旧（HP全快・表示／Collision復帰・自動再収容なし）。
-// Stage停止中（Clear／GameOver／開始前）は復旧待ちが進まないことも確認する。Timerは手動で進める。
+// 檻の破壊→全解放→設定時間後の自動復旧（HP全快・Collision復帰・自動再収容なし）。
+// Stage停止中（Clear／GameOver／開始前）は復旧待ちが進まず、見た目の再構築が読む残り時間も止まることを確認する。Timerは手動で進める。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCageRespawnTest, "REBoarGetch.Spec.CageRespawn",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -59,20 +59,24 @@ bool FCageRespawnTest::RunTest(const FString& Parameters)
 	TArray<FName> Housed;
 	Cage->AppendHousedBoarUniqueIds(Housed);
 	TestTrue(TEXT("収容個体のスナップショット（Clear時の登録に使う）に解放個体が残らない"), Housed.IsEmpty());
-	TestTrue(TEXT("破壊中は非表示"), Cage->IsHidden());
+	TestFalse(TEXT("破壊中もActorは隠さない（台座・再構築の見た目は状態演出が描く）"), Cage->IsHidden());
 	TestFalse(TEXT("破壊中はCollision無効"), Cage->GetActorEnableCollision());
+	TestEqual(TEXT("復旧待ちの設定値"), Cage->GetRespawnDelay(), 5.f);
+	TestEqual(TEXT("破壊直後の復旧までの残り時間"), Cage->GetRespawnRemainingSeconds(), 5.f, KINDA_SMALL_NUMBER);
 
 	// Stage停止中（Clear／GameOver）は復旧待ちが進まない。
 	Cage->SetStageStopped(true);
 	TickTimers(10.f);
 	TestTrue(TEXT("Stage停止中は復旧しない"), Cage->GetIsCageDestroyed());
+	TestEqual(TEXT("Stage停止中は残り時間も減らない"), Cage->GetRespawnRemainingSeconds(), 5.f, KINDA_SMALL_NUMBER);
 	Cage->SetStageStopped(false);
 	TickTimers(4.f);
 	TestTrue(TEXT("設定時間前は復旧しない"), Cage->GetIsCageDestroyed());
+	TestEqual(TEXT("残り時間はTimerと同じだけ減る"), Cage->GetRespawnRemainingSeconds(), 1.f, KINDA_SMALL_NUMBER);
 	TickTimers(1.5f);
 	TestFalse(TEXT("設定時間後に復旧"), Cage->GetIsCageDestroyed());
 	TestEqual(TEXT("HP全快"), Cage->GetHP(), Cage->GetMaxHP());
-	TestFalse(TEXT("表示が戻る"), Cage->IsHidden());
+	TestTrue(TEXT("復旧後は残り時間なし（負の値）"), Cage->GetRespawnRemainingSeconds() < 0.f);
 	TestTrue(TEXT("Collisionが戻る"), Cage->GetActorEnableCollision());
 	TestEqual(TEXT("解放済み個体を自動再収容しない"), Cage->GetCapturedBoarCount(), 0);
 

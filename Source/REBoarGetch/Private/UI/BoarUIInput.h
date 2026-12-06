@@ -6,6 +6,10 @@
 #include "BoarUIInput.generated.h"
 
 class FNavigationConfig;
+struct FFocusEvent;
+class FWeakWidgetPath;
+class FWidgetPath;
+class SWidget;
 
 /**
  * 画面の決定・戻るキーの定義です。全画面で「○決定・×戻る」（ゲームパッドの右ボタンで決定、下ボタンで戻る）にそろえます。
@@ -42,6 +46,9 @@ public:
 	virtual void Deinitialize() override;
 
 private:
+	void HandleFocusChanging(const FFocusEvent& Event, const FWeakWidgetPath& OldPath,
+		const TSharedPtr<SWidget>& OldWidget, const FWidgetPath& NewPath, const TSharedPtr<SWidget>& NewWidget);
+
 	/** 差し替える前のSlateの設定です。未差し替えならnull。 */
 	TSharedPtr<FNavigationConfig> PreviousConfig;
 

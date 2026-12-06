@@ -21,7 +21,7 @@ class USoundAttenuation;
 // ・檻の破壊時に収容中のイノシシを解放
 // ・HP変更、破壊、再出現イベントの通知 *
 // 檻は破壊時にActor自体をDestroyせず、
-// 一時的に非表示・Collision無効の状態にします。
+// 一時的にCollision無効の状態にします（破壊中の見た目はUCageVisualComponentが状態演出として描きます）。
 // これにより、同じActorから一定時間後の再出現処理を実行できます。
 /** 捕獲個体の収容と解放、檻の耐久値と再出現を管理する。 */
 UCLASS()
@@ -97,6 +97,15 @@ public:
 	/** 檻が破壊状態かどうかを返します。 */
 	UFUNCTION(BlueprintCallable, Category = "Cage")
 	bool GetIsCageDestroyed() const { return bIsDestroyed; }
+
+	/** 破壊から復旧までの待ち時間の設定値（秒、ゲーム時間）。0以下なら破壊と同時に復旧します。 */
+	float GetRespawnDelay() const { return RespawnDelay; }
+
+	/**
+	 * 復旧までの残り時間（秒、ゲーム時間）。破壊中で復旧Timerが動いているときだけ0以上を返し、それ以外は負の値です。
+	 * Pause中やStage停止中（SetStageStopped）はTimerごと止まるため減りません。見た目の再構築はこの値だけに従います。
+	 */
+	float GetRespawnRemainingSeconds() const;
 
 private:
 	/** 檻の収容・被弾・破壊状態を見た目へ反映するコンポーネント。 */

@@ -12,6 +12,7 @@
 #include "Component/PlayerHitReactionComponent.h"
 #include "Component/PlayerAirNetDropComponent.h"
 #include "Component/FootstepDustComponent.h"
+#include "Component/PlayerJumpDustComponent.h"
 #include "Component/BoarPlayerMovementComponent.h"
 
 #include "GameFramework/SpringArmComponent.h"
@@ -60,6 +61,9 @@ ABoarPlayerCharacter::ABoarPlayerCharacter(const FObjectInitializer& ObjectIniti
 	FootstepDustComponent->MinStrength = FFootstepDustStrength(/*SpawnCount=*/3, /*SizeScale=*/0.40f, /*Lifetime=*/0.30f, /*KickSpeed=*/70.0f, /*KickUp=*/30.0f, /*StreakCount=*/0);
 	FootstepDustComponent->FullStrength = FFootstepDustStrength(/*SpawnCount=*/6, /*SizeScale=*/0.62f, /*Lifetime=*/0.42f, /*KickSpeed=*/150.0f, /*KickUp=*/50.0f, /*StreakCount=*/0);
 	FootstepDustComponent->Spread = 0.6f;
+
+	// ジャンプ・二段ジャンプ・着地の土煙（演出のみ）。Characterは成立を通知するだけで、量・位置・Niagaraは担当Componentが決める。
+	JumpDustComponent = CreateDefaultSubobject<UPlayerJumpDustComponent>(TEXT("JumpDustComponent"));
 
 	// TPS操作：体は移動方向へ向け、カメラだけをControllerの回転に追従させる。
 	bUseControllerRotationPitch = false;
@@ -833,6 +837,11 @@ void ABoarPlayerCharacter::Landed(const FHitResult& Hit)
 			const bool bHard = FallSpeed >= PlayerAudio.HardLandSpeed && PlayerAudio.HardLand;
 			PlayPlayerSound(bHard ? PlayerAudio.HardLand.Get() : PlayerAudio.Land.Get());
 		}
+
+		// 着地の土煙も着地音と同じ条件に揃え、尻もち・空中アミの叩き付けの専用演出と重ねない。
+		// LandedはCharacterMovementが落下→接地を確定したときだけ呼ばれるため、移動モードの切替（初期化・移動無効化）では出ない。
+		if (JumpDustComponent)
+			JumpDustComponent->HandleLanded(Hit, FallSpeed);
 	}
 
 	if (!bIsStunned || !bStunAwaitingLanding)
@@ -842,6 +851,16 @@ void ABoarPlayerCharacter::Landed(const FHitResult& Hit)
 		Move->StopMovementImmediately();
 
 	StartStunRecovery();
+}
+
+void ABoarPlayerCharacter::OnJumped_Implementation()
+{
+	Super::OnJumped_Implementation();
+
+	// StartJumpの入力受付ではなく、CharacterMovementが跳躍を確定した後のここを演出の契機にする（拒否・回数上限では呼ばれない）。
+	// JumpCurrentCountは加算済み。地上ジャンプだけが1になり、二段ジャンプ・段差から落ちた後の空中ジャンプは2以上になる。
+	if (JumpDustComponent)
+		JumpDustComponent->HandleJumped(JumpCurrentCount > 1);
 }
 
 void ABoarPlayerCharacter::PlayPlayerSound(USoundBase* Sound, float VolumeMultiplier) const

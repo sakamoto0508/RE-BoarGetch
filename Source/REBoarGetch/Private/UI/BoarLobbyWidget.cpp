@@ -290,6 +290,8 @@ void UBoarLobbyWidget::RefreshSelectedStage()
 void UBoarLobbyWidget::HideStageSelection()
 {
 	StopCRTPresentation();
+	// 切り替えの途中で閉じても、次に開いたときに縮小・透明のまま始まらないよう進行を捨てる。
+	DioramaSwitch.Reset();
 	ReleasePreviews();
 
 	if (Presenter)
@@ -374,7 +376,7 @@ void UBoarLobbyWidget::StepStage(int32 Direction)
 	if (!Presenter)
 		return;
 
-	const bool bHadPending = Presenter->IsTransitionPending();
+	const TGuardValue<bool> StageStepGuard(bStageStepInProgress, true);
 	const bool bStepped = Presenter->RequestStep(Direction, bUseCarousel);
 	if (bStepped)
 	{
@@ -390,15 +392,13 @@ void UBoarLobbyWidget::StepStage(int32 Direction)
 
 	if (bUseCarousel)
 	{
-		// 連続入力で前の移動先が確定した場合、中央カードを更新してから次をアニメーションします。
-		if (bHadPending)
-			RefreshSelectedStage();
-
 		if (!bStepped)
 			return;
 
-		SlideDirection = Direction;
-		CarouselElapsed = 0;
+		// 表示の入れ替えはジオラマが見えなくなった時点で1回だけ行う。連打で途中の選択が確定しても、
+		// ここで中央カードやHeaderを更新しないことで、半透明の途中に別のステージが一瞬映ることを防ぐ。
+		DioramaSwitch.BeginFadeOut();
+		UpdatePreviewTurntables();
 
 		if (StartStageButton)
 			StartStageButton->SetIsEnabled(false);
@@ -431,8 +431,8 @@ void UBoarLobbyWidget::NativeTick(const FGeometry& Geometry, float DeltaTime)
 {
 	Super::NativeTick(Geometry, DeltaTime);
 
-	if (bUseCarousel && Presenter && Presenter->IsTransitionPending())
-		AnimateCarousel(DeltaTime);
+	if (bUseCarousel && Presenter && DioramaSwitch.IsActive())
+		AnimateDioramaSwitch(DeltaTime);
 
 	if (IsVisible())
 		UpdateActionHighlight();
@@ -639,6 +639,12 @@ void UBoarLobbyWidget::RefreshCarousel()
 		if (StageStatus)
 			StageStatus->SetText(FText::FromString(TEXT("LOCKED")));
 	}
+
+	// 上の処理は中央カードを通常表示へ戻すため、切り替えの途中（進捗通知による再描画など）なら途中の見え方を掛け直す。
+	if (DioramaSwitch.IsActive())
+		ApplyDioramaSwitchLook();
+
+	UpdatePreviewTurntables();
 }
 
 UMaterialInstanceDynamic* UBoarLobbyWidget::GetDioramaBrush(const FBoarStageSelectViewData& Stage)
@@ -685,30 +691,46 @@ void UBoarLobbyWidget::ReleasePreviews()
 	PreviewBrushes.Empty();
 }
 
-void UBoarLobbyWidget::AnimateCarousel(float DeltaTime)
+void UBoarLobbyWidget::AnimateDioramaSwitch(float DeltaTime)
 {
-	CarouselElapsed += DeltaTime;
-	const float T = FMath::Clamp(CarouselElapsed / FMath::Max(CarouselDuration, .05f), 0.f, 1.f);
-
-	// Smoothstepで移動・拡縮・透明度の始点と終点をなめらかにつなぎます。
-	const float A = T * T * (3.f - 2.f * T);
-	const TCHAR* Names[] = {TEXT("CarouselPrevious"), TEXT("CarouselCurrent"), TEXT("CarouselNext")};
-
-	for (int32 I = 0; I < 3; ++I)
-		if (auto* Card = WidgetTree->FindWidget(Names[I]))
-		{
-			Card->SetRenderTranslation(FVector2D(-SlideDirection * CarouselSpacing * A, 0));
-			const float From = I == 1 ? 1.f : CarouselSideCardScale;
-			const float To = I - SlideDirection == 1 ? 1.f : CarouselSideCardScale;
-			Card->SetRenderScale(FVector2D(FMath::Lerp(From, To, A)));
-			Card->SetRenderOpacity(FMath::Lerp(I == 1 ? 1.f : I == 0 ? PreviousCardOpacity : NextCardOpacity,
-				I - SlideDirection == 1 ? 1.f : NextCardOpacity, A));
-		}
-	if (T >= 1.f)
+	switch (DioramaSwitch.Advance(DeltaTime, DioramaFadeOutDuration, DioramaFadeInDuration))
 	{
-		// 見た目の移動が完了してから選択を確定し、開始可否とフォーカスを更新します。
+	case EStageDioramaSwitchEvent::Swap:
+		// 見えなくなった瞬間に選択を確定し、ジオラマ・Header・Mission Dataを同時に次のステージへ揃える。
+		// 隣のジオラマは表示範囲として生成済みなので、ここでActorの生成や撮影の準備待ちは起きない。
 		Presenter->CommitPendingSelection();
 		RefreshSelectedStage();
 		FocusSelection();
+		break;
+
+	case EStageDioramaSwitchEvent::Finished:
+		UpdatePreviewTurntables();
+		break;
+
+	default:
+		break;
 	}
+
+	ApplyDioramaSwitchLook();
+}
+
+void UBoarLobbyWidget::ApplyDioramaSwitchLook()
+{
+	UWidget* Card = WidgetTree ? WidgetTree->FindWidget(TEXT("CarouselCurrent")) : nullptr;
+	if (!Card)
+		return;
+
+	// 始めと終わりをなめらかにし、入れ替えの瞬間（見え方0）を最小の大きさ・完全な透明にする。
+	const float Visible = FMath::SmoothStep(0.f, 1.f, DioramaSwitch.GetVisibility());
+	Card->SetRenderOpacity(Visible);
+	Card->SetRenderScale(FVector2D(FMath::Lerp(DioramaSwitchScale, 1.f, Visible)));
+}
+
+void UBoarLobbyWidget::UpdatePreviewTurntables()
+{
+	// 回すのは中央に表示しているステージだけ。隣のカード用は撮影済みの画像を保ったまま止め、追加の撮影負荷を出さない。
+	const FName ShownStageId = Presenter && !DioramaSwitch.IsActive() ? Presenter->GetSelectedStage().StageId : NAME_None;
+	for (const auto& Pair : PreviewActors)
+		if (IsValid(Pair.Value))
+			Pair.Value->SetTurntableActive(!ShownStageId.IsNone() && Pair.Key == ShownStageId);
 }

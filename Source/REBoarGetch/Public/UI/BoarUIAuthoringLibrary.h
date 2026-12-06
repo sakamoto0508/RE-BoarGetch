@@ -9,6 +9,7 @@
 class UWidgetBlueprint;
 class UPanelWidget;
 class UUserWidget;
+class UGameInstance;
 
 // Editor専用：Widget BlueprintへTextBlockとUMGアニメーションを追加する自動化用関数です。
 // PythonからResult画面の順表示アニメを再現可能に作成するために使用し、ゲーム実行時には含まれません。
@@ -62,6 +63,32 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
 	static bool InitializeVerificationResult(UUserWidget* ResultWidget, FName StageId, const TArray<FName>& NewBoarUniqueIds,
 		int32 SpecialCoinCount, int32 HousedCount, int32 TargetCount, float ClearTimeSeconds);
+
+	/**
+	 * 検証用：Editor Worldへ、指定した個体だけを捕獲済みにした仮の進行データを持つGameInstanceを一時的に設定します。
+	 * 図鑑・展示選択のように、GameInstanceの進行データを読む画面をオフスクリーンで撮影するためのものです。
+	 * ディスクのセーブは読み書きしません（GameInstanceのInitも呼びません）。CapturedBoarUniqueIdsの末尾が直近の捕獲になります。
+	 * StageCatalogを渡すと、仮のGameInstanceのStageCatalogだけをそれに置き換えます（空ならGameInstance Classの設定のまま）。
+	 * 撮影後は必ずEndVerificationProgressで外してください。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool BeginVerificationProgress(TSubclassOf<UGameInstance> GameInstanceClass, const TArray<FName>& CapturedBoarUniqueIds,
+		const TArray<class UStageConfig*>& StageCatalog);
+
+	/**
+	 * 検証用：Editor Worldへ一時的なPlayerControllerを置き、WidgetのOwning Playerにします。
+	 * 一覧の行などをGetOwningPlayer()で生成する画面を、オフスクリーンで描くためのものです。EndVerificationProgressで消します。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool AttachVerificationPlayer(UUserWidget* Widget);
+
+	/** 検証用：BeginVerificationProgressで設定したGameInstanceと、AttachVerificationPlayerで置いたPlayerControllerを外します。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static void EndVerificationProgress();
+
+	/** 検証用：int32の引数を1つだけ取るUFUNCTION（一覧の項目選択など）を名前で呼びます。該当しなければfalseを返します。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool CallVerificationFunctionWithInt(UObject* Target, FName FunctionName, int32 Value);
 
 	/** 検証用：Editor WorldでUser Widgetを生成します（Viewportへは追加しません）。RenderWidgetToPngと組み合わせて使います。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")

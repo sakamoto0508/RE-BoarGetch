@@ -52,6 +52,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "REBoarGetch|Stage")
 	class UStageConfig* GetStageConfig() const { return StageConfig; }
 
+	/**
+	 * StageConfigのStage BGMをフェードインで始めます。再生を確認できた後の呼び出しは何もしません。
+	 * ステージ開始演出が画面の見えた時点で呼び、Playing開始（CompleteStageIntroduction）では開始済みなら頭から鳴らし直しません。
+	 */
+	void StartStageBGM();
+
 	/** 捕獲数が変化したことをHUDなどへ通知します。 */
 	UPROPERTY(BlueprintAssignable, Category = "REBoarGetch|Capture")
 	FOnCapturedBoarCountChangedSignature OnCapturedBoarCountChanged;
@@ -170,6 +176,8 @@ private:
 	float StageEndPresentationTimeoutSeconds = 30.f;
 	/** 開始演出の待機を取り消すためのタイマー。 */
 	FTimerHandle IntroductionTimeoutHandle;
+	/** このStageでStage BGMを鳴らし始めたか（開始演出とPlaying開始で二重に頭出ししないため）。 */
+	bool bStageBGMStarted = false;
 	/** 終了演出の待機を取り消すためのタイマー。 */
 	FTimerHandle EndPresentationTimeoutHandle;
 	void HandleIntroductionTimeout();

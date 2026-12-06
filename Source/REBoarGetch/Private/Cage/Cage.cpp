@@ -165,7 +165,7 @@ bool ACage::ApplyDamageInternal(float Damage, const FVector* HitLocation, const 
 		}
 	}
 
-	// 攻撃が通った瞬間の衝撃波（演出のみ）。破壊になる一撃は破壊VFXに任せ、重ねない。
+	// 攻撃が通った瞬間の衝撃波（演出のみ）。破壊になる一撃は電気ショートの破壊演出に任せ、重ねない。
 	if (CurrentHp > 0.0f && Presentation)
 		Presentation->PlayHitVFX(HitLocation ? *HitLocation : Presentation->GetCageCenter(), HitDirection);
 
@@ -187,12 +187,8 @@ void ACage::DestroyCage()
 	OnCageDestroyed.Broadcast();
 	PlayCageSound(DestroyedSound, true);
 
-	// 破壊演出（演出のみ）。Actorを隠す前に、見た目のMeshの大きさから位置を決めて出す。
-	if (Presentation)
-		Presentation->PlayBreakVFX();
-
-	// 同じActorで再出現するため、破壊中は表示・衝突・Tickだけを停止する。
-	SetActorHiddenInGame(true);
+	// 同じActorで再出現するため、破壊中は衝突・Tickだけを停止する。
+	// Actorは隠さない。破壊中の見た目（台座だけ残る機能停止・再構築）はOnCageDestroyedを受けたPresentationが描く。
 	SetActorEnableCollision(false);
 	SetActorTickEnabled(false);
 
@@ -237,11 +233,21 @@ void ACage::RespawnCage()
 	OnRespawned.Broadcast();
 	PlayCageSound(RestoredSound, true);
 
-	SetActorHiddenInGame(false);
 	SetActorEnableCollision(true);
 	SetActorTickEnabled(true);
 
 	GetWorldTimerManager().ClearTimer(RespawnTimerHandle);
+}
+
+float ACage::GetRespawnRemainingSeconds() const
+{
+	const UWorld* World = GetWorld();
+	if (!bIsDestroyed || !World)
+		return -1.0f;
+
+	// 停止中（Pause・Stage停止）のTimerも残り時間を返すので、見た目はその位置で止まる。Timerが無ければ負の値。
+	const float Remaining = World->GetTimerManager().GetTimerRemaining(RespawnTimerHandle);
+	return Remaining >= 0.0f ? Remaining : -1.0f;
 }
 
 void ACage::PlayCageSound(USoundBase* Sound, bool bAs2D) const

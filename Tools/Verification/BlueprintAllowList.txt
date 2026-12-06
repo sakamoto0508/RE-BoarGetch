@@ -42,6 +42,8 @@
 /Game/Art/Materials/Cage/M_Cage_Navy.M_Cage_Navy
 /Game/Art/Materials/Cage/M_Cage_Glow.M_Cage_Glow
 /Game/BP/Cage/BP_Cage.BP_Cage
+/Game/Art/Meshes/SpecialCoin/M_SpecialCoin.M_SpecialCoin
+/Game/BP/SpecialCoin/BP_SpecialCoin.BP_SpecialCoin
 /Game/BP/Boar/BP_BoarAIController.BP_BoarAIController
 /Game/DataAssets/Boar/DA_Boar_Default.DA_Boar_Default
 /Game/Animation/Boar/ABP_NormalBoar.ABP_NormalBoar
@@ -54,3 +56,6 @@
 /Game/BP/Archive/BP_ArchiveBoarDisplay.BP_ArchiveBoarDisplay
 /Game/BP/Presentation/BP_StageClearPresentation.BP_StageClearPresentation
 /Game/BP/Presentation/BP_GameOverPresentation.BP_GameOverPresentation
+/Game/BP/Presentation/BP_StageIntroductionPresentation.BP_StageIntroductionPresentation
+/Game/BP/Widget/WBP_StageIntroductionTitle.WBP_StageIntroductionTitle
+/Game/REBoarGetch/Art/VFX/StageIntro/M_StageIntroHologramForm.M_StageIntroHologramForm

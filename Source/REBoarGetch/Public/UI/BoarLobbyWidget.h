@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "InputCoreTypes.h"
+#include "UI/StageDioramaSwitch.h"
 #include "BoarLobbyWidget.generated.h"
 
 class UBoarStageSelectPresenter;
@@ -34,6 +35,7 @@ public:
 	/** カタログをPresenterへ渡し、一覧またはカルーセルの表示を組み立てます。 */
 	void ShowStageCatalog(const TArray<UStageConfig*>& Stages, UStageConfig* FallbackStage);
 	void ShowTravelError(const FText& Message);
+	bool IsStageStepInProgress() const { return bStageStepInProgress; }
 
 	/** ステージ選択表示を閉じます。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Lobby")
@@ -69,9 +71,17 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Stage Select|Preview")
 	TObjectPtr<UMaterialInterface> PreviewMaterial;
 
-	/** ステージカードを横に送り切るまでの時間（秒）。 */
-	UPROPERTY(EditDefaultsOnly, Category = "Stage Select", meta=(ClampMin="0.05", ClampMax="0.5"))
-	float CarouselDuration = .18f;
+	/** 左右入力で、表示中のジオラマが縮小しながら消えるまでの時間（秒）。入力への反応を優先して短くします。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Select|Preview", meta = (ClampMin = "0", ClampMax = "0.5", Units = "s"))
+	float DioramaFadeOutDuration = .12f;
+
+	/** 入れ替えた次のジオラマが元の大きさで表示しきるまでの時間（秒）。表示しきってから自動回転を再開します。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Select|Preview", meta = (ClampMin = "0", ClampMax = "0.5", Units = "s"))
+	float DioramaFadeInDuration = .2f;
+
+	/** 入れ替えの瞬間のジオラマの大きさ（通常表示に対する倍率、0～1）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Select|Preview", meta = (ClampMin = "0.1", ClampMax = "1"))
+	float DioramaSwitchScale = .85f;
 
 	/** 前のステージへ移動する入力キーの一覧。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Stage Select")
@@ -80,10 +90,6 @@ protected:
 	/** 次のステージへ移動する入力キーの一覧。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Stage Select")
 	TArray<FKey> NextStageKeys = { EKeys::Right, EKeys::Gamepad_DPad_Right, EKeys::Gamepad_RightShoulder };
-
-	/** カルーセルの隣カードまでの距離（px）と、隣カードの不透明度（前／次）。 */
-	UPROPERTY(EditDefaultsOnly, Category = "Stage Select", meta = (ClampMin = "0"))
-	float CarouselSpacing = 470.f;
 
 	/** 前のステージカードの通常不透明度（0～1）。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Stage Select", meta = (ClampMin = "0", ClampMax = "1"))
@@ -217,11 +223,14 @@ private:
 	void FocusSelection();
 	void StepStage(int32 Direction);
 	void RefreshCarousel();
-	void AnimateCarousel(float DeltaTime);
-	/** カードのスライド開始からの経過時間（秒）。 */
-	float CarouselElapsed = 0.f;
-	/** カードを送る向きを示す符号。 */
-	int32 SlideDirection = 0;
+	/** 切り替えを進め、見えなくなった瞬間に選択を確定して表示を入れ替えます。 */
+	void AnimateDioramaSwitch(float DeltaTime);
+	/** 切り替えの見え方を中央カードの大きさと不透明度へ反映します。 */
+	void ApplyDioramaSwitchLook();
+	/** 表示中で切り替え中でないステージのジオラマだけを回し、他は止めます。 */
+	void UpdatePreviewTurntables();
+	/** 左右入力によるジオラマの縮小・フェードアウト → 入れ替え → フェードインの進行。 */
+	FStageDioramaSwitch DioramaSwitch;
 
 	UFUNCTION()
 	void SelectStage(int32 Index);
@@ -265,6 +274,7 @@ private:
 
 	/** 表示直後のフォーカス設定を次のTickに持ち越すか。 */
 	bool bInitialFocusPending = false;
+	bool bStageStepInProgress = false;
 
 	UFUNCTION()
 	void OpenEncyclopedia();

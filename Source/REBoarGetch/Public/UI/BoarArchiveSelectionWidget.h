@@ -98,6 +98,15 @@ private:
     UFUNCTION()
     void Cancel();
 
+	UFUNCTION()
+	void FocusSet();
+
+	UFUNCTION()
+	void FocusRemove();
+
+	UFUNCTION()
+	void FocusBack();
+
     void RefreshSlotRows();
 	void RefreshDetail();
 	void MoveGridFocus(int32 Offset);

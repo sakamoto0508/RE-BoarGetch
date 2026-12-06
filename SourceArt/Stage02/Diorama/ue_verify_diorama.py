@@ -26,7 +26,8 @@ def parts_of(path):
                     'mat': p.get_editor_property('material').get_name() if p.get_editor_property('material') else None,
                     'loc': [round(t.translation.x, 1), round(t.translation.y, 1), round(t.translation.z, 1)],
                     'yaw': round(t.rotation.rotator().yaw, 1)})
-    return out, cdo.get_editor_property('ortho_width')
+    # The capture camera is framed from the parts' bounds at runtime; report those camera settings instead of the old ortho width.
+    return out, {k: cdo.get_editor_property(k) for k in ('camera_pitch', 'camera_field_of_view', 'framing_fill', 'framing_center_height', 'turntable_speed')}
 
 
 try:
@@ -48,8 +49,8 @@ try:
     ent = unreal.get_default_object(unreal.load_asset('/Game/BP/Lobby/BP_StageEntrance_Stage01').generated_class())
     C['entrance_bp_catalog'] = [x.get_path_name() for x in ent.get_editor_property('stage_catalog') if x]
     C['entrance_bp_config'] = ent.get_editor_property('stage_config').get_path_name()
-    C['s2_parts'], C['s2_ortho'] = parts_of('/Game/UI/StagePreview/BP_Stage02_Diorama')
-    s1parts, C['s1_ortho'] = parts_of('/Game/UI/StagePreview/BP_Stage01_Diorama')
+    C['s2_parts'], C['s2_camera'] = parts_of('/Game/UI/StagePreview/BP_Stage02_Diorama')
+    s1parts, C['s1_camera'] = parts_of('/Game/UI/StagePreview/BP_Stage01_Diorama')
     C['s1_part_count'] = len(s1parts)
     C['s1_last_part'] = s1parts[-1]
     sms = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.EditorStaticMeshLibrary

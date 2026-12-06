@@ -1,7 +1,13 @@
 #include "UI/BoarUIInput.h"
 
+#include "Audio/BoarAudioManagerSubsystem.h"
+#include "Engine/GameInstance.h"
 #include "Framework/Application/NavigationConfig.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Layout/WidgetPath.h"
+#include "Slate/SObjectWidget.h"
+#include "Types/ReflectionMetadata.h"
+#include "UI/BoarLobbyWidget.h"
 
 namespace
 {
@@ -32,17 +38,51 @@ void UBoarUIInputSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	PreviousConfig = Slate.GetNavigationConfig();
 	InstalledConfig = MakeShared<FBoarUINavigationConfig>();
 	Slate.SetNavigationConfig(InstalledConfig.ToSharedRef());
+	Slate.OnFocusChanging().AddUObject(this, &UBoarUIInputSubsystem::HandleFocusChanging);
 }
 
 void UBoarUIInputSubsystem::Deinitialize()
 {
-	if (FSlateApplication::IsInitialized() && PreviousConfig.IsValid() &&
-		FSlateApplication::Get().GetNavigationConfig() == InstalledConfig)
+	if (FSlateApplication::IsInitialized())
 	{
-		FSlateApplication::Get().SetNavigationConfig(PreviousConfig.ToSharedRef());
+		FSlateApplication& Slate = FSlateApplication::Get();
+		Slate.OnFocusChanging().RemoveAll(this);
+		if (PreviousConfig.IsValid() && Slate.GetNavigationConfig() == InstalledConfig)
+			Slate.SetNavigationConfig(PreviousConfig.ToSharedRef());
 	}
 
 	PreviousConfig.Reset();
 	InstalledConfig.Reset();
 	Super::Deinitialize();
+}
+
+void UBoarUIInputSubsystem::HandleFocusChanging(const FFocusEvent&, const FWeakWidgetPath& OldPath,
+	const TSharedPtr<SWidget>& OldWidget, const FWidgetPath& NewPath, const TSharedPtr<SWidget>& NewWidget)
+{
+	if (!OldWidget || !NewWidget || OldWidget == NewWidget ||
+		!OldWidget->IsInteractable() || !NewWidget->IsInteractable())
+		return;
+
+	// 一覧行などの子Widgetを含め、同じ画面の操作項目間を移動したときだけ鳴らします。
+	for (int32 Index = NewPath.Widgets.Num() - 1; Index >= 0; --Index)
+	{
+		const TSharedRef<SWidget>& SlateWidget = NewPath.Widgets[Index].Widget;
+		if (SlateWidget->GetWidgetClass().GetWidgetType() != SObjectWidget::StaticWidgetClass().GetWidgetType())
+			continue;
+
+		UUserWidget* Screen = StaticCastSharedRef<SObjectWidget>(SlateWidget)->GetWidgetObject();
+		if (!IsValid(Screen) || !Screen->IsInViewport())
+			continue;
+
+		if (Screen->GetGameInstance() != GetGameInstance() || !OldPath.ContainsWidget(&SlateWidget.Get()))
+			return;
+
+		// カルーセルはボタンのフォーカスを移さずに選択できるため、画面側が再生を担当します。
+		if (const auto* StageSelect = Cast<UBoarLobbyWidget>(Screen); StageSelect && StageSelect->IsStageStepInProgress())
+			return;
+
+		if (auto* Audio = GetGameInstance()->GetSubsystem<UBoarAudioManagerSubsystem>())
+			Audio->PlayUISound(Screen, EBoarUISound::Select);
+		return;
+	}
 }

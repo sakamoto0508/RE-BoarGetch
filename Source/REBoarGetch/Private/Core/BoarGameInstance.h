@@ -85,6 +85,7 @@ private:
 	friend class UBoarGadgetSubsystem;
 	friend class FBoarGadgetProgressTest;
 	friend class FBoarHubPortalGadgetLabelTest;
+	friend class UBoarUIAuthoringLibrary;
 	bool SaveCandidate(UBoarSaveGame* Candidate);
 	void UpdateUnlockedGadgets(UBoarSaveGame* Candidate) const;
 	/**

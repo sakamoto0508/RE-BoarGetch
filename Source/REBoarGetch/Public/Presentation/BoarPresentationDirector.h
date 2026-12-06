@@ -55,6 +55,9 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "Presentation")
 	void OnPresentationStarted();
 
+	/** BeginPresentationの中で、BPのOnPresentationStartedより先に呼ばれます。C++で段階を進める派生クラスが開始処理に使います。 */
+	virtual void NativePresentationStarted() {}
+
 	virtual void Tick(float DeltaSeconds) override;
 	/** 実時間の経過（秒）。派生クラスの毎フレーム処理に使います。 */
 	virtual void TickPresentation(float RealDeltaSeconds) {}

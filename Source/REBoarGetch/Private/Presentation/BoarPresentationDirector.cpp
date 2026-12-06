@@ -18,6 +18,7 @@ void ABoarPresentationDirector::BeginPresentation(ABoarPlayerController* InContr
 	Controller = InController;
 	OnFinished = MoveTemp(InOnFinished);
 	LastRealTime = GetWorld()->GetRealTimeSeconds();
+	NativePresentationStarted();
 	OnPresentationStarted();
 }
 
