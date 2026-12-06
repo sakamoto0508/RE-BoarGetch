@@ -78,12 +78,19 @@ void UBoarArchiveSelectionWidget::NativeConstruct()
 	}
 
 	if (SetButton)
+	{
 		SetButton->OnClicked.AddUniqueDynamic(this, &UBoarArchiveSelectionWidget::Confirm);
+		SetButton->OnHovered.AddUniqueDynamic(this, &UBoarArchiveSelectionWidget::FocusSet);
+	}
 
 	if (RemoveButton)
+	{
 		RemoveButton->OnClicked.AddUniqueDynamic(this, &UBoarArchiveSelectionWidget::RemoveBoar);
+		RemoveButton->OnHovered.AddUniqueDynamic(this, &UBoarArchiveSelectionWidget::FocusRemove);
+	}
 
 	BackButton->OnClicked.AddUniqueDynamic(this, &UBoarArchiveSelectionWidget::Cancel);
+	BackButton->OnHovered.AddUniqueDynamic(this, &UBoarArchiveSelectionWidget::FocusBack);
 	auto* GI = GetGameInstance<UBoarGameInstance>();
 	PendingIds = GI ? GI->GetArchiveDisplayIds() : TArray<FName>();
 	PendingIds.SetNum(UBoarSaveGame::ArchiveDisplaySlotCount);
@@ -297,7 +304,25 @@ void UBoarArchiveSelectionWidget::FocusInitialChoice()
 {
 	if (!CandidateRows.IsEmpty())
 		CandidateRows[0]->FocusEntry();
-	else if (BackButton)
+	else
+		FocusBack();
+}
+
+void UBoarArchiveSelectionWidget::FocusSet()
+{
+	if (SetButton && SetButton->GetIsEnabled())
+		SetButton->SetKeyboardFocus();
+}
+
+void UBoarArchiveSelectionWidget::FocusRemove()
+{
+	if (RemoveButton && RemoveButton->GetIsEnabled())
+		RemoveButton->SetKeyboardFocus();
+}
+
+void UBoarArchiveSelectionWidget::FocusBack()
+{
+	if (BackButton)
 		BackButton->SetKeyboardFocus();
 }
 

@@ -35,6 +35,7 @@ public:
 	/** カタログをPresenterへ渡し、一覧またはカルーセルの表示を組み立てます。 */
 	void ShowStageCatalog(const TArray<UStageConfig*>& Stages, UStageConfig* FallbackStage);
 	void ShowTravelError(const FText& Message);
+	bool IsStageStepInProgress() const { return bStageStepInProgress; }
 
 	/** ステージ選択表示を閉じます。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Lobby")
@@ -273,6 +274,7 @@ private:
 
 	/** 表示直後のフォーカス設定を次のTickに持ち越すか。 */
 	bool bInitialFocusPending = false;
+	bool bStageStepInProgress = false;
 
 	UFUNCTION()
 	void OpenEncyclopedia();

@@ -376,6 +376,7 @@ void UBoarLobbyWidget::StepStage(int32 Direction)
 	if (!Presenter)
 		return;
 
+	const TGuardValue<bool> StageStepGuard(bStageStepInProgress, true);
 	const bool bStepped = Presenter->RequestStep(Direction, bUseCarousel);
 	if (bStepped)
 	{

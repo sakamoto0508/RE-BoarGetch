@@ -1,9 +1,6 @@
 #include "UI/BoarPauseWidget.h"
-#include "Audio/BoarAudioManagerSubsystem.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
-#include "Engine/GameInstance.h"
-#include "Framework/Application/SlateApplication.h"
 #include "Player/BoarPlayerController.h"
 
 // BPで配置したボタンへ操作とホバー時のフォーカスを接続します。
@@ -37,42 +34,6 @@ void UBoarPauseWidget::NativeConstruct()
 		LobbyButton->OnClicked.AddUniqueDynamic(this, &UBoarPauseWidget::LeaveStage);
 		LobbyButton->OnHovered.AddUniqueDynamic(this, &UBoarPauseWidget::FocusLobby);
 	}
-
-	if (FSlateApplication::IsInitialized())
-		FSlateApplication::Get().OnFocusChanging().AddUObject(this, &UBoarPauseWidget::HandleFocusChanging);
-}
-
-void UBoarPauseWidget::NativeDestruct()
-{
-	if (FSlateApplication::IsInitialized())
-		FSlateApplication::Get().OnFocusChanging().RemoveAll(this);
-
-	Super::NativeDestruct();
-}
-
-void UBoarPauseWidget::HandleFocusChanging(const FFocusEvent&, const FWeakWidgetPath&,
-	const TSharedPtr<SWidget>& OldWidget, const FWidgetPath&, const TSharedPtr<SWidget>& NewWidget)
-{
-	// 初期フォーカスや子画面からの復帰では鳴らさず、ポーズメニュー内の選択移動だけ鳴らします。
-	if (OldWidget == NewWidget || !IsMenuButton(OldWidget) || !IsMenuButton(NewWidget))
-		return;
-
-	if (UGameInstance* Instance = GetGameInstance())
-		if (auto* Audio = Instance->GetSubsystem<UBoarAudioManagerSubsystem>())
-			Audio->PlayUISound(this, EBoarUISound::Select);
-}
-
-bool UBoarPauseWidget::IsMenuButton(const TSharedPtr<SWidget>& Widget) const
-{
-	if (!Widget.IsValid())
-		return false;
-
-	const UButton* Buttons[] = {ResumeButton, SettingsButton, LoadoutButton, LobbyButton};
-	for (const UButton* Button : Buttons)
-		if (Button && Button->GetCachedWidget() == Widget)
-			return true;
-
-	return false;
 }
 
 void UBoarPauseWidget::FocusInitialChoice() { FocusResume(); }
