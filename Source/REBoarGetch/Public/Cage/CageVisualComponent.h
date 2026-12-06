@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
+#include "Cage/CageStatePresentationTimeline.h"
 #include "CageVisualComponent.generated.h"
 
 class ACage;
@@ -12,9 +13,38 @@ class UMaterialInstanceDynamic;
 class UCageHealthWidget;
 class UMaterialInterface;
 class UNiagaraSystem;
+class UNiagaraComponent;
+class USoundBase;
 class UACFCameraEffectPreset;
 
-/** 檻の見た目（専用Mesh・HPランプ・頭上のHPゲージ）を担当します。HPや破壊の処理はACage側が持ちます。 */
+/** 破壊中だけ檻のMeshの1 Slotへ差し替える状態表示Materialの対応。復旧時に元Materialへ戻すために控える。 */
+USTRUCT()
+struct FCageFrameMaterialBinding
+{
+	GENERATED_BODY()
+
+	/** 差し替え先のMesh（檻のComponent。寿命は所有Actorと同じ）。 */
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Mesh;
+
+	/** 差し替えるMaterial Slot番号。 */
+	UPROPERTY()
+	int32 Slot = INDEX_NONE;
+
+	/** 差し替え前のMaterial。復旧時に戻す。差し替え中だけ有効。 */
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> Original;
+
+	/** このSlot専用の状態表示MID。最初の破壊で作り、以後の破壊で使い回す。 */
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> State;
+
+	/** 機能停止中もこのMeshで残す高さ（Actor原点から上、cm）。台座以外のMeshはMeshの下端より下にして全部消す。 */
+	UPROPERTY()
+	float RemainHeight = 0.f;
+};
+
+/** 檻の見た目（専用Mesh・HPランプ・頭上のHPゲージ・破壊／機能停止／復旧の状態演出）を担当します。HPや破壊・復旧の成立はACage側が持ちます。 */
 UCLASS(ClassGroup=(Visual), meta=(BlueprintSpawnableComponent))
 class REBOARGETCH_API UCageVisualComponent : public USceneComponent
 {
@@ -182,92 +212,91 @@ public:
 	UPROPERTY(EditAnywhere, Category="VFX|Hit", meta=(ClampMin="0", Units="s"))
 	float MinHitVFXInterval = .1f;
 
-	// スターバースト状のフラッシュ・爆発光・トゥーン調の火球・明るい灰茶の煙・火花・地面と空中の衝撃波・赤熱して冷える破片・地面を這う土煙）。既定はNS_CageBreak。全体で約1.4秒で消えます。
-	/** 檻が壊れた瞬間の爆発演出（専用。 */
-	UPROPERTY(EditAnywhere, Category="VFX|Break")
-	TObjectPtr<UNiagaraSystem> BreakVFX;
+	//-------------------------------------------------
+	// 破壊・機能停止・復旧の状態演出（演出のみ。ACageの破壊・復旧通知とRespawn Timerの残り時間に従い、Gameplayを決めません）
+	//-------------------------------------------------
 
-	/** 爆発全体の大きさ（User.Scale）。 */
-	UPROPERTY(EditAnywhere, Category="VFX|Break", meta=(ClampMin="0"))
-	float BreakVFXScale = 1.f;
+	/**
+	 * 破壊中に檻のMeshへ一時的に差し替える状態表示Material（既定はMI_CageFrameState）。
+	 * 高さで柵・上部構造を切り取り、電気ショートの発光・赤い警告灯・ホログラム再構築を描きます。色・強さ・点滅周期はこのMIで調整します。
+	 * 未設定なら破壊中は檻のMeshを丸ごと非表示にします（台座も残りません）。
+	 */
+	UPROPERTY(EditAnywhere, Category="State|Frame")
+	TObjectPtr<UMaterialInterface> FrameStateMaterial;
 
-	/** 火球・煙・火花・破片・地面の土煙の数（User.FireCount / SmokeCount / SparkCount / DebrisCount / DustCount）。 */
-	UPROPERTY(EditAnywhere, Category="VFX|Break", meta=(ClampMin="0"))
-	int32 BreakFireCount = 12;
+	/** 状態表示Materialへ引き継ぐ元Materialの色Parameter名（先に見つかったもの）。SM_CageはTint、旧格子MeshはDiffuseColor。 */
+	UPROPERTY(EditAnywhere, Category="State|Frame")
+	TArray<FName> SourceColorParameterNames;
 
-	/** 檻破壊時に生成する煙の数。 */
-	UPROPERTY(EditAnywhere, Category="VFX|Break", meta=(ClampMin="0"))
-	int32 BreakSmokeCount = 10;
+	/** 元Materialから色を取れなかったSlotに使う色。 */
+	UPROPERTY(EditAnywhere, Category="State|Frame")
+	FLinearColor FallbackFrameTint = FLinearColor(.5f, .5f, .5f);
 
-	/** 檻破壊時に生成する火花の数。 */
-	UPROPERTY(EditAnywhere, Category="VFX|Break", meta=(ClampMin="0"))
-	int32 BreakSparkCount = 28;
+	/** 機能停止中に赤い警告灯として点滅させるCageMeshのMaterial Slot番号（既定はSM_Cageの黄色いキャップ）。 */
+	UPROPERTY(EditAnywhere, Category="State|Frame")
+	TArray<int32> WarningLampMaterialSlots;
 
-	/** 檻破壊時に生成する破片の数。 */
-	UPROPERTY(EditAnywhere, Category="VFX|Break", meta=(ClampMin="0"))
-	int32 BreakDebrisCount = 16;
+	/** 機能停止中もCageMeshで残す台座の高さ（Actor原点から上、cm）。これより上の柵・上部構造は消えます。 */
+	UPROPERTY(EditAnywhere, Category="State|Frame", meta=(ClampMin="0", Units="cm"))
+	float DisabledBaseHeight = 64.f;
 
-	/** 檻破壊時に生成する土煙の数。 */
-	UPROPERTY(EditAnywhere, Category="VFX|Break", meta=(ClampMin="0"))
-	int32 BreakDustCount = 14;
+	/** このTagを持つ檻のStaticMeshComponentは状態演出の対象外にし、破壊中もそのまま表示します。CageMesh以外の対象Meshは破壊中すべて消えます。 */
+	UPROPERTY(EditAnywhere, Category="State|Frame")
+	FName KeepVisibleWhenBrokenTag = TEXT("CageKeepWhenBroken");
 
-	/** フラッシュの色（User.FlashColor）。 */
-	UPROPERTY(EditAnywhere, Category="VFX|Break")
-	FLinearColor BreakFlashColor = FLinearColor(1, .92f, .70f);
+	/** 破壊・復旧演出の時間配分（秒）。復旧待ち時間はACageのRespawnDelayが正本で、短いときはこの配分ごと縮めます。 */
+	UPROPERTY(EditAnywhere, Category="State|Timing")
+	FCageStatePresentationTimings Timings;
 
-	/** 爆発光（周囲の地面・小物を一瞬照らす点光源）の色・明るさ・半径（User.LightColor / LightIntensity / LightRadius）。明るさ0で光なし。 */
-	UPROPERTY(EditAnywhere, Category="VFX|Break")
-	FLinearColor BreakLightColor = FLinearColor(1, .62f, .28f);
+	/** 破壊成立時の電気ショート（Arc・火花・短い発光・柵の消失に合わせたデータ粒子）。既定はNS_CageShortCircuit。未設定なら出しません。 */
+	UPROPERTY(EditAnywhere, Category="State|VFX")
+	TObjectPtr<UNiagaraSystem> ShortCircuitVFX;
 
-	/** 檻破壊時のフラッシュ照度。 */
-	UPROPERTY(EditAnywhere, Category="VFX|Break", meta=(ClampMin="0"))
-	float BreakLightIntensity = 40.f;
+	/** 再構築中に実体化ラインに沿って昇るシアンのデータ粒子。既定はNS_CageReconstruct。未設定なら出しません。 */
+	UPROPERTY(EditAnywhere, Category="State|VFX")
+	TObjectPtr<UNiagaraSystem> ReconstructVFX;
 
-	/** 檻破壊時のフラッシュの減衰半径（cm）。 */
-	UPROPERTY(EditAnywhere, Category="VFX|Break", meta=(ClampMin="0", Units="cm"))
-	float BreakLightRadius = 1400.f;
+	/** 復旧成立時に台座から広がる青白いリング。既定はNS_CageRestoreRing。未設定なら出しません。 */
+	UPROPERTY(EditAnywhere, Category="State|VFX")
+	TObjectPtr<UNiagaraSystem> RestoreRingVFX;
 
-	/** 煙の色味（User.SmokeTint、灰色のMaterialに掛けます）。黒くしすぎないでください。 */
-	UPROPERTY(EditAnywhere, Category="VFX|Break")
-	FLinearColor BreakSmokeTint = FLinearColor(1, .97f, .92f);
+	/** 状態演出VFX全体の大きさ（User.Scale）。発生範囲は檻のMeshの大きさから自動で決めます。 */
+	UPROPERTY(EditAnywhere, Category="State|VFX", meta=(ClampMin="0.01"))
+	float StateVFXScale = 1.f;
 
-	/** 地面の土煙の色味（User.DustColor、灰色のMaterialに掛けます）。 */
-	UPROPERTY(EditAnywhere, Category="VFX|Break")
-	FLinearColor BreakDustColor = FLinearColor(1.25f, 1.02f, .74f);
+	/** 再構築（台座の再起動）が始まった瞬間に檻の位置で鳴らすSEです。未設定なら鳴らしません。破壊・復旧完了のSEはACage側です。 */
+	UPROPERTY(EditAnywhere, Category="State|Audio")
+	TObjectPtr<USoundBase> ReconstructSound;
 
 	// 未設定・ACFカメラなしでは再生しません。強さはBreakCameraEffectScaleを最大に、檻からの距離がBreakCameraEffectRadiusに近づくほど弱くなります。
-	/** 爆発の瞬間にACFカメラへ重ねる揺れです（既定はプレイヤー被弾と同じDA_PlayerHitCameraEffect）。 */
-	UPROPERTY(EditAnywhere, Category="VFX|Break")
+	/** 破壊の瞬間にACFカメラへ重ねる揺れです（既定はプレイヤー被弾と同じDA_PlayerHitCameraEffect）。 */
+	UPROPERTY(EditAnywhere, Category="State|VFX")
 	TObjectPtr<UACFCameraEffectPreset> BreakCameraEffect;
 
 	/** 破壊時のカメラ効果の強度倍率。 */
-	UPROPERTY(EditAnywhere, Category="VFX|Break", meta=(ClampMin="0"))
-	float BreakCameraEffectScale = .7f;
+	UPROPERTY(EditAnywhere, Category="State|VFX", meta=(ClampMin="0"))
+	float BreakCameraEffectScale = .5f;
 
 	/** 破壊時のカメラ効果が届く距離（cm）。 */
-	UPROPERTY(EditAnywhere, Category="VFX|Break", meta=(ClampMin="1", Units="cm"))
+	UPROPERTY(EditAnywhere, Category="State|VFX", meta=(ClampMin="1", Units="cm"))
 	float BreakCameraEffectRadius = 3000.f;
-
-	/** 檻の足元の半径・フラッシュの高さ（cm）。0以下ならCageMeshの大きさから自動で決めます。 */
-	UPROPERTY(EditAnywhere, Category="VFX|Break", meta=(Units="cm"))
-	float BreakFootprintRadiusOverride = 0.f;
-
-	/** 破壊VFXの中心高さを上書きする値（cm）。 */
-	UPROPERTY(EditAnywhere, Category="VFX|Break", meta=(Units="cm"))
-	float BreakCenterHeightOverride = 0.f;
 
 	/** 攻撃命中の衝撃波を出します（ACageがHPを減らしたときだけ呼びます）。 */
 	void PlayHitVFX(const FVector& Location, const FVector& Direction);
 
-	/** 破壊演出を出します（ACage::DestroyCageから1回だけ呼ばれます）。 */
-	void PlayBreakVFX();
-
 	/** 見た目のMeshの中心（Meshが無ければActorの位置＋1m）です。命中位置が分からないダメージの命中VFXに使います。 */
 	FVector GetCageCenter() const;
 
-	/** 命中VFX・破壊VFXを出した回数（テスト・デバッグ用）。 */
+	/** 命中VFX・電気ショートVFX・復旧リングVFXを出した回数（テスト・デバッグ用）。 */
 	int32 GetHitVFXSpawnCount() const { return HitVFXSpawnCount; }
 	int32 GetBreakVFXSpawnCount() const { return BreakVFXSpawnCount; }
+	int32 GetRestoreVFXSpawnCount() const { return RestoreVFXSpawnCount; }
+
+	/** 破壊中の状態表示（Materialの差し替え、または未設定時の非表示）を檻のMeshへ適用中か（テスト・デバッグ用）。 */
+	bool IsShowingBrokenFrame() const { return bFramePresentationApplied; }
+
+	/** 直近に檻のMeshへ反映した状態演出量（テスト・デバッグ用）。 */
+	const FCageStatePresentationFrame& GetLastStateFrame() const { return LastStateFrame; }
 
 protected:
 	virtual void OnRegister() override;
@@ -313,7 +342,7 @@ private:
 	/** 被弾フラッシュが消えるまでの残り時間（秒）。 */
 	float FlashRemaining = 0;
 
-	/** 壊れた檻の外観を表示中か。 */
+	/** ACageの破壊通知を受けてから復旧通知を受けるまでの間か（表示の切替用の写し。破壊状態の正本はACage）。 */
 	bool bDestroyed = false;
 
 	/** 次のTickで表示を更新するか。アニメーションしていない間は描画し直しません。 */
@@ -336,6 +365,75 @@ private:
 	void UpdateHitShake(float Dt);
 	/** 生成した被弾VFXの回数を数える検証用カウンタ。 */
 	int32 HitVFXSpawnCount = 0;
-	/** 生成した破壊VFXの回数を数える検証用カウンタ。 */
+	/** 生成した電気ショートVFXの回数を数える検証用カウンタ。 */
 	int32 BreakVFXSpawnCount = 0;
+	/** 生成した復旧リングVFXの回数を数える検証用カウンタ。 */
+	int32 RestoreVFXSpawnCount = 0;
+
+	//---- 破壊・復旧の状態演出 ----
+
+	/** 破壊中だけ檻のMeshの1 Slotへ差し替える状態表示Materialと、復旧時に戻す元Material。 */
+	UPROPERTY(Transient)
+	TArray<FCageFrameMaterialBinding> FrameBindings;
+
+	/** 状態表示Materialが未設定のため、破壊中に非表示にした檻のMesh（復旧時に表示を戻す）。 */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> FallbackHiddenMeshes;
+
+	/** 再構築VFXへの弱参照。復旧・再破壊・EndPlayで停止するためだけに持つ。VFXは再生が終わると自動で破棄される（Poolしない）。 */
+	TWeakObjectPtr<UNiagaraComponent> ReconstructVFXComponent;
+
+	/** 破壊中の状態表示を檻のMeshへ適用中か。 */
+	bool bFramePresentationApplied = false;
+
+	/** 今回の破壊で再構築（台座の再起動）の演出を開始したか。再構築VFX・SEの二重再生を防ぐ。 */
+	bool bReconstructStarted = false;
+
+	/** 破壊の通知からの経過（秒、ゲーム時間。Pause中はTickしないため進まない）。破壊側の演出の進行にだけ使う。 */
+	float BreakElapsed = 0.f;
+
+	/** 今回の破壊での演出時間の倍率（FCageStatePresentationTimeline::ComputeTimeScale、0で演出省略）。 */
+	float StateTimeScale = 1.f;
+
+	/** 檻のMeshの最上部の高さ（Actor原点から上、cm）。柵が全部見えるときの切断高さ。 */
+	float FrameTopHeight = 0.f;
+
+	/** 檻のMesh全体の水平方向の半分の大きさ（cm）。VFXの発生範囲に使う。 */
+	float FrameHalfExtent = 0.f;
+
+	/** 直近に檻のMeshへ反映した状態演出量。同じ値の再設定を省く。 */
+	FCageStatePresentationFrame LastStateFrame;
+
+	/** 状態演出の対象となる檻のMeshを集め、元Materialを控えて状態表示Materialへ差し替える。適用済みなら何もしない。 */
+	void ApplyFramePresentation();
+
+	/** 差し替え・非表示にした檻のMeshを元のMaterial・表示へ戻す。未適用なら何もしない。 */
+	void RestoreFramePresentation();
+
+	/** 破壊中の演出をBreakElapsedとRespawn Timerの残り時間から進め、Material・VFX・SEへ反映する。 */
+	void UpdateBrokenPresentation(float Dt);
+
+	/** 演出量を状態表示MaterialのParameterへ反映する。 */
+	void ApplyStateFrame(const FCageStatePresentationFrame& Frame);
+
+	/** 破壊成立時の電気ショートVFXとカメラの揺れを出す。 */
+	void PlayShortCircuitVFX();
+
+	/** 再構築VFXとSEを出す。RespawnRemainingはRespawn Timerの残り（秒）。 */
+	void PlayReconstructPresentation(float RespawnRemaining);
+
+	/** 復旧成立時のリングVFXを出す。 */
+	void PlayRestoreRingVFX();
+
+	/** 再構築VFXが残っていれば止める。 */
+	void StopReconstructVFX();
+
+	/** 状態演出VFXを檻の足元に出し、檻の大きさ（User.Scale／FrameHalfExtent／FrameHeight／BaseHeight）を渡す。Activateは呼び出し側。 */
+	UNiagaraComponent* SpawnStateVFX(UNiagaraSystem* System) const;
+
+	/** 檻のMeshの大きさ（FrameTopHeight・FrameHalfExtent）をBoundsから測り直す。 */
+	void MeasureFrame();
+
+	/** 揺れ・状態演出の進行中は毎フレーム、それ以外は通常の間隔でTickする。 */
+	void RefreshTickInterval(bool bAnimating);
 };

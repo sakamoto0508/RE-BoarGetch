@@ -60,6 +60,10 @@
 #include "UObject/StrongObjectPtr.h"
 #include "UI/BoarCRTScreen.h"
 #include "UI/BoarResultWidget.h"
+#include "Core/BoarGameInstance.h"
+#include "Save/BoarSaveGame.h"
+#include "GameFramework/PlayerController.h"
+#include "Engine/LocalPlayer.h"
 #include "UI/BoarGameOverWidget.h"
 #include "UI/BoarCRTMenuEntry.h"
 #include "UI/BoarCRTFeedbackLibrary.h"
@@ -67,7 +71,6 @@
 #include "UI/BoarArchiveCard.h"
 #include "UI/BoarLobbyWidget.h"
 #include "UI/BoarStagePreviewActor.h"
-#include "Components/SceneCaptureComponent2D.h"
 #include "EngineUtils.h"
 #include "Stage/StageConfig.h"
 #include "Components/CanvasPanel.h"
@@ -738,6 +741,109 @@ UUserWidget* UBoarUIAuthoringLibrary::CreateVerificationWidget(TSubclassOf<UUser
 	return World && WidgetClass ? CreateWidget<UUserWidget>(World, WidgetClass) : nullptr;
 }
 
+namespace
+{
+	// BeginVerificationProgressで設定した仮のGameInstanceと、設定先のWorld。撮影が終わるまでGCされないよう強参照で持つ。
+	TStrongObjectPtr<UBoarGameInstance> VerificationGameInstance;
+	TWeakObjectPtr<UWorld> VerificationWorld;
+	TWeakObjectPtr<APlayerController> VerificationPlayer;
+	TStrongObjectPtr<ULocalPlayer> VerificationLocalPlayer;
+}
+
+bool UBoarUIAuthoringLibrary::BeginVerificationProgress(TSubclassOf<UGameInstance> GameInstanceClass, const TArray<FName>& CapturedBoarUniqueIds,
+	const TArray<UStageConfig*>& StageCatalog)
+{
+	UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+	if (!World || !GameInstanceClass || !GameInstanceClass->IsChildOf<UBoarGameInstance>() || World->GetGameInstance())
+		return false;
+
+	// Initを呼ばないため、ディスクのセーブは読み込まれない。進行データはここで作ったものだけになる。
+	UBoarGameInstance* Instance = NewObject<UBoarGameInstance>(GetTransientPackage(), GameInstanceClass);
+	UBoarSaveGame* Progress = NewObject<UBoarSaveGame>(Instance);
+	for (const FName Id : CapturedBoarUniqueIds)
+	{
+		Progress->CapturedBoarUniqueIds.Add(Id);
+		Progress->CapturedBoarHistory.Add(Id);
+	}
+
+	Instance->Progress = Progress;
+	if (!StageCatalog.IsEmpty())
+		Instance->StageCatalog = TArray<TObjectPtr<UStageConfig>>(StageCatalog);
+
+	// WidgetのOuterがこのGameInstanceになってもGetWorld()がEditor Worldを返すよう、Editorの世界の文脈を持たせる。
+	Instance->WorldContext = &GEditor->GetEditorWorldContext();
+	VerificationGameInstance.Reset(Instance);
+	VerificationWorld = World;
+	World->SetGameInstance(Instance);
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::AttachVerificationPlayer(UUserWidget* Widget)
+{
+	UWorld* World = VerificationWorld.Get();
+	if (!Widget || !World)
+		return false;
+
+	if (!VerificationPlayer.IsValid())
+	{
+		FActorSpawnParameters Params;
+		Params.ObjectFlags |= RF_Transient;
+		VerificationPlayer = World->SpawnActor<APlayerController>(Params);
+		// WidgetのOwning PlayerはLocalPlayer経由で引かれるため、Viewportへ登録しないLocalPlayerを1つ結び付ける。
+		if (APlayerController* Player = VerificationPlayer.Get())
+		{
+			VerificationLocalPlayer.Reset(NewObject<ULocalPlayer>(GetTransientPackage()));
+			VerificationLocalPlayer->PlayerController = Player;
+			Player->Player = VerificationLocalPlayer.Get();
+			// Editor WorldはBeginPlay前なので、LocalPlayerからPlayerControllerを引けるよう一覧へ明示的に加える。
+			World->AddController(Player);
+		}
+	}
+
+	if (!VerificationPlayer.IsValid())
+		return false;
+
+	Widget->SetOwningPlayer(VerificationPlayer.Get());
+	return Widget->GetOwningPlayer() == VerificationPlayer.Get();
+}
+
+void UBoarUIAuthoringLibrary::EndVerificationProgress()
+{
+	if (APlayerController* Player = VerificationPlayer.Get())
+	{
+		Player->Player = nullptr;
+		if (UWorld* World = Player->GetWorld())
+			World->RemoveController(Player);
+		Player->Destroy();
+	}
+
+	VerificationLocalPlayer.Reset();
+
+	if (UWorld* World = VerificationWorld.Get(); World && World->GetGameInstance() == VerificationGameInstance.Get())
+		World->SetGameInstance(nullptr);
+
+	if (VerificationGameInstance.IsValid())
+		VerificationGameInstance->WorldContext = nullptr;
+
+	VerificationPlayer.Reset();
+	VerificationWorld.Reset();
+	VerificationGameInstance.Reset();
+}
+
+bool UBoarUIAuthoringLibrary::CallVerificationFunctionWithInt(UObject* Target, FName FunctionName, int32 Value)
+{
+	UFunction* Function = Target ? Target->FindFunction(FunctionName) : nullptr;
+	const FIntProperty* Param = Function && Function->NumParms == 1 ? CastField<FIntProperty>(Function->PropertyLink) : nullptr;
+	if (!Param)
+		return false;
+
+	TArray<uint8> Params;
+	Params.SetNumZeroed(Function->ParmsSize);
+	Param->SetPropertyValue_InContainer(Params.GetData(), Value);
+	Target->ProcessEvent(Function, Params.GetData());
+	return true;
+}
+
 bool UBoarUIAuthoringLibrary::RenderWidgetToPng(UUserWidget* Widget, FVector2D Size, const FString& AbsolutePngPath, float DeltaTime, int32 Frames,
 	const FString& BackgroundPng, float Scale)
 {
@@ -801,11 +907,11 @@ bool UBoarUIAuthoringLibrary::RenderWidgetToPng(UUserWidget* Widget, FVector2D S
 		// Retainer Boxなどは「新しいフレームか」をGFrameCounterで判断するため、ゲームのフレームと同じく1枚ごとに進める。
 		++GFrameCounter;
 		FTSTicker::GetCoreTicker().Tick(DeltaTime);
-		// Stage Selectのジオラマは撮影Actorが準備完了まで撮り直す（Actor Tick）。ここではWorldをTickしないので、毎フレーム撮影する。
+		// Stage Selectのジオラマは撮り直しと自動回転をActor Tickで行う。ここではWorldをTickしないので、ゲームと同じ刻みでここから進める。
 		if (UWorld* World = Widget->GetWorld())
 			for (TActorIterator<ABoarStagePreviewActor> It(World); It; ++It)
-				if (USceneCaptureComponent2D* Capture = It->FindComponentByClass<USceneCaptureComponent2D>(); Capture && Capture->TextureTarget)
-					Capture->CaptureScene();
+				if (It->IsActorTickEnabled())
+					It->Tick(DeltaTime);
 		Renderer.DrawWidget(Target, SlateWidget, DrawScale, Size, DeltaTime);
 		// Viewportに無いWidgetのWidget Animationは誰も進めないため、ゲームのフレームと同じ刻みでここから進める。
 		VerificationAnimationAccess::Tick(Widget, DeltaTime);

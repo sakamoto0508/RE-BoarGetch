@@ -20,19 +20,54 @@
 #include "Effects/ACFCameraEffect.h"
 #include "Effects/ACFCameraEffectTypes.h"
 #include "GameFramework/PlayerController.h"
+#include "Audio/BoarAudioManagerSubsystem.h"
+#include "Engine/GameInstance.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogCageVisual, Log, All);
 
 namespace CageVisual
 {
-	/** 破壊VFXのScaleの下限（0除算を避ける）。 */
-	constexpr float MinBreakVFXScale = .01f;
+	/** 状態演出VFXのScaleの下限（0除算を避ける）。 */
+	constexpr float MinStateVFXScale = .01f;
 
 	/** 見た目の更新間隔（秒）。HP表示なので毎フレームである必要はない。 */
 	constexpr float TickInterval = .05f;
 
 	/** 残像がHPに追いついたとみなす差。 */
 	constexpr float TrailEpsilon = .001f;
+
+	/** 全部消すMeshの切断高さを、Meshの下端からさらに下げる量（cm）。下端の面が切断面と重なって残らないようにする。 */
+	constexpr float BelowMeshMargin = 1.f;
+
+	/** 柵が全部見えるときの切断高さを、Meshの上端からさらに上げる量（cm）。上端の面が欠けないようにする。 */
+	constexpr float AboveMeshMargin = 1.f;
+
+	/** 状態表示MaterialのParameter名（M_CageFrameState）。 */
+	namespace Param
+	{
+		const FName Tint(TEXT("Tint"));
+		const FName IsLamp(TEXT("IsLamp"));
+		const FName IsWarningLamp(TEXT("IsWarningLamp"));
+		const FName LampTint(TEXT("LampTint"));
+		const FName LampIntensity(TEXT("LampIntensity"));
+		const FName BaseZ(TEXT("BaseZ"));
+		const FName CutHeight(TEXT("CutHeight"));
+		const FName HologramHeight(TEXT("HologramHeight"));
+		const FName HologramOpacity(TEXT("HologramOpacity"));
+		const FName ShortCircuit(TEXT("ShortCircuit"));
+		const FName Disabled(TEXT("Disabled"));
+		const FName Warning(TEXT("Warning"));
+		const FName Reboot(TEXT("Reboot"));
+		const FName CutEdge(TEXT("CutEdge"));
+	}
+
+	/** 演出量が前回と同じか（同じならMaterialへ設定し直さない）。 */
+	bool SameFrame(const FCageStatePresentationFrame& A, const FCageStatePresentationFrame& B)
+	{
+		return A.ShortCircuit == B.ShortCircuit && A.FrameRemain == B.FrameRemain && A.CutEdge == B.CutEdge &&
+			A.Disabled == B.Disabled && A.Warning == B.Warning && A.Reboot == B.Reboot && A.Hologram == B.Hologram &&
+			A.bReconstructing == B.bReconstructing;
+	}
 }
 
 UCageVisualComponent::UCageVisualComponent()
@@ -64,11 +99,23 @@ UCageVisualComponent::UCageVisualComponent()
 
 	// 既定のVFX。BP_CageのCagePresentation（Details）で差し替え・解除できる。命中はプレイヤー被弾と同じ衝撃波を共有する。
 	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> HitFinder(TEXT("/Game/REBoarGetch/Art/VFX/Player/NS_PlayerHitImpact"));
-	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> BreakFinder(TEXT("/Game/REBoarGetch/Art/VFX/Cage/NS_CageBreak"));
 	HitVFX = HitFinder.Object;
-	BreakVFX = BreakFinder.Object;
 	static ConstructorHelpers::FObjectFinder<UACFCameraEffectPreset> CameraFinder(TEXT("/Game/DataAssets/Camera/DA_PlayerHitCameraEffect"));
 	BreakCameraEffect = CameraFinder.Object;
+
+	// 破壊・復旧の状態演出の既定Asset（SourceArt/CageState/Scripts/ue_setup_cage_state.pyで生成）。
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> FrameStateFinder(TEXT("/Game/Art/Materials/Cage/MI_CageFrameState"));
+	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> ShortCircuitFinder(TEXT("/Game/REBoarGetch/Art/VFX/Cage/NS_CageShortCircuit"));
+	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> ReconstructFinder(TEXT("/Game/REBoarGetch/Art/VFX/Cage/NS_CageReconstruct"));
+	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> RingFinder(TEXT("/Game/REBoarGetch/Art/VFX/Cage/NS_CageRestoreRing"));
+	FrameStateMaterial = FrameStateFinder.Object;
+	ShortCircuitVFX = ShortCircuitFinder.Object;
+	ReconstructVFX = ReconstructFinder.Object;
+	RestoreRingVFX = RingFinder.Object;
+
+	SourceColorParameterNames = {TEXT("Tint"), TEXT("DiffuseColor")};
+	// SM_Cageの黄色いキャップ（Slot 2）。下段の4隅のキャップが台座に残り、赤い警告灯になる。
+	WarningLampMaterialSlots = {2};
 }
 
 void UCageVisualComponent::OnRegister()
@@ -118,7 +165,7 @@ void UCageVisualComponent::BeginPlay()
 	// 檻が壊れた瞬間の演出が約1秒遅れる（見逃す）。プレイ開始時に済ませておく（Cook済みのゲームでは不要）。
 	if (GetWorld() && GetWorld()->IsGameWorld())
 	{
-		for (UNiagaraSystem* System : {HitVFX.Get(), BreakVFX.Get()})
+		for (UNiagaraSystem* System : {HitVFX.Get(), ShortCircuitVFX.Get(), ReconstructVFX.Get(), RestoreRingVFX.Get()})
 		{
 			if (System)
 				System->WaitForCompilationComplete(false, false);
@@ -209,6 +256,10 @@ void UCageVisualComponent::EndPlay(const EEndPlayReason::Type Reason)
 		Cage->OnRespawned.RemoveDynamic(this, &UCageVisualComponent::Respawned);
 	}
 
+	// Retry（Level再読込）・Level遷移・Actor破棄で、再構築中のVFXや差し替えたMaterialを残さない。
+	StopReconstructVFX();
+	RestoreFramePresentation();
+
 	Super::EndPlay(Reason);
 }
 
@@ -238,6 +289,19 @@ void UCageVisualComponent::Destroyed()
 	bDestroyed = true;
 	FlashRemaining = 0;
 	Gauge->SetVisibility(false);
+
+	// 破壊はACageで確定済み（収容個体の解放・Respawn Timerの開始はこの後ACage側で続く）。
+	// ここでは見た目の進行を最初からやり直すだけなので、復旧直後の再破壊でも前回の演出を引き継がない。
+	BreakElapsed = 0.f;
+	bReconstructStarted = false;
+	StopReconstructVFX();
+	// 演出の短縮率は復旧待ちの設定値（ACageのRespawnDelay）から決める。Timerはこの通知の後に開始されるため、ここでは残り時間を読まない。
+	StateTimeScale = FCageStatePresentationTimeline::ComputeTimeScale(Timings, Cage ? Cage->GetRespawnDelay() : 0.f);
+
+	ApplyFramePresentation();
+	PlayShortCircuitVFX();
+	UpdateBrokenPresentation(0.f);
+	SetComponentTickEnabled(true);
 }
 
 void UCageVisualComponent::Respawned()
@@ -246,6 +310,13 @@ void UCageVisualComponent::Respawned()
 	Trail = Fraction;
 	FlashRemaining = 0;
 	bRedraw = true;
+
+	// Gameplayの復旧成立で必ず通常の見た目へ収束させる（再構築の途中・短縮・省略のどこからでも）。
+	StopReconstructVFX();
+	RestoreFramePresentation();
+	LastStateFrame = FCageStatePresentationFrame();
+	PlayRestoreRingVFX();
+	RefreshTickInterval(false);
 }
 
 void UCageVisualComponent::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* TickFunction)
@@ -254,8 +325,14 @@ void UCageVisualComponent::TickComponent(float Dt, ELevelTick Type, FActorCompon
 
 	UpdateHitShake(Dt);
 
-	if (!Cage || bDestroyed)
+	if (!Cage)
 		return;
+
+	if (bDestroyed)
+	{
+		UpdateBrokenPresentation(Dt);
+		return;
+	}
 
 	auto* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
 	if (!Camera)
@@ -416,7 +493,7 @@ void UCageVisualComponent::UpdateHitShake(float Dt)
 	{
 		ShakeRemaining = 0.f;
 		SetRelativeLocation(RestRelativeLocation);
-		SetComponentTickInterval(CageVisual::TickInterval);
+		RefreshTickInterval(false);
 		return;
 	}
 
@@ -426,59 +503,213 @@ void UCageVisualComponent::UpdateHitShake(float Dt)
 	SetRelativeLocation(RestRelativeLocation + ShakeLocalDirection * Offset);
 }
 
-void UCageVisualComponent::PlayBreakVFX()
+//-------------------------------------------------
+// 破壊・機能停止・復旧の状態演出（演出のみ）
+//-------------------------------------------------
+
+void UCageVisualComponent::ApplyFramePresentation()
 {
-	UWorld* World = GetWorld();
-	if (!World || !World->IsGameWorld())
+	AActor* Owner = GetOwner();
+	if (bFramePresentationApplied || !Owner)
 		return;
-	if (!BreakVFX)
+
+	bFramePresentationApplied = true;
+	// 次のApplyStateFrameで必ず全Parameterを書き直させる（FrameRemainは負にならない）。
+	LastStateFrame = FCageStatePresentationFrame();
+	LastStateFrame.FrameRemain = -1.f;
+
+	// 状態表示Materialが無ければ台座も残せないので、檻のMeshを丸ごと隠す（Collision・収容判定はACage側で別に止まる）。
+	if (!FrameStateMaterial)
 	{
-		UE_LOG(LogCageVisual, Warning, TEXT("[CageVFX] %s: BreakVFXが未設定のため破壊VFXを出しません。"), *GetNameSafe(GetOwner()));
+		UE_LOG(LogCageVisual, Warning, TEXT("[CageState] %s: FrameStateMaterialが未設定のため、破壊中は檻のMeshを非表示にします。"), *GetNameSafe(Owner));
+		TArray<UStaticMeshComponent*> Meshes;
+		Owner->GetComponents<UStaticMeshComponent>(Meshes);
+		for (UStaticMeshComponent* Mesh : Meshes)
+		{
+			if (Mesh && Mesh->GetStaticMesh() && Mesh->IsVisible() && !Mesh->ComponentHasTag(KeepVisibleWhenBrokenTag))
+			{
+				Mesh->SetVisibility(false);
+				FallbackHiddenMeshes.Add(Mesh);
+			}
+		}
+		MeasureFrame();
 		return;
 	}
 
-	// 足元（Actorの原点＝檻の床）から出す。大きさは見た目のMeshから決め、未設定ならSM_Cage相当の既定値。
+	// MIDは最初の破壊で作って使い回す（破壊のたびに作るとGCまで溜まる）。
+	if (FrameBindings.IsEmpty())
+	{
+		TArray<UStaticMeshComponent*> Meshes;
+		Owner->GetComponents<UStaticMeshComponent>(Meshes);
+		const float RootZ = Owner->GetActorLocation().Z;
+
+		for (UStaticMeshComponent* Mesh : Meshes)
+		{
+			if (!Mesh || !Mesh->GetStaticMesh() || !Mesh->IsVisible() || Mesh->ComponentHasTag(KeepVisibleWhenBrokenTag))
+				continue;
+
+			// 台座（DisabledBaseHeight以下）を残すのは専用MeshのSM_Cageだけ。旧格子など他のMeshは機能停止中すべて消す。
+			const bool bFrameMesh = Mesh == CageMeshComponent;
+			const float RemainHeight = bFrameMesh
+				? DisabledBaseHeight
+				: static_cast<float>(Mesh->Bounds.GetBox().Min.Z - RootZ) - CageVisual::BelowMeshMargin;
+
+			for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
+			{
+				UMaterialInterface* Original = Mesh->GetMaterial(Slot);
+				UMaterialInstanceDynamic* State = UMaterialInstanceDynamic::Create(FrameStateMaterial, this);
+				if (!State)
+					continue;
+
+				const bool bLamp = bFrameMesh && LampMaterialSlots.Contains(Slot);
+				const bool bWarningLamp = bFrameMesh && WarningLampMaterialSlots.Contains(Slot);
+
+				// 見た目の色は元Materialから引き継ぎ、ホログラムでも今の檻と同じ配色の形が組み上がるようにする。
+				FLinearColor Tint = bLamp ? LampNormalTint : FallbackFrameTint;
+				if (!bLamp && Original)
+				{
+					for (const FName& Name : SourceColorParameterNames)
+					{
+						FLinearColor Value;
+						if (Original->GetVectorParameterValue(FHashedMaterialParameterInfo(Name), Value))
+						{
+							Tint = Value;
+							break;
+						}
+					}
+				}
+
+				State->SetVectorParameterValue(CageVisual::Param::Tint, Tint);
+				State->SetScalarParameterValue(CageVisual::Param::IsLamp, bLamp ? 1.f : 0.f);
+				State->SetScalarParameterValue(CageVisual::Param::IsWarningLamp, bWarningLamp ? 1.f : 0.f);
+				State->SetVectorParameterValue(CageVisual::Param::LampTint, LampNormalTint);
+				State->SetScalarParameterValue(CageVisual::Param::LampIntensity, LampNormalIntensity);
+
+				FCageFrameMaterialBinding& Binding = FrameBindings.AddDefaulted_GetRef();
+				Binding.Mesh = Mesh;
+				Binding.Slot = Slot;
+				Binding.State = State;
+				Binding.RemainHeight = RemainHeight;
+			}
+		}
+	}
+
+	// 切断高さはActor原点からの高さで渡す。檻がどこに置かれても同じ台座の高さで切れるよう、基準Zは毎回渡し直す。
+	const float BaseZ = Owner->GetActorLocation().Z;
+	for (FCageFrameMaterialBinding& Binding : FrameBindings)
+	{
+		if (!Binding.Mesh || !Binding.State)
+			continue;
+
+		Binding.Original = Binding.Mesh->GetMaterial(Binding.Slot);
+		Binding.State->SetScalarParameterValue(CageVisual::Param::BaseZ, BaseZ);
+		Binding.Mesh->SetMaterial(Binding.Slot, Binding.State);
+	}
+
+	MeasureFrame();
+}
+
+void UCageVisualComponent::RestoreFramePresentation()
+{
+	if (!bFramePresentationApplied)
+		return;
+
+	bFramePresentationApplied = false;
+
+	for (FCageFrameMaterialBinding& Binding : FrameBindings)
+	{
+		if (Binding.Mesh)
+			Binding.Mesh->SetMaterial(Binding.Slot, Binding.Original);
+		Binding.Original = nullptr;
+	}
+
+	for (UStaticMeshComponent* Mesh : FallbackHiddenMeshes)
+	{
+		if (Mesh)
+			Mesh->SetVisibility(true);
+	}
+	FallbackHiddenMeshes.Reset();
+}
+
+void UCageVisualComponent::UpdateBrokenPresentation(float Dt)
+{
+	BreakElapsed += Dt;
+
+	// 復旧までの残り時間はACageのRespawn Timerだけを正本にする（独自のCountdownを持たない）。
+	// 破壊の通知直後はTimerがまだ無く負の値が返り、再構築側は始まらない。
+	const float Remaining = Cage ? Cage->GetRespawnRemainingSeconds() : -1.f;
+	const FCageStatePresentationFrame Frame = FCageStatePresentationTimeline::Evaluate(Timings, BreakElapsed, Remaining, StateTimeScale);
+
+	if (Frame.bReconstructing && !bReconstructStarted)
+	{
+		bReconstructStarted = true;
+		PlayReconstructPresentation(Remaining);
+	}
+
+	ApplyStateFrame(Frame);
+
+	// 消失と再構築の間だけ毎フレーム更新する。機能停止中の警告灯の点滅はMaterialのTimeで動くので、通常の間隔で足りる。
+	// 再構築の開始を取りこぼさないよう、開始の1 Tick手前から毎フレームにする。
+	const bool bBreaking = BreakElapsed < FMath::Max(Timings.DissolveEndTime, 0.f) * StateTimeScale;
+	const bool bNearRestore = Remaining >= 0.f && Remaining <= FMath::Max(Timings.ReconstructLeadTime, 0.f) * StateTimeScale + CageVisual::TickInterval;
+	RefreshTickInterval(bBreaking || bNearRestore);
+}
+
+void UCageVisualComponent::ApplyStateFrame(const FCageStatePresentationFrame& Frame)
+{
+	if (CageVisual::SameFrame(Frame, LastStateFrame))
+		return;
+
+	LastStateFrame = Frame;
+
+	for (const FCageFrameMaterialBinding& Binding : FrameBindings)
+	{
+		if (!Binding.State)
+			continue;
+
+		// 実体の上端は「残す高さ」から「檻の最上部」までをFrameRemainで動かす。消失は上から下へ、再構築は下から上へ進む。
+		const float CutHeight = FMath::Lerp(Binding.RemainHeight, FrameTopHeight, Frame.FrameRemain);
+		// ホログラムは実体の上から最上部までを描く。出ていない間は実体の上端と同じにして、何も描かせない。
+		const float HologramHeight = Frame.Hologram > 0.f ? FrameTopHeight : CutHeight;
+
+		UMaterialInstanceDynamic* State = Binding.State;
+		State->SetScalarParameterValue(CageVisual::Param::CutHeight, CutHeight);
+		State->SetScalarParameterValue(CageVisual::Param::HologramHeight, HologramHeight);
+		State->SetScalarParameterValue(CageVisual::Param::HologramOpacity, Frame.Hologram);
+		State->SetScalarParameterValue(CageVisual::Param::ShortCircuit, Frame.ShortCircuit);
+		State->SetScalarParameterValue(CageVisual::Param::Disabled, Frame.Disabled);
+		State->SetScalarParameterValue(CageVisual::Param::Warning, Frame.Warning);
+		State->SetScalarParameterValue(CageVisual::Param::Reboot, Frame.Reboot);
+		State->SetScalarParameterValue(CageVisual::Param::CutEdge, Frame.CutEdge);
+	}
+}
+
+void UCageVisualComponent::PlayShortCircuitVFX()
+{
+	// 復旧待ちが0秒（演出を挟む時間がない）なら、すぐ復旧リングだけを出す。
+	if (StateTimeScale <= 0.f)
+		return;
+
+	const float Scale = StateTimeScale;
+	if (UNiagaraComponent* VFX = SpawnStateVFX(ShortCircuitVFX))
+	{
+		// Arc・Burst・データ粒子の時刻は破壊側の時間配分と同じ値を渡し、柵の消失と粒子をずらさない。
+		VFX->SetVariableFloat(TEXT("User.FlashTime"), FMath::Max(Timings.ElectricRunDuration, 0.f) * Scale);
+		VFX->SetVariableFloat(TEXT("User.ArcDuration"), FMath::Max(Timings.BurstEndTime, 0.f) * Scale);
+		VFX->SetVariableFloat(TEXT("User.DissolveStart"), FMath::Max(Timings.BurstEndTime, 0.f) * Scale);
+		VFX->SetVariableFloat(TEXT("User.DissolveDuration"), FMath::Max(Timings.DissolveEndTime - Timings.BurstEndTime, 0.f) * Scale);
+		VFX->Activate(true);
+		++BreakVFXSpawnCount;
+		UE_LOG(LogCageVisual, Log, TEXT("[CageState] %s 電気ショートVFX 再生 (時間倍率 %.2f / 高さ %.0f / 半幅 %.0f)"),
+			*GetNameSafe(GetOwner()), Scale, FrameTopHeight, FrameHalfExtent);
+	}
+	else if (!ShortCircuitVFX)
+	{
+		UE_LOG(LogCageVisual, Warning, TEXT("[CageState] %s: ShortCircuitVFXが未設定のため電気ショートVFXを出しません。"), *GetNameSafe(GetOwner()));
+	}
+
+	// 破壊の揺れ（演出のみ）。檻から離れているほど弱く、範囲外では出さない。押し出しの向きは檻→カメラ。
 	const FVector Root = GetOwner() ? GetOwner()->GetActorLocation() : GetComponentLocation();
-	float Footprint = 190.f;
-	float CenterHeight = 150.f;
-	if (CageMesh && CageMeshComponent && CageMeshComponent->IsRegistered())
-	{
-		const FBoxSphereBounds& B = CageMeshComponent->Bounds;
-		Footprint = FMath::Clamp(FMath::Max(B.BoxExtent.X, B.BoxExtent.Y) * .9f, 80.f, 450.f);
-		CenterHeight = FMath::Clamp(static_cast<float>(B.Origin.Z - Root.Z), 60.f, 400.f);
-	}
-
-	if (BreakFootprintRadiusOverride > 0)
-		Footprint = BreakFootprintRadiusOverride;
-	if (BreakCenterHeightOverride > 0)
-		CenterHeight = BreakCenterHeightOverride;
-
-	UNiagaraComponent* VFX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
-		World, BreakVFX, Root, FRotator::ZeroRotator, FVector::OneVector, true, false, ENCPoolMethod::AutoRelease);
-	if (!VFX)
-		return;
-
-	// World Space Emitterなので、大きさ・位置はUser Parameterで渡してから開始する。
-	VFX->SetVariableFloat(TEXT("User.Scale"), BreakVFXScale);
-	VFX->SetVariableFloat(TEXT("User.FootprintRadius"), Footprint / FMath::Max(BreakVFXScale, CageVisual::MinBreakVFXScale));
-	VFX->SetVariableFloat(TEXT("User.CenterHeight"), CenterHeight / FMath::Max(BreakVFXScale, CageVisual::MinBreakVFXScale));
-	VFX->SetVariableInt(TEXT("User.FireCount"), BreakFireCount);
-	VFX->SetVariableInt(TEXT("User.SmokeCount"), BreakSmokeCount);
-	VFX->SetVariableInt(TEXT("User.SparkCount"), BreakSparkCount);
-	VFX->SetVariableInt(TEXT("User.DebrisCount"), BreakDebrisCount);
-	VFX->SetVariableInt(TEXT("User.DustCount"), BreakDustCount);
-	VFX->SetVariableLinearColor(TEXT("User.FlashColor"), BreakFlashColor);
-	VFX->SetVariableLinearColor(TEXT("User.LightColor"), BreakLightColor);
-	VFX->SetVariableFloat(TEXT("User.LightIntensity"), BreakLightIntensity);
-	VFX->SetVariableFloat(TEXT("User.LightRadius"), BreakLightRadius);
-	VFX->SetVariableLinearColor(TEXT("User.SmokeTint"), BreakSmokeTint);
-	VFX->SetVariableLinearColor(TEXT("User.DustColor"), BreakDustColor);
-	VFX->Activate(true);
-	++BreakVFXSpawnCount;
-	UE_LOG(LogCageVisual, Log, TEXT("[CageVFX] %s 破壊VFX 再生 at %s (足元半径 %.0f / 中心高さ %.0f / 準備済み %d)"),
-		*GetNameSafe(GetOwner()), *Root.ToCompactString(), Footprint, CenterHeight, BreakVFX->IsReadyToRun() ? 1 : 0);
-
-	// 爆発の揺れ（演出のみ）。檻から離れているほど弱く、範囲外では出さない。押し出しの向きは檻→カメラ。
 	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
 	UACFCameraSubsystem* Cameras = PC && PC->IsLocalController() ? UACFCameraBlueprintLibrary::GetCameraSubsystem(PC) : nullptr;
 	if (BreakCameraEffect && Cameras && Cameras->CanPlayCameraEffects() && PC->PlayerCameraManager)
@@ -497,4 +728,109 @@ void UCageVisualComponent::PlayBreakVFX()
 			Cameras->PlayCameraEffect(BreakCameraEffect, Params);
 		}
 	}
+}
+
+void UCageVisualComponent::PlayReconstructPresentation(float RespawnRemaining)
+{
+	const float Scale = StateTimeScale;
+	if (UNiagaraComponent* VFX = SpawnStateVFX(ReconstructVFX))
+	{
+		// 粒子は実体化ラインの上昇（ホログラムの出現から組み上がりまで）に合わせる。開始は今のTimer残りから逆算する。
+		const float HologramLead = FMath::Clamp(Timings.HologramLeadTime, 0.f, Timings.ReconstructLeadTime) * Scale;
+		const float BuildLead = FMath::Clamp(Timings.BuildCompleteLeadTime, 0.f, Timings.HologramLeadTime) * Scale;
+		VFX->SetVariableFloat(TEXT("User.Duration"), FMath::Max(HologramLead - BuildLead, 0.f));
+		VFX->SetVariableFloat(TEXT("User.Delay"), FMath::Max(RespawnRemaining - HologramLead, 0.f));
+		VFX->Activate(true);
+		ReconstructVFXComponent = VFX;
+	}
+
+	if (ReconstructSound && GetOwner())
+	{
+		const UGameInstance* GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+		if (auto* Audio = GameInstance ? GameInstance->GetSubsystem<UBoarAudioManagerSubsystem>() : nullptr)
+			Audio->PlayWorldSoundEffect(GetOwner(), ReconstructSound, GetOwner()->GetActorLocation());
+	}
+
+	UE_LOG(LogCageVisual, Log, TEXT("[CageState] %s 再構築開始 (復旧まで %.2f秒 / 時間倍率 %.2f)"), *GetNameSafe(GetOwner()), RespawnRemaining, Scale);
+}
+
+void UCageVisualComponent::PlayRestoreRingVFX()
+{
+	if (UNiagaraComponent* VFX = SpawnStateVFX(RestoreRingVFX))
+	{
+		VFX->SetVariableFloat(TEXT("User.Duration"), FMath::Max(Timings.RestoreRingDuration, 0.f));
+		VFX->Activate(true);
+		++RestoreVFXSpawnCount;
+	}
+}
+
+void UCageVisualComponent::StopReconstructVFX()
+{
+	// 復旧成立・再破壊・EndPlayの時点で、再構築の粒子を1つも残さない。
+	if (UNiagaraComponent* VFX = ReconstructVFXComponent.Get())
+		VFX->DeactivateImmediate();
+	ReconstructVFXComponent.Reset();
+}
+
+UNiagaraComponent* UCageVisualComponent::SpawnStateVFX(UNiagaraSystem* System) const
+{
+	UWorld* World = GetWorld();
+	const AActor* Owner = GetOwner();
+	if (!System || !Owner || !World || !World->IsGameWorld())
+		return nullptr;
+
+	// 檻の足元（Actor原点）に出す。EmitterはWorld Spaceで、渡した檻の大きさから四隅・外周の位置をWorldの軸に沿って決める
+	// （檻は正方形に近いので、置かれている90度単位の向きなら柵の位置と一致する）。
+	// Poolは使わない。再構築VFXは弱参照で止めるので、Poolへ戻った後に別の檻の再生へ使い回されたComponentを誤って止めないよう、終わったら破棄させる。
+	UNiagaraComponent* VFX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+		World, System, Owner->GetActorLocation(), FRotator::ZeroRotator, FVector::OneVector, true, false, ENCPoolMethod::None);
+	if (!VFX)
+		return nullptr;
+
+	// 大きさはUser.Scaleで一括で拡縮されるので、檻の寸法はScaleで割って渡す。
+	const float Scale = FMath::Max(StateVFXScale, CageVisual::MinStateVFXScale);
+	VFX->SetVariableFloat(TEXT("User.Scale"), Scale);
+	VFX->SetVariableFloat(TEXT("User.FrameHalfExtent"), FrameHalfExtent / Scale);
+	VFX->SetVariableFloat(TEXT("User.FrameHeight"), FrameTopHeight / Scale);
+	VFX->SetVariableFloat(TEXT("User.BaseHeight"), DisabledBaseHeight / Scale);
+	return VFX;
+}
+
+void UCageVisualComponent::MeasureFrame()
+{
+	const AActor* Owner = GetOwner();
+	if (!Owner)
+		return;
+
+	const float RootZ = Owner->GetActorLocation().Z;
+	FrameTopHeight = DisabledBaseHeight;
+	FrameHalfExtent = 0.f;
+
+	auto Accumulate = [this, RootZ](const UStaticMeshComponent* Mesh)
+	{
+		if (!Mesh)
+			return;
+		FrameTopHeight = FMath::Max(FrameTopHeight, static_cast<float>(Mesh->Bounds.GetBox().Max.Z - RootZ) + CageVisual::AboveMeshMargin);
+	};
+	for (const FCageFrameMaterialBinding& Binding : FrameBindings)
+		Accumulate(Binding.Mesh);
+	for (const UStaticMeshComponent* Mesh : FallbackHiddenMeshes)
+		Accumulate(Mesh);
+
+	// 水平の大きさは専用MeshのLocal Boundsから取る（回転したWorld Boundsは対角方向に膨らむため）。
+	if (CageMesh && CageMeshComponent)
+	{
+		const FVector Extent = CageMesh->GetBoundingBox().GetExtent() * CageMeshComponent->GetComponentScale().GetAbs();
+		FrameHalfExtent = static_cast<float>(FMath::Max(Extent.X, Extent.Y));
+	}
+	else
+	{
+		FrameHalfExtent = static_cast<float>(FMath::Max(Owner->GetComponentsBoundingBox().GetExtent().X, Owner->GetComponentsBoundingBox().GetExtent().Y));
+	}
+}
+
+void UCageVisualComponent::RefreshTickInterval(bool bAnimating)
+{
+	// 揺れ・消失・再構築の間だけ毎フレーム。それ以外はHP表示と警告灯の更新で足りる間隔に戻す。
+	SetComponentTickInterval(bAnimating || ShakeRemaining > 0.f ? 0.f : CageVisual::TickInterval);
 }

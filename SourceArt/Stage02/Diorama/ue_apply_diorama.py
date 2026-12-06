@@ -2,16 +2,19 @@
   sh Tools/Verification/run_ue_py.sh C:/UnrealGames/REBoarGetch/SourceArt/Stage02/Diorama/ue_apply_diorama.py
 
 1. FBX/SM_*.fbx -> /Game/UI/StagePreview/Meshes (vertex colours replaced from the FBX, no collision, no Nanite)
-2. /Game/UI/StagePreview/M_Preview_VertexColor: unlit, vertex colour x the same fake key light as M_Preview_* (Stage 1)
+2. /Game/UI/StagePreview/M_Preview_VertexColor + MI_Preview_Diorama: built by ue_apply_diorama_lighting.py (unlit, vertex colour x
+   key/fill/ambient fake lighting, all parameters on the MI shared by Stage 1 and 2)
 3. /Game/UI/StagePreview/BP_Stage02_Diorama (ABoarStagePreviewActor): island + props (yaw 45, north away from the
-   capture camera), lowered so the front bottom edge sits where Stage 1's does on the UI's shared holographic pedestal;
-   OrthoWidth / camera unchanged from the C++ defaults (= Stage 1)
+   capture camera); the camera is framed from the parts' bounds at runtime (ABoarStagePreviewActor C++ defaults)
 4. BP_Stage01_Diorama: left as it was (an earlier run's 3D pedestal part and asset are removed again)
 5. DA_Stage02StageConfig: DisplayName 段丘牧場, PreviewActorClass = BP_Stage02_Diorama (unlock condition untouched)
 6. BP_StageEntrance_Stage01.StageCatalog: [Stage01, Stage02] (the GameInstance catalog is empty, so this is the one in use)
 Results: SourceArt/Stage02/Logs/ue_apply_diorama.json"""
-import json, os, traceback
+import json, os, sys, traceback
 import unreal
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ue_apply_diorama_lighting as lighting
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(HERE), 'Logs', 'ue_apply_diorama.json')
@@ -72,33 +75,9 @@ def import_meshes():
 
 
 def make_material():
-    path = BASE + '/M_Preview_VertexColor'
-    if AS.does_asset_exist(path):
-        AS.delete_asset(path)
-    m = AT.create_asset('M_Preview_VertexColor', BASE, unreal.Material, unreal.MaterialFactoryNew())
-    m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT)
-    # identical to the Stage 1 M_Preview_* graph, with the colour constant replaced by the mesh vertex colour
-    normal = ML.create_material_expression(m, unreal.MaterialExpressionPixelNormalWS, -900, 0)
-    key = ML.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -900, 150)
-    key.set_editor_property('constant', unreal.LinearColor(-.35, -.45, .82, 1))
-    dot = ML.create_material_expression(m, unreal.MaterialExpressionDotProduct, -650, 50)
-    ML.connect_material_expressions(normal, '', dot, 'A')
-    ML.connect_material_expressions(key, '', dot, 'B')
-    mul = ML.create_material_expression(m, unreal.MaterialExpressionMultiply, -450, 50)
-    mul.set_editor_property('const_b', .3)
-    ML.connect_material_expressions(dot, '', mul, 'A')
-    add = ML.create_material_expression(m, unreal.MaterialExpressionAdd, -300, 50)
-    add.set_editor_property('const_b', .7)
-    ML.connect_material_expressions(mul, '', add, 'A')
-    vc = ML.create_material_expression(m, unreal.MaterialExpressionVertexColor, -450, -150)
-    shade = ML.create_material_expression(m, unreal.MaterialExpressionMultiply, -150, -50)
-    ML.connect_material_expressions(vc, '', shade, 'A')
-    ML.connect_material_expressions(add, '', shade, 'B')
-    ML.connect_material_property(shade, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    ML.layout_material_expressions(m)
-    ML.recompile_material(m)
-    save(m)
-    return m
+    # 陰影のグラフはue_apply_diorama_lighting.pyが正本。Assetは削除せずグラフだけ作り直し、参照を保つ。
+    m = lighting.build_material(R)
+    return m, lighting.build_instance(m, R)
 
 
 def part(mesh, mat, loc, yaw=0.0, scale=1.0):
@@ -112,7 +91,7 @@ def part(mesh, mat, loc, yaw=0.0, scale=1.0):
 
 def run():
     meshes = import_meshes()
-    mat = make_material()
+    mat, mi = make_material()
     for name, sm in meshes.items():
         sm.set_material(0, mat)
         body = sm.get_editor_property('body_setup')
@@ -137,10 +116,9 @@ def run():
         bp = AT.create_asset('BP_Stage02_Diorama', BASE, unreal.Blueprint, f)
     cdo = unreal.get_default_object(bp.generated_class())
     cdo.set_editor_property('parts', [
-        part(meshes['SM_S02_Diorama_Island'], mat, (0, 0, ISLAND_Z), yaw=45),
-        part(meshes['SM_S02_Diorama_Props'], mat, (0, 0, ISLAND_Z), yaw=45),
+        part(meshes['SM_S02_Diorama_Island'], mi, (0, 0, ISLAND_Z), yaw=45),
+        part(meshes['SM_S02_Diorama_Props'], mi, (0, 0, ISLAND_Z), yaw=45),
     ])
-    cdo.set_editor_property('ortho_width', 1250.0)
     unreal.BlueprintEditorLibrary.compile_blueprint(bp)
     save(bp)
 

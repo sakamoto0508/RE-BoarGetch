@@ -10,7 +10,8 @@ job.json:
               "times": [0.05, 0.2, 1.5]}]}   # 表示開始からの経過秒ごとに1枚ずつ撮影（既定 [1.5]）
   fill（任意）: {"texts": {"Heading": "..."}, "percents": {"BGMFill": 0.8}, "lists": [{"panel": "SlotsList", "entry": "/Game/BP/Widget/WBP_LoadoutEntry", "labels": [...], "selected": 0, "available": [true, false]}]}
   actions には "feedback:Select" のようにタグを書くと PlayCRTFeedback を再生します。
-  stageselect の追加項目: "stage": 0（最初に選ぶステージ）, "actions": [[0.6, "NextStage"], ...]（指定秒にUFUNCTIONを呼ぶ）
+  stageselect の追加項目: "stage": 0（最初に選ぶステージ）, "actions": [[0.6, "NextStage"], ...]（指定秒にUFUNCTIONを呼ぶ）,
+    "unlock_all": true（読み込んだStageConfigの解放条件をメモリ上だけ外す。保存しない）
   result の追加項目: "new": 2（NEW個体数）, "coins": 1, "housed": 3, "target": 3, "time": 83.27
 出力: <out_dir>/<name>_t<ミリ秒>.png
 """
@@ -46,6 +47,12 @@ def setup(widget, shot):
         widget.update_gadget_slots([net, None, None, None], 0)
     elif kind == 'stageselect':
         stages = [unreal.load_asset(p) for p in ('/Game/DataAssets/StageConfig/DA_Stage01Config', '/Game/DataAssets/StageConfig/DA_Stage02StageConfig')]
+        if shot.get('unlock_all'):
+            # 進行データの無いEditor Worldでは解放条件付きのStageがLOCKED表示になる。読み込んだAssetだけを書き換え、保存はしない。
+            for stage in stages:
+                cond = stage.get_editor_property('unlock_condition')
+                cond.set_editor_property('required_cleared_stage_id', 'None')
+                stage.set_editor_property('unlock_condition', cond)
         L.show_verification_stage_select(widget, stages, stages[int(shot.get('stage', 0))])
     elif kind == 'result':
         stage_id, boars = stage01_boars(int(shot.get('new', 2)))

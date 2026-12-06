@@ -8,6 +8,8 @@
 #include "Component/CapturePresentationComponent.h"
 #include "Component/StageClearPresentationComponent.h"
 #include "Component/GameOverPresentationComponent.h"
+#include "Component/StageIntroductionPresentationComponent.h"
+#include "Presentation/StageIntroductionTypes.h"
 #include "Component/BoarGameplayCameraComponent.h"
 #include "Component/GadgetComponent.h"
 #include "Core/BoarGameMode.h"
@@ -35,6 +37,7 @@
 ABoarPlayerController::ABoarPlayerController()
 {
 	CapturePresentation = CreateDefaultSubobject<UCapturePresentationComponent>(TEXT("CapturePresentation"));
+	StageIntroductionPresentation = CreateDefaultSubobject<UStageIntroductionPresentationComponent>(TEXT("StageIntroductionPresentation"));
 	StageClearPresentation = CreateDefaultSubobject<UStageClearPresentationComponent>(TEXT("StageClearPresentation"));
 	GameOverPresentation = CreateDefaultSubobject<UGameOverPresentationComponent>(TEXT("GameOverPresentation"));
 	UIFlow = CreateDefaultSubobject<UBoarUIFlowComponent>(TEXT("UIFlow"));
@@ -514,7 +517,9 @@ void ABoarPlayerController::RetryStage()
 	bLevelTransitionRequested = true;
 
 	// Map再読込でHP・檻・Boar・Timerを初期化し、GameInstanceの保存済み装備は維持します。
-	UBoarLevelTransitionLibrary::OpenLevelWithTransition(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)), EBoarLevelTransitionStyle::Menu);
+	// 開始演出をRetry用の短い構成にするため、遷移オプションでRetryであることだけを伝えます（保存はしません）。
+	UBoarLevelTransitionLibrary::OpenLevelWithTransition(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)), EBoarLevelTransitionStyle::Menu,
+		true, FString::Printf(TEXT("%s=%s"), BoarStageIntroduction::TravelOptionKey, BoarStageIntroduction::RetryOptionValue));
 }
 
 void ABoarPlayerController::HandleStageInitializationFailed(const FText& Reason)
@@ -534,6 +539,13 @@ void ABoarPlayerController::HandleStageInitializationFailed(const FText& Reason)
 
 void ABoarPlayerController::TogglePauseMenu()
 {
+	// 開始演出の間はPauseを開けない（Playing前）ため、同じボタンを演出のスキップに使う。受け付けた入力はほかへ流さない。
+	if (StageIntroductionPresentation && StageIntroductionPresentation->IsPresentationActive())
+	{
+		StageIntroductionPresentation->RequestSkip();
+		return;
+	}
+
 	if (UIFlow)
 		UIFlow->TogglePauseMenu();
 }

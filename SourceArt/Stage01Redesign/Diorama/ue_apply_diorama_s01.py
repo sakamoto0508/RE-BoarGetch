@@ -1,7 +1,8 @@
 """Import the rebuilt Stage 1 diorama and switch BP_Stage01_Diorama to it (headless commandlet, editor closed):
   sh Tools/Verification/run_ue_py.sh C:/UnrealGames/REBoarGetch/SourceArt/Stage01Redesign/Diorama/ue_apply_diorama_s01.py
 FBX/SM_S01_Diorama_{Island,Props}.fbx -> /Game/UI/StagePreview/Meshes (vertex colours, no collision, no Nanite),
-material M_Preview_VertexColor (created by SourceArt/Stage02/Diorama/ue_apply_diorama.py), parts at yaw 135 / z -87.
+material MI_Preview_Diorama (created by SourceArt/Stage02/Diorama/ue_apply_diorama_lighting.py), parts at yaw 135 / z -87.
+The camera is framed from the parts' bounds at runtime (ABoarStagePreviewActor), so no camera value is set here.
 The previous 53 primitive parts are dumped to ../Logs/stage01_diorama_old_parts.json before being replaced.
 Results: ../Logs/ue_apply_diorama_s01.json"""
 import json, os, traceback
@@ -22,8 +23,8 @@ def save(a):
 
 
 def run():
-    mat = unreal.load_asset(BASE + '/M_Preview_VertexColor')
-    assert mat, 'run the Stage 2 ue_apply_diorama.py first'
+    mat = unreal.load_asset(BASE + '/MI_Preview_Diorama')
+    assert mat, 'run SourceArt/Stage02/Diorama/ue_apply_diorama_lighting.py first'
     ui = unreal.FbxImportUI()
     ui.set_editor_property('import_mesh', True)
     ui.set_editor_property('import_as_skeletal', False)
@@ -92,7 +93,6 @@ def run():
                                                             scale=unreal.Vector(1, 1, 1)))
         parts.append(p)
     cdo.set_editor_property('parts', parts)
-    cdo.set_editor_property('ortho_width', 1250.0)
     unreal.BlueprintEditorLibrary.compile_blueprint(bp)
     save(bp)
     R['parts'] = len(parts)

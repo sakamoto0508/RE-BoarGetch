@@ -1,7 +1,10 @@
 """Captures the Stage 1 and Stage 2 dioramas (BoarStagePreviewActor parts) as transparent PNGs, GUI editor, real GPU, no PIE:
   sh Tools/Verification/run_ue_gui.sh C:/UnrealGames/REBoarGetch/SourceArt/Stage02/Diorama/capture_dioramas.py
-Same placement / camera as ABoarStagePreviewActor (orthographic, SceneColorHDR, show-only), 2x resolution.
-Writes SourceArt/Stage02/Diorama/Screenshots/Diorama_Stage0{1,2}.png (git-ignored). Opens L_Lobby, saves nothing."""
+Same placement as ABoarStagePreviewActor, old fixed camera (orthographic, SceneColorHDR, show-only), 2x resolution.
+Writes SourceArt/Stage02/Diorama/Screenshots/Diorama_Stage0{1,2}.png (git-ignored). Opens L_Lobby, saves nothing.
+Legacy: reproduces the old fixed orthographic shot (OrthoWidth 1250). The game now uses a rotating perspective camera framed
+from the parts' bounds; check that with SourceArt/CRTUI/Scripts/render_stage_diorama.py."""
+LEGACY_ORTHO_WIDTH = 1250.0
 import unreal, json, math, struct, time, traceback, zlib
 from pathlib import Path
 
@@ -47,7 +50,7 @@ def capture(key, DIORAMA):
     cls = unreal.load_object(None, DIORAMA + '.' + DIORAMA.rsplit('/', 1)[1] + '_C')
     cdo = unreal.get_default_object(cls)
     parts = cdo.get_editor_property('parts')
-    ortho = cdo.get_editor_property('ortho_width')
+    ortho = LEGACY_ORTHO_WIDTH
     R[key]['parts'] = len(parts)
     R[key]['ortho_width'] = ortho
     actors = []

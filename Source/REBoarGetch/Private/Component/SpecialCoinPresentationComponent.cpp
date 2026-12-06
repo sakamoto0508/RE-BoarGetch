@@ -4,6 +4,7 @@
 #include "Components/PrimitiveComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Sound/SoundBase.h"
@@ -17,6 +18,9 @@ namespace SpecialCoinPresentation
 
 	/** 発光の強さがこれ以上変わったときだけ子のMeshへ渡す（毎フレームのRender State更新を避ける）。 */
 	constexpr float GlowUpdateThreshold = 0.01f;
+
+	/** 星の色を受け取るNiagaraのUser Parameter名（NS_CaptureImpactから複製したSystemと共通）。 */
+	const FName ColorParameter(TEXT("User.Color"));
 }
 
 USpecialCoinPresentationComponent::USpecialCoinPresentationComponent()
@@ -95,8 +99,12 @@ void USpecialCoinPresentationComponent::TickComponent(float DeltaTime, ELevelTic
 		bCollectBurstSpawned = true;
 		if (CollectEffect)
 		{
-			UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, CollectEffect, GetComponentLocation(), FRotator::ZeroRotator,
-			                                               FVector::OneVector, true, true, ENCPoolMethod::AutoRelease);
+			if (UNiagaraComponent* Burst = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+				this, CollectEffect, GetComponentLocation(), FRotator::ZeroRotator, FVector::OneVector, true, true,
+				ENCPoolMethod::AutoRelease))
+			{
+				Burst->SetVariableLinearColor(SpecialCoinPresentation::ColorParameter, CollectStarColor);
+			}
 		}
 	}
 
@@ -187,8 +195,12 @@ void USpecialCoinPresentationComponent::SpawnTwinkle()
 	const float Angle = FMath::FRandRange(0.f, UE_TWO_PI);
 	const float Side = FMath::RandBool() ? 1.f : -1.f;
 	const FVector Offset(Side * TwinkleSurfaceOffset, TwinkleRadius * FMath::Cos(Angle), TwinkleRadius * FMath::Sin(Angle));
-	UNiagaraFunctionLibrary::SpawnSystemAttached(TwinkleEffect, this, NAME_None, Offset, FRotator::ZeroRotator,
-	                                             EAttachLocation::KeepRelativeOffset, true, true, ENCPoolMethod::AutoRelease);
+	if (UNiagaraComponent* Twinkle = UNiagaraFunctionLibrary::SpawnSystemAttached(
+		TwinkleEffect, this, NAME_None, Offset, FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, true, true,
+		ENCPoolMethod::AutoRelease))
+	{
+		Twinkle->SetVariableLinearColor(SpecialCoinPresentation::ColorParameter, TwinkleColor);
+	}
 	ScheduleTwinkle();
 }
 

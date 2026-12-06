@@ -36,6 +36,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpecialCoin|Idle")
 	TObjectPtr<UNiagaraSystem> TwinkleEffect;
 
+	/** きらめきの星の色（NiagaraのUser.Colorへ渡す、Linear）。白金色。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpecialCoin|Idle")
+	FLinearColor TwinkleColor = FLinearColor(1.f, 0.93f, 0.7f);
+
 	/** きらめきの間隔の最短（秒、ゲーム時間）。毎回この範囲から選び、複数のコインが同時に光らないようにします。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpecialCoin|Idle", meta = (ClampMin = "0.1", Units = "s"))
 	float TwinkleIntervalMin = 2.0f;
@@ -59,6 +63,10 @@ public:
 	/** 拡大が最大になる時刻に周囲へ広がる星（NS_SpecialCoinCollect）。未設定なら星だけを省きます。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpecialCoin|Collect")
 	TObjectPtr<UNiagaraSystem> CollectEffect;
+
+	/** 取得時の星の色（NiagaraのUser.Colorへ渡す、Linear）。金色〜薄い黄色。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpecialCoin|Collect")
+	FLinearColor CollectStarColor = FLinearColor(1.f, 0.78f, 0.25f);
 
 	/** 取得成立時に1回だけ鳴らすSE（BoarAudioManagerSubsystem経由）。未設定なら鳴らしません。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpecialCoin|Collect")

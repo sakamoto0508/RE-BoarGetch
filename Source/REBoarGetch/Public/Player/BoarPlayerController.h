@@ -42,6 +42,9 @@ public:
 	/** 捕獲の見た目・音・カメラ演出を担当するコンポーネント。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Presentation")
 	TObjectPtr<class UCapturePresentationComponent> CapturePresentation;
+	/** Stage読み込み後からGameplay開始までのステージ開始演出（全景・転送・TPS復帰）です。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Presentation")
+	TObjectPtr<class UStageIntroductionPresentationComponent> StageIntroductionPresentation;
 	/** ステージクリア確定後からResult表示までの勝利演出です。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Presentation")
 	TObjectPtr<class UStageClearPresentationComponent> StageClearPresentation;

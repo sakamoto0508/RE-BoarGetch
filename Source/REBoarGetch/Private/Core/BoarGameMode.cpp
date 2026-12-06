@@ -20,6 +20,7 @@
 #include "Component/CapturePresentationComponent.h"
 #include "Component/StageClearPresentationComponent.h"
 #include "Component/GameOverPresentationComponent.h"
+#include "Component/StageIntroductionPresentationComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Gadget/GadgetBase.h"
 #include "Kismet/GameplayStatics.h"
@@ -215,9 +216,25 @@ void ABoarGameMode::StartPlay()
 			&ABoarGameMode::HandleIntroductionTimeout,
 			FMath::Max(MinStagePresentationTimeoutSeconds, StageIntroductionTimeoutSeconds), false);
 		OnStageIntroductionRequested();
+		return;
 	}
-	else
-		CompleteStageIntroduction();
+
+	// ステージ開始演出（カメラ・転送・実体化）はPlayerController側のComponentが再生し、完了時にCompleteStageIntroductionを呼ぶ。
+	// 監視は同期で完了が返る場合にも解除できるよう開始より先に始める。開始できなければ演出なしで即開始する。
+	auto* PC = Cast<ABoarPlayerController>(GetWorld()->GetFirstPlayerController());
+	if (StageConfig && PC && PC->StageIntroductionPresentation)
+	{
+		GetWorldTimerManager().SetTimer(IntroductionTimeoutHandle, this,
+			&ABoarGameMode::HandleIntroductionTimeout,
+			FMath::Max(MinStagePresentationTimeoutSeconds, StageIntroductionTimeoutSeconds), false);
+
+		if (PC->StageIntroductionPresentation->StartPresentation())
+			return;
+
+		GetWorldTimerManager().ClearTimer(IntroductionTimeoutHandle);
+	}
+
+	CompleteStageIntroduction();
 }
 
 bool ABoarGameMode::PrepareStage()
@@ -472,13 +489,23 @@ void ABoarGameMode::CompleteStageIntroduction()
 	StageState = EBoarStageState::Playing;
 	SetStageActorsStopped(false);
 
-	// Stage BGMはPlaying開始からフェードイン。Retryでも開始状態から鳴らすため頭から再生し直す。
+	// Stage BGMは開始演出が先に始めていなければPlaying開始からフェードインする。
 	// Clear / GameOverでの停止・ジングルは各Presentation BP（StopStageBGM等）が担当する。
-	if (StageConfig && StageConfig->StageBGM)
-		if (auto* Audio = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBoarAudioManagerSubsystem>() : nullptr)
-			Audio->ApplyLevelBGM(this, StageConfig->StageBGM, StageConfig->StageBGMFadeInSeconds, 0.0f, true);
+	StartStageBGM();
 	UE_LOG(LogREBoarGetch, Log, TEXT("[StageInit] プレイ中: ステージ進行を有効化"));
 	RefreshHousedBoarCount();
+}
+
+void ABoarGameMode::StartStageBGM()
+{
+	if (bStageBGMStarted || !StageConfig || !StageConfig->StageBGM)
+		return;
+
+	bStageBGMStarted = true;
+
+	// Retryでも開始状態から鳴らすため頭から再生し直す（同じ曲が前のLevelから続いていても頭出し）。
+	if (auto* Audio = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBoarAudioManagerSubsystem>() : nullptr)
+		Audio->ApplyLevelBGM(this, StageConfig->StageBGM, StageConfig->StageBGMFadeInSeconds, 0.0f, true);
 }
 
 void ABoarGameMode::CompleteStageEndPresentation()
@@ -520,6 +547,12 @@ void ABoarGameMode::HandleIntroductionTimeout()
 		return;
 
 	UE_LOG(LogREBoarGetch, Warning, TEXT("[Stage] 導入演出がタイムアウトしたため、ゲームを続行します。"));
+
+	// 演出を先に片付け（見た目・カメラを戻し）、演出側から遅れて完了が届かないようにしてから開始する。
+	if (auto* PC = Cast<ABoarPlayerController>(GetWorld()->GetFirstPlayerController()))
+		if (PC->StageIntroductionPresentation)
+			PC->StageIntroductionPresentation->CancelPresentation();
+
 	OnStagePresentationTimedOut(true);
 	CompleteStageIntroduction();
 }

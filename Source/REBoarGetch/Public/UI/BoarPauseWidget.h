@@ -5,6 +5,9 @@
 #include "BoarPauseWidget.generated.h"
 
 class UButton;
+class SWidget;
+class FWeakWidgetPath;
+class FWidgetPath;
 
 /** 見た目はWidget Blueprint、時間停止と復帰はControllerが管理します。 */
 UCLASS(Abstract, Blueprintable)
@@ -20,6 +23,7 @@ public:
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 
 	/** WBPで再開ボタンを探すWidget名。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Pause|Bindings")
@@ -38,6 +42,10 @@ protected:
 	FName SettingsButtonName;
 
 private:
+	void HandleFocusChanging(const FFocusEvent& Event, const FWeakWidgetPath& OldPath,
+		const TSharedPtr<SWidget>& OldWidget, const FWidgetPath& NewPath, const TSharedPtr<SWidget>& NewWidget);
+	bool IsMenuButton(const TSharedPtr<SWidget>& Widget) const;
+
 	UFUNCTION()
 	void OpenSettings();
 
