@@ -183,7 +183,7 @@ void ABoarGameMode::StartPlay()
 	CaptureEventOrder = 0;
 
 	// 前のLevel（Lobby等）から続くBGMは、このStageの曲でなければ読み込み直後に止める。
-	// Stage BGM自体はPlaying開始時（CompleteStageIntroduction）にフェードインする。
+	// Stage BGMは開始演出が画面を開いた時点か、演出が先に開始できなければPlaying開始時にフェードインする。
 	if (StageConfig)
 		if (auto* Audio = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBoarAudioManagerSubsystem>() : nullptr)
 			Audio->StopBGMUnless(StageConfig->StageBGM, StageConfig->PreviousBGMFadeOutSeconds);
@@ -501,11 +501,13 @@ void ABoarGameMode::StartStageBGM()
 	if (bStageBGMStarted || !StageConfig || !StageConfig->StageBGM)
 		return;
 
-	bStageBGMStarted = true;
-
 	// Retryでも開始状態から鳴らすため頭から再生し直す（同じ曲が前のLevelから続いていても頭出し）。
 	if (auto* Audio = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBoarAudioManagerSubsystem>() : nullptr)
+	{
 		Audio->ApplyLevelBGM(this, StageConfig->StageBGM, StageConfig->StageBGMFadeInSeconds, 0.0f, true);
+		// 演出中に再生できなければ、Playing開始時にもう一度要求できるようにする。
+		bStageBGMStarted = Audio->GetCurrentBGM() == StageConfig->StageBGM && Audio->IsBGMPlaying();
+	}
 }
 
 void ABoarGameMode::CompleteStageEndPresentation()

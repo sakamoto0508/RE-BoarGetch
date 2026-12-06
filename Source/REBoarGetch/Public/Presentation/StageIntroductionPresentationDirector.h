@@ -42,7 +42,7 @@ struct FStageIntroductionHiddenMesh
 
 // ステージ開始演出（全景 → 特徴的な場所 → プレイヤーの転送と実体化 → TPSカメラ復帰）の見た目を担当します。
 // 段階の並びと時間はFStageIntroductionTimelineで決め、このActorは実時間で進めながらカメラ・VFX・Material・タイトルUIを操作します。
-// Gameplayの開始は判定しません。TPSへのブレンドが終わった時点で1回だけFinishPresentationを呼び、所有Componentが
+// TPSへのブレンド完了または復帰区間を通過した時点で1回だけFinishPresentationを呼び、所有Componentが
 // GameModeのCompleteStageIntroductionへ伝えます。中断（Level遷移・PIE終了・タイムアウト）ではEndPlayで見た目とカメラを戻すだけです。
 // Level遷移の画面効果（ACF Transitions）が残っている間は時間を進めず、最初のカットで待ちます。
 // Playerは新しく生成せず、既存のPawnのMesh表示・Overlayだけを一時的に変えます。
@@ -112,6 +112,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Introduction|Transfer Camera", meta = (ClampMin = "20", ClampMax = "120"))
 	float TransferCameraFOV = 70.f;
 
+	/** 転送カメラを壁から離すためのSweep球の半径（cm）。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Introduction|Transfer Camera", meta = (ClampMin = "0.1", Units = "cm"))
+	float CameraProbeRadius = 12.f;
+
 	// ---- 転送VFX・実体化 ----
 	/** 足元のリングと光柱・粒子（NS_CaptureTeleportを再利用）。未設定なら出さずに実体化だけ行います。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Introduction|Transfer")
@@ -120,6 +124,10 @@ public:
 	/** 転送VFXの半径・高さに掛ける倍率（プレイヤーのCapsule基準）。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Introduction|Transfer", meta = (ClampMin = "0.1"))
 	float TransferVFXScale = 1.2f;
+
+	/** 転送VFXの発生位置をプレイヤーの足元からワールドZ方向へ上げる距離（cm）。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Introduction|Transfer", meta = (Units = "cm"))
+	float TransferVFXLift = 2.f;
 
 	/** 転送VFXが実体化の後に弱まって消えるまでの時間（秒）。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Introduction|Transfer", meta = (ClampMin = "0"))
@@ -183,6 +191,10 @@ protected:
 	virtual void TickPresentation(float RealDeltaSeconds) override;
 
 private:
+#if WITH_DEV_AUTOMATION_TESTS
+	friend class FStageIntroductionDirectorHitchTest;
+#endif
+
 	/** モードに応じた設定。 */
 	const FStageIntroductionModeSettings& GetModeSettings() const;
 	/** Level遷移の画面効果がまだ画面を覆っているか。 */
@@ -203,7 +215,7 @@ private:
 	FStageIntroductionCameraPose ComputeTransferCameraPose(float Alpha) const;
 	/** 演出カメラからPawnへBlendTime秒でブレンドを始めます（ACFの通常カメラが裏で評価済みの姿勢へ戻る）。 */
 	void BeginCameraReturn(float BlendTime);
-	/** PCMのViewTargetブレンドがまだ続いているか。 */
+	/** 演出カメラから現在のPawnへのPCMブレンドがまだ続いているか。 */
 	bool IsReturnBlendActive() const;
 	/** 演出カメラの外部ViewTarget登録を外して破棄します。画面に出ていればPawnへカットで戻します。 */
 	void RestoreCamera();
@@ -211,8 +223,8 @@ private:
 	// ---- 転送・実体化 ----
 	/** プレイヤーと装備のMeshを集めて隠します（形成前の空白）。 */
 	void HidePlayer();
-	/** 転送の開始（VFX・SE・タイトル）。 */
-	void BeginTransfer();
+	/** 転送区間の長さ（秒）に合わせ、設定済みのVFXとSEを一度だけ再生します。 */
+	void BeginTransfer(float Duration);
 	/** 転送の進みに合わせてホログラム形成・実体化を進めます。 */
 	void UpdateTransfer(float Alpha);
 	/** 同じ姿勢の代理MeshへホログラムMaterialを掛け、下から形成し始めます。 */
@@ -227,7 +239,9 @@ private:
 	// ---- 完了 ----
 	/** Stage名と捕獲目標を出します（1回だけ）。 */
 	void ShowTitle();
-	/** TPSへの復帰が終わった時点で、完了を1回だけ通知します。 */
+	/** HUDを隠した状態を解除します。繰り返し呼んでも後続の画面に影響しません。 */
+	void RestoreHUD();
+	/** TPS復帰の完了時または区間の通過時に表示を復元し、完了を1回だけ通知します。 */
 	void CompleteIntroduction();
 
 	/** 再生モード。 */
@@ -236,11 +250,11 @@ private:
 	EStageIntroductionPhase Phase = EStageIntroductionPhase::WaitingTransition;
 	/** モードとCameraRigから組んだ区間の並び。 */
 	FStageIntroductionTimeline Timeline;
-	/** 演出の時間（遷移の終了からの実時間、秒）。 */
+	/** 遷移終了後、Tickごとに上限つきの実時間差を積算した演出時刻（秒）。 */
 	float TimelineTime = 0.f;
 	/** 現在の区間の番号（未開始はINDEX_NONE）。 */
 	int32 CurrentSegmentIndex = INDEX_NONE;
-	/** TPS復帰のブレンドが終わる演出時刻（秒）。復帰前は負です。 */
+	/** TPS復帰中に最低限待つ演出時刻（秒）。PCMの実際のブレンドはゲーム時間で進みます。 */
 	float ReturnEndTime = -1.f;
 	/** 完了通知の後、タイトルを残している時間（秒）。 */
 	float LingerAge = 0.f;
@@ -252,24 +266,24 @@ private:
 	bool bSolidifyStarted = false;
 	/** HUDを隠したか（EndPlayで戻すため）。 */
 	bool bHUDHidden = false;
-	/** ホログラム・発光の範囲に使うMeshの下端Z（cm）。 */
+	/** ホログラム・発光の範囲に使うMeshのワールド座標の下端Z（cm）。 */
 	float FormMinZ = 0.f;
 	/** ホログラム・発光の範囲に使うMeshの高さ（cm）。 */
 	float FormHeight = 180.f;
-	/** 転送カメラの基準にするプレイヤー足元（演出開始時に固定）。 */
+	/** 転送カメラの基準にするプレイヤー足元のワールド座標（cm、演出開始時に固定）。 */
 	FVector PlayerFoot = FVector::ZeroVector;
 	/** 転送カメラの基準にする向き（演出開始時のControl RotationのYaw、度）。 */
 	float PlayerYaw = 0.f;
 
-	/** Mapに置かれたCameraRig（無ければ全景・特徴的な場所を省きます）。 */
+	/** Mapが所有するCameraRigへの弱参照。無ければ全景・特徴的な場所を省きます。 */
 	UPROPERTY(Transient)
 	TWeakObjectPtr<AStageIntroductionCameraRig> CameraRig;
 
-	/** この演出の間だけ使うカメラ。 */
+	/** Directorが生成し、復帰またはEndPlayでACFから登録解除して破棄するカメラ。 */
 	UPROPERTY(Transient)
 	TObjectPtr<ACameraActor> IntroCamera;
 
-	/** 表示状態を戻す必要があるMesh。 */
+	/** 復元対象の元Meshと表示状態。復帰またはEndPlayで代理Meshとともに片付けます。 */
 	UPROPERTY(Transient)
 	TArray<FStageIntroductionHiddenMesh> HiddenMeshes;
 

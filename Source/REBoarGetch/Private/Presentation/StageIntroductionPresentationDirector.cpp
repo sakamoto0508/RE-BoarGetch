@@ -30,14 +30,8 @@ namespace StageIntroductionPresentation
 	constexpr float DefaultCapsuleHalfHeight = 90.f;
 	constexpr float DefaultCapsuleRadius = 35.f;
 
-	/** 転送カメラの壁への押し込みを避けるSweep球の半径（cm）。 */
-	constexpr float CameraProbeRadius = 12.f;
-
 	/** Meshが無いときにホログラム・発光の範囲として使う高さ（cm）。 */
 	constexpr float FallbackFormHeight = 180.f;
-
-	/** 転送VFXを地面から少し浮かせる高さ（cm）。 */
-	constexpr float TransferVFXLift = 2.f;
 
 	/** Control Rotationの向きからプレイヤーの真後ろへ回す角度（度）。 */
 	constexpr float BehindYawOffset = 180.f;
@@ -95,12 +89,7 @@ void AStageIntroductionPresentationDirector::EndPlay(const EEndPlayReason::Type 
 	DestroyTransferVFX();
 	RestoreVisuals();
 	RestoreCamera();
-
-	if (bHUDHidden)
-	{
-		SetPlayerHUDHidden(false);
-		bHUDHidden = false;
-	}
+	RestoreHUD();
 
 	if (TitleWidget)
 	{
@@ -196,12 +185,12 @@ void AStageIntroductionPresentationDirector::StartTimeline()
 			GameMode->StartStageBGM();
 }
 
-void AStageIntroductionPresentationDirector::TickPresentation(float Dt)
+void AStageIntroductionPresentationDirector::TickPresentation(float RealDeltaSeconds)
 {
 	if (Phase == EStageIntroductionPhase::Finished)
 	{
 		// Gameplay開始後の余韻：タイトルだけを少し残してから消え、Director自身も片付ける。
-		LingerAge += Dt;
+		LingerAge += RealDeltaSeconds;
 		if (TitleWidget && LingerAge >= TitleLingerSeconds)
 		{
 			TitleWidget->HideTitle(TitleFadeOutTime);
@@ -223,7 +212,7 @@ void AStageIntroductionPresentationDirector::TickPresentation(float Dt)
 	}
 	else
 	{
-		TimelineTime += Dt;
+		TimelineTime += RealDeltaSeconds;
 	}
 
 	if (Phase == EStageIntroductionPhase::CameraReturn)
@@ -235,11 +224,18 @@ void AStageIntroductionPresentationDirector::TickPresentation(float Dt)
 	}
 
 	const FStageIntroductionSample Sample = Timeline.Sample(TimelineTime);
+	// 長いフレームでTPS復帰区間を丸ごと通過した場合は、ブレンドを新たに始めず通常の完了経路で復元する。
+	if (Sample.Phase == EStageIntroductionPhase::Finished)
+	{
+		CompleteIntroduction();
+		return;
+	}
+
 	if (Sample.SegmentIndex != CurrentSegmentIndex && Timeline.GetSegments().IsValidIndex(Sample.SegmentIndex))
 	{
 		CurrentSegmentIndex = Sample.SegmentIndex;
 		EnterSegment(Timeline.GetSegments()[Sample.SegmentIndex]);
-		if (Phase == EStageIntroductionPhase::CameraReturn)
+		if (IsActorBeingDestroyed() || Phase == EStageIntroductionPhase::CameraReturn)
 			return;
 	}
 
@@ -275,11 +271,9 @@ void AStageIntroductionPresentationDirector::EnterSegment(const FStageIntroducti
 		return;
 	}
 
-	SetPhase(Segment.Phase);
-
 	if (Segment.Phase == EStageIntroductionPhase::Transfer)
 	{
-		BeginTransfer();
+		BeginTransfer(Segment.Duration);
 	}
 	else if (Segment.Phase == EStageIntroductionPhase::CameraReturn)
 	{
@@ -288,7 +282,11 @@ void AStageIntroductionPresentationDirector::EnterSegment(const FStageIntroducti
 			UpdateTransfer(1.f);
 		RestoreVisuals();
 		BeginCameraReturn(Segment.Duration);
+		return;
 	}
+
+	// BP通知から中断されても、開始処理で後から演出を作り直さないよう通知を最後にする。
+	SetPhase(Segment.Phase);
 }
 
 // ---- カメラ ----
@@ -341,7 +339,7 @@ FStageIntroductionCameraPose AStageIntroductionPresentationDirector::ComputeTran
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(StageIntroCamera), false, GetPresentationPlayer());
 		FHitResult Hit;
 		if (World->SweepSingleByChannel(Hit, Focus, Desired, FQuat::Identity, ECC_Camera,
-			FCollisionShape::MakeSphere(StageIntroductionPresentation::CameraProbeRadius), Params))
+			FCollisionShape::MakeSphere(FMath::Max(UE_KINDA_SMALL_NUMBER, CameraProbeRadius)), Params))
 		{
 			Desired = Hit.Location;
 		}
@@ -356,28 +354,26 @@ FStageIntroductionCameraPose AStageIntroductionPresentationDirector::ComputeTran
 
 void AStageIntroductionPresentationDirector::BeginCameraReturn(float BlendTime)
 {
-	SetPhase(EStageIntroductionPhase::CameraReturn);
 	ReturnEndTime = TimelineTime + BlendTime;
 
 	// 操作開始の時点でHUDが見えているよう、復帰のブレンドに合わせて戻す。
-	if (bHUDHidden)
-	{
-		SetPlayerHUDHidden(false);
-		bHUDHidden = false;
-	}
-
-	ShowTitle();
+	RestoreHUD();
 
 	APlayerController* PC = GetPresentationController();
 	if (PC && PC->GetPawn() && IntroCamera && PC->GetViewTarget() == IntroCamera)
 		PC->SetViewTargetWithBlend(PC->GetPawn(), BlendTime, VTBlend_Cubic);
+
+	SetPhase(EStageIntroductionPhase::CameraReturn);
+	if (!IsActorBeingDestroyed())
+		ShowTitle();
 }
 
 bool AStageIntroductionPresentationDirector::IsReturnBlendActive() const
 {
 	const APlayerController* PC = GetPresentationController();
 	const APlayerCameraManager* PCM = PC ? PC->PlayerCameraManager.Get() : nullptr;
-	return PCM && PCM->PendingViewTarget.Target != nullptr;
+	return PCM && IntroCamera && PCM->ViewTarget.Target == IntroCamera
+		&& PC->GetPawn() && PCM->PendingViewTarget.Target == PC->GetPawn();
 }
 
 void AStageIntroductionPresentationDirector::RestoreCamera()
@@ -385,8 +381,16 @@ void AStageIntroductionPresentationDirector::RestoreCamera()
 	if (APlayerController* PC = GetPresentationController())
 	{
 		// 中断時はPawnへカットで戻す（ACFの通常カメラは裏で更新済みなので最新の構図から再開する）。
-		if (IntroCamera && (PC->GetViewTarget() == IntroCamera || IsReturnBlendActive()))
+		if (IsReturnBlendActive())
+		{
+			// PCMはブレンド先と同じViewTargetへの要求を無視するため、先にこの演出のブレンドを解除する。
+			PC->SetViewTarget(IntroCamera);
 			PC->SetViewTarget(PC->GetPawn());
+		}
+		else if (IntroCamera && PC->GetViewTarget() == IntroCamera)
+		{
+			PC->SetViewTarget(PC->GetPawn());
+		}
 
 		if (IntroCamera)
 			if (UACFCameraSubsystem* Cameras = UACFCameraBlueprintLibrary::GetCameraSubsystem(PC))
@@ -445,7 +449,7 @@ void AStageIntroductionPresentationDirector::HidePlayer()
 	FormHeight = Bounds.IsValid ? FMath::Max(1.f, Bounds.Max.Z - Bounds.Min.Z) : StageIntroductionPresentation::FallbackFormHeight;
 }
 
-void AStageIntroductionPresentationDirector::BeginTransfer()
+void AStageIntroductionPresentationDirector::BeginTransfer(float Duration)
 {
 	using namespace StageIntroductionPresentation;
 
@@ -462,15 +466,15 @@ void AStageIntroductionPresentationDirector::BeginTransfer()
 		const UCapsuleComponent* Capsule = Player ? Player->GetCapsuleComponent() : nullptr;
 		const float Radius = Capsule ? Capsule->GetScaledCapsuleRadius() : DefaultCapsuleRadius;
 		const float Height = FMath::Max(FormHeight, 2.f * (Capsule ? Capsule->GetScaledCapsuleHalfHeight() : DefaultCapsuleHalfHeight));
-		const float Duration = GetModeSettings().TransferDuration;
-		const float CommitTime = Duration * FMath::Clamp(TransferTiming.SolidifyStart, 0.f, 1.f);
+		// 設定が下限未満・順序逆転でも、MeshとNiagaraが同じ実体化時刻を使うようにする。
+		const float CommitTime = Duration * FStageIntroductionTimeline::ResolveTransferTiming(TransferTiming).SolidifyStart;
 
 		TransferComponent = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, TransferVFX,
-			PlayerFoot + FVector(0, 0, TransferVFXLift), FRotator::ZeroRotator, FVector::OneVector, true, true,
+			PlayerFoot + FVector(0, 0, TransferVFXLift), FRotator::ZeroRotator, FVector::OneVector, true, false,
 			ENCPoolMethod::None, true);
 		if (TransferComponent)
 		{
-			// Niagara内の時刻：0=リング、CommitTime=光柱の最大（実体化の開始）、その後TailDurationで弱まる。
+			// 最初のBurstから設定を使えるよう、Activateより先にNiagaraへ値を渡す。
 			TransferComponent->SetVariableLinearColor(TEXT("User.Color"), TransferColor);
 			TransferComponent->SetVariableLinearColor(TEXT("User.CoreColor"), TransferCoreColor);
 			TransferComponent->SetVariableFloat(TEXT("User.Radius"), Radius * TransferVFXScale);
@@ -478,25 +482,26 @@ void AStageIntroductionPresentationDirector::BeginTransfer()
 			TransferComponent->SetVariableFloat(TEXT("User.CommitTime"), CommitTime);
 			TransferComponent->SetVariableFloat(TEXT("User.TransferDuration"), CommitTime);
 			TransferComponent->SetVariableFloat(TEXT("User.TailDuration"), Duration - CommitTime + TransferVFXTailDuration);
+			TransferComponent->Activate(true);
 		}
 	}
 }
 
 void AStageIntroductionPresentationDirector::UpdateTransfer(float Alpha)
 {
-	const FStageIntroductionTransferSample S = FStageIntroductionTimeline::SampleTransfer(TransferTiming, Alpha);
+	const FStageIntroductionTransferSample TransferSample = FStageIntroductionTimeline::SampleTransfer(TransferTiming, Alpha);
 
-	if (S.FormProgress > 0.f && !bFormStarted)
+	if (TransferSample.FormProgress > 0.f && !bFormStarted)
 		BeginForm();
 
 	if (HologramMID && !bSolidifyStarted)
-		HologramMID->SetScalarParameterValue(TEXT("DissolveProgress"), S.FormProgress);
+		HologramMID->SetScalarParameterValue(TEXT("DissolveProgress"), TransferSample.FormProgress);
 
-	if (S.SolidifyAlpha > 0.f && !bSolidifyStarted)
+	if (TransferSample.SolidifyAlpha > 0.f && !bSolidifyStarted)
 		BeginSolidify();
 
 	if (GlowMID)
-		GlowMID->SetScalarParameterValue(TEXT("GlowAmount"), 1.f - S.SolidifyAlpha);
+		GlowMID->SetScalarParameterValue(TEXT("GlowAmount"), 1.f - TransferSample.SolidifyAlpha);
 }
 
 void AStageIntroductionPresentationDirector::BeginForm()
@@ -655,11 +660,29 @@ bool AStageIntroductionPresentationDirector::RequestSkip()
 
 void AStageIntroductionPresentationDirector::CompleteIntroduction()
 {
+	if (Phase == EStageIntroductionPhase::Finished)
+		return;
+
+	const bool bSkippedReturnSegment = Phase != EStageIntroductionPhase::CameraReturn;
+	RestoreVisuals();
 	RestoreCamera();
 	DestroyTransferVFX();
-	SetPhase(EStageIntroductionPhase::Finished);
+	RestoreHUD();
 	LingerAge = 0.f;
 
-	// 進行側（Component → GameMode）へ1回だけ伝える。以後はタイトルの余韻だけ残す。
-	FinishPresentation();
+	// BP通知やWidget生成から中断された場合は、完了を通知しない。
+	SetPhase(EStageIntroductionPhase::Finished);
+	if (bSkippedReturnSegment && !IsActorBeingDestroyed())
+		ShowTitle();
+	if (!IsActorBeingDestroyed())
+		FinishPresentation();
+}
+
+void AStageIntroductionPresentationDirector::RestoreHUD()
+{
+	if (!bHUDHidden)
+		return;
+
+	bHUDHidden = false;
+	SetPlayerHUDHidden(false);
 }

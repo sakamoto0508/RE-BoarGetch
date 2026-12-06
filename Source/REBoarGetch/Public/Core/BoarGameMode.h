@@ -53,7 +53,7 @@ public:
 	class UStageConfig* GetStageConfig() const { return StageConfig; }
 
 	/**
-	 * StageConfigのStage BGMをフェードインで始めます。1回のStageで最初の呼び出しだけが鳴らし始め、以後は何もしません。
+	 * StageConfigのStage BGMをフェードインで始めます。再生を確認できた後の呼び出しは何もしません。
 	 * ステージ開始演出が画面の見えた時点で呼び、Playing開始（CompleteStageIntroduction）では開始済みなら頭から鳴らし直しません。
 	 */
 	void StartStageBGM();

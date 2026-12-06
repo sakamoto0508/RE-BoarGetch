@@ -743,10 +743,13 @@ UUserWidget* UBoarUIAuthoringLibrary::CreateVerificationWidget(TSubclassOf<UUser
 
 namespace
 {
-	// BeginVerificationProgressで設定した仮のGameInstanceと、設定先のWorld。撮影が終わるまでGCされないよう強参照で持つ。
+	/** 検証中の仮GameInstance。撮影中のGCを防ぎ、EndVerificationProgressで解放する。 */
 	TStrongObjectPtr<UBoarGameInstance> VerificationGameInstance;
+	/** 仮GameInstanceを設定したEditor World。Worldの寿命は延長しない。 */
 	TWeakObjectPtr<UWorld> VerificationWorld;
+	/** 検証Widgetの所有者。Worldに生成し、検証終了時に破棄する。 */
 	TWeakObjectPtr<APlayerController> VerificationPlayer;
+	/** Viewportへ登録しない検証用LocalPlayer。Controllerから切り離してから解放する。 */
 	TStrongObjectPtr<ULocalPlayer> VerificationLocalPlayer;
 }
 
@@ -834,7 +837,7 @@ bool UBoarUIAuthoringLibrary::CallVerificationFunctionWithInt(UObject* Target, F
 {
 	UFunction* Function = Target ? Target->FindFunction(FunctionName) : nullptr;
 	const FIntProperty* Param = Function && Function->NumParms == 1 ? CastField<FIntProperty>(Function->PropertyLink) : nullptr;
-	if (!Param)
+	if (!Param || !Param->HasAnyPropertyFlags(CPF_Parm) || Param->HasAnyPropertyFlags(CPF_OutParm | CPF_ReturnParm))
 		return false;
 
 	TArray<uint8> Params;

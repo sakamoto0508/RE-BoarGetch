@@ -1,6 +1,15 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
+#include "Misc/ScopeExit.h"
+#include "Camera/CameraActor.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "Player/BoarPlayerCharacter.h"
+#include "Player/BoarPlayerController.h"
+#include "Presentation/BoarPresentationTiming.h"
 #include "Presentation/StageIntroductionCameraRig.h"
+#include "Presentation/StageIntroductionPresentationDirector.h"
 #include "Presentation/StageIntroductionTimeline.h"
 
 // FStageIntroductionTimelineはWorldもActorも使わないため、モード設定とカットの長さだけを渡して区間の並び・時刻の判定を確かめる。
@@ -51,9 +60,76 @@ bool FStageIntroductionTimelineFirstVisitTest::RunTest(const FString& Parameters
 	TestEqual(TEXT("転送の半分"), Transfer.Alpha, .5f, Tolerance);
 
 	TestEqual(TEXT("負の時刻は先頭"), T.Sample(-1.f).Phase, EStageIntroductionPhase::Overview);
-	const FStageIntroductionSample Done = T.Sample(3.4f);
+	const FStageIntroductionSample Done = T.Sample(T.GetTotalDuration());
 	TestEqual(TEXT("終わりの時刻はFinished"), Done.Phase, EStageIntroductionPhase::Finished);
 	TestEqual(TEXT("Finishedは区間数の次"), Done.SegmentIndex, 5);
+	TestEqual(TEXT("終端を通過した時刻もFinished"), T.Sample(T.GetTotalDuration() + 1.f).Phase,
+		EStageIntroductionPhase::Finished);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStageIntroductionDirectorHitchTest, "REBoarGetch.Spec.StageIntroduction.Director.Hitch",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FStageIntroductionDirectorHitchTest::RunTest(const FString& Parameters)
+{
+	const auto Initialization = UWorld::InitializationValues().AllowAudioPlayback(false)
+		.CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false);
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true,
+		ERHIFeatureLevel::Num, &Initialization);
+	if (!TestNotNull(TEXT("検証World"), World))
+		return false;
+
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	ON_SCOPE_EXIT
+	{
+		World->DestroyWorld(false);
+		GEngine->DestroyWorldContext(World);
+	};
+
+	UClass* DirectorClass = LoadClass<AStageIntroductionPresentationDirector>(nullptr,
+		TEXT("/Game/BP/Presentation/BP_StageIntroductionPresentation.BP_StageIntroductionPresentation_C"));
+	if (!TestNotNull(TEXT("開始演出DirectorのBP"), DirectorClass))
+		return false;
+
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	auto* Controller = World->SpawnActor<ABoarPlayerController>(Spawn);
+	auto* Player = World->SpawnActor<ABoarPlayerCharacter>(Spawn);
+	auto* Director = World->SpawnActor<AStageIntroductionPresentationDirector>(
+		DirectorClass, FTransform::Identity, Spawn);
+	if (!TestNotNull(TEXT("Controller"), Controller) || !TestNotNull(TEXT("Player"), Player)
+		|| !TestNotNull(TEXT("Director"), Director))
+	{
+		return false;
+	}
+
+	Controller->Possess(Player);
+	Director->SetIntroductionMode(EStageIntroductionMode::Retry);
+	Director->RetrySettings.TransferDuration = .05f;
+	Director->RetrySettings.CameraReturnDuration = .05f;
+	Director->TransferVFX = nullptr;
+	Director->TitleWidgetClass = nullptr;
+
+	int32 CompletionCount = 0;
+	Director->BeginPresentation(Controller, FSimpleDelegate::CreateLambda([&CompletionCount] { ++CompletionCount; }));
+	Director->TickPresentation(0.f);
+	Director->TickPresentation(.025f);
+	TestEqual(TEXT("転送中にヒッチが起きる"), Director->GetIntroductionPhase(), EStageIntroductionPhase::Transfer);
+	TestFalse(TEXT("実体化前はMeshが非表示"), Player->GetMesh()->IsVisible());
+	TestTrue(TEXT("復帰前はDirectorがHUDを隠している"), Director->bHUDHidden);
+	TestTrue(TEXT("演出カメラを使用中"), IsValid(Director->IntroCamera));
+
+	// 通常のTickで受け取れる最大の刻みでも、短い復帰区間は通過し得る。
+	Director->TickPresentation(BoarPresentationTiming::MaxFrameDeltaTime);
+	TestEqual(TEXT("復帰区間を通過しても即時に完了"), Director->GetIntroductionPhase(), EStageIntroductionPhase::Finished);
+	TestTrue(TEXT("元のMeshを表示"), Player->GetMesh()->IsVisible());
+	TestFalse(TEXT("HUDの非表示を解除"), Director->bHUDHidden);
+	TestNull(TEXT("演出カメラを解放"), Director->IntroCamera.Get());
+	TestTrue(TEXT("Pawnのカメラへ復帰"), Controller->GetViewTarget() == Player);
+	TestFalse(TEXT("完了後のスキップは受け付けない"), Director->RequestSkip());
+	Director->TickPresentation(BoarPresentationTiming::MaxFrameDeltaTime);
+	TestEqual(TEXT("次のTickまで含め完了通知は1回"), CompletionCount, 1);
 	return true;
 }
 

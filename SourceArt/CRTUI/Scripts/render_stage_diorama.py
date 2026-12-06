@@ -5,9 +5,10 @@
 
 出力: <out>/full/*.png（1920×1080）, <out>/rot1|rot2|switch|rapid/####.png（960×540）, <out>/results.json
 Editor WorldにWBP_LobbyStageSelect_CRTを作り、ゲームと同じ刻み（1/60秒）でWidgetとプレビューActorを進める。
-読み込んだStageConfigの解放条件はメモリ上だけ外す（保存しない）。"""
+読み込んだStageConfigの解放条件は撮影後に戻す（保存しない）。背景は -DioramaBackground で指定できる。"""
 import json
 import os
+import re
 import time
 import traceback
 import unreal
@@ -16,20 +17,22 @@ L = unreal.BoarUIAuthoringLibrary
 DT = 1.0 / 60.0
 WIDGET = '/Game/BP/Widget/WBP_LobbyStageSelect_CRT'
 STAGES = ('/Game/DataAssets/StageConfig/DA_Stage01Config', '/Game/DataAssets/StageConfig/DA_Stage02StageConfig')
-BACKGROUND = 'C:/UnrealGames/REBoarGetch/Saved/Screenshots/Retro/20261023_183456_plaza_mid_ps1.png'
+SAVED_DIR = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir())
 FULL = unreal.Vector2D(1920, 1080)
 HALF = unreal.Vector2D(960, 540)
 R = {'checks': {}, 'counts': {}, 'timing': {}}
 
 
 def arg(name, default):
-    for token in unreal.SystemLibrary.get_command_line().split():
-        if token.startswith('-' + name + '='):
-            return token.split('=', 1)[1].strip('"')
-    return default
+    pattern = r'(?:^|\s)-' + re.escape(name) + r'=(?:"([^"]*)"|(\S+))'
+    match = re.search(pattern, unreal.SystemLibrary.get_command_line())
+    if not match:
+        return default
+    return match.group(1) if match.group(1) is not None else match.group(2)
 
 
-OUT = arg('DioramaOut', 'C:/UnrealGames/REBoarGetch/Saved/Verification/StageDiorama/after')
+OUT = arg('DioramaOut', os.path.join(SAVED_DIR, 'Verification', 'StageDiorama', 'after'))
+BACKGROUND = arg('DioramaBackground', os.path.join(SAVED_DIR, 'Screenshots', 'Retro', '20261023_183456_plaza_mid_ps1.png'))
 
 
 def check(name, ok, detail=None):
@@ -47,7 +50,9 @@ class Runner:
         size, scale = (HALF, 0.5) if half else (FULL, 1.0)
         target = path or self.tmp
         os.makedirs(os.path.dirname(target), exist_ok=True)
-        return L.render_widget_to_png(self.widget, size, target, DT, max(1, frames), BACKGROUND, scale)
+        background = BACKGROUND if os.path.isfile(BACKGROUND) else ''
+        if not L.render_widget_to_png(self.widget, size, target, DT, max(1, frames), background, scale):
+            raise RuntimeError('Widget画像を保存できません: ' + target)
 
     def seq(self, folder, count, step_frames, half=True, start=0):
         for i in range(count):
@@ -74,11 +79,29 @@ def main():
     unreal.EditorLoadingAndSavingUtils.load_map('/Game/Level/L_Lobby_Redesign')
     unreal.SystemLibrary.execute_console_command(None, 'Boar.UI.CRT 1')
     stages = [unreal.load_asset(p) for p in STAGES]
-    for stage in stages:
-        cond = stage.get_editor_property('unlock_condition')
-        cond.set_editor_property('required_cleared_stage_id', 'None')
-        stage.set_editor_property('unlock_condition', cond)
+    if any(stage is None for stage in stages):
+        raise RuntimeError('検証対象のStageConfigを読み込めません: ' + ', '.join(STAGES))
+    if not os.path.isfile(BACKGROUND):
+        unreal.log_warning('[DioramaCheck] 背景画像が見つからないため背景なしで撮影します: ' + BACKGROUND)
 
+    original_required_ids = [stage.get_editor_property('unlock_condition').get_editor_property('required_cleared_stage_id')
+                             for stage in stages]
+    original_preview_class = stages[0].get_editor_property('preview_actor_class')
+    try:
+        for stage in stages:
+            condition = stage.get_editor_property('unlock_condition')
+            condition.set_editor_property('required_cleared_stage_id', 'None')
+            stage.set_editor_property('unlock_condition', condition)
+        run_checks(stages)
+    finally:
+        for stage, required_id in zip(stages, original_required_ids):
+            condition = stage.get_editor_property('unlock_condition')
+            condition.set_editor_property('required_cleared_stage_id', required_id)
+            stage.set_editor_property('unlock_condition', condition)
+        stages[0].set_editor_property('preview_actor_class', original_preview_class)
+
+
+def run_checks(stages):
     cls = unreal.load_class(None, WIDGET + '.' + WIDGET.split('/')[-1] + '_C')
     w = Runner(L.create_verification_widget(cls))
     w.run(1)
@@ -143,14 +166,12 @@ def main():
 
     # PreviewActorClassが無いステージは、従来どおりThumbnail（無ければ「素材未登録」表示）へ戻る。
     w.call('HideStageSelection')
-    saved = stages[0].get_editor_property('preview_actor_class')
     stages[0].set_editor_property('preview_actor_class', None)
     L.show_verification_stage_select(w.widget, stages, stages[0])
     w.run(30, os.path.join(OUT, 'full', 'fallback_no_preview.png'))
     R['counts']['fallback'] = len(previews())
     check('fallback_spawns_only_next', [a.get_class().get_name() for a in previews()] == ['BP_Stage02_Diorama_C'],
           [a.get_class().get_name() for a in previews()])
-    stages[0].set_editor_property('preview_actor_class', saved)
     w.call('HideStageSelection')
     w.run(2)
     check('final_close_destroys_previews', len(previews()) == 0, len(previews()))

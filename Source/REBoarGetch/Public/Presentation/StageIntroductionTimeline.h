@@ -58,13 +58,16 @@ public:
 	/** Retryの遷移オプションとクリア済みかどうかから再生モードを選びます。Retryを優先します。 */
 	static EStageIntroductionMode ResolveMode(bool bRetryRequested, bool bStageCleared);
 
+	/** BPで指定した区切りを、形成開始・実体化開始・終端の順に正規化します。 */
+	static FStageIntroductionTransferTiming ResolveTransferTiming(const FStageIntroductionTransferTiming& Timing);
+
 	/** 転送の進み（0～1）から各要素の進みを求めます。区切りの順序が崩れた設定は前の区切りに揃えて扱います。 */
 	static FStageIntroductionTransferSample SampleTransfer(const FStageIntroductionTransferTiming& Timing, float TransferAlpha);
 
 	/** カットの進み（0～1）にカーブを適用します。Curveが無ければEase In/Out（指数2）です。結果は0～1に収めます。 */
 	static float EaseShotAlpha(float Alpha, const UCurveFloat* Curve);
 
-	/** 時刻（演出開始からの秒）での段階と進み。負の時刻は先頭として扱います。 */
+	/** 演出開始からの秒で段階と進みを返します。負の時刻は先頭、終端以降はFinishedです。 */
 	FStageIntroductionSample Sample(float Time) const;
 
 	/** 最初に現れるその段階の開始時刻。含まれない段階は負の値です。 */

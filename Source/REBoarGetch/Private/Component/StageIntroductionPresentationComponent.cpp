@@ -63,9 +63,15 @@ bool UStageIntroductionPresentationComponent::StartPresentation()
 	}
 
 	Director->SetIntroductionMode(Mode);
-	Director->FinishSpawning(FTransform::Identity);
-
+	// FinishSpawningはBPのConstructionとBeginPlayを実行するため、中断を受けられる状態にしてから呼ぶ。
 	State = EStageIntroductionRequestState::Playing;
+	Director->FinishSpawning(FTransform::Identity);
+	if (State != EStageIntroductionRequestState::Playing || !IsValid(Director))
+	{
+		CancelPresentation();
+		return false;
+	}
+
 	Director->BeginPresentation(PC, FSimpleDelegate::CreateUObject(this, &UStageIntroductionPresentationComponent::Finish));
 	return true;
 }
@@ -89,12 +95,13 @@ void UStageIntroductionPresentationComponent::Finish()
 
 void UStageIntroductionPresentationComponent::CancelPresentation()
 {
-	if (IsValid(Director))
-		Director->Destroy();
-
+	AStageIntroductionPresentationDirector* CancelledDirector = Director;
 	Director = nullptr;
 
-	// 完了済みは完了のまま残し、再生中だけを未開始へ戻す（2回目の開始はGameModeが呼ばない）。
+	// Destroy中のコールバックが完了を通知しても、Gameplayを開始しないよう先に再生状態を解除する。
 	if (State == EStageIntroductionRequestState::Playing)
 		State = EStageIntroductionRequestState::Idle;
+
+	if (IsValid(CancelledDirector))
+		CancelledDirector->Destroy();
 }

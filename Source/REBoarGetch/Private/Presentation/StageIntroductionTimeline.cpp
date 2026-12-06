@@ -4,7 +4,7 @@
 
 namespace StageIntroductionTimeline
 {
-	/** 0除算と、1フレームで終わってしまう区間を避けるための区間の下限（秒）。 */
+	/** 0除算を防ぎ、短い設定でも区間に時間を確保する下限（秒）。 */
 	constexpr float MinSegmentDuration = .05f;
 
 	/** 転送の区切りの間隔の下限（割合）。区切りが重なった設定でも0除算にしない。 */
@@ -16,12 +16,12 @@ namespace StageIntroductionTimeline
 
 void FStageIntroductionTimeline::AddSegment(EStageIntroductionPhase Phase, int32 ShotIndex, float Duration)
 {
-	FStageIntroductionSegment& S = Segments.AddDefaulted_GetRef();
-	S.Phase = Phase;
-	S.ShotIndex = ShotIndex;
-	S.StartTime = TotalDuration;
-	S.Duration = FMath::Max(StageIntroductionTimeline::MinSegmentDuration, Duration);
-	TotalDuration += S.Duration;
+	FStageIntroductionSegment& Segment = Segments.AddDefaulted_GetRef();
+	Segment.Phase = Phase;
+	Segment.ShotIndex = ShotIndex;
+	Segment.StartTime = TotalDuration;
+	Segment.Duration = FMath::Max(StageIntroductionTimeline::MinSegmentDuration, Duration);
+	TotalDuration += Segment.Duration;
 }
 
 FStageIntroductionTimeline FStageIntroductionTimeline::Build(const FStageIntroductionModeSettings& Mode,
@@ -33,8 +33,8 @@ FStageIntroductionTimeline FStageIntroductionTimeline::Build(const FStageIntrodu
 		Timeline.AddSegment(EStageIntroductionPhase::Overview, 0, OverviewShotDuration * Mode.OverviewTimeScale);
 
 	const int32 LandmarkCount = FMath::Min(FMath::Max(Mode.MaxLandmarkShots, 0), LandmarkShotDurations.Num());
-	for (int32 I = 0; I < LandmarkCount; ++I)
-		Timeline.AddSegment(EStageIntroductionPhase::Landmark, I, LandmarkShotDurations[I]);
+	for (int32 ShotIndex = 0; ShotIndex < LandmarkCount; ++ShotIndex)
+		Timeline.AddSegment(EStageIntroductionPhase::Landmark, ShotIndex, LandmarkShotDurations[ShotIndex]);
 
 	Timeline.AddSegment(EStageIntroductionPhase::Transfer, INDEX_NONE, Mode.TransferDuration);
 	Timeline.AddSegment(EStageIntroductionPhase::CameraReturn, INDEX_NONE, Mode.CameraReturnDuration);
@@ -50,61 +50,69 @@ EStageIntroductionMode FStageIntroductionTimeline::ResolveMode(bool bRetryReques
 	return bStageCleared ? EStageIntroductionMode::Replay : EStageIntroductionMode::FirstVisit;
 }
 
-FStageIntroductionTransferSample FStageIntroductionTimeline::SampleTransfer(const FStageIntroductionTransferTiming& Timing,
-	float TransferAlpha)
+FStageIntroductionTransferTiming FStageIntroductionTimeline::ResolveTransferTiming(const FStageIntroductionTransferTiming& Timing)
 {
 	using namespace StageIntroductionTimeline;
 
 	// 区切りは Form < Solidify < 1 の順に揃える（BPで値を入れ替えても演出が逆再生にならないように）。
-	const float Form = FMath::Clamp(Timing.FormStart, 0.f, 1.f - 2.f * MinTransferWindow);
-	const float Solidify = FMath::Clamp(Timing.SolidifyStart, Form + MinTransferWindow, 1.f - MinTransferWindow);
-	const float A = FMath::Clamp(TransferAlpha, 0.f, 1.f);
+	FStageIntroductionTransferTiming ResolvedTiming;
+	ResolvedTiming.FormStart = FMath::Clamp(Timing.FormStart, 0.f, 1.f - 2.f * MinTransferWindow);
+	ResolvedTiming.SolidifyStart = FMath::Clamp(Timing.SolidifyStart, ResolvedTiming.FormStart + MinTransferWindow, 1.f - MinTransferWindow);
+	return ResolvedTiming;
+}
 
-	FStageIntroductionTransferSample Out;
-	Out.FormProgress = FMath::Clamp((A - Form) / (Solidify - Form), 0.f, 1.f);
-	Out.SolidifyAlpha = FMath::Clamp((A - Solidify) / (1.f - Solidify), 0.f, 1.f);
-	return Out;
+FStageIntroductionTransferSample FStageIntroductionTimeline::SampleTransfer(const FStageIntroductionTransferTiming& Timing,
+	float TransferAlpha)
+{
+	const FStageIntroductionTransferTiming ResolvedTiming = ResolveTransferTiming(Timing);
+	const float FormStart = ResolvedTiming.FormStart;
+	const float SolidifyStart = ResolvedTiming.SolidifyStart;
+	const float ClampedAlpha = FMath::Clamp(TransferAlpha, 0.f, 1.f);
+
+	FStageIntroductionTransferSample Sample;
+	Sample.FormProgress = FMath::Clamp((ClampedAlpha - FormStart) / (SolidifyStart - FormStart), 0.f, 1.f);
+	Sample.SolidifyAlpha = FMath::Clamp((ClampedAlpha - SolidifyStart) / (1.f - SolidifyStart), 0.f, 1.f);
+	return Sample;
 }
 
 float FStageIntroductionTimeline::EaseShotAlpha(float Alpha, const UCurveFloat* Curve)
 {
-	const float A = FMath::Clamp(Alpha, 0.f, 1.f);
+	const float ClampedAlpha = FMath::Clamp(Alpha, 0.f, 1.f);
 	const float Eased = Curve
-		? Curve->GetFloatValue(A)
-		: FMath::InterpEaseInOut(0.f, 1.f, A, StageIntroductionTimeline::DefaultEaseExponent);
+		? Curve->GetFloatValue(ClampedAlpha)
+		: FMath::InterpEaseInOut(0.f, 1.f, ClampedAlpha, StageIntroductionTimeline::DefaultEaseExponent);
 	return FMath::Clamp(Eased, 0.f, 1.f);
 }
 
 FStageIntroductionSample FStageIntroductionTimeline::Sample(float Time) const
 {
-	const float T = FMath::Max(0.f, Time);
+	const float ElapsedTime = FMath::Max(0.f, Time);
 
-	for (int32 I = 0; I < Segments.Num(); ++I)
+	for (int32 SegmentIndex = 0; SegmentIndex < Segments.Num(); ++SegmentIndex)
 	{
-		const FStageIntroductionSegment& S = Segments[I];
-		if (T < S.StartTime + S.Duration)
+		const FStageIntroductionSegment& Segment = Segments[SegmentIndex];
+		if (ElapsedTime < Segment.StartTime + Segment.Duration)
 		{
-			FStageIntroductionSample Out;
-			Out.Phase = S.Phase;
-			Out.SegmentIndex = I;
-			Out.ShotIndex = S.ShotIndex;
-			Out.Alpha = FMath::Clamp((T - S.StartTime) / S.Duration, 0.f, 1.f);
-			return Out;
+			FStageIntroductionSample Sample;
+			Sample.Phase = Segment.Phase;
+			Sample.SegmentIndex = SegmentIndex;
+			Sample.ShotIndex = Segment.ShotIndex;
+			Sample.Alpha = FMath::Clamp((ElapsedTime - Segment.StartTime) / Segment.Duration, 0.f, 1.f);
+			return Sample;
 		}
 	}
 
-	FStageIntroductionSample Done;
-	Done.Phase = EStageIntroductionPhase::Finished;
-	Done.SegmentIndex = Segments.Num();
-	return Done;
+	FStageIntroductionSample FinishedSample;
+	FinishedSample.SegmentIndex = Segments.Num();
+	return FinishedSample;
 }
 
 float FStageIntroductionTimeline::GetPhaseStartTime(EStageIntroductionPhase Phase) const
 {
-	for (const FStageIntroductionSegment& S : Segments)
+	for (const FStageIntroductionSegment& Segment : Segments)
 	{
-		if (S.Phase == Phase)
-			return S.StartTime;
+		if (Segment.Phase == Phase)
+			return Segment.StartTime;
 	}
 
 	return -1.f;
