@@ -36,13 +36,6 @@
 - [捕獲演出ツール](Tools/CapturePresentation/README.md)
 - [RetroRenderの設定・バックアップ手順](Plugins/RetroRender/README.md)
 
-## 自動テストの実装例
-
-- [StageProgressTests.cpp](Source/REBoarGetch/Private/Tests/StageProgressTests.cpp)：終了優先順位、入力ロック、挑戦中データ・セーブのシリアライズ、出現定義を検証
-- [CaptureResolutionTests.cpp](Source/REBoarGetch/Private/Tests/CaptureResolutionTests.cpp)：捕獲個体の送致先選択と、檻の状態による選択の変化を検証
-
-上記は**テストコードの実装箇所**です。このREADMEの作成時にUE Editor上で全テストの実行結果を確認したものではありません。
-
 ## プロジェクトを開く際の注意
 
 1. Unreal Engine `5.8`系とC++ビルド環境を用意します。
@@ -51,7 +44,6 @@
 4. Editorで対象マップやBlueprintの参照を確認したうえでビルド・PIEを行ってください。
 5. BGM・SEの多くはGit管理外（`Content/InportAssets`）です。入手とImportの手順、確認スクリプトは[SourceArt/Audio/README.md](SourceArt/Audio/README.md)を参照してください。
 
-> 本リポジトリのソースだけで、第三者の環境での完全な再現を保証するものではありません。
 
 ## 今後の改善項目
 
