@@ -30,6 +30,12 @@
 
 ロビーからステージへ入り、クリアまたはゲームオーバー後に再挑戦・ロビーへ戻る進行を構築しています。捕獲記録、ステージ達成状況、装備など、ラン中だけの状態と継続保存する状態を区別しています。
 
+## 開発ツール
+
+- [共通の検証手順](Tools/Verification/README.md)
+- [捕獲演出ツール](Tools/CapturePresentation/README.md)
+- [RetroRenderの設定・バックアップ手順](Plugins/RetroRender/README.md)
+
 ## プロジェクトを開く際の注意
 
 1. Unreal Engine `5.8`系とC++ビルド環境を用意します。

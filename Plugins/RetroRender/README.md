@@ -84,16 +84,22 @@ Fabの「Retro Render」の公開仕様を参考にした独自実装で、製�
 
 ## InportAssets（git管理外）への依存と別環境での導入
 
-`Content/InportAssets/` は `.gitignore` 対象です。Stage1自体がこのフォルダの資産（LowPolyパック、LevelPrototyping、Player/Boar、網、檻）を使うため、プロジェクトを開くには元々このフォルダが必要です。RetroRenderが変更・参照するパッケージの一覧はプロジェクト側の `Scripts/RetroRender/InportAssetsDependencies.md` にあり、同じフォルダの `InventoryInportAssets.py` で再生成できます（どちらも本プロジェクト専用のためプラグイン外に置いています）。
+`Content/InportAssets/` は `.gitignore` 対象です。Stage1自体がこのフォルダの資産（LowPolyパック、LevelPrototyping、Player/Boar、網、檻）を使うため、プロジェクトを開くには元々このフォルダが必要です。バックアップ対象の一覧は [InportAssetsDependencies.json](../../Tools/RetroRender/InportAssetsDependencies.json) にあります。依存関係を再調査する場合は、プロジェクトルートからGit Bashで [InventoryInportAssets.py](../../Tools/RetroRender/InventoryInportAssets.py) を実行します。
+
+```bash
+Tools/Verification/run_ue_py.sh Tools/RetroRender/InventoryInportAssets.py
+```
+
+実行すると、バックアップ用のJSONと、Git管理外のローカル報告 `Docs/InportAssetsDependencies.md` を再生成します。
 
 **別環境での導入**（`InportAssets` は従来どおりチーム内の共有手段で配置しておく）
 1. git checkoutしてビルド（`RetroRender` プラグインは自動で有効）
 2. 次のどちらかで、InportAssets側の変更を再現する
    - **A. 再生成（推奨）**：エディタで `Scripts/SetupRetroAssets.py` → `Scripts/PatchRetroMaterials.py` を実行（`run_ue_gui.sh` でも可）。パッチは元のWPOチェーンを自動で検出して繋ぐので、未変更のパックからそのまま再現できる。パックがない場合、そのマテリアルは `missing` としてスキップされる。
-   - **B. バックアップから復元**：エディタを閉じた状態で `powershell -File Scripts/RetroRender/InportAssetsBackup.ps1 -Restore -Archive <zip>`（プロジェクトルートから） を実行（SHA256で検証）
+   - **B. バックアップから復元**：エディタを閉じた状態で `pwsh -File Tools/RetroRender/InportAssetsBackup.ps1 -Restore -Archive <zip>`（プロジェクトルートから） を実行（SHA256で検証）
 3. `Scripts/CheckRetroMaterials.py` で、存在する対象マテリアルがすべて `OK` になることを確認
 
-**バックアップ**：`Scripts/RetroRender/InportAssetsBackup.ps1 -Backup -Archive <zip>` で、変更済みのパッケージ（現在16個）とハッシュを1つのzipにまとめる。パッチを当てる前の未変更コピーは、パッチ／セットアップ実行時に `Saved/RetroRender/MaterialBackup` へ自動保存される（初回のみ）。そのコピーは `-Restore -Pristine` で書き戻せる。
+**バックアップ（PowerShell 7、プロジェクトルートから）**：`pwsh -File Tools/RetroRender/InportAssetsBackup.ps1 -Backup -Archive <zip>` で、変更済みのパッケージ（現在16個）とハッシュを1つのzipにまとめる。パッチを当てる前の未変更コピーは、パッチ／セットアップ実行時に `Saved/RetroRender/MaterialBackup` へ自動保存される（初回のみ）。そのコピーは `-Restore -Pristine` で書き戻せる。
 
 **元に戻す**：`PatchRetroMaterials.py -RetroUnpatch` で、マテリアルとMIの親が元に戻る。`MPC_UnlitStrength` に追加したスカラー4つは既定値0の不活性データとして残る。完全に元のファイルに戻すときは `-Restore -Pristine` を使う。
 

@@ -1,7 +1,7 @@
 """Lists every dependency of RetroRender on /Game/InportAssets (git-ignored in this repository).
 
-UnrealEditor-Cmd REBoarGetch.uproject -run=pythonscript -script=<this> -unattended -nosplash -NullRHI
-REBoarGetch 専用ツール（プラグイン外）。Writes Scripts/RetroRender/InportAssetsDependencies.json and .md:
+UnrealEditor-Cmd REBoarGetch.uproject -run=pythonscript -script="<absolute path to Tools/RetroRender/InventoryInportAssets.py>" -unattended -nosplash -NullRHI
+Writes Tools/RetroRender/InportAssetsDependencies.json and Docs/InportAssetsDependencies.md:
   - modified : InportAssets packages RetroRender changes (patched materials, extended MPC, reparented MIs)
   - referenced : InportAssets packages that tracked RetroRender assets / patched materials depend on
   - present : whether each package exists in this checkout
@@ -11,9 +11,10 @@ import json
 import unreal
 
 HERE = Path(__file__).resolve().parent
-DOCS = HERE
+PROJECT_ROOT = HERE.parent.parent
+DOCS = PROJECT_ROOT / 'Docs'
 INPORT = '/Game/InportAssets/'
-RECORD = HERE.parent.parent / 'Config' / 'RetroRender' / 'PatchRecord.json'
+RECORD = PROJECT_ROOT / 'Config' / 'RetroRender' / 'PatchRecord.json'
 registry = unreal.AssetRegistryHelpers.get_asset_registry()
 lib = unreal.EditorAssetLibrary
 
@@ -58,8 +59,9 @@ result = {
     'referenced': [{'package': p, 'by': sorted(set(v)), 'present': present(p)} for p, v in sorted(referenced.items())],
 }
 DOCS.mkdir(exist_ok=True)
-(DOCS / 'InportAssetsDependencies.json').write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding='utf-8')
-lines = ['# RetroRender の InportAssets 依存（自動生成: InventoryInportAssets.py）', '',
+(HERE / 'InportAssetsDependencies.json').write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding='utf-8')
+lines = ['# RetroRender の InportAssets 依存', '',
+         '[InventoryInportAssets.py](../Tools/RetroRender/InventoryInportAssets.py) が生成した一覧です。', '',
          '`Content/InportAssets/` は `.gitignore` 対象のため、以下はリポジトリに含まれません。', '',
          '## RetroRender が変更するパッケージ', '', '| パッケージ | 変更 | この環境に存在 |', '|---|---|---|']
 lines += ['| `%s` | %s | %s |' % (r['package'], r['change'], 'yes' if r['present'] else '**no**') for r in result['modified']]
