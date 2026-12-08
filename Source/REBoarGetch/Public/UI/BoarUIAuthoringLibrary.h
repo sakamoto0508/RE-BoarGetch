@@ -286,6 +286,14 @@ public:
 	static bool EnsureBlinkAnimation(UObject* WidgetBlueprint, FName AnimationName, FName WidgetName,
 		float Period, float OnDuration, float OffOpacity);
 
+	/**
+	 * 指定のKey列（X=秒、Y=値、Cubic補間）で不透明度と等倍拡大率を動かすアニメを作成（既存は作り直し）します。
+	 * 空のKey列のTrackは作りません。長さは両Key列の最後の時刻です。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
+	static bool EnsureKeyedAnimation(UObject* WidgetBlueprint, FName AnimationName, FName WidgetName,
+		const TArray<FVector2D>& OpacityKeys, const TArray<FVector2D>& ScaleKeys);
+
 	/** 検証用：Game Viewの次フレームをPNGで保存します（bShowUIでUMGを含めます）。要求中ならfalse。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
 	static bool RequestVerificationScreenshot(const FString& AbsolutePngPath, bool bShowUI);
@@ -306,6 +314,9 @@ public:
 	/** 検証用：キーの押下→離すをSlateへ送ります（フォーカス経路・PreviewKeyDownを通ります）。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
 	static bool SimulateKeyPress(FKey Key);
+	/** 検証用：キー名（例 "Enter"）のキーを押下→RepeatCount回のキーリピート→離す順でSlateへ送ります。0回なら単押し。Pythonから FKey を作れないため名前で受けます。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool SimulateKeyHold(FName KeyName, int32 RepeatCount);
 	/** 検証用：次回PIEを指定サイズの独立ウィンドウで開きます（設定ファイルには保存しません）。RestorePIEWindowで元に戻します。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
 	static void UsePIENewWindow(int32 Width, int32 Height);

@@ -1,5 +1,5 @@
 """Stage選択の静止画を取り込み、StageConfig.Thumbnailへ設定する（何度実行しても同じ結果）。Editorを閉じて実行:
-  sh Tools/Verification/run_ue_py.sh C:/UnrealGames/REBoarGetch/SourceArt/StageSelectUI/Thumbnails/import_stage_thumbnails.py
+  sh Tools/Verification/run_ue_py.sh "$PWD/SourceArt/StageSelectUI/Thumbnails/import_stage_thumbnails.py"
 
 - SourceArt/StageSelectUI/Thumbnails/T_StageThumbnail_Stage0N.png -> /Game/UI/StagePreview/T_StageThumbnail_Stage0N
   （make_thumbnails.js export で作る。1024×768 RGBA、ジオラマのRender Targetと同じ大きさ・比率）
@@ -13,7 +13,7 @@ import traceback
 from pathlib import Path
 import unreal
 
-ROOT = Path('C:/UnrealGames/REBoarGetch')
+ROOT = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
 SRC = ROOT / 'SourceArt/StageSelectUI/Thumbnails'
 DST = '/Game/UI/StagePreview'
 STAGES = {'Stage01': '/Game/DataAssets/StageConfig/DA_Stage01Config',

@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="2048" height="1024" viewBox="0 0 1024 512" role="img" aria-labelledby="logo-title">
+  <title id="logo-title">RE-BoarGetch</title>
+  <defs>
+    <linearGradient id="prefixGold" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fff280"/><stop offset=".34" stop-color="#ffd324"/><stop offset="1" stop-color="#ffac17"/>
+    </linearGradient>
+    <linearGradient id="wordOrange" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#ffbe4e"/><stop offset=".32" stop-color="#ff8d22"/><stop offset=".74" stop-color="#ff6c13"/><stop offset="1" stop-color="#ed481c"/>
+    </linearGradient>
+    <linearGradient id="wordGold" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fff08b"/><stop offset=".33" stop-color="#ffc344"/><stop offset="1" stop-color="#ff861a"/>
+    </linearGradient>
+    <linearGradient id="swooshPink" x1="140" y1="0" x2="903" y2="0" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f75b9b"/><stop offset=".53" stop-color="#ee3585"/><stop offset="1" stop-color="#ff87a6"/>
+    </linearGradient>
+    <linearGradient id="fur" x1="440" y1="77" x2="612" y2="259" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ee994b"/><stop offset=".58" stop-color="#b86c35"/><stop offset="1" stop-color="#864127"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="731" y1="88" x2="815" y2="171" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#d4faff"/><stop offset=".43" stop-color="#6ed1ff"/><stop offset="1" stop-color="#368fe2"/>
+    </linearGradient>
+    <linearGradient id="netting" x1="771" y1="114" x2="934" y2="230" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fdfbff"/><stop offset=".53" stop-color="#d5edff"/><stop offset="1" stop-color="#78b7ee"/>
+    </linearGradient>
+    <path id="netBag" d="M776 82 C827 69 888 106 925 156 C949 190 960 224 942 229 C926 234 913 216 886 207 C838 190 789 186 755 158 Z"/>
+    <clipPath id="bagClip"><use xlink:href="#netBag"/></clipPath>
+    <path id="boarShape" d="M427 185 Q433 176 450 175 Q457 150 477 136 Q473 115 482 88 Q490 72 508 99 L527 92 L539 63 Q549 61 560 84 L576 65 Q583 65 590 87 L607 68 Q617 66 625 91 Q655 71 674 77 Q685 81 673 124 Q706 143 718 172 Q756 163 750 185 Q745 202 722 197 Q732 228 718 250 L713 275 Q708 286 686 284 L659 278 Q645 275 642 257 L624 251 L608 272 Q595 282 564 273 Q550 269 553 257 L557 239 Q537 246 508 231 L472 226 Q441 231 424 210 Q416 198 427 185 Z"/>
+    <g id="prefixPaths" fill-rule="evenodd">
+      <path transform="translate(142 136) rotate(-12 46 62)" d="M9 4 H49 C79 4 95 18 95 42 Q95 65 71 77 L99 111 Q104 118 95 121 H72 Q65 121 61 116 L38 85 H31 V113 Q31 121 23 121 H9 Q1 121 1 113 V12 Q1 4 9 4 Z M31 27 V62 H46 Q65 62 65 44 Q65 27 46 27 Z"/>
+      <path transform="translate(243 119) rotate(-8 41 62)" d="M9 4 H76 Q84 4 84 12 V22 Q84 30 76 30 H32 V50 H68 Q76 50 76 58 V68 Q76 76 68 76 H32 V95 H77 Q85 95 85 103 V113 Q85 121 77 121 H9 Q1 121 1 113 V12 Q1 4 9 4 Z"/>
+      <path transform="translate(338 115) rotate(-5 25 62)" d="M6 54 H52 Q58 54 58 61 V71 Q58 78 52 78 H6 Q0 78 0 71 V61 Q0 54 6 54 Z"/>
+    </g>
+    <g id="boarWord" fill-rule="evenodd">
+      <path transform="translate(73 269) rotate(-11 52 64) scale(.95 1)" d="M8 0 H52 C80 0 97 12 97 35 Q97 51 80 60 Q106 68 106 92 C106 116 89 128 58 128 H8 Q0 128 0 120 V8 Q0 0 8 0 Z M34 25 V49 H48 Q64 49 64 37 Q64 25 48 25 Z M34 73 V102 H51 Q72 102 72 88 Q72 73 52 73 Z"/>
+      <path transform="translate(180 285) rotate(-8 41 65) scale(.94 1)" d="M44 20 C72 20 90 39 90 73 C90 106 72 125 44 125 C16 125 -2 106 -2 73 C-2 39 16 20 44 20 Z M44 47 Q28 47 28 73 Q28 99 44 99 Q60 99 60 73 Q60 47 44 47 Z"/>
+      <path transform="translate(275 276) rotate(-5 42 65) scale(.93 1)" d="M39 20 Q58 20 67 31 V29 Q67 23 73 23 H88 Q96 23 96 31 V116 Q96 124 88 124 H74 Q67 124 67 117 V114 Q57 127 39 127 C12 127 -1 106 -1 74 C-1 42 14 20 39 20 Z M45 47 Q29 47 29 74 Q29 100 45 100 Q63 100 63 74 Q63 47 45 47 Z"/>
+      <path transform="translate(379 268) rotate(-4 29 65) scale(.92 1)" d="M6 24 H21 Q29 24 29 32 V39 Q40 21 58 21 Q67 21 67 29 V44 Q67 52 59 52 Q32 51 32 79 V116 Q32 124 24 124 H6 Q-2 124 -2 116 V32 Q-2 24 6 24 Z"/>
+    </g>
+    <g id="getchWord" fill-rule="evenodd">
+      <path transform="translate(449 243) rotate(-3 55 65) scale(.95 1)" d="M65 -2 Q93 -2 111 11 Q118 16 113 23 L103 37 Q99 43 92 38 Q81 29 66 29 C45 29 33 46 33 64 C33 87 46 101 66 101 Q77 101 85 97 V81 H68 Q62 81 62 75 V62 Q62 55 69 55 H111 Q119 55 119 63 V103 Q119 112 112 116 Q95 131 64 131 C23 131 -1 105 -1 64 C-1 25 25 -2 65 -2 Z"/>
+      <path transform="translate(573 257) rotate(0 45 65) scale(.94 1)" d="M47 21 C76 21 91 40 91 69 V79 Q91 85 85 85 H29 Q34 101 51 101 Q64 101 74 93 Q80 89 85 95 L91 107 Q93 112 87 116 Q71 127 48 127 C16 127 -1 106 -1 74 C-1 43 18 21 47 21 Z M29 63 H65 Q63 46 47 46 Q33 46 29 63 Z"/>
+      <path transform="translate(670 258) rotate(2 32 64) scale(.94 1)" d="M17 3 H35 Q43 3 43 11 V25 H62 Q69 25 69 32 V44 Q69 51 62 51 H43 V87 Q43 101 53 101 Q58 101 63 98 Q69 96 71 102 L74 113 Q76 119 70 122 Q59 127 46 127 Q13 127 13 93 V51 H4 Q-3 51 -3 44 V32 Q-3 25 4 25 H10 V11 Q10 3 17 3 Z"/>
+      <path transform="translate(744 265) rotate(4 42 66) scale(.95 1)" d="M48 20 Q70 20 83 32 Q89 37 85 43 L76 54 Q72 60 66 56 Q59 49 49 49 Q29 49 29 73 Q29 98 50 98 Q60 98 67 91 Q73 86 77 92 L87 104 Q91 109 85 114 Q71 127 48 127 C17 127 -2 106 -2 73 C-2 42 18 20 48 20 Z"/>
+      <path transform="translate(840 264) rotate(8 46 68)" d="M7 -4 H24 Q32 -4 32 4 V36 Q43 21 61 21 Q92 21 92 59 V118 Q92 126 84 126 H69 Q61 126 61 118 V69 Q61 50 48 50 Q32 50 32 71 V118 Q32 126 24 126 H7 Q-1 126 -1 118 V4 Q-1 -4 7 -4 Z"/>
+    </g>
+    <g id="primaryPaths"><use xlink:href="#boarWord"/><use xlink:href="#getchWord"/></g>
+  </defs>
+
+  <g id="speed-lines" inkscape:groupmode="layer" inkscape:label="Speed curves" stroke-linejoin="round">
+    <path d="M141 333 C212 230 343 182 481 170 C412 186 321 225 251 279 C208 312 173 338 141 333 Z M134 382 C316 461 639 459 886 363 C806 449 634 483 475 476 C318 475 198 443 134 382 Z M717 184 Q761 181 813 204 Q820 211 810 217 Q767 207 717 184 Z" fill="url(#swooshPink)" stroke="#fffaf4" stroke-width="12" paint-order="stroke"/>
+    <path d="M240 433 Q499 499 780 426 Q516 514 240 433 Z" fill="#ff9fc5" opacity=".85"/>
+  </g>
+  <g id="grass" inkscape:groupmode="layer" inkscape:label="Grass accents" stroke-linejoin="round">
+    <path d="M84 445 Q63 427 51 400 Q79 401 98 417 Q84 388 108 366 Q133 386 135 420 Q145 400 169 397 Q168 426 147 447 Z M865 450 Q850 427 827 416 Q850 410 872 425 Q865 396 891 381 Q905 398 905 426 Q922 405 949 410 Q943 434 919 451 Z" fill="#69bb2f" stroke="#fffaf4" stroke-width="11" paint-order="stroke"/>
+    <path d="M98 417 L108 366 Q133 386 135 420 L124 445 Z M873 428 L891 381 Q905 398 905 426 L895 450 Z" fill="#a4db40"/>
+  </g>
+  <g id="catch-net" inkscape:groupmode="layer" inkscape:label="Capture net" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M685 292 L760 153 L775 157 L702 300 Z" fill="#ffbf54" stroke="#fffaf4" stroke-width="28" paint-order="stroke"/>
+    <path d="M685 292 L760 153 L775 157 L702 300 Z" fill="#ffbf54" stroke="#19265e" stroke-width="11" paint-order="stroke"/>
+    <path d="M692 279 L758 163" fill="none" stroke="#fff09e" stroke-width="4"/>
+    <use xlink:href="#netBag" fill="url(#netting)" stroke="#fffaf4" stroke-width="26"/>
+    <use xlink:href="#netBag" fill="url(#netting)" stroke="#19265e" stroke-width="12"/>
+    <g clip-path="url(#bagClip)" fill="none">
+      <path d="M788 75 Q810 129 805 192 M818 78 Q838 139 836 199 M847 86 Q865 148 867 211 M875 103 Q892 160 900 225 M901 127 Q918 175 931 230 M767 104 Q846 110 920 155 M758 124 Q837 132 939 183 M755 145 Q851 158 951 212 M758 165 Q856 187 946 223" stroke="#f6fcff" stroke-width="3.5"/>
+      <path d="M818 80 Q832 125 833 165 Q853 181 907 201 M766 150 Q825 162 856 177" stroke="#69a1df" stroke-width="3" opacity=".73"/>
+    </g>
+    <path d="M780 79 L796 89 L797 111 L785 140 L763 166 L743 177 L730 164 L731 144 L744 115 L761 89 Z" fill="url(#rim)" stroke="#fffaf4" stroke-width="23" paint-order="stroke"/>
+    <path d="M780 79 L796 89 L797 111 L785 140 L763 166 L743 177 L730 164 L731 144 L744 115 L761 89 Z" fill="url(#rim)" stroke="#19265e" stroke-width="9" paint-order="stroke"/>
+    <path d="M779 91 L786 96 L786 109 L775 135 L755 158 L744 164 L740 158 L741 146 L754 120 L768 100 Z" fill="#bceaff" stroke="#317bc4" stroke-width="4"/>
+    <path d="M743 151 Q759 133 765 110 L778 97 Q776 124 747 155 Z" fill="#edfaff" opacity=".9"/>
+  </g>
+  <g id="boar" inkscape:groupmode="layer" inkscape:label="Boar" stroke-linecap="round" stroke-linejoin="round">
+    <use xlink:href="#boarShape" fill="url(#fur)" stroke="#fffaf4" stroke-width="25" paint-order="stroke"/>
+    <use xlink:href="#boarShape" fill="url(#fur)" stroke="#19265e" stroke-width="12" paint-order="stroke"/>
+    <path d="M524 107 L539 67 L560 86 L577 68 L590 89 L607 72 L627 98 L609 112 L587 99 L566 115 L548 104 Z" fill="#573323"/>
+    <path d="M538 96 L541 77 L551 90 Z M575 92 L579 76 L585 91 Z M607 95 L611 79 L618 94 Z" fill="#885033"/>
+    <path d="M482 125 Q477 105 488 89 L515 111 Z" fill="#b66c3d"/>
+    <path d="M489 109 L490 96 L502 110 Z" fill="#df7f63"/>
+    <path d="M620 119 Q644 87 673 83 L664 117 L650 131 Z" fill="#d78a4e"/>
+    <path d="M633 119 Q649 98 665 93 L657 118 L650 125 Z" fill="#a8523e"/>
+    <path d="M464 156 L487 135 L522 117 L559 112 L538 134 L504 143 L475 169 Z" fill="#ffc473" opacity=".77"/>
+    <path d="M530 163 L561 140 L611 122 L644 136 L606 156 L584 195 L537 204 Z" fill="#d08041"/>
+    <path d="M650 134 Q697 147 713 177 Q722 211 708 250 L704 275 L673 278 L648 261 L654 230 L676 214 L678 173 Z" fill="#98502b"/>
+    <path d="M696 167 L716 183 L718 201 L694 213 L675 203 Z" fill="#b86834"/>
+    <path d="M657 225 Q644 243 650 265 L667 275 M589 233 Q598 240 603 250" fill="none" stroke="#703c2b" stroke-width="5"/>
+    <path d="M559 254 Q581 262 606 254 L600 270 L568 271 Q555 270 559 254 Z M672 266 Q693 268 713 265 L710 278 L682 279 Z" fill="#573427"/>
+    <path d="M424 190 Q433 175 453 176 L484 181 Q498 187 494 202 L482 220 Q470 226 448 222 Q421 215 424 190 Z" fill="#744237" stroke="#573427" stroke-width="4"/>
+    <path d="M432 190 Q448 181 464 185 L482 191 L485 200 Q467 197 454 202 L432 199 Z" fill="#ac6454"/>
+    <path d="M448 190 Q454 190 455 199 L454 205 Q447 207 443 202 L443 195 Z M476 191 Q482 193 482 201 L481 208 Q473 211 470 205 L471 197 Z" fill="#3c2926"/>
+    <path d="M435 178 Q428 171 433 155 Q436 149 443 151 Q441 166 450 179 Z" fill="#fff0c4" stroke="#7e482d" stroke-width="3"/>
+    <path d="M494 206 Q518 198 525 176 Q535 174 535 186 Q536 214 510 222 Q496 224 494 206 Z" fill="#fff1c8" stroke="#79432d" stroke-width="4"/>
+    <path d="M510 216 Q523 208 531 187 Q533 209 510 216 Z" fill="#dcb994"/>
+    <path d="M514 153 Q526 147 536 152" fill="none" stroke="#784127" stroke-width="5"/>
+    <path d="M521 159 Q527 156 532 161 V170 Q529 176 521 172 Q517 169 521 159 Z" fill="#30262b"/>
+    <circle cx="528" cy="161" r="2.2" fill="#fff0be"/>
+  </g>
+  <g id="discovery" inkscape:groupmode="layer" inkscape:label="Discovery accents" stroke-linejoin="round">
+    <path d="M445 151 L409 133 L420 119 L451 143 Z M457 134 L428 100 L446 87 L467 127 Z M476 124 L464 80 L484 76 L487 120 Z" fill="#ff9021" stroke="#fffaf4" stroke-width="10" paint-order="stroke"/>
+    <path d="M447 94 L440 99 L454 111 Z M478 81 L471 83 L477 101 Z" fill="#ffc64c"/>
+  </g>
+  <g id="prefix" inkscape:groupmode="layer" inkscape:label="RE-" stroke-linejoin="round">
+    <use xlink:href="#prefixPaths" fill="#fffaf4" stroke="#fffaf4" stroke-width="35" transform="translate(0 4)"/>
+    <use xlink:href="#prefixPaths" fill="#19265e" stroke="#19265e" stroke-width="26" transform="translate(0 4)"/>
+    <use xlink:href="#prefixPaths" fill="#2563b6" stroke="#2563b6" stroke-width="16" transform="translate(0 5)"/>
+    <ellipse cx="48" cy="44" rx="19" ry="16" transform="translate(142 136) rotate(-12 46 62)" fill="#19265e"/>
+    <use xlink:href="#prefixPaths" fill="url(#prefixGold)" stroke="#4cb2f5" stroke-width="14" paint-order="stroke"/>
+    <use xlink:href="#prefixPaths" fill="url(#prefixGold)" stroke="#fff09b" stroke-width="2.4" paint-order="stroke"/>
+  </g>
+  <g id="title-outline" inkscape:groupmode="layer" inkscape:label="BoarGetch outlines and extrusion" stroke-linejoin="round">
+    <use xlink:href="#primaryPaths" fill="#fffaf4" stroke="#fffaf4" stroke-width="40" transform="translate(0 10)"/>
+    <use xlink:href="#primaryPaths" fill="#fffaf4" stroke="#fffaf4" stroke-width="37"/>
+    <use xlink:href="#primaryPaths" fill="#19265e" stroke="#19265e" stroke-width="29" transform="translate(0 10)"/>
+    <use xlink:href="#primaryPaths" fill="#283c79" stroke="#283c79" stroke-width="27"/>
+    <use xlink:href="#primaryPaths" fill="#b43f23" stroke="#b43f23" stroke-width="7" transform="translate(0 7)"/>
+  </g>
+  <g id="wordmark" inkscape:groupmode="layer" inkscape:label="BoarGetch" stroke-linejoin="round">
+    <g fill="#202c65">
+      <ellipse cx="44" cy="73" rx="17" ry="28" transform="translate(180 285) rotate(-8 41 65) scale(.94 1)"/>
+      <ellipse cx="46" cy="74" rx="19" ry="28" transform="translate(275 276) rotate(-5 42 65) scale(.93 1)"/>
+      <path d="M31 61 Q39 48 55 50 Q67 50 77 55 L73 88 Q60 99 48 97 Q31 93 31 79 Z" transform="translate(744 265) rotate(4 42 66) scale(.95 1)"/>
+    </g>
+    <use xlink:href="#boarWord" fill="url(#wordOrange)" stroke="#ffad43" stroke-width="2.8" paint-order="stroke"/>
+    <use xlink:href="#getchWord" fill="url(#wordGold)" stroke="#ffd071" stroke-width="2.8" paint-order="stroke"/>
+    <path d="M84 283 L115 277 M193 325 Q204 312 216 309 M289 311 Q300 301 311 300 M472 276 Q482 263 498 258 M586 301 Q593 292 604 289 M753 310 Q759 300 767 298" stroke="#fff4b0" stroke-width="4.5" fill="none" opacity=".78" stroke-linecap="round"/>
+  </g>
+</svg>

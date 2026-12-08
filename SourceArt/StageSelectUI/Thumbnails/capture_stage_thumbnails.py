@@ -23,7 +23,6 @@ OUT = os.path.join(SAVED_DIR, 'Verification', 'StageThumbnail')
 BACKGROUND = os.path.join(SAVED_DIR, 'Screenshots', 'Retro', '20261023_183456_plaza_mid_ps1.png')
 HALF = unreal.Vector2D(960, 540)
 STEP_DEGREES = 30
-TURNTABLE_SPEED = 10.0  # ABoarStagePreviewActor::TurntableSpeed の既定値（degree/秒）。BPで変えていないことはcapture.jsonで確認する
 R = {'shots': []}
 
 
@@ -102,8 +101,11 @@ def grab(widget, key, angle):
 
 
 def sweep(widget, key):
-    """現在の向きから30°ごとに12枚（1周）撮る。"""
-    step = int(round(STEP_DEGREES / TURNTABLE_SPEED / DT))
+    """現在の向きから30°ごとに12枚（1周）撮る。回転の速さ（degree/秒）はジオラマ自身の設定から読む。"""
+    speed = stage_preview(key).get_editor_property('turntable_speed')
+    if speed <= 0:
+        raise RuntimeError('%s のジオラマが回転しない設定です: TurntableSpeed=%s' % (key, speed))
+    step = int(round(STEP_DEGREES / speed / DT))
     for i in range(360 // STEP_DEGREES):
         grab(widget, key, i * STEP_DEGREES)
         advance(widget, step - 1)  # grab内の1フレームを合わせて1ステップ

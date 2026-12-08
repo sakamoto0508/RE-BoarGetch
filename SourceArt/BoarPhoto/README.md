@@ -27,8 +27,8 @@
 | 個体 | 色 | ポーズ（アニメーション・時刻） | 場所 |
 |---|---|---|---|
 | Stage01_Boar_001 | Normal | 警戒（Alert 0.30） | Stage01 |
-| Stage01_Boar_002 | Blue | 走り（Run 0.17） | Stage01 |
-| Stage01_Boar_003 | Red | 突進の予備動作（AttackTelegraph 0.70） | Stage01 |
+| Stage01_Boar_002 | Normal | 走り（Run 0.17） | Stage01 |
+| Stage01_Boar_003 | Normal | 突進の予備動作（AttackTelegraph 0.70） | Stage01 |
 | Stage02_Boar_001 | Normal | 歩き（Walk 0.12） | Stage02 |
 | Stage02_Boar_002 | Normal | 切り返しの踏ん張り（PivotBrace 0.25） | Stage02 |
 | Stage02_Boar_003 | Red | 突進（Charge 0.10） | Stage02 |

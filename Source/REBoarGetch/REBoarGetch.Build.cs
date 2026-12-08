@@ -30,7 +30,10 @@ public class REBoarGetch : ModuleRules
 			// Level遷移の演出（UBoarLevelTransitionLibrary）で使用します。
 			"ActionCameraFrameworkTransitions",
 			// 遷移の演出の設定（UBoarLevelTransitionSettings）で使用します。
-			"DeveloperSettings"
+			"DeveloperSettings",
+			// タイトル画面のイントロ・背景ループ（Level Sequence）の再生制御で使用します。
+			"LevelSequence",
+			"MovieScene"
 		});
 
 		// Editor専用の自動化関数（UBoarUIAuthoringLibrary）だけが使用します。

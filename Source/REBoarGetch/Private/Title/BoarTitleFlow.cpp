@@ -1,0 +1,65 @@
+#include "Title/BoarTitleFlow.h"
+
+bool FBoarTitleFlow::BeginIntro()
+{
+	if (State != EBoarTitleState::Loading)
+		return false;
+
+	State = EBoarTitleState::Intro;
+	return true;
+}
+
+EBoarTitleConfirmResult FBoarTitleFlow::HandleConfirm()
+{
+	switch (State)
+	{
+	case EBoarTitleState::Intro:
+		// スキップを受け付けた後のロゴ登場中に押しても、Lobbyへは進めない（同じ連打で遷移まで行かせない）。
+		if (bSkipRequested || bBackgroundLoopRequested)
+			return EBoarTitleConfirmResult::Ignored;
+
+		bSkipRequested = true;
+		return EBoarTitleConfirmResult::SkipIntro;
+
+	case EBoarTitleState::WaitingForInput:
+		// 状態を先に進めてから実行させ、遷移処理中の再入や連打で2回目の遷移を許可しない。
+		State = EBoarTitleState::Transitioning;
+		return EBoarTitleConfirmResult::StartTransition;
+
+	default:
+		return EBoarTitleConfirmResult::Ignored;
+	}
+}
+
+bool FBoarTitleFlow::RequestLogo()
+{
+	if (bLogoRequested || State == EBoarTitleState::Loading || State == EBoarTitleState::Transitioning)
+		return false;
+
+	bLogoRequested = true;
+	return true;
+}
+
+bool FBoarTitleFlow::RequestBackgroundLoop()
+{
+	if (bBackgroundLoopRequested || State != EBoarTitleState::Intro)
+		return false;
+
+	bBackgroundLoopRequested = true;
+	return true;
+}
+
+bool FBoarTitleFlow::TryEnterWaitingForInput()
+{
+	if (State != EBoarTitleState::Intro || !bBackgroundLoopRequested || !bLogoEntranceFinished)
+		return false;
+
+	State = EBoarTitleState::WaitingForInput;
+	return true;
+}
+
+void FBoarTitleFlow::CancelTransition()
+{
+	if (State == EBoarTitleState::Transitioning)
+		State = EBoarTitleState::WaitingForInput;
+}

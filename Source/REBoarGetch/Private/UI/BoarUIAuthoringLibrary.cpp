@@ -1037,6 +1037,23 @@ bool UBoarUIAuthoringLibrary::SimulateKeyPress(FKey Key)
 	return bHandled;
 }
 
+bool UBoarUIAuthoringLibrary::SimulateKeyHold(FName KeyName, int32 RepeatCount)
+{
+	const FKey Key(KeyName);
+	if (!Key.IsValid() || !FSlateApplication::IsInitialized())
+		return false;
+
+	FSlateApplication& App = FSlateApplication::Get();
+	const uint32 UserIndex = App.GetUserIndexForKeyboard();
+	const FKeyEvent Press(Key, FModifierKeysState(), UserIndex, false, 0, 0);
+	const FKeyEvent Repeat(Key, FModifierKeysState(), UserIndex, true, 0, 0);
+	const bool bHandled = App.ProcessKeyDownEvent(Press);
+	for (int32 Index = 0; Index < RepeatCount; ++Index)
+		App.ProcessKeyDownEvent(Repeat);
+	App.ProcessKeyUpEvent(Press);
+	return bHandled;
+}
+
 bool UBoarUIAuthoringLibrary::RemoveWidget(UObject* Object, FName WidgetName)
 {
 	UWidgetBlueprint* WBP = Cast<UWidgetBlueprint>(Object);
@@ -1726,6 +1743,87 @@ bool UBoarUIAuthoringLibrary::EnsureRevealAnimation(UObject* Object, FName Anima
 	OffsetY.AddCubicKey(FFrameNumber(0), StartOffsetY);
 	OffsetY.AddCubicKey(ToFrame(Scene, Duration * .6f), 0.f);
 	OffsetY.AddCubicKey(End, 0.f);
+
+	WBP->Animations.Add(Animation);
+
+	if (!bReplaced)
+		WBP->OnVariableAdded(AnimationName);
+
+	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(WBP);
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::EnsureKeyedAnimation(UObject* Object, FName AnimationName, FName WidgetName,
+                                                   const TArray<FVector2D>& OpacityKeys, const TArray<FVector2D>& ScaleKeys)
+{
+	UWidgetBlueprint* WBP = Cast<UWidgetBlueprint>(Object);
+	UWidget* Target = WBP && WBP->WidgetTree ? WBP->WidgetTree->FindWidget(WidgetName) : nullptr;
+	if (!Target || AnimationName.IsNone() || (OpacityKeys.IsEmpty() && ScaleKeys.IsEmpty()))
+		return false;
+
+	float Duration = 0.f;
+	for (const FVector2D& Key : OpacityKeys)
+		Duration = FMath::Max(Duration, static_cast<float>(Key.X));
+	for (const FVector2D& Key : ScaleKeys)
+		Duration = FMath::Max(Duration, static_cast<float>(Key.X));
+	if (Duration <= 0.f)
+		return false;
+
+	WBP->Modify();
+
+	// 作り直しでは変数名が登録済みなので、新規のときだけOnVariableAddedを呼びます（二重登録のensure回避）。
+	bool bReplaced = false;
+
+	for (int32 I = WBP->Animations.Num() - 1; I >= 0; --I)
+		if (WBP->Animations[I] && WBP->Animations[I]->GetFName() == AnimationName)
+		{
+			bReplaced = true;
+			UWidgetAnimation* Old = WBP->Animations[I];
+			WBP->Animations.RemoveAt(I);
+			Old->Rename(nullptr, GetTransientPackage(), REN_DontCreateRedirectors | REN_NonTransactional);
+		}
+	UWidgetAnimation* Animation = NewObject<UWidgetAnimation>(WBP, AnimationName, RF_Transactional);
+	Animation->SetDisplayLabel(AnimationName.ToString());
+	UMovieScene* Scene = NewObject<UMovieScene>(Animation, AnimationName, RF_Transactional);
+	Animation->MovieScene = Scene;
+	Scene->SetDisplayRate(FFrameRate(30, 1));
+	const FFrameNumber End = ToFrame(Scene, Duration);
+	Scene->SetPlaybackRange(TRange<FFrameNumber>(FFrameNumber(0), End));
+	Scene->GetEditorData().WorkStart = 0.0;
+	Scene->GetEditorData().WorkEnd = Duration;
+
+	const FGuid Guid = Scene->AddPossessable(WidgetName.ToString(), Target->GetClass());
+	FWidgetAnimationBinding Binding;
+	Binding.WidgetName = WidgetName;
+	Binding.AnimationGuid = Guid;
+	Binding.bIsRootWidget = false;
+	Animation->AnimationBindings.Add(Binding);
+
+	// 区間を終端の1フレーム先まで伸ばし、最後のKeyの値で終わらせます（排他的な終端で最後の値が評価されないのを防ぐ）。
+	const TRange<FFrameNumber> SectionRange(FFrameNumber(0), End + 1);
+
+	if (!OpacityKeys.IsEmpty())
+	{
+		UMovieSceneFloatTrack* Opacity = Scene->AddTrack<UMovieSceneFloatTrack>(Guid);
+		Opacity->SetPropertyNameAndPath(TEXT("RenderOpacity"), TEXT("RenderOpacity"));
+		auto* Section = CastChecked<UMovieSceneFloatSection>(Opacity->CreateNewSection());
+		Section->SetRange(SectionRange);
+		Opacity->AddSection(*Section);
+		for (const FVector2D& Key : OpacityKeys)
+			Section->GetChannel().AddCubicKey(ToFrame(Scene, Key.X), Key.Y);
+	}
+
+	if (!ScaleKeys.IsEmpty())
+	{
+		UMovieScene2DTransformTrack* Transform = Scene->AddTrack<UMovieScene2DTransformTrack>(Guid);
+		Transform->SetPropertyNameAndPath(TEXT("RenderTransform"), TEXT("RenderTransform"));
+		auto* Section = CastChecked<UMovieScene2DTransformSection>(Transform->CreateNewSection());
+		Section->SetRange(SectionRange);
+		Transform->AddSection(*Section);
+		for (int32 Axis = 0; Axis < 2; ++Axis)
+			for (const FVector2D& Key : ScaleKeys)
+				Section->Scale[Axis].AddCubicKey(ToFrame(Scene, Key.X), Key.Y);
+	}
 
 	WBP->Animations.Add(Animation);
 
