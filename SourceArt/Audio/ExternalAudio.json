@@ -47,6 +47,7 @@
       "source": "",
       "usedBy": [
         "/Game/BP/Presentation/BP_StageClearPresentation",
+        "/Game/DataAssets/Presentation/DA_PlayerTransfer（MaterializeSound：転送・実体化の瞬間）",
         "Config/DefaultGame.ini SoundVolumes：Clear演出：転送完了"
       ]
     },

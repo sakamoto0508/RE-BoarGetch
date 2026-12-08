@@ -14,6 +14,7 @@ class UNiagaraComponent;
 class UNiagaraSystem;
 class UPrimitiveComponent;
 class UStaticMeshComponent;
+class UBoarPlayerTransferProfile;
 
 /** 消失演出中に一時的に置き換えたMeshの元状態です。 */
 USTRUCT()
@@ -62,11 +63,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Stage Clear Presentation")
 	void SpawnStarBurst();
 
-	/** 身体と網へシアンOverlayを掛け、RampDuration秒で最大まで強めます（分解開始まで）。 */
+	/**
+	 * 身体と網へシアンOverlayを掛け、RampDuration秒で最大まで強めます（分解開始まで）。
+	 * TransferProfileがあれば転送の共通演出のエネルギー収束も始め、RampDuration秒後（＝分解の開始）をフラッシュの時刻にします。
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Stage Clear Presentation")
 	void BeginGlow(float RampDuration = .25f);
 
-	/** 同じ姿勢のProxyへデータ化Materialを掛けて下→上へ分解し、キューブ粒子を上昇させます。Duration秒で完全に消えます。 */
+	/**
+	 * Duration秒でPlayerと網を消します。TransferProfileがあれば転送の共通演出（フラッシュ → 頭から足元へのスキャンで
+	 * グリッドの輪郭へ変わる → 輪郭が消える → 残留粒子）、無ければ同じ姿勢のProxyへデータ化Materialを掛けて下→上へ分解し、
+	 * キューブ粒子を上昇させます。
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Stage Clear Presentation")
 	void BeginDissolve(float Duration = .75f);
 
@@ -208,6 +216,13 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|VFX")
 	FLinearColor DataColor = FLinearColor(.02f, .8f, 1.f);
 
+	/**
+	 * 転送の共通演出（DA_PlayerTransfer：VFX・輪郭とスキャンのMaterial・色）。設定すると発光と消失をロビー到着・ステージ開始と同じ
+	 * 見た目で逆向きに再生し、GlowMaterial・DataMaterial・TransferVFX・DataFragmentVFX は使いません。
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|VFX")
+	TObjectPtr<UBoarPlayerTransferProfile> TransferProfile;
+
 	/** 分解時にプレイヤーと網から舞い上がるデータ粒子。粒子数・サイズ・速度・揺らぎ・出現遅延はこのNiagara Systemで調整します。未設定なら粒子を出さずに演出を続けます。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|VFX")
 	TObjectPtr<UNiagaraSystem> DataFragmentVFX;
@@ -231,6 +246,18 @@ protected:
 private:
 	void CollectMeshes();
 	void FinishDissolve();
+	/** 分解の範囲（Playerと装備のBoundsの合計）を求め、DissolveMinZ・DissolveHeightへ記録します。 */
+	FBox ComputeDissolveBounds();
+	/** 元Meshと同じ姿勢の代理Meshを作り、Materialを掛けます（HiddenMeshesのDataProxyへ記録）。 */
+	void CreateDataProxies(UMaterialInterface* Material);
+	/** 転送の共通演出を使うか（TransferProfileが設定されているか）。 */
+	bool UsesSharedTransfer() const;
+	/** 転送の共通VFXを足元に生成します。GatherDurationは収束の長さ（＝フラッシュまでの秒数）。 */
+	void SpawnSharedTransferVFX(float GatherDuration);
+	/** 転送の共通Overlay（スキャン）を元Meshへ掛けます。既に掛けていれば何もしません。 */
+	void ApplySharedOverlay();
+	/** 転送の共通演出の消失を、分解の経過に合わせて進めます。 */
+	void UpdateSharedDissolve();
 	FVector ComputeCameraLocation(float RetreatAlpha) const;
 	float EvaluateRetreat(float T) const;
 	void UpdateCamera(float RetreatAlpha);
@@ -287,6 +314,8 @@ private:
 	float MaxRetreatHeight = 0.f;
 	/** 代替ジャンプ終了時に復元するメッシュの相対位置。 */
 	FVector MeshOriginalRelativeLocation = FVector::ZeroVector;
+	/** 転送の共通演出で、スキャンを終えて代理Mesh（グリッドの輪郭）へ切り替えたか。 */
+	bool bSharedProxiesCreated = false;
 	/** 分解の進行計算に使う代理メッシュの下端Z（cm）。 */
 	float DissolveMinZ = 0.f;
 	/** 分解の進行範囲に使う代理メッシュの高さ（cm）。 */

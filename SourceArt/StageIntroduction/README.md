@@ -8,11 +8,12 @@ Stage読み込み後、Gameplay開始までの演出です。
 | 役割 | 場所 |
 | --- | --- |
 | 進行（開始・スキップ・中断・GameModeへの完了通知） | `UStageIntroductionPresentationComponent`（`BP_BoarPlayerController`） |
-| 見た目（カメラ・転送VFX・ホログラム形成・タイトル） | `AStageIntroductionPresentationDirector` → `/Game/BP/Presentation/BP_StageIntroductionPresentation` |
+| 見た目（カメラ・転送VFX・輪郭形成・タイトル） | `AStageIntroductionPresentationDirector` → `/Game/BP/Presentation/BP_StageIntroductionPresentation` |
 | 時間配分・モード判定（純C++、Automation Testの対象） | `FStageIntroductionTimeline` |
 | Mapごとのカメラ配置 | `AStageIntroductionCameraRig`（`L_Stage01` / `L_Stage02` の `Presentation` フォルダ） |
 | Stage名・捕獲目標の表示 | `UBoarStageIntroductionTitleWidget` → `/Game/BP/Widget/WBP_StageIntroductionTitle` |
-| 下から形成するホログラム | `/Game/REBoarGetch/Art/VFX/StageIntro/M_StageIntroHologramForm`（`M_CaptureDataTransfer` の複製で、判定だけ反転） |
+| 転送・実体化（ロビー到着と共通） | `/Game/DataAssets/Presentation/DA_PlayerTransfer`（`SourceArt/PlayerTransfer/README.md`） |
+| 輪郭形成・実体化スキャン | `DA_PlayerTransfer` の `M_PlayerTransferForm` / `M_PlayerTransferScan`（ロビー到着と共通）。`M_StageIntroHologramForm`（`M_CaptureDataTransfer` の複製で、判定だけ反転）は以前の形成で、いまは使っていない |
 
 Gameplayの開始（入力・Timer・AI）は `ABoarGameMode::CompleteStageIntroduction` だけが行います。
 演出が完了しない場合は `StageIntroductionTimeoutSeconds` で演出を中断してから開始します。
@@ -21,8 +22,8 @@ Gameplayの開始（入力・Timer・AI）は `ABoarGameMode::CompleteStageIntro
 
 | モード | 条件 | 構成（既定値） |
 | --- | --- | --- |
-| 初回 | 未クリアのStage | 全景0.8秒＋特徴的な場所0.5秒×2＋転送0.9秒＋TPS復帰0.7秒 ≒ 3.4秒 |
-| 再プレイ | クリア済み（`ClearedStageIds`。訪問履歴は保存していません） | 全景0.6秒＋転送0.8秒＋TPS復帰0.6秒 ≒ 2.0秒 |
+| 初回 | 未クリアのStage | 全景0.8秒＋特徴的な場所0.5秒×2＋転送0.7秒＋TPS復帰0.7秒 ≒ 3.2秒 |
+| 再プレイ | クリア済み（`ClearedStageIds`。訪問履歴は保存していません） | 全景0.6秒＋転送0.7秒＋TPS復帰0.6秒 ≒ 1.9秒 |
 | Retry | GameOverからのRetry（遷移オプション `BoarIntro=Retry`） | 転送0.7秒＋TPS復帰0.5秒 ≒ 1.2秒 |
 
 各モードの値は `BP_StageIntroductionPresentation` の Mode カテゴリで変えられます。全景・特徴的な場所の長さは CameraRig の各カットの Duration です。

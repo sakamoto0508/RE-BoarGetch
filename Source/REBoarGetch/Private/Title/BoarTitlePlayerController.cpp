@@ -11,6 +11,7 @@
 #include "Misc/PackageName.h"
 #include "MovieScene.h"
 #include "Stage/BoarLevelTransitionLibrary.h"
+#include "Presentation/LobbyArrivalTypes.h"
 #include "TimerManager.h"
 #include "UI/BoarTitleWidget.h"
 #include "UI/BoarUIInput.h"
@@ -296,7 +297,9 @@ void ABoarTitlePlayerController::BeginLobbyTransition()
 
 	// 画面を覆う演出・入力ロック・同じLevelからの二重遷移防止・ACFが無いときの直接遷移は既存の遷移処理が担う。
 	// 背景ループとタイトル用の音は、覆い終わった後のLevel破棄でLevelと一緒に止まる（覆う途中で止めると絵が止まって見える）。
-	UBoarLevelTransitionLibrary::OpenLevelBySoftObjectPtrWithTransition(this, LobbyLevel, EBoarLevelTransitionStyle::Menu);
+	// ロビー側でタイトルからの入場の転送演出を再生させる。
+	UBoarLevelTransitionLibrary::OpenLevelBySoftObjectPtrWithTransition(this, LobbyLevel, EBoarLevelTransitionStyle::Menu, true,
+		BoarLobbyArrival::MakeTravelOptions(ELobbyArrivalSource::Title));
 }
 
 void ABoarTitlePlayerController::RemoveStartupCover()

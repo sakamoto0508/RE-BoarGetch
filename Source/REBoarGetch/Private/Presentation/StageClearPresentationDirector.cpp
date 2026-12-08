@@ -1,4 +1,5 @@
 #include "Presentation/StageClearPresentationDirector.h"
+#include "Presentation/PlayerTransferProfile.h"
 #include "Presentation/PresentationMontage.h"
 #include "Presentation/StageClearPresentationCurves.h"
 #include "REBoarGetch.h"
@@ -26,8 +27,9 @@
 
 namespace StageClearPresentation
 {
-	/** CapsuleのHalf Heightが取れないときの既定値（cm）。 */
+	/** CapsuleのHalf Height・半径が取れないときの既定値（cm）。 */
 	constexpr float DefaultCapsuleHalfHeight = 90.f;
+	constexpr float DefaultCapsuleRadius = 35.f;
 
 	// ---- 勝利カメラ ----
 
@@ -50,6 +52,13 @@ namespace StageClearPresentation
 	const FVector DissolveFallbackMin(40, 40, 70);
 	const FVector DissolveFallbackMax(40, 40, 110);
 
+
+	/**
+	 * 転送の共通演出で消えるときの、分解時間の中の割合。0～SharedScanShare でスキャン線が頭から足元へ下りて全身がグリッドの輪郭になり、
+	 * SharedGridFadeEnd までに輪郭のセルが消える（到着の 輪郭形成0.25秒・スキャン0.15秒 を逆にした順）。
+	 */
+	constexpr float SharedScanShare = .2f;
+	constexpr float SharedGridFadeEnd = .7f;
 
 	/** 0除算・極端に短い演出を避けるための各時間の下限（秒）。 */
 	constexpr float MinRampDuration = .01f;
@@ -76,17 +85,26 @@ void AStageClearPresentationDirector::BeginPlay()
 	if (!StarVFX)
 		Missing.Add(TEXT("StarVFX"));
 
-	if (!GlowMaterial)
+	// 転送の共通演出を使う場合、発光・分解の個別アセットは使わない。
+	if (UsesSharedTransfer())
+	{
+		if (!TransferProfile->TransferVFX)
+			Missing.Add(TEXT("TransferProfile.TransferVFX"));
+	}
+	else if (!GlowMaterial)
 		Missing.Add(TEXT("GlowMaterial"));
 
-	if (!DataMaterial)
-		Missing.Add(TEXT("DataMaterial"));
+	if (!UsesSharedTransfer())
+	{
+		if (!DataMaterial)
+			Missing.Add(TEXT("DataMaterial"));
 
-	if (!TransferVFX)
-		Missing.Add(TEXT("TransferVFX"));
+		if (!TransferVFX)
+			Missing.Add(TEXT("TransferVFX"));
 
-	if (!DataFragmentVFX)
-		Missing.Add(TEXT("DataFragmentVFX (NS_StageClearDataFragments)"));
+		if (!DataFragmentVFX)
+			Missing.Add(TEXT("DataFragmentVFX (NS_StageClearDataFragments)"));
+	}
 
 	if (!Missing.IsEmpty())
 	{
@@ -387,12 +405,22 @@ void AStageClearPresentationDirector::BeginGlow(float RampDuration)
 {
 	using namespace StageClearPresentation;
 
-	if (bGlowing || !GlowMaterial)
+	const bool bShared = UsesSharedTransfer();
+	if (bGlowing || (!bShared && !GlowMaterial))
 		return;
 
 	bGlowing = true;
 	GlowAge = 0.f;
 	GlowRamp = FMath::Max(MinRampDuration, RampDuration);
+
+	if (bShared)
+	{
+		// 転送の共通演出：発光の間がエネルギー収束で、分解の開始（GlowRamp秒後）がフラッシュになる。
+		ComputeDissolveBounds();
+		SpawnSharedTransferVFX(GlowRamp);
+		ApplySharedOverlay();
+		return;
+	}
 
 	GlowMID = UMaterialInstanceDynamic::Create(GlowMaterial, this);
 	GlowMID->SetVectorParameterValue(TEXT("GlowColor"), DataColor);
@@ -407,16 +435,14 @@ void AStageClearPresentationDirector::BeginGlow(float RampDuration)
 	}
 }
 
-void AStageClearPresentationDirector::BeginDissolve(float Duration)
+bool AStageClearPresentationDirector::UsesSharedTransfer() const
+{
+	return TransferProfile != nullptr;
+}
+
+FBox AStageClearPresentationDirector::ComputeDissolveBounds()
 {
 	using namespace StageClearPresentation;
-
-	if (bDissolving)
-		return;
-
-	bDissolving = true;
-	DissolveAge = 0.f;
-	DissolveDuration = FMath::Max(MinDissolveDuration, Duration);
 
 	// 分解する範囲（Playerと装備のBoundsの合計）。
 	FBox Box(ForceInit);
@@ -436,6 +462,155 @@ void AStageClearPresentationDirector::BeginDissolve(float Duration)
 
 	DissolveMinZ = Box.Min.Z;
 	DissolveHeight = FMath::Max(1.f, Box.Max.Z - Box.Min.Z);
+	return Box;
+}
+
+void AStageClearPresentationDirector::SpawnSharedTransferVFX(float GatherDuration)
+{
+	using namespace StageClearPresentation;
+
+	if (!TransferProfile || !TransferProfile->TransferVFX || IsValid(TransferComponent))
+		return;
+
+	const ABoarPlayerCharacter* Player = GetPresentationPlayer();
+	const UCapsuleComponent* Capsule = Player ? Player->GetCapsuleComponent() : nullptr;
+	const float Radius = Capsule ? Capsule->GetScaledCapsuleRadius() : DefaultCapsuleRadius;
+	const float ScanDuration = DissolveDuration * SharedScanShare;
+
+	// 終了はDestroyParticlesで決めるため、自動破棄・Poolは使わない（中断時に確実に消せるように）。
+	const FVector Foot(VictoryFocusPoint.X, VictoryFocusPoint.Y, DissolveMinZ + TransferProfile->VFXLift);
+	TransferComponent = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, TransferProfile->TransferVFX, Foot, FRotator::ZeroRotator,
+		FVector::OneVector, false, false, ENCPoolMethod::None, true);
+	if (!TransferComponent)
+		return;
+
+	// 消える側は輪郭の形成が無いため、収束の終わりとフラッシュを同じ時刻にする。残留は消失の後にVFXTailDuration秒続く。
+	TransferComponent->SetVariableLinearColor(BoarPlayerTransferParam::Color, TransferProfile->Color);
+	TransferComponent->SetVariableLinearColor(BoarPlayerTransferParam::CoreColor, TransferProfile->CoreColor);
+	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::Radius, Radius * TransferProfile->VFXScale);
+	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::Height, DissolveHeight * TransferProfile->VFXScale);
+	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::FormTime, GatherDuration);
+	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::FlashTime, GatherDuration);
+	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::ScanDuration, ScanDuration);
+	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::TailDuration, DissolveDuration + TransferProfile->VFXTailDuration);
+	TransferComponent->Activate(true);
+}
+
+void AStageClearPresentationDirector::ApplySharedOverlay()
+{
+	if (GlowMID || !TransferProfile || !TransferProfile->GlowMaterial)
+		return;
+
+	// スキャンを終えた状態（全身が発光側）から始め、発光の強さだけを収束に合わせて上げる。
+	GlowMID = UMaterialInstanceDynamic::Create(TransferProfile->GlowMaterial, this);
+	GlowMID->SetVectorParameterValue(BoarPlayerTransferParam::GlowColor, TransferProfile->CoreColor);
+	GlowMID->SetVectorParameterValue(BoarPlayerTransferParam::GridColor, TransferProfile->Color);
+	GlowMID->SetScalarParameterValue(BoarPlayerTransferParam::MinZ, DissolveMinZ);
+	GlowMID->SetScalarParameterValue(BoarPlayerTransferParam::HeightRange, DissolveHeight);
+	GlowMID->SetScalarParameterValue(BoarPlayerTransferParam::ScanProgress, 1.f);
+	GlowMID->SetScalarParameterValue(BoarPlayerTransferParam::ScanReverse, 0.f);
+	GlowMID->SetScalarParameterValue(BoarPlayerTransferParam::GlowAmount, FStageClearPresentationCurves::GetGlowAmount(0.f, GlowRamp));
+
+	for (FStageClearHiddenMesh& M : HiddenMeshes)
+	{
+		if (auto* Mesh = Cast<UMeshComponent>(M.Source.Get()))
+		{
+			Mesh->SetOverlayMaterial(GlowMID);
+		}
+	}
+}
+
+void AStageClearPresentationDirector::CreateDataProxies(UMaterialInterface* Material)
+{
+	if (!Material)
+		return;
+
+	for (FStageClearHiddenMesh& M : HiddenMeshes)
+	{
+		UMeshComponent* Source = Cast<UMeshComponent>(M.Source.Get());
+		if (!Source || IsValid(M.DataProxy))
+			continue;
+
+		// 元Mesh・元Materialは変更せず、同じ姿勢の一時Proxyへ Material を掛けます。
+		UMeshComponent* Proxy = nullptr;
+
+		if (auto* Skel = Cast<USkeletalMeshComponent>(Source); Skel && Skel->GetSkeletalMeshAsset())
+		{
+			auto* P = NewObject<USkeletalMeshComponent>(Source->GetOwner(), NAME_None, RF_Transient);
+			P->SetSkeletalMeshAsset(Skel->GetSkeletalMeshAsset());
+			P->SetLeaderPoseComponent(Skel);
+			Proxy = P;
+		}
+		else if (auto* Static = Cast<UStaticMeshComponent>(Source); Static && Static->GetStaticMesh())
+		{
+			auto* P = NewObject<UStaticMeshComponent>(Source->GetOwner(), NAME_None, RF_Transient);
+			P->SetStaticMesh(Static->GetStaticMesh());
+			Proxy = P;
+		}
+
+		if (!Proxy)
+			continue;
+
+		Proxy->SetMobility(EComponentMobility::Movable);
+		Proxy->SetupAttachment(Source->GetAttachParent(), Source->GetAttachSocketName());
+		Proxy->SetRelativeTransform(Source->GetRelativeTransform());
+		Proxy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Proxy->SetGenerateOverlapEvents(false);
+		Proxy->SetCanEverAffectNavigation(false);
+		Proxy->SetCastShadow(false);
+
+		for (int32 Slot = 0; Slot < FMath::Max(1, Source->GetNumMaterials()); ++Slot)
+		{
+			Proxy->SetMaterial(Slot, Material);
+		}
+
+		Proxy->RegisterComponent();
+
+		if (!Source->GetAttachParent())
+		{
+			Proxy->SetWorldTransform(Source->GetComponentTransform());
+		}
+
+		M.DataProxy = Proxy;
+	}
+}
+
+void AStageClearPresentationDirector::BeginDissolve(float Duration)
+{
+	using namespace StageClearPresentation;
+
+	if (bDissolving)
+		return;
+
+	bDissolving = true;
+	DissolveAge = 0.f;
+	DissolveDuration = FMath::Max(MinDissolveDuration, Duration);
+
+	const FBox Box = ComputeDissolveBounds();
+
+	if (UsesSharedTransfer())
+	{
+		// 発光（収束）を経ずに呼ばれた場合は、フラッシュから始める。
+		if (!IsValid(TransferComponent))
+		{
+			SpawnSharedTransferVFX(0.f);
+		}
+		else
+		{
+			TransferComponent->SetVariableFloat(BoarPlayerTransferParam::ScanDuration, DissolveDuration * SharedScanShare);
+			TransferComponent->SetVariableFloat(BoarPlayerTransferParam::TailDuration, DissolveDuration + TransferProfile->VFXTailDuration);
+		}
+
+		// 頭から足元へスキャン線が下り、通った所からグリッドの輪郭へ変わる（線より上がグリッド）。
+		ApplySharedOverlay();
+		if (GlowMID)
+		{
+			GlowMID->SetScalarParameterValue(BoarPlayerTransferParam::ScanReverse, 1.f);
+			GlowMID->SetScalarParameterValue(BoarPlayerTransferParam::ScanProgress, 0.f);
+			GlowMID->SetScalarParameterValue(BoarPlayerTransferParam::GlowAmount, 1.f);
+		}
+		return;
+	}
 
 	if (DataMaterial)
 	{
@@ -444,61 +619,16 @@ void AStageClearPresentationDirector::BeginDissolve(float Duration)
 		DataMID->SetScalarParameterValue(TEXT("CaptureMinZ"), DissolveMinZ);
 		DataMID->SetScalarParameterValue(TEXT("CaptureHeight"), DissolveHeight);
 		DataMID->SetScalarParameterValue(TEXT("DissolveProgress"), 0.f);
+		CreateDataProxies(DataMID);
 	}
 
 	for (FStageClearHiddenMesh& M : HiddenMeshes)
 	{
-		UMeshComponent* Source = Cast<UMeshComponent>(M.Source.Get());
-		if (!Source)
-			continue;
-
-		if (DataMID)
+		if (auto* Source = Cast<UMeshComponent>(M.Source.Get()))
 		{
-			// 元Mesh・元Materialは変更せず、同じ姿勢の一時Proxyへデータ化Materialを掛けます。
-			UMeshComponent* Proxy = nullptr;
-
-			if (auto* Skel = Cast<USkeletalMeshComponent>(Source); Skel && Skel->GetSkeletalMeshAsset())
-			{
-				auto* P = NewObject<USkeletalMeshComponent>(Source->GetOwner(), NAME_None, RF_Transient);
-				P->SetSkeletalMeshAsset(Skel->GetSkeletalMeshAsset());
-				P->SetLeaderPoseComponent(Skel);
-				Proxy = P;
-			}
-			else if (auto* Static = Cast<UStaticMeshComponent>(Source); Static && Static->GetStaticMesh())
-			{
-				auto* P = NewObject<UStaticMeshComponent>(Source->GetOwner(), NAME_None, RF_Transient);
-				P->SetStaticMesh(Static->GetStaticMesh());
-				Proxy = P;
-			}
-
-			if (Proxy)
-			{
-				Proxy->SetMobility(EComponentMobility::Movable);
-				Proxy->SetupAttachment(Source->GetAttachParent(), Source->GetAttachSocketName());
-				Proxy->SetRelativeTransform(Source->GetRelativeTransform());
-				Proxy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-				Proxy->SetGenerateOverlapEvents(false);
-				Proxy->SetCanEverAffectNavigation(false);
-				Proxy->SetCastShadow(false);
-
-				for (int32 Slot = 0; Slot < FMath::Max(1, Source->GetNumMaterials()); ++Slot)
-				{
-					Proxy->SetMaterial(Slot, DataMID);
-				}
-
-				Proxy->RegisterComponent();
-
-				if (!Source->GetAttachParent())
-				{
-					Proxy->SetWorldTransform(Source->GetComponentTransform());
-				}
-
-				M.DataProxy = Proxy;
-			}
+			Source->SetOverlayMaterial(M.OriginalOverlay);
+			Source->SetVisibility(false, false);
 		}
-
-		Source->SetOverlayMaterial(M.OriginalOverlay);
-		Source->SetVisibility(false, false);
 	}
 
 	// データ粒子：Niagaraが生成・上昇・出現順（スキャン線の高さ順）を担当する。
@@ -533,9 +663,67 @@ void AStageClearPresentationDirector::BeginDissolve(float Duration)
 	}
 }
 
+void AStageClearPresentationDirector::UpdateSharedDissolve()
+{
+	using namespace StageClearPresentation;
+
+	const float Alpha = FMath::Clamp(DissolveAge / DissolveDuration, 0.f, 1.f);
+	if (Alpha < SharedScanShare)
+	{
+		if (GlowMID)
+			GlowMID->SetScalarParameterValue(BoarPlayerTransferParam::ScanProgress, Alpha / SharedScanShare);
+		return;
+	}
+
+	// スキャンを終えた：元Meshを隠し、同じ姿勢のグリッドの輪郭へ切り替える。
+	if (!bSharedProxiesCreated)
+	{
+		bSharedProxiesCreated = true;
+		if (TransferProfile->HologramMaterial)
+		{
+			DataMID = UMaterialInstanceDynamic::Create(TransferProfile->HologramMaterial, this);
+			DataMID->SetVectorParameterValue(BoarPlayerTransferParam::GlowColor, TransferProfile->Color);
+			DataMID->SetScalarParameterValue(BoarPlayerTransferParam::MinZ, DissolveMinZ);
+			DataMID->SetScalarParameterValue(BoarPlayerTransferParam::HeightRange, DissolveHeight);
+			DataMID->SetScalarParameterValue(BoarPlayerTransferParam::GlowAmount, 1.f);
+			DataMID->SetScalarParameterValue(BoarPlayerTransferParam::DissolveProgress, 1.f);
+			CreateDataProxies(DataMID);
+		}
+
+		for (FStageClearHiddenMesh& M : HiddenMeshes)
+		{
+			if (auto* Source = Cast<UMeshComponent>(M.Source.Get()))
+			{
+				Source->SetOverlayMaterial(M.OriginalOverlay);
+				Source->SetVisibility(false, false);
+			}
+		}
+	}
+
+	// 輪郭のセルが消えていく（到着の輪郭形成の逆）。
+	if (DataMID)
+	{
+		const float FadeAlpha = (Alpha - SharedScanShare) / (SharedGridFadeEnd - SharedScanShare);
+		DataMID->SetScalarParameterValue(BoarPlayerTransferParam::DissolveProgress, 1.f - FMath::Clamp(FadeAlpha, 0.f, 1.f));
+	}
+}
+
 void AStageClearPresentationDirector::FinishDissolve()
 {
 	bDissolveFinished = true;
+
+	// スキャンの途中で打ち切られても（暗転の前倒しなど）、元Meshは消えた状態で終える。
+	if (UsesSharedTransfer())
+	{
+		for (FStageClearHiddenMesh& M : HiddenMeshes)
+		{
+			if (auto* Source = Cast<UMeshComponent>(M.Source.Get()))
+			{
+				Source->SetOverlayMaterial(M.OriginalOverlay);
+				Source->SetVisibility(false, false);
+			}
+		}
+	}
 
 	for (FStageClearHiddenMesh& M : HiddenMeshes)
 	{
@@ -546,7 +734,8 @@ void AStageClearPresentationDirector::FinishDissolve()
 		}
 	}
 
-	if (IsValid(TransferComponent))
+	// 共通演出の残留粒子は消失の後も続ける（後退中の粒子フェードで片付ける）。
+	if (IsValid(TransferComponent) && !UsesSharedTransfer())
 	{
 		TransferComponent->Deactivate();
 	}
@@ -640,10 +829,13 @@ void AStageClearPresentationDirector::TickPresentation(float Dt)
 
 		if (!bDissolveFinished)
 		{
-			const FStageClearDissolveSample Sample = FStageClearPresentationCurves::SampleDissolve(DissolveAge, DissolveDuration);
-
-			if (DataMID)
+			if (UsesSharedTransfer())
 			{
+				UpdateSharedDissolve();
+			}
+			else if (DataMID)
+			{
+				const FStageClearDissolveSample Sample = FStageClearPresentationCurves::SampleDissolve(DissolveAge, DissolveDuration);
 				DataMID->SetScalarParameterValue(TEXT("DissolveProgress"), Sample.Progress);
 				DataMID->SetScalarParameterValue(TEXT("GlowAmount"), Sample.GlowAmount);
 			}

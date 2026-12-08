@@ -9,6 +9,7 @@
 #include "Component/StageClearPresentationComponent.h"
 #include "Component/GameOverPresentationComponent.h"
 #include "Component/StageIntroductionPresentationComponent.h"
+#include "Component/LobbyArrivalPresentationComponent.h"
 #include "Presentation/StageIntroductionTypes.h"
 #include "Component/BoarGameplayCameraComponent.h"
 #include "Component/GadgetComponent.h"
@@ -38,6 +39,7 @@ ABoarPlayerController::ABoarPlayerController()
 {
 	CapturePresentation = CreateDefaultSubobject<UCapturePresentationComponent>(TEXT("CapturePresentation"));
 	StageIntroductionPresentation = CreateDefaultSubobject<UStageIntroductionPresentationComponent>(TEXT("StageIntroductionPresentation"));
+	LobbyArrivalPresentation = CreateDefaultSubobject<ULobbyArrivalPresentationComponent>(TEXT("LobbyArrivalPresentation"));
 	StageClearPresentation = CreateDefaultSubobject<UStageClearPresentationComponent>(TEXT("StageClearPresentation"));
 	GameOverPresentation = CreateDefaultSubobject<UGameOverPresentationComponent>(TEXT("GameOverPresentation"));
 	UIFlow = CreateDefaultSubobject<UBoarUIFlowComponent>(TEXT("UIFlow"));
@@ -406,7 +408,10 @@ void ABoarPlayerController::ReturnToLobby()
 		ResultWidget->SetIsEnabled(false);
 	}
 
-	UBoarLevelTransitionLibrary::OpenLevelBySoftObjectPtrWithTransition(this, Destination, EBoarLevelTransitionStyle::ReturnToLobby);
+	// ステージから戻るときだけ、ロビー側で帰還の転送演出を再生させる（施設からの帰還は対象外）。
+	const bool bFromStage = GetWorld() && GetWorld()->GetAuthGameMode<ABoarGameMode>();
+	UBoarLevelTransitionLibrary::OpenLevelBySoftObjectPtrWithTransition(this, Destination, EBoarLevelTransitionStyle::ReturnToLobby, true,
+		bFromStage ? BoarLobbyArrival::MakeTravelOptions(ELobbyArrivalSource::Stage) : FString());
 }
 
 TSoftObjectPtr<UWorld> ABoarPlayerController::ResolveLobbyLevel(const TSoftObjectPtr<UWorld>& Configured,
@@ -545,6 +550,10 @@ void ABoarPlayerController::TogglePauseMenu()
 		StageIntroductionPresentation->RequestSkip();
 		return;
 	}
+
+	// ロビー到着の転送中（約1秒）は、実体化前のPlayerでPauseを開かない。入力は捨て、演出の完了で通常どおり開けるようになる。
+	if (LobbyArrivalPresentation && LobbyArrivalPresentation->IsPresentationActive())
+		return;
 
 	if (UIFlow)
 		UIFlow->TogglePauseMenu();

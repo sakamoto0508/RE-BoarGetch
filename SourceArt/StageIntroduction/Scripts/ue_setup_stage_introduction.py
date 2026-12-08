@@ -5,8 +5,9 @@
 step
   assets : M_CaptureDataTransfer を複製して M_StageIntroHologramForm（下から上へ形成する判定に反転）を作成、
            WBP_StageIntroductionTitle（Stage名・捕獲目標、CRTのDataPanel＋走査線＋表示時の信号演出）を作成、
-           BP_StageIntroductionPresentation（Director）を作成して既存Asset（NS_CaptureTeleport / M_CaptureGlow /
-           SFX_Capture_Transfer）を設定し、BP_BoarPlayerController の StageIntroductionPresentation.DirectorClass へ設定
+           BP_StageIntroductionPresentation（Director）を作成して転送の共有設定 DA_PlayerTransfer（ロビー到着と共通。
+           SourceArt/PlayerTransfer/Scripts/ue_setup_player_transfer.py で作成）を設定し、
+           BP_BoarPlayerController の StageIntroductionPresentation.DirectorClass へ設定
   maps   : L_Stage01 / L_Stage02 に AStageIntroductionCameraRig を1つ置き（既にあれば値だけ更新）、全景と特徴的な場所のカットを設定
 Log: SourceArt/StageIntroduction/Logs/ue_setup_stage_introduction_<step>.json
 
@@ -26,9 +27,8 @@ STEP = next((a.split('=', 1)[1] for a in _ARGS if a.startswith('-introstep=')), 
 VFX = '/Game/REBoarGetch/Art/VFX/StageIntro'
 SRC_MATERIAL = '/Game/REBoarGetch/Art/VFX/Capture/M_CaptureDataTransfer'
 HOLOGRAM = VFX + '/M_StageIntroHologramForm'
-GLOW = '/Game/REBoarGetch/Art/VFX/Capture/M_CaptureGlow'
-TELEPORT = '/Game/REBoarGetch/Art/VFX/Capture/NS_CaptureTeleport'
-TRANSFER_SOUND = '/Game/REBoarGetch/Art/Audio/Capture/SFX_Capture_Transfer'
+# 転送VFX・ホログラム・発光・SEはロビー到着と共有するDataAssetにまとめた（値の正本はDA側）。
+TRANSFER_PROFILE = '/Game/DataAssets/Presentation/DA_PlayerTransfer'
 WIDGET_DIR, WIDGET_NAME = '/Game/BP/Widget', 'WBP_StageIntroductionTitle'
 DIRECTOR_DIR, DIRECTOR_NAME = '/Game/BP/Presentation', 'BP_StageIntroductionPresentation'
 CONTROLLER = '/Game/BP/Player/BP_BoarPlayerController'
@@ -220,15 +220,12 @@ def build_director(title_class):
     bp = unreal.load_asset(path)
     unreal.BlueprintEditorLibrary.compile_blueprint(bp)
     cdo = unreal.get_default_object(bp.generated_class())
-    cdo.set_editor_property('transfer_vfx', unreal.load_asset(TELEPORT))
-    cdo.set_editor_property('hologram_material', unreal.load_asset(HOLOGRAM))
-    cdo.set_editor_property('glow_material', unreal.load_asset(GLOW))
-    cdo.set_editor_property('transfer_sound', unreal.load_asset(TRANSFER_SOUND))
+    cdo.set_editor_property('transfer_profile', unreal.load_asset(TRANSFER_PROFILE))
     cdo.set_editor_property('title_widget_class', title_class)
     unreal.BlueprintEditorLibrary.compile_blueprint(bp)
     save(bp)
     rep['director'] = {k: str(cdo.get_editor_property(k)) for k in
-                       ('transfer_vfx', 'hologram_material', 'glow_material', 'transfer_sound', 'title_widget_class')}
+                       ('transfer_profile', 'title_widget_class')}
     return bp.generated_class()
 
 

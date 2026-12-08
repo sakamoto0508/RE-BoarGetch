@@ -45,6 +45,9 @@ public:
 	/** Stage読み込み後からGameplay開始までのステージ開始演出（全景・転送・TPS復帰）です。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Presentation")
 	TObjectPtr<class UStageIntroductionPresentationComponent> StageIntroductionPresentation;
+	/** タイトル・ステージからロビーへ着いたときのプレイヤー転送・実体化演出です（ステージ進行の無いLevelでだけ動きます）。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Presentation")
+	TObjectPtr<class ULobbyArrivalPresentationComponent> LobbyArrivalPresentation;
 	/** ステージクリア確定後からResult表示までの勝利演出です。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Presentation")
 	TObjectPtr<class UStageClearPresentationComponent> StageClearPresentation;
