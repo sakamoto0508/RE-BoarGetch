@@ -63,10 +63,13 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
+	friend class FStagePresentationReentryTest;
 	/** Retryの遷移オプションと進行データ（クリア済みか）から再生モードを決めます。SaveDataは読むだけです。 */
 	EStageIntroductionMode ResolveMode() const;
 	/** Directorの完了報告。GameModeへ1回だけ伝えます。 */
 	void Finish();
+	/** 現在のDirectorからの完了報告だけを受理します。 */
+	void FinishFromDirector(TWeakObjectPtr<AStageIntroductionPresentationDirector> Source);
 
 	/** 進行状態。 */
 	EStageIntroductionRequestState State = EStageIntroductionRequestState::Idle;

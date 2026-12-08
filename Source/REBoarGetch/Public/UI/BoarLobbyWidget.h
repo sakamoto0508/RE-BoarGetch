@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "InputCoreTypes.h"
+#include "UI/StageDioramaCache.h"
 #include "UI/StageDioramaSwitch.h"
 #include "BoarLobbyWidget.generated.h"
 
@@ -14,12 +15,13 @@ class UStageConfig;
 class UTextBlock;
 class UBoarLoadoutEntry;
 class UScrollBox;
-class ABoarStagePreviewActor;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 enum class EBoarCRTSignal : uint8;
 
+/** 開始可能な選択ステージを、遷移を担当する購読先へ渡す。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLobbyStageStartRequested, UStageConfig*, StageConfig);
+/** ステージ選択を閉じ、呼び出し元へ操作を返す際の通知。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnLobbyStageSelectionClosed);
 
 /** Stage Selectの描画、Focus、入力、Carousel/Preview表現を担当するViewです。 */
@@ -94,6 +96,22 @@ protected:
 	/** 前のステージカードの通常不透明度（0～1）。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Stage Select", meta = (ClampMin = "0", ClampMax = "1"))
 	float PreviousCardOpacity = .58f;
+
+	/** 一覧でロック中のステージ項目に設定する不透明度（0〜1）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Select|Cards", meta = (ClampMin = "0", ClampMax = "1"))
+	float LockedStageEntryOpacity = 0.45f;
+
+	/** カルーセルの左右のカードの大きさ。中央のカードに対する倍率。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Select|Cards", meta = (ClampMin = "0"))
+	float CarouselSideCardScale = .72f;
+
+	/** ロック中または次のステージカードに使う彩度倍率。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Select|Cards", meta = (ClampMin = "0"))
+	float DimmedCardSaturation = .18f;
+
+	/** 前のステージカードに使う彩度倍率。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Select|Cards", meta = (ClampMin = "0"))
+	float PreviousCardSaturation = .5f;
 
 	/** 次のステージカードの通常不透明度（0～1）。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Stage Select", meta = (ClampMin = "0", ClampMax = "1"))
@@ -198,15 +216,11 @@ protected:
 	TArray<FName> DepartGlowNames;
 
 private:
-	UMaterialInstanceDynamic* GetDioramaBrush(const FBoarStageSelectViewData& Stage);
+	/** カードからジオラマの描画参照を外し、画面外のプレビューを破棄します。 */
 	void ReleasePreviews();
-	/** 表示範囲内のミニチュアActorをStageIdで保持する。 */
+	/** この画面の表示期間だけ保持するジオラマ。編集用設定はWidgetのClass Defaultsに残します。 */
 	UPROPERTY(Transient)
-	TMap<FName, TObjectPtr<ABoarStagePreviewActor>> PreviewActors;
-
-	/** カード描画用のBrushをStageIdで保持する。 */
-	UPROPERTY(Transient)
-	TMap<FName, TObjectPtr<UMaterialInstanceDynamic>> PreviewBrushes;
+	FStageDioramaCache Previews;
 
 	UFUNCTION()
 	void RefreshSelectedStage();
@@ -274,6 +288,7 @@ private:
 
 	/** 表示直後のフォーカス設定を次のTickに持ち越すか。 */
 	bool bInitialFocusPending = false;
+	/** ステージ送りが自前でSEを鳴らす間、フォーカス変更側の共通SEを抑止する。 */
 	bool bStageStepInProgress = false;
 
 	UFUNCTION()

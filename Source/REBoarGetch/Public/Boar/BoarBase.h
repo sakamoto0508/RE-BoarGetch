@@ -5,6 +5,7 @@
 #include "Boar/BoarDataAsset.h"
 #include "Boar/BoarEscapeMotionTypes.h"
 #include "Boar/BoarEscapeMotion.h"
+#include "Boar/BoarStamina.h"
 #include "GameFramework/Character.h"
 #include "Navigation/PathFollowingComponent.h"
 #include "BoarBase.generated.h"
@@ -37,6 +38,13 @@ public:
 	ABoarBase(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 	/** GameModeからBeginPlay前に呼べる、個体設定の初期化です。 */
 	void InitializeForStage();
+
+	/**
+	 * Stage進行側からAIと移動を停止・再開します。停止時は移動要求とBrainを止め、移動を無効化してループSEを止めます。
+	 * 再開時は未捕獲のBoarだけBrainを再開し、慣性を消してWalkingに戻します。捕獲済みでは慣性だけを消します。
+	 * 呼び出すたびに反映します。捕獲状態・スタミナ・局所演出の倍率はそれぞれの所有者が管理します。
+	 */
+	void SetStageStopped(bool bStopped);
 	/** 種別設定と初期スタミナを適用します。 */
 	virtual void BeginPlay() override;
 	/** 種別がスタミナを使用する場合に消費・回復状態を更新します。 */
@@ -207,13 +215,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Boar|AI")
 	bool ShouldPreferEscape() const;
 
-	/** 青イノシシのスタミナ比率(0-1)を返します。 */
+	/** スタミナの残量比（0〜1）。非対応種別や最大値が無効な場合は1を返します。 */
 	UFUNCTION(BlueprintPure, Category = "Boar|AI")
 	float GetStaminaNormalized() const;
 
-	/** 青イノシシがスタミナ回復待機中か返します。 */
+	/** スタミナの回復状態を返します。停止・減速の適用は種別設定で決まります。 */
 	UFUNCTION(BlueprintPure, Category = "Boar|AI")
-	bool IsStaminaRecovering() const { return bIsRecoveringStamina; }
+	bool IsStaminaRecovering() const { return Stamina.IsRecovering(); }
 
 	/** スタミナ切れ中に移動を止める種別か返します。StateTreeの回復State判定に使用します。 */
 	bool ShouldStopWhileRecoveringStamina() const { return ActiveSettings.bUseStamina && ActiveSettings.bStopWhileRecoveringStamina; }
@@ -388,6 +396,7 @@ public:
 
 private:
 	friend class FBoarGameplayRegressionTest;
+	friend class FBoarArchetypeAudioTest;
 	/** 種別設定を初期化済みか。 */
 	bool bSettingsInitialized = false;
 	
@@ -413,8 +422,11 @@ private:
 	/** 種別ごとの共通AIパラメータを適用します。 */
 	void ApplyArchetypeDefaults();
 
-	/** 種別に応じたスタミナ更新を行います。 */
+	/** 進行可能なStageのActor Tickからゲーム時間（秒）でスタミナを進め、結果を移動とSEへ反映します。 */
 	void UpdateStamina(float DeltaSeconds);
+
+	/** BP互換の表示プロパティに、スタミナの正本から現在値を反映します。 */
+	void RefreshStaminaReadouts();
 
 	/** 逃走・スタミナ状態からMaxWalkSpeedを決定します。速度変更はこの関数に集約します。 */
 	void ApplyMovementSpeed();
@@ -496,12 +508,12 @@ private:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Boar|Components", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UBoarDiscoveryIconComponent> DiscoveryIconComponent;
 
-	/** 檻から解放するときにNavMesh上の出現地点を探す半径です。 */
+	/** 檻から解放するときにNavMesh上の出現地点を探す半径（cm）。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Boar|Capture",
 		meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
 	float ReleaseRadius = 300.0f;
 
-	/** 解放移動を完了と判定する目的地からの距離です。 */
+	/** 解放移動を完了と判定する目的地からの距離（cm）。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Boar|Capture",
 		meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
 	float ReleaseAcceptanceRadius = 50.0f;
@@ -551,13 +563,16 @@ private:
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Boar|AI", meta = (AllowPrivateAccess = "true"))
 	float PerceivedCageDistance = BIG_NUMBER;
 
-	/** 現在スタミナです。 */
-	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Boar|AI|Stamina",meta = (AllowPrivateAccess = "true"))
-	float CurrentStamina = 100.0f;
+	/** このActorの寿命中、残量と回復状態を値で所有する。 */
+	FBoarStamina Stamina;
 
-	/** スタミナ回復待機中かです。 */
+	/** 既存のBPとDetails向けの残量表示。ゲームプレイはStaminaを参照する。 */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Boar|AI|Stamina",meta = (AllowPrivateAccess = "true"))
-	bool bIsRecoveringStamina = false;
+	float CurrentStamina;
+
+	/** 既存のBPとDetails向けの回復状態表示。ゲームプレイはStaminaを参照する。 */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Boar|AI|Stamina",meta = (AllowPrivateAccess = "true"))
+	bool bIsRecoveringStamina;
 
 	/** 逃走State中かです。StateTreeの逃走タスクが切り替えます。 */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Boar|AI", meta = (AllowPrivateAccess = "true"))

@@ -5,6 +5,7 @@
 #include "BoarConfirmationWidget.generated.h"
 
 class UButton;
+/** 確認画面で確定ならtrue、取消ならfalseを、後続処理を所有する呼び出し元に通知する。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnBoarConfirmationDecision, bool, bConfirmed);
 
 /** 文面・装飾はBlueprint、選択後の処理は呼び出し元が管理します。 */

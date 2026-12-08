@@ -10,6 +10,7 @@ class APawn;
 class UBoarGadgetSubsystem;
 enum class EGadgetUseStyle : uint8;
 
+/** 現在の装備枠を読み直せるよう、装備内容を反映した後に通知する。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnGadgetLoadoutChanged);
 
 // プレイヤーが所持するガジェットを管理するComponentです。

@@ -8,8 +8,11 @@
 class UBoarSaveGame;
 class UStageConfig;
 class AGadgetBase;
+
+/** ガジェット解放や展示設定など、進行データの個別トピックを引数なしで通知する型。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnGadgetsUnlocked);
 
+/** 保存に成功した進行データを公開した後、再取得を促すC++通知。 */
 DECLARE_MULTICAST_DELEGATE(FOnBoarProgressChanged);
 
 /** 永続進行の読み書きを集約します。失敗・中断した挑戦から進行を保存しません。 */

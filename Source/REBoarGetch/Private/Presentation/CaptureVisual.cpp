@@ -1,5 +1,10 @@
 #include "Presentation/CaptureVisual.h"
 
+#include "Component/CapturePresentationComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "NiagaraComponent.h"
+
 namespace CaptureVisual
 {
 	/** 0除算を避けるための最小の長さ（秒）。 */
@@ -133,4 +138,100 @@ FCaptureTeleportShape FCaptureVisual::GetTeleportShape(const FVector& CaptureLoc
 	}
 
 	return Shape;
+}
+
+void FCaptureVisualTarget::UpdateGlowAndRing(const FCaptureVisualTimeline& Timeline, const FCaptureGlowSettings& GlowSettings,
+	const FLinearColor& CaptureColor, float VFXScale)
+{
+	// ---- 発光 ----
+	if (Glow)
+	{
+		const FCaptureGlowSample Sample = FCaptureVisual::SampleGlow(Age, Timeline, GlowSettings);
+		Glow->SetScalarParameterValue(TEXT("GlowAmount"), Sample.Amount);
+		Glow->SetVectorParameterValue(TEXT("GlowColor"), Sample.Color);
+	}
+
+	// ---- 捕獲リング（広がってから、転送完了に向けて薄くなる） ----
+	if (IsValid(VFX))
+	{
+		VFX->SetDesiredAge(Age);
+
+		const FCaptureRingSample Ring = FCaptureVisual::SampleRing(Age, Timeline);
+		VFX->SetWorldScale3D(FVector(VFXScale * Ring.ScaleMultiplier));
+		VFX->SetVariableLinearColor(TEXT("User.Color"),
+			FLinearColor(CaptureColor.R, CaptureColor.G, CaptureColor.B, Ring.Alpha));
+	}
+}
+
+void FCaptureVisualTarget::UpdateDataConversion(const FCaptureVisualTimeline& Timeline, float EndWidthScale, float RiseDistance)
+{
+	if (!bDataStarted)
+		return;
+
+	const float DataAge = FMath::Max(0.f, Age - Timeline.DataStart);
+	const FCaptureDataSample Data = FCaptureVisual::SampleData(DataAge, Timeline, EndWidthScale);
+
+	if (DataMaterial)
+	{
+		DataMaterial->SetScalarParameterValue(TEXT("DissolveProgress"), Data.DissolveProgress);
+		DataMaterial->SetScalarParameterValue(TEXT("GlowAmount"), Data.GlowAmount);
+	}
+
+	if (IsValid(DataMesh) && Mesh.IsValid())
+	{
+		DataMesh->SetRelativeLocation(Mesh->GetRelativeLocation() + FVector(0, 0, RiseDistance * Data.RiseProgress));
+
+		// 上昇しながら横方向に細く吸い込まれる（残像Proxyだけを変形し、元のMeshは変えない）。
+		const FVector Base = Mesh->GetRelativeScale3D();
+		DataMesh->SetRelativeScale3D(FVector(Base.X * Data.WidthScale, Base.Y * Data.WidthScale, Base.Z));
+	}
+
+	if (IsValid(DataVFX))
+	{
+		DataVFX->SetDesiredAge(DataAge);
+	}
+}
+
+bool FCaptureVisualTarget::RestoreVisuals()
+{
+	if (bRestored)
+		return false;
+
+	bRestored = true;
+
+	if (Mesh.IsValid() && Glow && Mesh->GetOverlayMaterial() == Glow)
+	{
+		Mesh->SetOverlayMaterial(OriginalOverlay);
+	}
+
+	if (Mesh.IsValid())
+	{
+		Mesh->SetVisibility(bOriginalVisible, false);
+	}
+
+	if (IsValid(DataMesh))
+	{
+		DataMesh->DestroyComponent();
+	}
+
+	if (IsValid(DataVFX))
+	{
+		DataVFX->DestroyComponent();
+	}
+
+	if (IsValid(VFX))
+	{
+		VFX->DestroyComponent();
+	}
+
+	if (IsValid(TeleportVFX))
+	{
+		TeleportVFX->DestroyComponent();
+	}
+
+	DataMesh = nullptr;
+	DataVFX = nullptr;
+	VFX = nullptr;
+	TeleportVFX = nullptr;
+	return true;
 }

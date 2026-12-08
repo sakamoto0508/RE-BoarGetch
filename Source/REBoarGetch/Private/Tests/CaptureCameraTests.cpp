@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
+#include "Camera/CameraComponent.h"
 #include "Presentation/CaptureCamera.h"
 
 // FCaptureCameraはWorldもActorも使わないため、Bounds・向き・Sweepの結果を渡して計算だけを確かめる。
@@ -85,4 +86,35 @@ bool FCaptureCameraOrbitTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("測り直しで高さも0として報告"), Measure.GetMaxHeightOrZero(), 0.0f);
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCaptureCameraPunchInTest, "REBoarGetch.Spec.CaptureCamera.PunchInRestore",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCaptureCameraPunchInTest::RunTest(const FString& Parameters)
+{
+	using namespace CaptureCameraTests;
+	auto* Camera = NewObject<UCameraComponent>();
+	Camera->SetFieldOfView(90.f);
+
+	FCaptureCameraPunchIn PunchIn;
+	PunchIn.Begin(Camera);
+	PunchIn.Update(10.f, 0.2f, 0.4f);
+	TestEqual(TEXT("軌道省略時のPunch Inを適用する"), Camera->FieldOfView, 80.f, Tolerance);
+	PunchIn.Restore();
+	TestEqual(TEXT("中断で元のFOVに戻す"), Camera->FieldOfView, 90.f, Tolerance);
+
+	PunchIn.Update(10.f, 0.2f, 0.4f);
+	TestEqual(TEXT("Pauseからの再開でPunch Inに戻る"), Camera->FieldOfView, 80.f, Tolerance);
+	Camera->SetFieldOfView(100.f);
+	PunchIn.Restore();
+	PunchIn.Restore();
+	TestEqual(TEXT("別の演出が変更したFOVを保持する"), Camera->FieldOfView, 100.f, Tolerance);
+
+	PunchIn.Begin(nullptr);
+	PunchIn.Update(10.f, 0.2f, 0.4f);
+	PunchIn.Restore();
+	TestEqual(TEXT("無効なカメラで開始しても以前のカメラを触らない"), Camera->FieldOfView, 100.f, Tolerance);
+	return true;
+}
+
 #endif

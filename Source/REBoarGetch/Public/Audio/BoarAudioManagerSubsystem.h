@@ -35,8 +35,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Audio", meta = (WorldContext = "WorldContextObject"))
 	void PlaySoundEffect2D(UObject* WorldContextObject, USoundBase* Sound, float VolumeMultiplier = 1.0f, float PitchMultiplier = 1.0f);
 
-	/** 停止・Pause・音色更新が必要な演出用。再生の寿命は呼び出し側で管理する。 */
+	/** 演出用の2D SEを開始します。終了時に自動破棄されるため、演出側は弱参照で保持し、中断はStopManagedSoundへ要求します。 */
 	UAudioComponent* SpawnSoundEffect2D(UObject* WorldContextObject, USoundBase* Sound, float VolumeMultiplier, float PitchMultiplier);
+
+	/**
+	 * 登録済みで再生中のSEの演出倍率を置き換え、音源補正・ユーザー設定と合成した音量を即時反映します。
+	 * ゲームスレッドから呼び出します。停止済み・未登録のComponentは無視し、参照の所有権や再生状態は変えません。
+	 */
+	void SetManagedSoundEffectVolume(UAudioComponent* Component, float VolumeMultiplier);
 
 	/**
 	 * Levelごとの既定BGMを適用します。BGMが未設定ならフェードアウトして止め、前のLevelのBGMを残しません。
@@ -122,6 +128,15 @@ public:
 	virtual void Deinitialize() override;
 
 private:
+	/** カテゴリとMasterの設定をSEの基本音量に合成します。 */
+	float MixSoundEffectVolume(float BaseVolume) const;
+
+	/** 再生中のSEを弱参照で登録し、音源補正済みの基本音量を保持します。 */
+	void RegisterManagedSoundEffect(UAudioComponent& Component, float BaseVolume);
+
+	/** 停止・自然終了・再生失敗の通知を購読し、音量更新の対象から外します。 */
+	void WatchManagedPlayback(UAudioComponent& Component);
+
 	/** @brief Master音量とBGM音量を合成し、再生中Componentへ適用します。 */
 	void ApplyBGMVolume();
 
@@ -151,14 +166,21 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> BGMComponent;
 
+	/** 曲の切替・停止後もフェードアウトが終わるまでは、弱参照で音量設定を反映します。 */
+	TSet<TWeakObjectPtr<UAudioComponent>> FadingOutBGMs;
+
 	/** Level / Stage BGMとして再生中か。音源側のLoopingが無効でも、最後まで再生したら頭から再生し直します（ジングルはループしない）。 */
 	bool bLoopCurrentBGM = false;
 
 	/** Level遷移をまたいで鳴っている直近のPortal Activate音。自動破棄されるため寿命は延ばさず、重複防止の停止にだけ使う。 */
 	TWeakObjectPtr<UAudioComponent> PortalActivateComponent;
 
-	/** SE音量の変更を反映する再生中Componentと、その個別音量倍率です。 */
+	/** 再生中のSEへの弱参照と、音源補正×最新の演出倍率です。 */
 	TMap<TWeakObjectPtr<UAudioComponent>, float> ManagedSoundEffects;
+
+#if WITH_DEV_AUTOMATION_TESTS
+	friend class FBoarManagedSoundEffectVolumeTest;
+#endif
 
 	/** 現在再生対象として管理しているBGMアセットです。 */
 	UPROPERTY(Transient)

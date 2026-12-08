@@ -14,7 +14,6 @@
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Presentation/BoarImpactShockwave.h"
-#include "UObject/ConstructorHelpers.h"
 #include "ACFCameraBlueprintLibrary.h"
 #include "ACFCameraSubsystem.h"
 #include "Effects/ACFCameraEffect.h"
@@ -96,22 +95,6 @@ UCageVisualComponent::UCageVisualComponent()
 	Gauge->SetTwoSided(true);
 	Gauge->SetManuallyRedraw(true);
 	Gauge->SetTickWhenOffscreen(false);
-
-	// 既定のVFX。BP_CageのCagePresentation（Details）で差し替え・解除できる。命中はプレイヤー被弾と同じ衝撃波を共有する。
-	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> HitFinder(TEXT("/Game/REBoarGetch/Art/VFX/Player/NS_PlayerHitImpact"));
-	HitVFX = HitFinder.Object;
-	static ConstructorHelpers::FObjectFinder<UACFCameraEffectPreset> CameraFinder(TEXT("/Game/DataAssets/Camera/DA_PlayerHitCameraEffect"));
-	BreakCameraEffect = CameraFinder.Object;
-
-	// 破壊・復旧の状態演出の既定Asset（SourceArt/CageState/Scripts/ue_setup_cage_state.pyで生成）。
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> FrameStateFinder(TEXT("/Game/Art/Materials/Cage/MI_CageFrameState"));
-	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> ShortCircuitFinder(TEXT("/Game/REBoarGetch/Art/VFX/Cage/NS_CageShortCircuit"));
-	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> ReconstructFinder(TEXT("/Game/REBoarGetch/Art/VFX/Cage/NS_CageReconstruct"));
-	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> RingFinder(TEXT("/Game/REBoarGetch/Art/VFX/Cage/NS_CageRestoreRing"));
-	FrameStateMaterial = FrameStateFinder.Object;
-	ShortCircuitVFX = ShortCircuitFinder.Object;
-	ReconstructVFX = ReconstructFinder.Object;
-	RestoreRingVFX = RingFinder.Object;
 
 	SourceColorParameterNames = {TEXT("Tint"), TEXT("DiffuseColor")};
 	// SM_Cageの黄色いキャップ（Slot 2）。下段の4隅のキャップが台座に残り、赤い警告灯になる。

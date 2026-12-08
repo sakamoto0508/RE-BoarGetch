@@ -24,7 +24,8 @@ AGadgetTestTarget::AGadgetTestTarget()
 	Mesh->SetStaticMesh(Shape.Object);
 
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Mat(GadgetTestTarget::IdleMaterialPath);
-	Mesh->SetMaterial(0, Mat.Object);
+	IdleMaterial = Mat.Object;
+	Mesh->SetMaterial(0, IdleMaterial);
 
 	Mesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
 	Mesh->SetGenerateOverlapEvents(true);
@@ -33,13 +34,16 @@ AGadgetTestTarget::AGadgetTestTarget()
 
 void AGadgetTestTarget::ActivateByAttack_Implementation(AActor*, AActor*)
 {
-	Mesh->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, GadgetTestTarget::HitMaterialPath));
+	// 命中するまでは追加のMaterialをロードせず、一度取得したら的が生きている間は再利用する。
+	if (!HitMaterial)
+		HitMaterial = LoadObject<UMaterialInterface>(nullptr, GadgetTestTarget::HitMaterialPath);
+	Mesh->SetMaterial(0, HitMaterial);
 	GetWorldTimerManager().SetTimer(ResetTimer, this, &AGadgetTestTarget::ResetColor, HitColorDuration, false);
 }
 
 void AGadgetTestTarget::ResetColor()
 {
-	Mesh->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, GadgetTestTarget::IdleMaterialPath));
+	Mesh->SetMaterial(0, IdleMaterial);
 }
 
 void AGadgetTestTarget::EndPlay(const EEndPlayReason::Type Reason)

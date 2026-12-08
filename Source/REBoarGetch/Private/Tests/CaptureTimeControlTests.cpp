@@ -1,5 +1,10 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
+#include "Misc/ScopeExit.h"
+#include "Boar/BoarBase.h"
+#include "Boar/BoarMovementComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/World.h"
 #include "Presentation/CaptureTimeControl.h"
 
 // FCaptureTimeControl・FPresentationAnimRateはWorldもActorも使わないため、経過時間・調整値・Meshの倍率を渡して判定だけを確かめる。
@@ -83,4 +88,55 @@ bool FCaptureTimeControlAnimRateTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("復元時に変わっていたら戻さない"), Changed.Restore(1.5f).IsSet());
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCaptureLocalSlowTest, "REBoarGetch.Spec.CaptureTimeControl.LocalSlowRestore",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCaptureLocalSlowTest::RunTest(const FString& Parameters)
+{
+	using namespace CaptureTimeControlTests;
+	const auto Initialization = UWorld::InitializationValues().AllowAudioPlayback(false)
+		.CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false);
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true,
+		ERHIFeatureLevel::Num, &Initialization);
+	if (!TestNotNull(TEXT("局所減速を検証するWorld"), World))
+		return false;
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	auto* First = World->SpawnActor<ABoarBase>(FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+	auto* Second = World->SpawnActor<ABoarBase>(FVector(100.0, 0.0, 0.0), FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("最初のBoar"), First) || !TestNotNull(TEXT("2体目のBoar"), Second))
+		return false;
+	auto* Movement = Cast<UBoarMovementComponent>(First->GetCharacterMovement());
+	if (!TestNotNull(TEXT("演出倍率を適用する移動コンポーネント"), Movement))
+		return false;
+
+	FCaptureLocalSlow Slow;
+	const FCaptureTimeControlSettings Settings;
+	constexpr float Radius = 300.f;
+	Slow.Collect(World, FVector::ZeroVector, Radius);
+	Slow.Apply(FCaptureTimeControl::GetScale(ECaptureTimePhase::HitStop, Settings));
+	Slow.Collect(World, Second->GetActorLocation(), Radius);
+	Slow.Apply(FCaptureTimeControl::GetScale(ECaptureTimePhase::Slow, Settings));
+	TestEqual(TEXT("再収集した対象に減速が重ならない"), Movement->GetPresentationTimeScale(), Settings.SlowAnimRate, Tolerance);
+	TestEqual(TEXT("同じ共有演出の2体目にも適用する"), Second->GetMesh()->GlobalAnimRateScale, Settings.SlowAnimRate, Tolerance);
+
+	constexpr float GameplaySpeed = 500.f;
+	Movement->MaxWalkSpeed = GameplaySpeed;
+	Second->Destroy();
+	Slow.Restore();
+	Slow.Restore();
+	TestEqual(TEXT("終了で移動の演出用倍率を戻す"), Movement->GetPresentationTimeScale(), 1.f, Tolerance);
+	TestEqual(TEXT("終了でアニメーション倍率を戻す"), First->GetMesh()->GlobalAnimRateScale, 1.f, Tolerance);
+	TestEqual(TEXT("演出中に変更したGameplay速度を保持する"), Movement->MaxWalkSpeed, GameplaySpeed, Tolerance);
+
+	Slow.Apply(FCaptureTimeControl::GetScale(ECaptureTimePhase::Slow, Settings));
+	TestEqual(TEXT("Pause解除後の再適用では対象を保持する"), Movement->GetPresentationTimeScale(), Settings.SlowAnimRate, Tolerance);
+	Slow.Reset();
+	TestEqual(TEXT("共有演出を破棄する前に演出用倍率を解除する"), Movement->GetPresentationTimeScale(), 1.f, Tolerance);
+	return true;
+}
+
 #endif

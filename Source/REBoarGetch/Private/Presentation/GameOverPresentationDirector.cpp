@@ -44,9 +44,6 @@ namespace GameOverPresentation
 	/** ダウンアニメーションの再生速度の下限。 */
 	constexpr float MinDownPlayRate = .1f;
 
-	/** ダウン前に再生中のMontageを止めるBlend時間と、演出終了時にダウンMontageを止めるBlend時間（秒）。 */
-	constexpr float StopOtherMontagesBlend = .08f;
-	constexpr float StopDownMontageBlend = .1f;
 
 	/** ダウンMontageの終端からこの秒数手前で一時停止し、倒れた姿勢を保つ（終端まで行くとAnimBPへ戻るため）。 */
 	constexpr float DownHoldBeforeEnd = .04f;
@@ -724,7 +721,7 @@ void AGameOverPresentationDirector::EndPlay(const EEndPlayReason::Type Reason)
 	EndHitStop();
 	RestoreGadgetGlow();
 
-	// SpringArm・FollowCameraを演出前の値へ戻す。
+	// ACFの出力抑制を解除する前に通常カメラを戻し、演出用のSpringArm・FOVを次の出力へ持ち越さない。
 	if (Arm.IsValid() && bCameraStarted)
 	{
 		Arm->TargetArmLength = OrigArmLength;
@@ -751,7 +748,7 @@ void AGameOverPresentationDirector::EndPlay(const EEndPlayReason::Type Reason)
 	if (ABoarPlayerCharacter* Player = GetPresentationPlayer(); Player && Player->GetMesh())
 	{
 		FPresentationMontage::Stop(*Player->GetMesh(), DownMontage, bSingleNode, bDownStarted,
-			GameOverPresentation::StopDownMontageBlend);
+			StopDownMontageBlend);
 	}
 
 	if (ABoarPlayerController* PC = GetPresentationController())

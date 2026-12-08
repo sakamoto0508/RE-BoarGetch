@@ -3,6 +3,7 @@
 #include "GameFramework/Actor.h"
 #include "BoarArchiveDisplay.generated.h"
 
+/** 確定済みの展示枠から外観を更新した後、連動するサインなどに通知する。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnArchiveDisplayRefreshed);
 
 /** 展示Visualのみ。AI・移動・HP・捕獲・Save更新は持ちません。 */

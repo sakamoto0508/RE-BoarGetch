@@ -7,8 +7,9 @@ class ABoarPlayerCharacter;
 class ABoarPlayerController;
 class USoundBase;
 
-// 演出の順序・タイミング・使用Asset（Montage / SE / VFX等）は派生Blueprintの OnPresentationStarted で組み立て、完了時に FinishPresentation を呼びます。開始・タイムアウト・中断・GameModeへの完了通知は所有Component（C++）が管理し、このActorはGameplayの判定や保存を行いません。Transientで生成され、Level遷移・中断時のEndPlayで変更した見た目を元に戻します。演出の経過時間（Age・TickPresentation）は実時間で進みます。
-/** Stage終了演出（Stage Clear / Game Over）の演出側の基底Actorです。 */
+// 開始・タイムアウト・中断とGameModeへの完了通知は所有Componentが管理する。
+// 派生C++とBPが実時間で演出を進め、完了時はFinishPresentationを呼ぶ。中断時の復元は派生DirectorのEndPlayで行う。
+/** Stage Intro・Clear・Game Overで使う演出Actorの基底。実時間の進行と所有側への完了通知を担当する。 */
 UCLASS(Abstract, Blueprintable, NotPlaceable)
 class REBOARGETCH_API ABoarPresentationDirector : public AActor
 {
@@ -17,7 +18,7 @@ class REBOARGETCH_API ABoarPresentationDirector : public AActor
 public:
 	ABoarPresentationDirector();
 
-	/** 所有Componentから呼ばれます。BPの OnPresentationStarted を発行します。 */
+	/** 生成直後に所有Componentが一度呼びます。完了通知を保持し、実時間計測を開始して、C++・BPの順に開始処理を呼びます。 */
 	void BeginPresentation(ABoarPlayerController* InController, FSimpleDelegate InOnFinished);
 
 	/** 演出完了をC++の進行制御へ報告します（2回目以降は無視）。 */
@@ -63,7 +64,7 @@ protected:
 	virtual void TickPresentation(float RealDeltaSeconds) {}
 
 private:
-	/** ローカルの演出カメラ・HUD・入力を操作するController参照。 */
+	/** ローカルの演出カメラ・HUD・入力を操作するControllerへの弱参照。レベル遷移での寿命は延ばさない。 */
 	TWeakObjectPtr<ABoarPlayerController> Controller;
 	/** 演出完了を進行側へ通知するコールバック。 */
 	FSimpleDelegate OnFinished;
@@ -71,6 +72,6 @@ private:
 	bool bFinished = false;
 	/** Director開始からの実時間（秒）。 */
 	float Age = 0.f;
-	/** 実時間Deltaを計算する直前の時刻（秒）。 */
+	/** Worldの実時間で前回更新した時刻（秒）。次のTickとの差分に使う。 */
 	double LastRealTime = 0.0;
 };

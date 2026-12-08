@@ -61,13 +61,22 @@ struct FPlayerActionStatus
 struct REBOARGETCH_API FPlayerActionRules
 {
 	/**
-	 * Gadgetの使用状態に関係なく、すべての行動入力を止める状態か（Stage停止・Stun・Downed）。
-	 * 操作ごとの許可判定は必ずこの条件を含みます。
+	 * 通常のGameplay行動を止める条件です（Stage停止・Stun・Downed）。
+	 * 視点入力や空中アミ専用の操舵など、個別の契約を持つ操作には専用の判定を使います。
 	 */
 	static bool IsGameplayBlocked(const FPlayerActionStatus& Status);
 
 	/** 移動・ジャンプ・ダッシュを受け付けられるか。使用中は開始時に保存した移動可否に従います。 */
 	static bool CanUseMovement(const FPlayerActionStatus& Status);
+
+	/**
+	 * 水平移動入力を受け取れるか。空中アミ専用の操舵が有効なら、Stun・Downed以外では
+	 * 通常の移動可否に関わらず許可します。Controllerの入力ロックは実際の入力適用時に従います。
+	 */
+	static bool CanApplyMovementInput(const FPlayerActionStatus& Status, bool bAirSteering);
+
+	/** 進行中の接触被弾を状態上受けられるか。接触相手の有効性・攻撃窓・HP処理は呼び出し側が扱います。 */
+	static bool CanReceiveBoarContact(const FPlayerActionStatus& Status, bool bInvincible);
 
 	/** プレイ中のクイックSlot切替を受け付けられるか。Hold使用中は可、OneShot使用中（アミ・空中アミ）は不可です。 */
 	static bool CanSwitchGadgetSlot(const FPlayerActionStatus& Status);

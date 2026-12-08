@@ -57,6 +57,31 @@ bool FPlayerActionRulesPermissionTest::RunTest(const FString& Parameters)
 	FPlayerActionStatus AirNet = Hold;
 	AirNet.bAirNetDropActive = true;
 	TestFalse(TEXT("空中アミ中はSlotを切り替えない"), FPlayerActionRules::CanSwitchGadgetSlot(AirNet));
+
+	// 通常移動・空中アミ操舵・被弾は条件が異なるため、旧Characterの判定を同じ入力で比較する。
+	for (bool bStageAllowed : {false, true})
+	for (bool bStunned : {false, true})
+	for (bool bDowned : {false, true})
+	for (bool bGadgetInUse : {false, true})
+	for (bool bGadgetAllowsMovement : {false, true})
+	{
+		FPlayerActionStatus Status;
+		Status.bStageProgressAllowed = bStageAllowed;
+		Status.bStunned = bStunned;
+		Status.bDowned = bDowned;
+		Status.bGadgetInUse = bGadgetInUse;
+		Status.bGadgetUseAllowsMovement = bGadgetAllowsMovement;
+
+		const bool bLegacyCanMove = bStageAllowed && !bStunned && !bDowned
+			&& (!bGadgetInUse || bGadgetAllowsMovement);
+		TestEqual(TEXT("通常移動は旧判定と一致"), FPlayerActionRules::CanApplyMovementInput(Status, false), bLegacyCanMove);
+		TestEqual(TEXT("空中アミ操舵もStage停止・Stun・Downedで拒否"),
+			FPlayerActionRules::CanApplyMovementInput(Status, true), bStageAllowed && !bStunned && !bDowned);
+
+		TestEqual(TEXT("無敵でない場合の被弾可否は旧判定と一致"),
+			FPlayerActionRules::CanReceiveBoarContact(Status, false), bStageAllowed && !bStunned && !bDowned);
+		TestFalse(TEXT("無敵中は行動や装備の状態に関係なく被弾を拒否"), FPlayerActionRules::CanReceiveBoarContact(Status, true));
+	}
 	return true;
 }
 

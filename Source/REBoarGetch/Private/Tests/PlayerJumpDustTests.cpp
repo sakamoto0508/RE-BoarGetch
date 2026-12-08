@@ -18,7 +18,6 @@ bool FBoarPlayerJumpDustTest::RunTest(const FString& Parameters)
 	// 着地の強さ：しきい値未満は出さず、範囲内は補間、上限以上は最大で頭打ち。
 	{
 		const UPlayerJumpDustComponent* Defaults = GetDefault<UPlayerJumpDustComponent>();
-		TestTrue(TEXT("既定のNiagaraが設定されている"), Defaults->DustSystem != nullptr);
 		TestFalse(TEXT("小さな段差（しきい値未満）では出さない"), Defaults->ResolveLandingSettings(Defaults->MinLandingFallSpeed - 1.0f).IsSet());
 
 		const TOptional<FPlayerJumpDustSettings> Weak = Defaults->ResolveLandingSettings(Defaults->MinLandingFallSpeed);
@@ -60,6 +59,9 @@ bool FBoarPlayerJumpDustTest::RunTest(const FString& Parameters)
 	UPlayerJumpDustComponent* Dust = Player->FindComponentByClass<UPlayerJumpDustComponent>();
 	UCharacterMovementComponent* Move = Player->GetCharacterMovement();
 	if (!TestNotNull(TEXT("Player BPにJumpDustComponentがある"), Dust) || !TestNotNull(TEXT("Movement"), Move))
+		return false;
+
+	if (!TestNotNull(TEXT("Player BPに保存された土煙Niagara"), Dust->DustSystem.Get()))
 		return false;
 
 	ACharacter* Character = Player;

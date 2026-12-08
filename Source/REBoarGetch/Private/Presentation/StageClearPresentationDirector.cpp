@@ -37,8 +37,6 @@ namespace StageClearPresentation
 
 	// ---- アニメーション ----
 
-	/** 演出終了時に勝利Montageを止めるBlend時間（秒）。 */
-	constexpr float StopMontageBlend = .1f;
 
 	// ---- VFX ----
 
@@ -52,10 +50,6 @@ namespace StageClearPresentation
 	const FVector DissolveFallbackMin(40, 40, 70);
 	const FVector DissolveFallbackMax(40, 40, 110);
 
-	/** 転送VFXを足元から少し浮かせる高さ（cm）、Scale、不透明度。 */
-	constexpr float TransferVFXLift = 2.f;
-	constexpr float TransferVFXScale = .7f;
-	constexpr float TransferVFXAlpha = .85f;
 
 	/** 0除算・極端に短い演出を避けるための各時間の下限（秒）。 */
 	constexpr float MinRampDuration = .01f;
@@ -103,6 +97,7 @@ void AStageClearPresentationDirector::BeginPlay()
 
 void AStageClearPresentationDirector::EndPlay(const EEndPlayReason::Type Reason)
 {
+	// 中断やLevel遷移でも、演出Actorの外にある対象メッシュとControllerの表示状態を復元する。
 	RestoreVisuals();
 	RestoreCamera();
 	Super::EndPlay(Reason);
@@ -722,7 +717,7 @@ void AStageClearPresentationDirector::RestoreVisuals()
 		}
 
 		FPresentationMontage::Stop(*Player->GetMesh(), VictoryMontage, bSingleNodePlayback, bMontagePlaying,
-			StageClearPresentation::StopMontageBlend);
+			StopMontageBlend);
 	}
 
 	DestroyParticles();

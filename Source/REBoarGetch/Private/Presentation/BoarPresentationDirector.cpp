@@ -19,7 +19,9 @@ void ABoarPresentationDirector::BeginPresentation(ABoarPlayerController* InContr
 	OnFinished = MoveTemp(InOnFinished);
 	LastRealTime = GetWorld()->GetRealTimeSeconds();
 	NativePresentationStarted();
-	OnPresentationStarted();
+	// C++側の開始失敗で既に完了・破棄された場合、BPで演出を起動し直さない。
+	if (!bFinished && IsValid(this) && !IsActorBeingDestroyed())
+		OnPresentationStarted();
 }
 
 void ABoarPresentationDirector::FinishPresentation()
@@ -27,9 +29,13 @@ void ABoarPresentationDirector::FinishPresentation()
 	if (bFinished)
 		return;
 
+	// 完了通知で所有側の処理が再入しても、同じ演出の完了を再通知しない。
 	bFinished = true;
 	UE_LOG(LogREBoarGetch, Log, TEXT("[Presentation] %s 終了（%.2f秒）"), *GetClass()->GetName(), Age);
-	OnFinished.ExecuteIfBound();
+	// コールバックはこの関数だけが所有し、通知中にDirectorが破棄されても実行中のDelegateを保ちます。
+	FSimpleDelegate Completion = MoveTemp(OnFinished);
+	OnFinished.Unbind();
+	Completion.ExecuteIfBound();
 }
 
 ABoarPlayerController* ABoarPresentationDirector::GetPresentationController() const

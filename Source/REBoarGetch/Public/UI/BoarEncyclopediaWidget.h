@@ -9,6 +9,7 @@ class UScrollBox;
 class UTextBlock;
 class UImage;
 class UButton;
+/** 図鑑の終了を通知し、呼び出し元に画面復帰を委ねる。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnBoarEncyclopediaClosed);
 
 /** 永続個体定義と確定済みSaveDataを読み取る図鑑です。保存処理は行いません。 */

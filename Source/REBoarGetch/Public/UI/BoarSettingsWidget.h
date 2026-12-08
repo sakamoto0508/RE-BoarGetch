@@ -9,6 +9,7 @@ class USlider;
 class UTextBlock;
 class UButton;
 
+/** 設定画面終了時に、TitleまたはPauseへの復帰を呼び出し元に委ねる通知。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnBoarSettingsClosed);
 
 /** Title/Pause共用。親画面への復帰と入力モードは呼び出し元が管理します。 */

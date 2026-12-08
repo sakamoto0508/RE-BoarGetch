@@ -30,7 +30,7 @@ class REBOARGETCH_API ACage : public AActor
 	GENERATED_BODY()
 
 protected:
-	/** HPを初期化し、初回のHP通知を行います。 */
+	/** GameModeから初期化されていない配置でも、同じ初期化経路を呼びます。 */
 	virtual void BeginPlay() override;
 	/** レベル終了時に再出現Timerを解除し、破棄後のCallback実行を防ぎます。 */
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -38,7 +38,7 @@ protected:
 public:
 	/** 収容範囲など、檻を構成するComponentの初期状態を構築します。 */
 	ACage();
-	/** GameModeがBeginPlay前に一度だけ実行するStage初期化です。 */
+	/** 初回だけHPと破壊状態を初期化して通知します。GameModeから先に呼べ、BeginPlayからの再実行では状態を維持します。 */
 	void InitializeForStage();
 	/** 無被弾時間と自然回復だけをゲーム時間で更新します。 */
 	virtual void Tick(float DeltaSeconds) override;
@@ -147,12 +147,12 @@ private:
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Cage", meta = (AllowPrivateAccess = "true"))
 	TArray<TObjectPtr<ABoarBase>> CapturedBoars;
 
-	/** 檻中央を基準にした収容位置のXYオフセットです。 */
+	/** 収容範囲の前方・右方向に沿った先頭枠のオフセット（cm）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cage|Capture Layout",
 		meta = (AllowPrivateAccess = "true"))
 	FVector2D CapturedBoarCenterOffset = FVector2D::ZeroVector;
 
-	/** 収容したイノシシ同士の配置間隔です。 */
+	/** 収容したイノシシを並べる格子の間隔（cm）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cage|Capture Layout",
 		meta = (AllowPrivateAccess = "true", ClampMin = "1.0"))
 	float CapturedBoarSpacing = 140.0f;
@@ -162,7 +162,7 @@ private:
 		meta = (AllowPrivateAccess = "true", ClampMin = "1"))
 	int32 CapturedBoarsPerRow = 3;
 
-	/** 檻の床面から追加する高さです。 */
+	/** 個体の足元を収容範囲の下端から持ち上げる高さ（cm）。収容範囲の上方向へ適用します。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cage|Capture Layout",
 		meta = (AllowPrivateAccess = "true"))
 	float CapturedBoarFloorOffset = 2.0f;

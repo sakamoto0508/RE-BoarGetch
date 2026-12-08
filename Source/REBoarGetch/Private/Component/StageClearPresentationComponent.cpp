@@ -63,7 +63,8 @@ void UStageClearPresentationComponent::BeginDirector()
 
 	Phase = EStageClearPresentationPhase::Playing;
 	PhaseAge = 0.f;
-	Director->BeginPresentation(PC, FSimpleDelegate::CreateUObject(this, &UStageClearPresentationComponent::Finish));
+	Director->BeginPresentation(PC, FSimpleDelegate::CreateUObject(
+		this, &UStageClearPresentationComponent::FinishFromDirector, TWeakObjectPtr<AStageClearPresentationDirector>(Director.Get())));
 }
 
 void UStageClearPresentationComponent::TickComponent(float DeltaTime, ELevelTick TickType,
@@ -85,7 +86,9 @@ void UStageClearPresentationComponent::TickComponent(float DeltaTime, ELevelTick
 		if (Capture && Capture->HasPendingCaptures())
 			Capture->CancelPresentation();
 
-		BeginDirector();
+		// 捕獲の確定通知でClear演出自体が中断されたら、Directorは起動しない。
+		if (Phase == EStageClearPresentationPhase::WaitingCapture)
+			BeginDirector();
 		return;
 	}
 
@@ -95,6 +98,12 @@ void UStageClearPresentationComponent::TickComponent(float DeltaTime, ELevelTick
 		UE_LOG(LogREBoarGetch, Warning, TEXT("[StageClear] 演出がタイムアウトしたかDirectorが失われたため、Resultを表示します。"));
 		Finish();
 	}
+}
+
+void UStageClearPresentationComponent::FinishFromDirector(TWeakObjectPtr<AStageClearPresentationDirector> Source)
+{
+	if (Source.IsValid() && Source.Get() == Director)
+		Finish();
 }
 
 void UStageClearPresentationComponent::Finish()
@@ -122,11 +131,12 @@ void UStageClearPresentationComponent::CancelPresentation()
 	if (Phase == EStageClearPresentationPhase::Idle)
 		return;
 
-	SetComponentTickEnabled(false);
-
-	if (IsValid(Director))
-		Director->Destroy();
-
+	AStageClearPresentationDirector* CancelledDirector = Director;
+	// EndPlayの同期処理から完了が届いても無視できるよう、破棄の前に演出との関連を外します。
 	Director = nullptr;
 	Phase = EStageClearPresentationPhase::Idle;
+	SetComponentTickEnabled(false);
+
+	if (IsValid(CancelledDirector))
+		CancelledDirector->Destroy();
 }

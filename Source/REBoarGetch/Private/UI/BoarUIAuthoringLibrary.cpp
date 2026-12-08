@@ -446,7 +446,7 @@ int32 UBoarUIAuthoringLibrary::ReplaceObjectReferencesInAsset(UObject* Asset, UO
 
 	// Widget Treeの各Widgetなど、Asset本体以外のObjectにも参照があるため、Package内を順に置き換える。
 	TArray<UObject*> Objects;
-	GetObjectsWithPackage(Asset->GetOutermost(), Objects, true);
+	GetObjectsWithPackage(Asset->GetOutermost(), Objects, EGetObjectsFlags::IncludeNestedObjects);
 	int32 Count = 0;
 	for (UObject* Object : Objects)
 	{

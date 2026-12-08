@@ -133,6 +133,7 @@ ABoarBase::ABoarBase(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<UBoarMovementComponent>(CharacterMovementComponentName))
 {
 	PrimaryActorTick.bCanEverTick = true;
+	RefreshStaminaReadouts();
 	CaptureComponent = CreateDefaultSubobject<UCaptureComponent>(TEXT("CaptureComponent"));
 
 	FootstepDustComponent = CreateDefaultSubobject<UFootstepDustComponent>(TEXT("FootstepDustComponent"));
@@ -267,9 +268,40 @@ void ABoarBase::InitializeForStage()
 		return;
 
 	ApplyArchetypeDefaults();
-	CurrentStamina = ActiveSettings.MaxStamina;
+	Stamina.InitializeForStage(ActiveSettings.MaxStamina, ActiveSettings.bUseStamina);
+	RefreshStaminaReadouts();
 	UpdateTickEnabled();
 	bSettingsInitialized = true;
+}
+
+void ABoarBase::SetStageStopped(bool bStopped)
+{
+	if (AAIController* AI = Cast<AAIController>(GetController()); IsValid(AI))
+	{
+		if (bStopped)
+			AI->StopMovement();
+
+		if (UBrainComponent* Brain = AI->GetBrainComponent(); IsValid(Brain))
+		{
+			if (bStopped)
+				Brain->StopLogic(TEXT("Stage stopped"));
+			else if (!IsCaptured())
+				Brain->RestartLogic();
+		}
+	}
+
+	if (UCharacterMovementComponent* Move = GetCharacterMovement())
+	{
+		// 開始前の慣性も残さない。Brainの通知で捕獲状態が変わり得るため、Walking復帰の直前に確認する。
+		Move->StopMovementImmediately();
+		if (bStopped)
+			Move->DisableMovement();
+		else if (!IsCaptured())
+			Move->SetMovementMode(MOVE_Walking);
+	}
+
+	if (bStopped)
+		StopBoarLoopingSounds();
 }
 
 // Tickが有効なのは原則としてスタミナ対応かつ未捕獲の個体だけ。
@@ -286,6 +318,9 @@ void ABoarBase::Tick(float DeltaSeconds)
 
 void ABoarBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (UWorld* World = GetWorld())
+		World->GetTimerManager().ClearTimer(AnimDebugTimerHandle);
+
 	// Destroy・Level遷移・PIE終了で向き追従や速度を変えたまま残さない。
 	ResetEscapeMotion();
 	StopBoarLoopingSounds();
@@ -493,10 +528,12 @@ bool ABoarBase::CanDetectTarget(const AActor* TargetActor, float Distance) const
 // 種別変更API。BPやデバッグ用途でランタイム切替できるようにする。
 void ABoarBase::SetBoarArchetype(EBoarArchetype NewArchetype)
 {
+	// 種別の再初期化で回復状態を捨てると回復完了イベントが来ないため、旧種別のループを明示的に止める。
+	StopBoarLoopingSounds();
 	BoarArchetype = NewArchetype;
 	ApplyArchetypeDefaults();
-	CurrentStamina = ActiveSettings.MaxStamina;
-	bIsRecoveringStamina = false;
+	Stamina.Reset(ActiveSettings.MaxStamina);
+	RefreshStaminaReadouts();
 	ResetEscapeMotion();
 }
 
@@ -539,7 +576,7 @@ void ABoarBase::GetTargetPreference(bool& bOutPreferPlayer, bool& bOutPreferCage
 // それ以外は設定された優先度で判定する。
 bool ABoarBase::ShouldPreferEscape() const
 {
-	if (ActiveSettings.bUseStamina && bIsRecoveringStamina)
+	if (ActiveSettings.bUseStamina && Stamina.IsRecovering())
 		return true;
 
 	return ActiveSettings.EscapePriorityWeight > FMath::Max(ActiveSettings.PlayerPriorityWeight,
@@ -663,8 +700,8 @@ void ABoarBase::ReleaseBoar()
 		It->ForgetBoar(this);
 
 	// 回復停止中に捕獲された個体が速度0のまま解放移動できなくならないよう、スタミナを満タンへ戻す。
-	CurrentStamina = ActiveSettings.MaxStamina;
-	bIsRecoveringStamina = false;
+	Stamina.Reset(ActiveSettings.MaxStamina);
+	RefreshStaminaReadouts();
 	bIsEscaping = false;
 	ResetEscapeMotion();
 	ApplyMovementSpeed();
@@ -734,12 +771,13 @@ void ABoarBase::FinishReleaseMovement()
 // スタミナの正規化値を返す。スタミナ非対応種別は常に1.0を返す。
 float ABoarBase::GetStaminaNormalized() const
 {
-	if (!ActiveSettings.bUseStamina || ActiveSettings.MaxStamina <= KINDA_SMALL_NUMBER)
-	{
-		return 1.0f;
-	}
+	return Stamina.GetNormalized(ActiveSettings.MaxStamina, ActiveSettings.bUseStamina);
+}
 
-	return FMath::Clamp(CurrentStamina / ActiveSettings.MaxStamina, 0.0f, 1.0f);
+void ABoarBase::RefreshStaminaReadouts()
+{
+	CurrentStamina = Stamina.GetCurrent();
+	bIsRecoveringStamina = Stamina.IsRecovering();
 }
 
 // DataAssetから種別に応じた基本パラメータを一括設定する。
@@ -757,63 +795,37 @@ void ABoarBase::ApplyArchetypeDefaults()
 		Move->MaxWalkSpeed = ActiveSettings.BaseWalkSpeed;
 	}
 
-	if (!ActiveSettings.bUseStamina)
-	{
-		bIsRecoveringStamina = false;
-	}
-
 	// ランタイムで種別を切り替えた場合もTick状態を新しい設定へ同期する。
 	UpdateTickEnabled();
 }
 
-// スタミナ対応種別の移動状態を更新する。消費中に0へ到達すると回復モードへ入り、
-// 設定比率まで回復するまでは停止（または減速）する。これにより0付近で状態が毎Frame往復するのを防ぐ。
 void ABoarBase::UpdateStamina(float DeltaSeconds)
 {
 	if (!ActiveSettings.bUseStamina || IsCaptured())
 		return;
 
-	if (ActiveSettings.MaxStamina <= KINDA_SMALL_NUMBER)
-	{
-		CurrentStamina = 0.0f;
-		bIsRecoveringStamina = true;
+	const FBoarStaminaSettings Settings{
+		ActiveSettings.MaxStamina,
+		ActiveSettings.StaminaDrainPerSecond,
+		ActiveSettings.StaminaRecoveryPerSecond,
+		ActiveSettings.StaminaRecoverExitRatio,
+		ActiveSettings.bUseStamina,
+		ActiveSettings.bDrainStaminaOnlyWhileEscaping,
+	};
+	const bool bIsMoving = GetVelocity().SizeSquared2D() > FMath::Square(ActiveSettings.MovingSpeedThreshold);
+	const EBoarStaminaUpdate Result = Stamina.Update(DeltaSeconds, bIsMoving, bIsEscaping, Settings);
+	RefreshStaminaReadouts();
+	if (Result == EBoarStaminaUpdate::NoSideEffects)
 		return;
-	}
-
-	const FVector Velocity = GetVelocity();
-	const bool bIsMoving = Velocity.SizeSquared2D() > FMath::Square(ActiveSettings.MovingSpeedThreshold);
-
-	// 逃走限定の種別では、徘徊中の歩行を消費対象から外して回復側に回す。
-	const bool bIsDrainTarget = !ActiveSettings.bDrainStaminaOnlyWhileEscaping || bIsEscaping;
-	const bool bWasRecoveringStamina = bIsRecoveringStamina;
-
-	if (bIsMoving && bIsDrainTarget && !bIsRecoveringStamina)
-	{
-		CurrentStamina -= ActiveSettings.StaminaDrainPerSecond * DeltaSeconds;
-	}
-	else
-	{
-		CurrentStamina += ActiveSettings.StaminaRecoveryPerSecond * DeltaSeconds;
-	}
-
-	CurrentStamina = FMath::Clamp(CurrentStamina, 0.0f, ActiveSettings.MaxStamina);
-	if (CurrentStamina <= KINDA_SMALL_NUMBER)
-	{
-		bIsRecoveringStamina = true;
-	}
-	else if (CurrentStamina >= ActiveSettings.MaxStamina * ActiveSettings.StaminaRecoverExitRatio)
-	{
-		bIsRecoveringStamina = false;
-	}
 
 	// 0到達の1回だけ移動要求を止める。以後はStateTreeの回復Stateが再移動を抑止する。
-	if (!bWasRecoveringStamina && bIsRecoveringStamina && ActiveSettings.bStopWhileRecoveringStamina)
+	if (Result == EBoarStaminaUpdate::Exhausted && ActiveSettings.bStopWhileRecoveringStamina)
 	{
 		StopForStaminaRecovery();
 	}
 
-	// スタミナ切れ確定／回復完了の遷移でだけ鳴らす。疲労中のループは回復・捕獲・Stage停止で止める。
-	if (!bWasRecoveringStamina && bIsRecoveringStamina)
+	// 移動停止に伴う通知で種別や回復状態が変わる可能性があるため、枯渇SEの前に読み直す。
+	if (Result == EBoarStaminaUpdate::Exhausted && Stamina.IsRecovering())
 	{
 		PlayBoarSound(ActiveSettings.Audio.StaminaExhausted);
 		if (ActiveSettings.Audio.TiredLoop && !TiredLoopComponent && GetGameInstance())
@@ -823,7 +835,7 @@ void ABoarBase::UpdateStamina(float DeltaSeconds)
 				                                                      ActiveSettings.Audio.Attenuation, 1.0f, 1.0f,
 				                                                      TiredLoopFadeTime);
 	}
-	else if (bWasRecoveringStamina && !bIsRecoveringStamina)
+	else if (Result == EBoarStaminaUpdate::Recovered)
 	{
 		StopBoarLoopingSounds();
 		PlayBoarSound(ActiveSettings.Audio.StaminaRecovered);
@@ -861,17 +873,18 @@ void ABoarBase::PlayAttackTelegraphSound()
 
 void ABoarBase::StopBoarLoopingSounds()
 {
-	if (TiredLoopComponent)
+	UAudioComponent* Voice = TiredLoopComponent;
+	// 停止の同期通知から再入しても、解放済みの再生を二重に止めない。
+	TiredLoopComponent = nullptr;
+	if (IsValid(Voice))
 	{
 		if (UBoarAudioManagerSubsystem* Audio = GetGameInstance()
 			                                        ? GetGameInstance()->GetSubsystem<UBoarAudioManagerSubsystem>()
 			                                        : nullptr)
-			Audio->StopManagedSound(TiredLoopComponent, TiredLoopFadeTime);
+			Audio->StopManagedSound(Voice, TiredLoopFadeTime);
 		else
-			TiredLoopComponent->Stop();
+			Voice->Stop();
 	}
-
-	TiredLoopComponent = nullptr;
 }
 
 void ABoarBase::SetEscaping(bool bNewEscaping)
@@ -918,7 +931,7 @@ void ABoarBase::ApplyMovementSpeed()
 	if (Move == nullptr)
 		return;
 
-	if (ActiveSettings.bUseStamina && bIsRecoveringStamina)
+	if (ActiveSettings.bUseStamina && Stamina.IsRecovering())
 	{
 		Move->MaxWalkSpeed = ActiveSettings.bStopWhileRecoveringStamina
 			                     ? 0.0f

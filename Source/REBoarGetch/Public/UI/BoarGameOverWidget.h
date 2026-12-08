@@ -8,6 +8,7 @@ class UImage;
 class UTextBlock;
 class UTexture2D;
 class UBoarCRTImage;
+/** RetryまたはLobbyへの遷移要求を通知する。選択先は購読するイベントで区別する。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnGameOverChoice);
 
 /** GameOver専用のRetry/Lobby選択です。既存Resultの任意入力とは分離します。 */

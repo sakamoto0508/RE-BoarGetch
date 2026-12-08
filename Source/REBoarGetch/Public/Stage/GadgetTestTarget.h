@@ -6,6 +6,7 @@
 #include "GadgetTestTarget.generated.h"
 
 class UStaticMeshComponent;
+class UMaterialInterface;
 
 /** ガジェット試験場の的。攻撃が当たると一定時間だけ色が変わります。 */
 UCLASS()
@@ -32,6 +33,12 @@ protected:
 private:
 	/** 命中の表示状態を戻す予約を管理するタイマー。 */
 	FTimerHandle ResetTimer;
+	/** 既定色のMaterial。的が命中状態の間も復元用に保持します。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> IdleMaterial;
+	/** 初回命中時に取得し、この的の寿命の間だけ使い回すMaterial。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> HitMaterial;
 
 	void ResetColor();
 };

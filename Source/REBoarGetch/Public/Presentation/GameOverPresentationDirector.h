@@ -111,6 +111,14 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "GameOver Presentation|Animation")
 	TObjectPtr<UAnimMontage> DownMontage;
 
+	/** ダウン演出に切り替えるとき、再生中のMontageを止めるブレンド時間（秒）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "GameOver Presentation|Animation", meta = (ClampMin = "0", Units = "s"))
+	float StopOtherMontagesBlend = .08f;
+
+	/** ダウンMontageを後片付けで止めるブレンド時間（秒）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "GameOver Presentation|Animation", meta = (ClampMin = "0", Units = "s"))
+	float StopDownMontageBlend = .1f;
+
 	/** Slot非評価時のSingle Node再生用。未設定ならMontageの最初のSegment。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "GameOver Presentation|Animation")
 	TObjectPtr<UAnimSequenceBase> DownAnimation;

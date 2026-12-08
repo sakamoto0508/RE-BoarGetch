@@ -7,7 +7,9 @@
 
 class UTextBlock;
 
+/** リザルトを閉じる操作を、画面遷移を所有する購読先に通知する。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnResultDismissRequested);
+/** 進行保存に失敗したリザルトから、購読先へ同じ結果の保存再試行を依頼する。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnResultSaveRetryRequested);
 
 /** ステージ終了時のプレイ結果を表示する基底Widgetです。 */

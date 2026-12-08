@@ -1,7 +1,6 @@
 #include "Component/CaptureComponent.h"
 #include "REBoarGetch.h"
 #include "Core/BoarGameMode.h"
-#include "Engine/World.h"
 #include "AIController.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -11,7 +10,6 @@ UCaptureComponent::UCaptureComponent()
 	PrimaryComponentTick.bCanEverTick = false;
 }
 
-/** 捕獲を実行します。 */
 bool UCaptureComponent::Capture(AActor* Capturer)
 {
 	if (!ABoarGameMode::IsStageProgressAllowed(this))
@@ -24,6 +22,7 @@ bool UCaptureComponent::Capture(AActor* Capturer)
 		return false;
 	}
 
+	// 通知先が捕獲状態と停止済みの移動を同じタイミングで参照できるよう、両方を確定してから通知する。
 	bIsCaptured = true;
 
 	APawn* OwnerPawn = Cast<APawn>(GetOwner());
@@ -47,7 +46,6 @@ bool UCaptureComponent::Capture(AActor* Capturer)
 	return true;
 }
 
-/** 捕獲解除を実行します。 */
 bool UCaptureComponent::Release()
 {
 	if (!ABoarGameMode::IsStageProgressAllowed(this))

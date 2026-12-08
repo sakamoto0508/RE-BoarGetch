@@ -19,19 +19,24 @@ struct FCaptureVisualTimeline
 /** 発光（Glow Material）の調整値です。 */
 struct FCaptureGlowSettings
 {
-	/** 命中直後とデータ化開始時の発光色。 */
+	/** 命中フラッシュが落ち着いた後の通常の発光色。 */
 	FLinearColor StartColor = FLinearColor::White;
+	/** データ化開始に向けて発光色を補間する際の到達色。 */
 	FLinearColor PeakColor = FLinearColor::White;
-	/** 命中直後の白いフラッシュの長さ（0ならフラッシュなし）・色・強さ。 */
+	/** 命中フラッシュの長さ（実時間・秒）。0なら通常の発光から始める。 */
 	float HitFlashDuration = 0.f;
+	/** 命中フラッシュの開始色。時間とともに通常の発光色へ戻す。 */
 	FLinearColor HitFlashColor = FLinearColor::White;
+	/** 命中直後にマテリアルへ渡すGlowAmountの初期値。 */
 	float HitFlashGlowAmount = 1.f;
 };
 
 /** 発光のある時点の値です（GlowAmount・GlowColor）。 */
 struct FCaptureGlowSample
 {
+	/** サンプル時点でマテリアルのGlowAmountに設定する発光強度。 */
 	float Amount = 0.f;
+	/** サンプル時点でマテリアルのGlowColorに設定する線形色。 */
 	FLinearColor Color = FLinearColor::White;
 };
 
@@ -60,9 +65,11 @@ struct FCaptureDataSample
 /** テレポートVFXに渡すBoarの大きさです。 */
 struct FCaptureTeleportShape
 {
-	/** 足元の位置（VFXの原点）。 */
+	/** VFXの原点に使う足元のワールド座標（cm）。 */
 	FVector Foot = FVector::ZeroVector;
+	/** テレポート光の横方向の広がりを決める半径（cm）。 */
 	float Radius = 0.f;
+	/** 足元からテレポート光が覆う高さ（cm）。 */
 	float Height = 0.f;
 };
 
@@ -74,8 +81,9 @@ struct REBOARGETCH_API FCaptureVisual
 {
 	/** 捕獲リングの出現時の不透明度。 */
 	static constexpr float RingAlphaOnSpawn = .82f;
-	/** Cage受信リングの出現時の不透明度と、VFX Scaleに対する出現時の倍率。 */
+	/** Cage受信リングが出現する瞬間の不透明度。 */
 	static constexpr float ReceptionAlpha = .9f;
+	/** Cage受信リングが出現する瞬間のVFX Scaleに掛ける倍率。 */
 	static constexpr float ReceptionSpawnScale = .65f;
 
 	/** 命中からの経過秒数での発光です。命中直後は白いフラッシュから通常の発光へ戻し、データ化開始までに最大へ上げます。 */

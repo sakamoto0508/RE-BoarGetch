@@ -21,7 +21,6 @@
 #include "Presentation/BoarImpactShockwave.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
-#include "UObject/ConstructorHelpers.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogBoarHitReaction, Log, All);
 
@@ -48,35 +47,6 @@ UPlayerHitReactionComponent::UPlayerHitReactionComponent()
 	// Hit Flashのフェードと頭上VFXの追従のときだけTickする。
 	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.bStartWithTickEnabled = false;
-
-	// 既定のアセット。BP_PlayerCharacterのHitReactionComponentで差し替え・解除できる（AirNetDropと同じ方式）。
-	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> ImpactFinder(
-		TEXT("/Game/REBoarGetch/Art/VFX/Player/NS_PlayerHitImpact"));
-	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> LegacyImpactFinder(
-		TEXT("/Game/REBoarGetch/Art/VFX/Player/NS_PlayerHitShockwave"));
-	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> StunFinder(
-		TEXT("/Game/REBoarGetch/Art/VFX/Player/NS_PlayerStunOrbit"));
-	static ConstructorHelpers::FObjectFinder<USoundBase> ImpactSoundFinder(
-		TEXT("/Game/REBoarGetch/Art/Audio/Player/SFX_PlayerHit_Impact"));
-	static ConstructorHelpers::FObjectFinder<USoundBase> StunSoundFinder(
-		TEXT("/Game/REBoarGetch/Art/Audio/Player/SFX_PlayerStun_Dizzy"));
-	static ConstructorHelpers::FObjectFinder<USoundBase> SitSoundFinder(
-		TEXT("/Game/REBoarGetch/Art/Audio/GameOver/SFX_GameOver_BodyFall"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> FlashFinder(
-		TEXT("/Game/REBoarGetch/Art/VFX/Capture/M_CaptureGlow"));
-	static ConstructorHelpers::FObjectFinder<UACFCameraEffectPreset> CameraFinder(
-		TEXT("/Game/DataAssets/Camera/DA_PlayerHitCameraEffect"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> KnockdownFinder(
-		TEXT("/Game/Animation/Player/HitReaction/A_Player_HitKnockdown"));
-	ImpactVFX = ImpactFinder.Object;
-	LegacyImpactVFX = LegacyImpactFinder.Object;
-	StunVFX = StunFinder.Object;
-	ImpactSound = ImpactSoundFinder.Object;
-	StunSound = StunSoundFinder.Object;
-	SitImpactSound = SitSoundFinder.Object;
-	HitFlashMaterial = FlashFinder.Object;
-	HitCameraEffect = CameraFinder.Object;
-	KnockdownAnimation = KnockdownFinder.Object;
 }
 
 void UPlayerHitReactionComponent::BeginPlay()

@@ -7,7 +7,6 @@
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
-#include "UObject/ConstructorHelpers.h"
 
 namespace PlayerJumpDust
 {
@@ -35,10 +34,6 @@ UPlayerJumpDustComponent::UPlayerJumpDustComponent()
 	// 通知を受けたときだけ動くため、毎フレームの更新は不要。
 	PrimaryComponentTick.bCanEverTick = false;
 
-	// 既定のアセット。BPのComponent（Details）で差し替え・解除できる。
-	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> DustFinder(TEXT("/Game/REBoarGetch/Art/VFX/Player/NS_PlayerJumpDust"));
-	DustSystem = DustFinder.Object;
-
 	// 初期値はデザイン仕様（地上ジャンプ：4〜6粒・直径40〜60cm・0.30秒、二段：3〜5粒・30〜50cm・0.25秒、
 	// 着地：8〜12粒・70〜120cm・0.45秒）に合わせた目安。最終値はBPのDetailsでPIEを見て調整する。
 	GroundJump = FPlayerJumpDustSettings(/*SpawnCount=*/5, /*SizeScale=*/0.55f, /*Lifetime=*/0.30f, /*OutwardSpeed=*/110.0f, /*VerticalSpeed=*/45.0f, /*SpawnRadius=*/6.0f);
@@ -58,7 +53,7 @@ bool UPlayerJumpDustComponent::CanSpawnDust() const
 	if (!bEnabled || !DustSystem || !World || !World->IsGameWorld())
 		return false;
 
-	// Capture演出・クリア・GameOver・中断中は出さない（GameModeが無いテスト用Levelでは出す）。
+	// ステージの進行停止後に煙を足さない。GameModeを置かないテストLevelでは移動通知から出せる。
 	return ABoarGameMode::IsStageProgressAllowed(this);
 }
 

@@ -6,6 +6,7 @@
 class UButton;
 class UTextBlock;
 class UImage;
+/** フォーカス・選択された行を、呼び出し元が割り当てたIndexで通知する。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLoadoutEntry, int32, Index);
 
 /** スロット／候補の共通行。見た目はBlueprintで設定します。 */

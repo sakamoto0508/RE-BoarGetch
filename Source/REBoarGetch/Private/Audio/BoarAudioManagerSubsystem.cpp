@@ -1,6 +1,7 @@
 #include "Audio/BoarAudioManagerSubsystem.h"
 
 #include "Audio/BoarAudioSettings.h"
+#include "AudioDevice.h"
 #include "Components/AudioComponent.h"
 #include "Components/SceneComponent.h"
 #include "Core/BoarGameMode.h"
@@ -87,7 +88,7 @@ void UBoarAudioManagerSubsystem::StartBGM(
 	// 2D Sound（UI扱い）なのでゲームのPause中も再生を続ける。終了時は自動で破棄する。
 	CurrentBGM = BGM;
 	bLoopCurrentBGM = bLoop;
-	BGMComponent = UGameplayStatics::SpawnSound2D(
+	BGMComponent = UGameplayStatics::CreateSound2D(
 		WorldContextObject,
 		BGM,
 		MasterVolume * BGMVolume * SoundGain(BGM),
@@ -104,20 +105,24 @@ void UBoarAudioManagerSubsystem::StartBGM(
 		return;
 	}
 
-	// 自然終了時やFadeOut完了時に参照を解放できるよう通知を購読する。
+	// FadeIn自体が再生を開始する。基本音量に乗算されるフェードだけを等倍まで進める。
 	BGMComponent->OnAudioFinished.AddUniqueDynamic(this, &UBoarAudioManagerSubsystem::HandleBGMFinished);
-	BGMComponent->FadeIn(FMath::Max(0.0f, FadeInDuration), MasterVolume * BGMVolume * SoundGain(BGM));
+	BGMComponent->FadeIn(FMath::Max(0.0f, FadeInDuration));
 }
 
 void UBoarAudioManagerSubsystem::ReleaseCurrentBGM(float FadeOutDuration)
 {
 	if (BGMComponent)
 	{
-		// 管理対象から先に外し、フェード中の旧曲が新しいBGMの参照を消さないようにする。
+		// 旧曲のループ通知を外し、フェード中は音量設定だけを反映する。
 		BGMComponent->OnAudioFinished.RemoveDynamic(this, &UBoarAudioManagerSubsystem::HandleBGMFinished);
 
 		if (FadeOutDuration > 0.0f && BGMComponent->IsPlaying())
+		{
+			FadingOutBGMs.Add(BGMComponent.Get());
+			WatchManagedPlayback(*BGMComponent);
 			BGMComponent->FadeOut(FadeOutDuration, 0.0f);
+		}
 		else
 			BGMComponent->Stop();
 	}
@@ -130,7 +135,7 @@ void UBoarAudioManagerSubsystem::ReleaseCurrentBGM(float FadeOutDuration)
 void UBoarAudioManagerSubsystem::StopBGM(float FadeOutDuration)
 {
 	// 正の時間が指定されている場合だけFadeOutし、それ以外は即時停止する。
-	// フェード中の旧曲は管理対象から外すため、直後のPlayBGM / ApplyLevelBGMと競合しない。
+	// 旧曲は現行BGMの参照から外し、直後のPlayBGM / ApplyLevelBGMと競合させない。
 	ReleaseCurrentBGM(FadeOutDuration);
 }
 
@@ -160,13 +165,13 @@ UAudioComponent* UBoarAudioManagerSubsystem::SpawnSoundEffect2D(
 
 	const float BaseVolume = FMath::Max(0.f, VolumeMultiplier) * SoundGain(Sound);
 	UAudioComponent* Component = UGameplayStatics::CreateSound2D(
-		WorldContextObject, Sound, MasterVolume * SoundEffectVolume * BaseVolume,
+		WorldContextObject, Sound, MixSoundEffectVolume(BaseVolume),
 		FMath::Max(MinPitchMultiplier, PitchMultiplier));
 	if (Component)
 	{
 		Component->bIsUISound = false;
 		Component->Play();
-		ManagedSoundEffects.Add(Component, BaseVolume);
+		RegisterManagedSoundEffect(*Component, BaseVolume);
 	}
 	return Component;
 }
@@ -219,13 +224,13 @@ void UBoarAudioManagerSubsystem::PlayPortalSound(UObject* WorldContextObject, EB
 	// 鳴り終わったら自動破棄させる（Pause中も鳴るUI扱いの2D音である点はPlaySound2Dと同じ）。
 	const float BaseVolume = SoundGain(SoundAsset);
 	UAudioComponent* Component = UGameplayStatics::SpawnSound2D(
-		WorldContextObject, SoundAsset, MasterVolume * SoundEffectVolume * BaseVolume, 1.0f, 0.0f, nullptr,
+		WorldContextObject, SoundAsset, MixSoundEffectVolume(BaseVolume), 1.0f, 0.0f, nullptr,
 		/*bPersistAcrossLevelTransition*/ true, /*bAutoDestroy*/ true);
 	PortalActivateComponent = Component;
 
-	// 鳴っている間のSE音量変更も反映する。自動破棄後の登録はApplyManagedSoundEffectVolumeが取り除く。
+	// 遷移をまたぐ音にも、再生が終わるまでSE音量変更を反映する。
 	if (Component)
-		ManagedSoundEffects.Add(Component, BaseVolume);
+		RegisterManagedSoundEffect(*Component, BaseVolume);
 }
 
 USoundAttenuation* UBoarAudioManagerSubsystem::ResolveWorldAttenuation(USoundAttenuation* Attenuation)
@@ -269,36 +274,61 @@ UAudioComponent* UBoarAudioManagerSubsystem::SpawnManagedSoundAttached(
 	float PitchMultiplier,
 	float FadeInDuration)
 {
-	if (!Sound || !AttachTo)
+	if (!Sound || !IsValid(AttachTo))
 		return nullptr;
 
-	const float BaseVolume = FMath::Max(0.0f, VolumeMultiplier) * SoundGain(Sound);
-	const float Volume = MasterVolume * SoundEffectVolume * BaseVolume;
-	UAudioComponent* Component = UGameplayStatics::SpawnSoundAttached(Sound, AttachTo, NAME_None,
-		FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, true, Volume,
-		FMath::Max(MinPitchMultiplier, PitchMultiplier), 0.0f, ResolveWorldAttenuation(Attenuation));
+	UWorld* World = AttachTo->GetWorld();
+	if (!World || World->IsNetMode(NM_DedicatedServer))
+		return nullptr;
 
+	// SpawnSoundAttachedは即時再生するため、同じ所有Actor・距離減衰で未再生のComponentを作る。
+	FAudioDevice::FCreateComponentParams Params(World, AttachTo->GetOwner());
+	Params.SetLocation(AttachTo->GetComponentLocation());
+	Params.AttenuationSettings = ResolveWorldAttenuation(Attenuation);
+	UAudioComponent* Component = FAudioDevice::CreateComponent(Sound, Params);
 	if (!Component)
 		return nullptr;
 
-	if (FadeInDuration > 0.0f)
-		Component->FadeIn(FadeInDuration, Volume);
+	const float BaseVolume = FMath::Max(0.0f, VolumeMultiplier) * SoundGain(Sound);
+	Component->AttachToComponent(AttachTo, FAttachmentTransformRules::KeepRelativeTransform);
+	Component->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
+	Component->SetVolumeMultiplier(MixSoundEffectVolume(BaseVolume));
+	Component->SetPitchMultiplier(FMath::Max(MinPitchMultiplier, PitchMultiplier));
+	Component->bAllowSpatialization = Params.ShouldUseAttenuation();
+	Component->bIsUISound = !World->IsGameWorld();
+	Component->bAutoDestroy = true;
+	Component->SubtitlePriority = Sound->GetSubtitlePriority();
 
-	ManagedSoundEffects.Add(Component, BaseVolume);
+	Component->FadeIn(FMath::Max(0.0f, FadeInDuration));
+	RegisterManagedSoundEffect(*Component, BaseVolume);
 	return Component;
+}
+
+void UBoarAudioManagerSubsystem::SetManagedSoundEffectVolume(UAudioComponent* Component, float VolumeMultiplier)
+{
+	if (!IsValid(Component) || !Component->IsPlaying())
+		return;
+
+	if (float* BaseVolume = ManagedSoundEffects.Find(Component))
+	{
+		*BaseVolume = FMath::Max(0.0f, VolumeMultiplier) * SoundGain(Component->GetSound());
+		Component->SetVolumeMultiplier(MixSoundEffectVolume(*BaseVolume));
+	}
 }
 
 void UBoarAudioManagerSubsystem::StopManagedSound(UAudioComponent* Component, float FadeOutDuration)
 {
-	if (!Component)
+	if (!IsValid(Component))
 		return;
 
-	ManagedSoundEffects.Remove(Component);
-
+	// フェード中も出音が残るため設定を反映し、停止通知が来た時点で登録を外す。
 	if (FadeOutDuration > 0.0f && Component->IsPlaying())
 		Component->FadeOut(FadeOutDuration, 0.0f);
 	else
+	{
+		ManagedSoundEffects.Remove(Component);
 		Component->Stop();
+	}
 }
 
 void UBoarAudioManagerSubsystem::SetMasterVolume(float NewVolume)
@@ -371,17 +401,70 @@ void UBoarAudioManagerSubsystem::Deinitialize()
 	FWorldDelegates::OnWorldInitializedActors.Remove(WorldInitializedHandle);
 	// GameInstance終了後にAudioFinishedからSubsystemへ通知されないよう先に解除する。
 	ReleaseCurrentBGM(0.0f);
+	for (const auto& Entry : ManagedSoundEffects)
+	{
+		if (UAudioComponent* Component = Entry.Key.Get())
+			Component->OnAudioPlayStateChangedNative.RemoveAll(this);
+	}
 	ManagedSoundEffects.Empty();
+
+	for (const TWeakObjectPtr<UAudioComponent>& Entry : FadingOutBGMs)
+	{
+		if (UAudioComponent* Component = Entry.Get())
+		{
+			Component->OnAudioPlayStateChangedNative.RemoveAll(this);
+			Component->Stop();
+		}
+	}
+	FadingOutBGMs.Empty();
 	Super::Deinitialize();
 }
 
 void UBoarAudioManagerSubsystem::ApplyBGMVolume()
 {
-	// BGMの実効音量はMasterとBGMカテゴリの積で決定する。
+	// 基本音量だけを更新し、AudioComponentが進めるフェードの途中経過は維持する。
 	if (BGMComponent)
 	{
 		BGMComponent->SetVolumeMultiplier(MasterVolume * BGMVolume * SoundGain(CurrentBGM));
 	}
+	for (auto It = FadingOutBGMs.CreateIterator(); It; ++It)
+	{
+		if (UAudioComponent* Component = It->Get(); Component && Component->IsPlaying())
+			Component->SetVolumeMultiplier(MasterVolume * BGMVolume * SoundGain(Component->GetSound()));
+		else
+			It.RemoveCurrent();
+	}
+}
+
+float UBoarAudioManagerSubsystem::MixSoundEffectVolume(float BaseVolume) const
+{
+	return MasterVolume * SoundEffectVolume * BaseVolume;
+}
+
+void UBoarAudioManagerSubsystem::RegisterManagedSoundEffect(UAudioComponent& Component, float BaseVolume)
+{
+	if (Component.IsPlaying())
+	{
+		ManagedSoundEffects.Add(&Component, BaseVolume);
+		WatchManagedPlayback(Component);
+	}
+}
+
+void UBoarAudioManagerSubsystem::WatchManagedPlayback(UAudioComponent& Component)
+{
+	// 再生失敗でもStoppedは通知される。弱参照だけを保持し、終了時に登録を外す。
+	const TWeakObjectPtr<UAudioComponent> Key(&Component);
+	Component.OnAudioPlayStateChangedNative.AddWeakLambda(this, [this, Key](
+		const UAudioComponent*, EAudioComponentPlayState PlayState)
+	{
+		if (PlayState == EAudioComponentPlayState::Stopped)
+		{
+			ManagedSoundEffects.Remove(Key);
+			FadingOutBGMs.Remove(Key);
+			if (UAudioComponent* Stopped = Key.Get())
+				Stopped->OnAudioPlayStateChangedNative.RemoveAll(this);
+		}
+	});
 }
 
 void UBoarAudioManagerSubsystem::ApplyManagedSoundEffectVolume()
@@ -389,13 +472,13 @@ void UBoarAudioManagerSubsystem::ApplyManagedSoundEffectVolume()
 	for (auto It = ManagedSoundEffects.CreateIterator(); It; ++It)
 	{
 		UAudioComponent* Component = It.Key().Get();
-		if (!Component)
+		if (!Component || !Component->IsPlaying())
 		{
 			It.RemoveCurrent();
 			continue;
 		}
 
-		Component->SetVolumeMultiplier(MasterVolume * SoundEffectVolume * It.Value());
+		Component->SetVolumeMultiplier(MixSoundEffectVolume(It.Value()));
 	}
 }
 

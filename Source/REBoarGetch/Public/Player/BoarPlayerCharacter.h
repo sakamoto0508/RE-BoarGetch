@@ -99,6 +99,13 @@ public:
 	ABoarPlayerCharacter(const FObjectInitializer& ObjectInitializer);
 	/** GameModeが解決した依存先を受け取り、HPと装備を一度だけ準備します。 */
 	bool InitializeForPlay(const FBoarGadgetLoadoutContext& Context);
+
+	/**
+	 * Stage進行側から、Gadget使用・Dash・移動とActorの被ダメージ可否を切り替えます。
+	 * 停止は使用中断→Dash停止→移動無効化の順。再開は従来どおりWalkingを設定します。
+	 * 呼び出すたびに反映し、Stun・Downed・無敵の状態とTimer、Controllerの入力ロック、Cooldownは各所有者に任せます。
+	 */
+	void SetStageStopped(bool bStopped);
 	bool IsReadyForPlay() const { return bStageInitialized; }
 	/** 場所ごとのジャンプ回数の上限を適用します。0以下なら制限せず、MaxJumpCountSettingに戻します。 */
 	void SetJumpCountLimit(int32 Limit);
@@ -228,7 +235,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Player")
 	bool IsDowned() const { return bIsDowned; }
 
-	/** 被弾Stun中（操作不能）かを返します。移動・ダッシュ・ジャンプ・ガジェットの可否はこの状態を唯一の根拠にします。 */
+	/** 被弾Stun中かを返します。各行動の可否はこの状態とStage・Gadget等の条件を組み合わせて判定します。 */
 	UFUNCTION(BlueprintPure, Category = "Player|Stun")
 	bool IsStunned() const { return bIsStunned; }
 
@@ -313,7 +320,7 @@ private:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Player|Audio", meta = (AllowPrivateAccess = "true"))
 	FBoarPlayerAudioSettings PlayerAudio;
 
-	/** メニュー表示中としてゲームプレイ入力を抑止するか。 */
+	/** UIFlowが設定するメニュー表示状態。行動表示とDash消費判定で参照し、入力ロックはControllerが管理します。 */
 	bool bMenuOpen = false;
 	/** 被弾判定用。イノシシ接触時にダメージ/スタン/無敵を開始します。 */
 	UFUNCTION()
@@ -344,6 +351,9 @@ private:
 	/** Stunの残り時間（StunDuration）の計測を始めます。空中被弾では着地時、または着地待ちの上限で呼ばれます。 */
 	void StartStunRecovery();
 
+	/** Stun本体と着地待ちのTimerを解除します。初回開始・再開始・終了で古い通知を持ち越さないために使います。 */
+	void ClearStunTimers();
+
 	/** HP0時にStunの代わりに呼び、行動を止めてダウン状態にします（ダウンアニメはGameOver演出が再生）。 */
 	void EnterDowned();
 
@@ -363,7 +373,10 @@ private:
 	 */
 	void RefreshOrientRotationToMovement();
 
-	/** 被弾直後の無敵時間を終了します。 */
+	/** 無敵状態を有効にし、終了Timerをゲーム時間の秒数で設定または置き換えます。呼び出し側で期間を決定します。 */
+	void StartInvincibility(float DurationSeconds);
+
+	/** 無敵時間の満了時に接触被弾のガードを解除します。 */
 	void EndInvincible();
 
 	/** ガジェット使用終了処理。 */
@@ -376,8 +389,8 @@ private:
 	void SetPlayerActionState(EPlayerActionState NewState);
 
 	/**
-	 * Gadgetの使用状態に関係なく、すべての行動入力を止める状態か確認します（Stage停止・Stun・Downed）。
-	 * 操作ごとの許可判定は必ずこの条件を含みます。
+	 * Stage停止・Stun・Downedで通常のGameplay行動が止まっているか返します。
+	 * Gadgetの使用状態やControllerの入力ロックは、それぞれの用途で別に確認します。
 	 */
 	bool IsGameplayActionBlocked() const;
 
@@ -565,19 +578,17 @@ private:
 	bool ShouldDrainDashStamina() const;
 	/** スタミナ切れによる禁止中でなく、残量があればDashを開始できます。 */
 	bool CanStartDash() const;
-	/** スタミナ切れでDashを終了します。入力の押下状態は変えず、押し直すまで再開しません。 */
-	void EndDashByExhaustion();
 	/** Dash状態に応じたWalk/Dash速度をMaxWalkSpeedへ適用する唯一の経路です。 */
 	void ApplyGroundMoveSpeed();
 	/** 値または禁止状態が変化した場合（bForceなら常に）OnStaminaChangedを発火します。 */
 	void BroadcastStaminaChanged(bool bForce = false);
-	/** スタン中で移動やガジェット入力を受け付けない状態かを表します。 */
+	/** 被弾による操作制限の正本。着地待ちと回復時間の計測中を含み、FinishStunで解除します。 */
 	bool bIsStunned = false;
-	/** 接触ダメージを重複して受けない無敵時間中かを表します。 */
+	/** 接触ダメージを拒否する無敵状態の正本。Stunと独立し、対応する終了Timerで解除します。 */
 	bool bIsInvincible = false;
 	/** HP0でダウンした状態です。Stun終了Timer等で通常状態へ戻さないためのガードです。 */
 	bool bIsDowned = false;
-	/** ガジェットの開始から共通終了処理までの使用中状態を表します。 */
+	/** 入力制限と捕獲Notifyの対象となる使用区間。Gadget本体の起動・Cooldownとは寿命が異なります。 */
 	bool bIsGadgetInUse = false;
 	/** 直前の移動更新で入力が存在したかを保持し、状態更新の重複を抑えます。 */
 	bool bHadMoveInput = false;
@@ -586,7 +597,7 @@ private:
 	// 使用開始時にAGadgetBase::CanMoveWhileUsingから確定し、使用中に装備が入れ替わっても判定が変わらないようCharacter側へ保存します。空中アミでは常にfalseです。
 	/** 今回の使用が移動・ジャンプ・ダッシュを許可するかです。 */
 	bool bGadgetUseAllowsMovement = false;
-	/** 現在のプレイヤー行動状態です。 */
+	/** 移動・Gadget等から決まる行動表示。被弾や入力可否は個別のGameplay状態から判定します。 */
 	EPlayerActionState CurrentActionState = EPlayerActionState::Idle;
 	/** スタン終了処理を実行するTimerの識別子です。 */
 	FTimerHandle StunTimerHandle;

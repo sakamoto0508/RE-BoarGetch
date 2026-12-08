@@ -10,17 +10,12 @@
 #include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
 #include "HAL/IConsoleManager.h"
-#include "Audio/BoarAudioManagerSubsystem.h"
 #include "Boar/BoarBase.h"
-#include "Boar/BoarMovementComponent.h"
 #include "Core/BoarGameMode.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
-#include "Components/AudioComponent.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Engine/GameInstance.h"
 #include "Engine/World.h"
-#include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -164,6 +159,7 @@ void UCapturePresentationComponent::ReportMissingVisualAssets() const
 
 void UCapturePresentationComponent::EndPlay(const EEndPlayReason::Type Reason)
 {
+	// Worldの購読を先に外し、破棄に伴う片付けの後に演出が更新されないようにする。
 	FWorldDelegates::OnWorldTickStart.Remove(TickHandle);
 	CancelPresentation(false);
 	Super::EndPlay(Reason);
@@ -246,7 +242,7 @@ bool UCapturePresentationComponent::PresentCapturedBoar(ABoarBase* Boar, bool bS
 
 	if (bSharedFeedback)
 	{
-		BeginCaptureAudio(Boar);
+		CaptureAudio.Begin(this, Boar, NetHitSound, TransferRiseSound, AudioSettings);
 	}
 	else
 	{
@@ -286,28 +282,28 @@ bool UCapturePresentationComponent::PresentCapturedBoar(ABoarBase* Boar, bool bS
 		const bool bOrbitStarted = ActiveFocus.IsValid() && Cameras && Cameras->IsCameraSequencePlaying(ActiveFocus);
 		bUsingACFEffect = bOrbitStarted || PlayCameraEffect(CameraEffect, T.CaptureLocation, false);
 
-		Camera = !bUsingACFEffect && PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<UCameraComponent>() : nullptr;
-		if (Camera.IsValid())
-		{
-			OriginalFOV = AppliedFOV = Camera->FieldOfView;
-			bOwnCamera = true;
-		}
+		CameraPunchIn.Begin(!bUsingACFEffect && PC->GetPawn()
+			? PC->GetPawn()->FindComponentByClass<UCameraComponent>() : nullptr);
 
 		// World全体の時間は変えず、捕獲地点の周囲にいる未捕獲Boarだけを減速する。
-		SlowedBoars.Reset();
-		CollectLocalSlowTargets(T.CaptureLocation);
-		ApplyLocalSlow(HitStopDuration > 0 ? ECaptureTimePhase::HitStop : ECaptureTimePhase::Slow);
+		LocalSlow.Reset();
+		LocalSlow.Collect(GetWorld(), T.CaptureLocation, LocalSlowRadius);
+		LocalSlow.Apply(FCaptureTimeControl::GetScale(
+			HitStopDuration > 0 ? ECaptureTimePhase::HitStop : ECaptureTimePhase::Slow, MakeTimeControlSettings()));
 
 		if (!bOrbitStarted && PC->PlayerCameraManager && CameraShake && !CameraShake->HasAnyClassFlags(CLASS_Abstract))
 		{
-			ActiveShake = PC->PlayerCameraManager->StartCameraShake(CameraShake);
+			APlayerCameraManager* Manager = PC->PlayerCameraManager;
+			ActiveShake = Manager->StartCameraShake(CameraShake);
+			ShakeManager = Manager;
 		}
 	}
 	else if (bSharedActive && SharedAge < HitStopDuration + SlowDuration)
 	{
 		// 同じ演出中に別の地点で捕獲した場合も、その周囲を同じ減速へ加える（共有演出は開始し直さない）。
-		CollectLocalSlowTargets(T.CaptureLocation);
-		ApplyLocalSlow(FCaptureTimeControl::GetPhase(SharedAge, MakeTimeControlSettings()));
+		LocalSlow.Collect(GetWorld(), T.CaptureLocation, LocalSlowRadius);
+		const FCaptureTimeControlSettings Settings = MakeTimeControlSettings();
+		LocalSlow.Apply(FCaptureTimeControl::GetScale(FCaptureTimeControl::GetPhase(SharedAge, Settings), Settings));
 
 		// 同じNetで捕獲したBoarが増えたら、Orbitの中心をBoar群の中心へ移す（Orbitは1つのまま、Spiral Orbitが滑らかに追う）。
 		if (bFocusOnGroupCenter && IsValid(FocusProxy) && !FocusPoints.IsEmpty())
@@ -326,19 +322,6 @@ bool UCapturePresentationComponent::PresentCapturedBoar(ABoarBase* Boar, bool bS
 	return true;
 }
 
-UAudioComponent* UCapturePresentationComponent::SpawnCaptureAudio(USoundBase* Sound, float Volume, float Pitch)
-{
-	if (UGameInstance* Instance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
-	{
-		if (auto* Audio = Instance->GetSubsystem<UBoarAudioManagerSubsystem>())
-		{
-			return Audio->SpawnSoundEffect2D(this, Sound, Volume, Pitch);
-		}
-	}
-
-	return nullptr;
-}
-
 FCaptureAudioTimeline UCapturePresentationComponent::MakeCaptureAudioTimeline() const
 {
 	FCaptureAudioTimeline Timeline;
@@ -346,48 +329,6 @@ FCaptureAudioTimeline UCapturePresentationComponent::MakeCaptureAudioTimeline() 
 	Timeline.CollapseStart = HitStopDuration + SlowDuration + CaptureDissolveDuration;
 	Timeline.End = GetTotalDuration();
 	return Timeline;
-}
-
-void UCapturePresentationComponent::BeginCaptureAudio(ABoarBase* Boar)
-{
-	StopCaptureAudio();
-
-	CaptureAudio.Begin(Boar);
-	NetHitVoice = SpawnCaptureAudio(NetHitSound, 1.f, FMath::FRandRange(FCaptureAudio::ImpactPitchMin, FCaptureAudio::ImpactPitchMax));
-
-	// 軌道が省略されても、同じ実時間で進む転送フェーズに追従する。
-	const FCaptureTransferRiseSample Start = FCaptureAudio::GetTransferRiseStart();
-	TransferRiseVoice = SpawnCaptureAudio(TransferRiseSound, Start.Volume, Start.Pitch);
-	if (UAudioComponent* Voice = TransferRiseVoice.Get())
-	{
-		Voice->SetLowPassFilterEnabled(true);
-		Voice->SetLowPassFilterFrequency(Start.LowPassFrequency);
-	}
-}
-
-void UCapturePresentationComponent::UpdateCaptureAudio(float RealDelta)
-{
-	CaptureAudio.Advance(RealDelta);
-
-	UAudioComponent* Voice = TransferRiseVoice.Get();
-	if (!Voice)
-		return;
-
-	const FCaptureAudioTimeline Timeline = MakeCaptureAudioTimeline();
-	const FCaptureTransferRiseSample Sample = CaptureAudio.Sample(Timeline);
-	Voice->SetPitchMultiplier(Sample.Pitch);
-	Voice->SetLowPassFilterFrequency(Sample.LowPassFrequency);
-
-	if (auto* Audio = GetWorld()->GetGameInstance()->GetSubsystem<UBoarAudioManagerSubsystem>())
-	{
-		Voice->SetVolumeMultiplier(Audio->GetMasterVolume() * Audio->GetSoundEffectVolume() * Sample.Volume);
-	}
-
-	if (CaptureAudio.IsTransferFinished(Timeline))
-	{
-		Voice->Stop();
-		TransferRiseVoice.Reset();
-	}
 }
 
 void UCapturePresentationComponent::ConfirmCaptureAudio(const TArray<ABoarBase*>& Confirmed)
@@ -403,34 +344,11 @@ void UCapturePresentationComponent::ConfirmCaptureAudio(const TArray<ABoarBase*>
 	if (!bAnyAudioTargetConfirmed)
 		return;
 
-	StopCaptureAudio();
+	CaptureAudio.Stop(this);
 
 	USoundBase* ConfirmSound = FCaptureAudio::UseMultiCaptureConfirm(SameUseCaptureCount, MultiCaptureThreshold)
 		? MultiCaptureConfirmSound.Get() : CaptureConfirmSound.Get();
-	CaptureConfirmVoice = SpawnCaptureAudio(ConfirmSound, 1.f);
-}
-
-void UCapturePresentationComponent::StopCaptureAudio(bool bKeepConfirmedTail)
-{
-	const auto Stop = [](TWeakObjectPtr<UAudioComponent>& Voice)
-	{
-		if (UAudioComponent* Component = Voice.Get())
-		{
-			Component->Stop();
-		}
-
-		Voice.Reset();
-	};
-
-	Stop(NetHitVoice);
-	Stop(TransferRiseVoice);
-
-	if (!bKeepConfirmedTail)
-	{
-		Stop(CaptureConfirmVoice);
-	}
-
-	CaptureAudio.Reset();
+	CaptureAudio.PlayConfirmation(this, ConfirmSound, AudioSettings.ConfirmVolume);
 }
 
 void UCapturePresentationComponent::SpawnImpact(const FCaptureVisualTarget& T)
@@ -681,91 +599,45 @@ bool UCapturePresentationComponent::PlayFocusCamera(UACFCameraSequence* Sequence
 	OrbitMeasure.Reset();
 	OrbitTrail.Reset();
 
-	StartOrbitSound(Orbit);
+	CaptureAudio.StartOrbit(this, OrbitSound, OrbitSoundVolume, Orbit ? Orbit->Duration : 0.f, OrbitSoundFadeOutTime);
 
 	return true;
 }
 
-void UCapturePresentationComponent::StartOrbitSound(const UACFCameraNode_SpiralOrbit* Orbit)
-{
-	StopOrbitSound(false);
-
-	if (!OrbitSound)
-		return;
-
-	CaptureOrbitVoice = SpawnCaptureAudio(OrbitSound, OrbitSoundVolume);
-
-	// フェードアウトはOrbitの終わりで無音になるように始める。OrbitのPresetが読めないときはフェードせず、Orbitの終了で止める。
-	const float OrbitDuration = Orbit ? Orbit->Duration : 0.f;
-	OrbitSoundFadeStart = OrbitDuration > 0.f ? FMath::Max(0.f, OrbitDuration - OrbitSoundFadeOutTime) : TNumericLimits<float>::Max();
-	bOrbitSoundFading = false;
-}
-
-void UCapturePresentationComponent::UpdateOrbitSound()
-{
-	UAudioComponent* Voice = CaptureOrbitVoice.Get();
-	if (!Voice || bOrbitSoundFading || OrbitRealAge < OrbitSoundFadeStart)
-		return;
-
-	bOrbitSoundFading = true;
-	if (OrbitSoundFadeOutTime > 0.f)
-	{
-		Voice->FadeOut(OrbitSoundFadeOutTime, 0.f);
-	}
-	else
-	{
-		Voice->Stop();
-	}
-}
-
-void UCapturePresentationComponent::StopOrbitSound(bool bFade)
-{
-	if (UAudioComponent* Voice = CaptureOrbitVoice.Get())
-	{
-		// 自然終了ではフェード中ならそのまま消えるのを待つ。中断はすぐに止める。
-		if (!bFade)
-		{
-			Voice->Stop();
-		}
-		else if (!bOrbitSoundFading)
-		{
-			Voice->FadeOut(FMath::Max(KINDA_SMALL_NUMBER, OrbitSoundFadeOutTime), 0.f);
-		}
-	}
-
-	CaptureOrbitVoice.Reset();
-	bOrbitSoundFading = false;
-}
-
 void UCapturePresentationComponent::ReleaseFocusCamera(bool bCancel)
 {
-	if (ActiveFocus.IsValid())
-	{
-		if (UACFCameraSubsystem* Cameras = GetACFSubsystem(); Cameras && Cameras->IsCameraSequencePlaying(ActiveFocus))
-		{
-			if (bCancel)
-			{
-				Cameras->CancelCameraSequence(ActiveFocus);
-			}
-			else
-			{
-				Cameras->FinishCameraSequence(ActiveFocus);
-			}
-		}
+	// ACFは終了を同期通知するため、その通知から中断が再入しても同じSequenceを再度止めない。
+	FACFCameraSequenceHandle Releasing = ActiveFocus;
+	ActiveFocus.Invalidate();
+	ActiveFocusSequence = nullptr;
 
-		ActiveFocus.Invalidate();
+	const TWeakObjectPtr<UCapturePresentationComponent> Self(this);
+	if (UACFCameraSubsystem* Cameras = GetACFSubsystem(); Releasing.IsValid()
+		&& Cameras && Cameras->IsCameraSequencePlaying(Releasing))
+	{
+		if (bCancel)
+		{
+			Cameras->CancelCameraSequence(Releasing);
+		}
+		else
+		{
+			Cameras->FinishCameraSequence(Releasing);
+		}
 	}
 
-	StopOrbitSound(!bCancel);
+	if (!Self.IsValid())
+		return;
+
+	CaptureAudio.StopOrbit(this, !bCancel, OrbitSoundFadeOutTime);
 
 	// Return Blend中もACFはRequestの最後の注視点を保持するので、Proxyは再生の終了と同時に破棄してよい。
-	if (IsValid(FocusProxy))
-	{
-		FocusProxy->Destroy();
-	}
-
+	AActor* Proxy = FocusProxy;
 	FocusProxy = nullptr;
 	FocusPoints.Reset();
+	if (IsValid(Proxy))
+	{
+		Proxy->Destroy();
+	}
 }
 
 namespace CaptureOrbitDebug
@@ -796,7 +668,7 @@ void UCapturePresentationComponent::UpdateFocusCamera(float RealDelta)
 	}
 
 	OrbitRealAge += RealDelta;
-	UpdateOrbitSound();
+	CaptureAudio.UpdateOrbit(this, OrbitRealAge, OrbitSoundFadeOutTime);
 	const FVector Focus = IsValid(FocusProxy) ? FocusProxy->GetActorLocation() : OrbitFocusAtStart;
 
 	// 実際に描画されたカメラ位置を注視点基準の円柱座標で測る（Yawは巻き戻して累積する）。
@@ -976,29 +848,6 @@ void UCapturePresentationComponent::StartTeleport(FCaptureVisualTarget& T)
 	T.TeleportVFX->Activate(true);
 }
 
-// 捕獲地点から半径内の未捕獲Boarを減速対象に加える。捕獲されたBoarは発光・データ化の演出側で扱うため含めない。
-void UCapturePresentationComponent::CollectLocalSlowTargets(const FVector& Center)
-{
-	if (LocalSlowRadius <= 0.f || !GetWorld())
-		return;
-
-	const float RadiusSquared = FMath::Square(LocalSlowRadius);
-
-	for (TActorIterator<ABoarBase> It(GetWorld()); It; ++It)
-	{
-		ABoarBase* Boar = *It;
-		if (!IsValid(Boar) || Boar->IsCaptured() || FVector::DistSquared(Boar->GetActorLocation(), Center) > RadiusSquared)
-			continue;
-
-		if (SlowedBoars.ContainsByPredicate([Boar](const FCaptureSlowedBoar& S) { return S.Boar == Boar; }))
-			continue;
-
-		FCaptureSlowedBoar Slowed;
-		Slowed.Boar = Boar;
-		SlowedBoars.Add(Slowed);
-	}
-}
-
 FCaptureTimeControlSettings UCapturePresentationComponent::MakeTimeControlSettings() const
 {
 	FCaptureTimeControlSettings Settings;
@@ -1012,140 +861,28 @@ FCaptureTimeControlSettings UCapturePresentationComponent::MakeTimeControlSettin
 	return Settings;
 }
 
-// アニメーションはMeshのGlobalAnimRateScale、移動はUBoarMovementComponentの移動時間倍率で減速する。
-// MaxWalkSpeedは変えないので、ApplyMovementSpeedや攻撃Taskの速度設定・保存と競合せず、毎Tickの再計算でも打ち消されない。
-void UCapturePresentationComponent::ApplyLocalSlow(ECaptureTimePhase Phase)
-{
-	const FCaptureTimeScale Scale = FCaptureTimeControl::GetScale(Phase, MakeTimeControlSettings());
-
-	for (int32 I = SlowedBoars.Num() - 1; I >= 0; --I)
-	{
-		FCaptureSlowedBoar& S = SlowedBoars[I];
-		ABoarBase* Boar = S.Boar.Get();
-		if (!IsValid(Boar))
-		{
-			SlowedBoars.RemoveAt(I);
-			continue;
-		}
-
-		// 演出中に捕獲されたBoarは元の速さへ戻し、以後は捕獲演出だけに任せる。
-		if (Boar->IsCaptured())
-		{
-			RestoreSlowedBoar(S);
-			SlowedBoars.RemoveAt(I);
-			continue;
-		}
-
-		// 他の処理が倍率を変えていたら、以後このBoarのアニメーション倍率は触らない。
-		if (USkeletalMeshComponent* Mesh = Boar->GetMesh())
-		{
-			if (const TOptional<float> Rate = S.AnimRate.Apply(Mesh->GlobalAnimRateScale, Scale.AnimRate))
-			{
-				Mesh->GlobalAnimRateScale = *Rate;
-			}
-		}
-
-		// 移動時間倍率も同じ扱い（GameOverのヒットストップなど、他の処理が倍率を変えたら以後は触らない）。
-		if (auto* Movement = Cast<UBoarMovementComponent>(Boar->GetCharacterMovement()))
-		{
-			if (const TOptional<float> MoveRate = S.MoveScale.Apply(Movement->GetPresentationTimeScale(), Scale.MoveScale))
-			{
-				Movement->SetPresentationTimeScale(*MoveRate);
-			}
-		}
-	}
-}
-
-// 1体分の復元。自分が設定した値のまま残っている場合だけ戻す（他の処理が変えたアニメーション倍率は上書きしない）。
-void UCapturePresentationComponent::RestoreSlowedBoar(FCaptureSlowedBoar& S)
-{
-	ABoarBase* Boar = S.Boar.Get();
-	USkeletalMeshComponent* Mesh = IsValid(Boar) ? Boar->GetMesh() : nullptr;
-
-	if (Mesh)
-	{
-		if (const TOptional<float> Original = S.AnimRate.Restore(Mesh->GlobalAnimRateScale))
-		{
-			Mesh->GlobalAnimRateScale = *Original;
-		}
-	}
-	else
-	{
-		S.AnimRate.bApplied = false;
-	}
-
-	UBoarMovementComponent* Movement = IsValid(Boar) ? Cast<UBoarMovementComponent>(Boar->GetCharacterMovement()) : nullptr;
-	if (Movement)
-	{
-		if (const TOptional<float> Original = S.MoveScale.Restore(Movement->GetPresentationTimeScale()))
-		{
-			Movement->SetPresentationTimeScale(*Original);
-		}
-	}
-	else
-	{
-		S.MoveScale.bApplied = false;
-	}
-}
-
-// 全対象を復元する。対象リストは残すので、Pause解除後は同じBoarへ再び適用できる（次の共有演出の開始時に作り直す）。
-void UCapturePresentationComponent::ReleaseLocalSlow()
-{
-	for (FCaptureSlowedBoar& S : SlowedBoars)
-	{
-		RestoreSlowedBoar(S);
-	}
-}
-
-void UCapturePresentationComponent::ApplyFieldOfView(float FOV)
-{
-	if (!Camera.IsValid())
-		return;
-
-	Camera->SetFieldOfView(FOV);
-	AppliedFOV = Camera->FieldOfView;
-	bOwnCamera = true;
-}
-
-void UCapturePresentationComponent::ReleaseCamera()
-{
-	if (!bOwnCamera)
-		return;
-
-	bOwnCamera = false;
-
-	// 自分が設定したFOVのまま残っている場合だけ元へ戻す。
-	if (Camera.IsValid() && FMath::IsNearlyEqual(Camera->FieldOfView, AppliedFOV))
-	{
-		Camera->SetFieldOfView(OriginalFOV);
-	}
-}
-
 void UCapturePresentationComponent::ReleaseCameraShake()
 {
-	if (!ActiveShake)
-		return;
-
-	if (auto* PC = Cast<APlayerController>(GetOwner()))
-	{
-		if (PC->PlayerCameraManager)
-		{
-			PC->PlayerCameraManager->StopCameraShake(ActiveShake, true);
-		}
-	}
-
+	UCameraShakeBase* Shake = ActiveShake;
+	APlayerCameraManager* Manager = ShakeManager.Get();
 	ActiveShake = nullptr;
+	ShakeManager.Reset();
+
+	// Controllerのカメラ管理先が切り替わっても、開始したManagerだけに停止を依頼する。
+	if (IsValid(Shake) && Manager)
+	{
+		Manager->StopCameraShake(Shake, true);
+	}
 }
 
 // 共有状態の解放。正常終了・キャンセル・対象Destroy・Pause・EndPlayのどこから何度呼ばれても安全。
-void UCapturePresentationComponent::RestoreSharedState(bool bForPause)
+void UCapturePresentationComponent::RestoreSharedState()
 {
 	// Orbitカメラ（ActiveFocus）はここでは止めない。共有演出（約1.1秒）より長く回り、Shotの終わりにACFのReturn Blendで
 	// 自然に戻る（UpdateFocusCameraが終了を検出）。止めるのはCancelPresentation・EndPlayだけ。Pause中はACFも止まる。
-	(void)bForPause;
 
-	ReleaseLocalSlow();
-	ReleaseCamera();
+	LocalSlow.Restore();
+	CameraPunchIn.Restore();
 	ReleaseCameraShake();
 
 	// Stage終了カメラ・Pause・キャンセルへ残さないよう即座に止める（正常終了時は既にEnvelopeが終わっている）。
@@ -1167,45 +904,8 @@ void UCapturePresentationComponent::RestoreTarget(FCaptureVisualTarget& T, bool 
 		T.TeleportVFX = nullptr;
 	}
 
-	if (T.bRestored)
+	if (!T.RestoreVisuals())
 		return;
-
-	T.bRestored = true;
-
-	if (T.Mesh.IsValid() && T.Glow && T.Mesh->GetOverlayMaterial() == T.Glow)
-	{
-		T.Mesh->SetOverlayMaterial(T.OriginalOverlay);
-	}
-
-	if (T.Mesh.IsValid())
-	{
-		T.Mesh->SetVisibility(T.bOriginalVisible, false);
-	}
-
-	if (IsValid(T.DataMesh))
-	{
-		T.DataMesh->DestroyComponent();
-	}
-
-	if (IsValid(T.DataVFX))
-	{
-		T.DataVFX->DestroyComponent();
-	}
-
-	if (IsValid(T.VFX))
-	{
-		T.VFX->DestroyComponent();
-	}
-
-	if (IsValid(T.TeleportVFX))
-	{
-		T.TeleportVFX->DestroyComponent();
-	}
-
-	T.DataMesh = nullptr;
-	T.DataVFX = nullptr;
-	T.VFX = nullptr;
-	T.TeleportVFX = nullptr;
 
 	if (T.Boar.IsValid())
 	{
@@ -1215,10 +915,11 @@ void UCapturePresentationComponent::RestoreTarget(FCaptureVisualTarget& T, bool 
 
 void UCapturePresentationComponent::CancelPresentation(bool bCommitCaptures)
 {
+	++CancellationGeneration;
 	const auto* Stage = GetWorld() ? GetWorld()->GetAuthGameMode<ABoarGameMode>() : nullptr;
 
 	// 最後の捕獲でClearになった場合も、確定済みの短い和音は自然に終える。
-	StopCaptureAudio(bCommitCaptures && Stage && Stage->GetStageState() == EBoarStageState::Cleared);
+	CaptureAudio.Stop(this, bCommitCaptures && Stage && Stage->GetStageState() == EBoarStageState::Cleared);
 
 	// 先に演出リストと周囲Boarの減速を片付け、Gameplayへの通知が再入しても同じ対象を確定しない。
 	// Clear・GameOver・Retry・Level破棄ではFocusカメラをカットで外し、次のカメラ（勝利カメラ等）へ持ち越さない。
@@ -1264,9 +965,14 @@ void UCapturePresentationComponent::CancelPresentation(bool bCommitCaptures)
 		return;
 	}
 
+	const TWeakObjectPtr<UCapturePresentationComponent> Self(this);
+	const bool bWasCommitting = bCommittingCaptures;
 	bCommittingCaptures = true;
 	Mode->CompletePendingCaptures(Pending);
-	bCommittingCaptures = false;
+	if (Self.IsValid())
+	{
+		bCommittingCaptures = bWasCommitting;
+	}
 }
 
 void UCapturePresentationComponent::OnTargetDestroyed(AActor* Actor)
@@ -1292,7 +998,7 @@ void UCapturePresentationComponent::OnTargetDestroyed(AActor* Actor)
 	{
 		if (CaptureAudio.IsActive())
 		{
-			StopCaptureAudio();
+			CaptureAudio.Stop(this);
 		}
 
 		RestoreSharedState();
@@ -1395,7 +1101,7 @@ void UCapturePresentationComponent::OnWorldTick(UWorld* World, ELevelTick TickTy
 
 	// Orbitカメラと余韻VFXは捕獲確定の後も続くので、それらが残っている間も進める（Stage終了・中断で確実に止めるため）。
 	const bool bNothingToUpdate = Targets.IsEmpty() && Receptions.IsEmpty() && Lingering.IsEmpty()
-		&& !ActiveFocus.IsValid() && !IsValid(FocusProxy) && !CaptureConfirmVoice.IsValid();
+		&& !ActiveFocus.IsValid() && !IsValid(FocusProxy) && !CaptureAudio.HasConfirmationVoice();
 
 	if (bNothingToUpdate)
 		return;
@@ -1410,7 +1116,7 @@ void UCapturePresentationComponent::OnWorldTick(UWorld* World, ELevelTick TickTy
 	// Pause中は演出を進めないが、周囲のBoarやカメラを減速したままにはしない。
 	if (UGameplayStatics::IsGamePaused(this))
 	{
-		RestoreSharedState(true);
+		RestoreSharedState();
 		return;
 	}
 
@@ -1429,7 +1135,7 @@ void UCapturePresentationComponent::OnWorldTick(UWorld* World, ELevelTick TickTy
 
 	if (CaptureAudio.IsActive())
 	{
-		UpdateCaptureAudio(RealDelta);
+		CaptureAudio.Update(this, RealDelta, MakeCaptureAudioTimeline(), AudioSettings);
 	}
 
 	TArray<TWeakObjectPtr<ABoarBase>> Finished;
@@ -1442,11 +1148,12 @@ void UCapturePresentationComponent::OnWorldTick(UWorld* World, ELevelTick TickTy
 		bSharedActive = false;
 	}
 
-	CommitFinishedCaptures(Mode, Finished);
+	if (!CommitFinishedCaptures(Mode, Finished))
+		return;
 
 	if (Targets.IsEmpty() && CaptureAudio.IsActive())
 	{
-		StopCaptureAudio();
+		CaptureAudio.Stop(this);
 	}
 
 	UpdateReceptions(RealDelta, Mode);
@@ -1462,21 +1169,18 @@ void UCapturePresentationComponent::UpdateSharedFeedback(float RealDelta)
 	SharedAge += RealDelta;
 
 	// Hit Stop → Slow → 通常速度。毎回値を設定し直すので、Pause解除後も同じ段階の減速へ戻る。
-	if (const ECaptureTimePhase Phase = FCaptureTimeControl::GetPhase(SharedAge, MakeTimeControlSettings());
+	const FCaptureTimeControlSettings Settings = MakeTimeControlSettings();
+	if (const ECaptureTimePhase Phase = FCaptureTimeControl::GetPhase(SharedAge, Settings);
 		Phase != ECaptureTimePhase::Normal)
 	{
-		ApplyLocalSlow(Phase);
+		LocalSlow.Apply(FCaptureTimeControl::GetScale(Phase, Settings));
 	}
 	else
 	{
-		ReleaseLocalSlow();
+		LocalSlow.Restore();
 	}
 
-	if (Camera.IsValid())
-	{
-		// Sinカーブで一度狭めてから元の視野角へ戻す。
-		ApplyFieldOfView(FCaptureCamera::GetPunchInFieldOfView(OriginalFOV, CameraZoomAmount, SharedAge, CameraDuration));
-	}
+	CameraPunchIn.Update(CameraZoomAmount, SharedAge, CameraDuration);
 
 	if (SharedAge >= FMath::Max(GetTotalDuration(), CameraDuration))
 	{
@@ -1506,24 +1210,7 @@ bool UCapturePresentationComponent::UpdateTarget(FCaptureVisualTarget& T, float 
 	T.Age += RealDelta;
 	const FCaptureVisualTimeline Timeline = MakeVisualTimeline();
 
-	// ---- 発光 ----
-	if (T.Glow)
-	{
-		const FCaptureGlowSample Glow = FCaptureVisual::SampleGlow(T.Age, Timeline, MakeGlowSettings());
-		T.Glow->SetScalarParameterValue(TEXT("GlowAmount"), Glow.Amount);
-		T.Glow->SetVectorParameterValue(TEXT("GlowColor"), Glow.Color);
-	}
-
-	// ---- 捕獲リング（広がってから、転送完了に向けて薄くなる） ----
-	if (IsValid(T.VFX))
-	{
-		T.VFX->SetDesiredAge(T.Age);
-
-		const FCaptureRingSample Ring = FCaptureVisual::SampleRing(T.Age, Timeline);
-		T.VFX->SetWorldScale3D(FVector(VFXScale * Ring.ScaleMultiplier));
-		T.VFX->SetVariableLinearColor(TEXT("User.Color"),
-			FLinearColor(CaptureColor.R, CaptureColor.G, CaptureColor.B, Ring.Alpha));
-	}
+	T.UpdateGlowAndRing(Timeline, MakeGlowSettings(), CaptureColor, VFXScale);
 
 	// ---- 青白いテレポート光：データ化の少し前に出し、転送完了（捕獲確定）で終わる ----
 	if (!T.bTeleportStarted && T.Age >= GetTeleportStart())
@@ -1542,42 +1229,18 @@ bool UCapturePresentationComponent::UpdateTarget(FCaptureVisualTarget& T, float 
 		StartDataConversion(T);
 	}
 
-	if (T.bDataStarted)
-	{
-		const float DataAge = FMath::Max(0.f, T.Age - Timeline.DataStart);
-		const FCaptureDataSample Data = FCaptureVisual::SampleData(DataAge, Timeline, TransferEndWidthScale);
-
-		if (T.DataMaterial)
-		{
-			T.DataMaterial->SetScalarParameterValue(TEXT("DissolveProgress"), Data.DissolveProgress);
-			T.DataMaterial->SetScalarParameterValue(TEXT("GlowAmount"), Data.GlowAmount);
-		}
-
-		if (IsValid(T.DataMesh) && T.Mesh.IsValid())
-		{
-			T.DataMesh->SetRelativeLocation(T.Mesh->GetRelativeLocation() + FVector(0, 0, TransferRiseDistance * Data.RiseProgress));
-
-			// 上昇しながら横方向に細く吸い込まれる（残像Proxyだけを変形し、元のMeshは変えない）。
-			const FVector Base = T.Mesh->GetRelativeScale3D();
-			T.DataMesh->SetRelativeScale3D(FVector(Base.X * Data.WidthScale, Base.Y * Data.WidthScale, Base.Z));
-		}
-
-		if (IsValid(T.DataVFX))
-		{
-			T.DataVFX->SetDesiredAge(DataAge);
-		}
-	}
+	T.UpdateDataConversion(Timeline, TransferEndWidthScale, TransferRiseDistance);
 
 	return !T.Boar.IsValid() || !T.Boar->IsCaptured() || T.Age >= GetTotalDuration();
 }
 
 // 演出を終えた対象をGameModeへ通知し、確定（収容）できたBoarにだけCage受信演出を出す。
 // 確定可否・二重確定防止・収容数の再集計はGameModeが担当する（タイミングは従来どおり）。
-void UCapturePresentationComponent::CommitFinishedCaptures(ABoarGameMode* Mode,
+bool UCapturePresentationComponent::CommitFinishedCaptures(ABoarGameMode* Mode,
 	const TArray<TWeakObjectPtr<ABoarBase>>& Finished)
 {
 	if (!Mode || Finished.IsEmpty())
-		return;
+		return true;
 
 	// 確定前の位置を控え、収容で移動したBoarだけを受信演出の対象にする。
 	TMap<TWeakObjectPtr<ABoarBase>, FVector> CaptureLocations;
@@ -1593,13 +1256,18 @@ void UCapturePresentationComponent::CommitFinishedCaptures(ABoarGameMode* Mode,
 	// 確定通知中にClear要求などで状態が変わっても、HasPendingCaptures()は通知中をtrueで返す。
 	// 通知の中でこのComponentが破棄されることがあるため、戻ったら生存を確認する。
 	const TWeakObjectPtr<UCapturePresentationComponent> Self(this);
+	const uint32 PreviousCancellation = CancellationGeneration;
+	const bool bWasCommitting = bCommittingCaptures;
 	bCommittingCaptures = true;
 	const TArray<ABoarBase*> Confirmed = Mode->CompletePendingCaptures(Finished);
 
 	if (!Self.IsValid())
-		return;
+		return false;
 
-	bCommittingCaptures = false;
+	bCommittingCaptures = bWasCommitting;
+	// 同期通知の中でキャンセルされた場合は、既に破棄した演出に新しい受信VFXや確定音を足さない。
+	if (CancellationGeneration != PreviousCancellation)
+		return false;
 
 	ConfirmCaptureAudio(Confirmed);
 
@@ -1612,6 +1280,8 @@ void UCapturePresentationComponent::CommitFinishedCaptures(ABoarGameMode* Mode,
 			StartCageReception(Boar->GetActorLocation());
 		}
 	}
+
+	return true;
 }
 
 // Cage受信エフェクトを進め、終わったものを破棄する。全演出が終わったら収容数を再通知する。

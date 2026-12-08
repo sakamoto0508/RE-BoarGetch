@@ -10,22 +10,15 @@
 #include "Player/BoarPlayerController.h"
 #include "Player/BoarPlayerCharacter.h"
 #include "Stage/StageConfig.h"
-#include "Stage/BoarSpawnPoint.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "BoarGameInstance.h"
-#include "AIController.h"
-#include "BrainComponent.h"
 #include "Component/GadgetComponent.h"
 #include "Component/CapturePresentationComponent.h"
 #include "Component/StageClearPresentationComponent.h"
 #include "Component/GameOverPresentationComponent.h"
 #include "Component/StageIntroductionPresentationComponent.h"
-#include "GameFramework/CharacterMovementComponent.h"
 #include "Gadget/GadgetBase.h"
-#include "Kismet/GameplayStatics.h"
-#include "Stage/SpecialCoin.h"
-#include "BoarSaveGame.h"
 #include "TimerManager.h"
 
 namespace
@@ -572,62 +565,29 @@ void ABoarGameMode::HandleEndPresentationTimeout()
 
 void ABoarGameMode::SetStageActorsStopped(bool bStopped)
 {
-	if (ABoarPlayerController* PC = Cast<ABoarPlayerController>(GetWorld()->GetFirstPlayerController()))
+	UWorld* World = GetWorld();
+	if (!World)
+		return;
+
+	if (ABoarPlayerController* PC = Cast<ABoarPlayerController>(World->GetFirstPlayerController()))
 		PC->SetStageInputBlocked(bStopped);
 
-	for (TActorIterator<ABoarPlayerCharacter> It(GetWorld()); It; ++It)
-	{
-		if (bStopped)
-		{
-			It->InterruptGadgetUse();
-			It->StopDash();
-			It->GetCharacterMovement()->StopMovementImmediately();
-			It->GetCharacterMovement()->DisableMovement();
-		}
-		else
-			It->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	for (TActorIterator<ABoarPlayerCharacter> It(World); It; ++It)
+		It->SetStageStopped(bStopped);
 
-		It->SetCanBeDamaged(!bStopped);
-	}
+	for (TActorIterator<ABoarBase> It(World); It; ++It)
+		It->SetStageStopped(bStopped);
 
-	for (TActorIterator<ABoarBase> It(GetWorld()); It; ++It)
-	{
-		if (AAIController* AI = Cast<AAIController>(It->GetController()))
-		{
-			if (bStopped)
-				AI->StopMovement();
-
-			if (UBrainComponent* Brain = AI->GetBrainComponent())
-			{
-				if (bStopped)
-					Brain->StopLogic(TEXT("Stage stopped"));
-				else if
-				(!It->IsCaptured())
-					Brain->RestartLogic();
-			}
-		}
-
-		It->GetCharacterMovement()->StopMovementImmediately();
-
-		if (bStopped)
-		{
-			It->GetCharacterMovement()->DisableMovement();
-			It->StopBoarLoopingSounds();
-		}
-		else if (!It->IsCaptured())
-			It->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-	}
-
-	for (TActorIterator<ACage> It(GetWorld()); It; ++It)
+	for (TActorIterator<ACage> It(World); It; ++It)
 		It->SetStageStopped(bStopped);
 
 	// Cooldownの正本は各PawnのGadgetComponent。装備していないガジェットのCooldownも一緒に止める。
-	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+	for (TActorIterator<APawn> It(World); It; ++It)
 		if (UGadgetComponent* Gadgets = It->FindComponentByClass<UGadgetComponent>())
 			Gadgets->SetCooldownsStopped(bStopped);
 
 	// Componentを持たない所有者のガジェットは、従来どおりActor自身のTimerを止める。
-	for (TActorIterator<AGadgetBase> It(GetWorld()); It; ++It)
+	for (TActorIterator<AGadgetBase> It(World); It; ++It)
 		It->SetStageStopped(bStopped);
 }
 

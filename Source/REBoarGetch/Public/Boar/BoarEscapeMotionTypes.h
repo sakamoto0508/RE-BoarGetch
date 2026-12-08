@@ -112,6 +112,7 @@ enum class EBoarEscapeResumeResult : uint8
 /** FBoarEscapeMotion::BeginResumeの結果です。 */
 struct FBoarEscapeResumeDecision
 {
+	/** 保存した逃走状態から旋回・走行を再開できるかを呼び出し側に伝える判定。 */
 	EBoarEscapeResumeResult Result = EBoarEscapeResumeResult::Unavailable;
 	/** 逃走Stateを抜けてからの秒数（ログ用）。Worldが無いときは0です。 */
 	double Gap = 0.0;

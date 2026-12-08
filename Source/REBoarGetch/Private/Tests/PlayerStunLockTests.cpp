@@ -5,7 +5,9 @@
 #include "Boar/BoarBase.h"
 #include "Component/GadgetComponent.h"
 #include "Component/HealthComponent.h"
+#include "Component/PlayerAirNetDropComponent.h"
 #include "Component/PlayerHitReactionComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Gadget/NetGadget.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -161,6 +163,20 @@ bool FBoarPlayerStunLockTest::RunTest(const FString& Parameters)
 	Advance(Player->PostStunInvincibleDuration + 0.1f);
 	TestFalse(TEXT("無敵は時間で切れる"), Player->bIsInvincible);
 
+	// 同じHandleで期間を更新した後、以前の終了時刻を過ぎても新しい無敵時間が効く。
+	constexpr float InitialInvincibleSeconds = 0.2f;
+	constexpr float ExtendedInvincibleSeconds = 0.5f;
+	Player->StartInvincibility(InitialInvincibleSeconds);
+	Advance(InitialInvincibleSeconds * 0.5f);
+	Player->StartInvincibility(ExtendedInvincibleSeconds);
+	Advance(InitialInvincibleSeconds);
+	TestTrue(TEXT("旧Timerの期限を過ぎても更新後の無敵が続く"), Player->bIsInvincible);
+	Player->HandleBoarContact(Boar);
+	TestEqual(TEXT("Stunを伴わない無敵中も接触でHPは減らない"), Health->GetCurrentHealth(), HealthAfterHit);
+	TestEqual(TEXT("無敵中の接触では被弾演出を再生しない"), Reaction->GetImpactPresentationCount(), 1);
+	Advance(ExtendedInvincibleSeconds);
+	TestFalse(TEXT("更新したTimerの満了で無敵が終わる"), Player->bIsInvincible);
+
 	// 6) 連続被弾（再Stun）：前回の状態を引きずらず、同じ流れで復帰する。
 	ResetGround();
 	Player->HandleBoarContact(Boar);
@@ -237,6 +253,7 @@ bool FBoarPlayerStunLockTest::RunTest(const FString& Parameters)
 		Player2->HandleBoarContact(Boar);
 		TestTrue(TEXT("破棄検証のStun"), Player2->IsStunned());
 		const FTimerHandle StunHandle = Player2->StunTimerHandle;
+		const FTimerHandle InvincibleHandle = Player2->InvincibleTimerHandle;
 
 		// Retry・Level遷移と同じEndPlay（このテスト用Worldはアクター初期化を経ないためRouteEndPlay／Destroyが素通りする。EndPlayを直接通す）。
 		UPlayerHitReactionComponent* Reaction2 = Player2->GetHitReactionComponent();
@@ -244,9 +261,15 @@ bool FBoarPlayerStunLockTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("EndPlayでStunを終える"), Player2->bIsStunned);
 		TestFalse(TEXT("EndPlayで頭上のStun表示を残さない"), Reaction2 && Reaction2->IsStunPresentationActive());
 		TestFalse(TEXT("EndPlayでHit Flash（Overlay）を残さない"), Reaction2 && Reaction2->IsHitFlashActive());
+		TestFalse(TEXT("EndPlayで接触通知を解除"), Player2->GetCapsuleComponent()->OnComponentHit.IsAlreadyBound(
+			Player2, &ABoarPlayerCharacter::OnCapsuleHit));
+		TestFalse(TEXT("EndPlayで死亡通知を解除"), Player2->GetHealthComponent()->OnDeath.IsAlreadyBound(
+			Player2, &ABoarPlayerCharacter::OnDeath));
+		TestFalse(TEXT("EndPlayで空中アミの完了通知を解除"), Player2->GetAirNetDropComponent()->OnFinished.IsBoundToObject(Player2));
 		Player2->Destroy();
 		Advance(0.05f);
 		TestFalse(TEXT("破棄でStunのTimerを残さない"), Timers.TimerExists(StunHandle));
+		TestFalse(TEXT("破棄で無敵のTimerを残さない"), Timers.TimerExists(InvincibleHandle));
 	}
 
 	Boar->EndChargeHitTracking();

@@ -13,6 +13,20 @@ bool FPlayerActionRules::CanUseMovement(const FPlayerActionStatus& Status)
 	return !Status.bGadgetInUse || Status.bGadgetUseAllowsMovement;
 }
 
+bool FPlayerActionRules::CanApplyMovementInput(const FPlayerActionStatus& Status, bool bAirSteering)
+{
+	if (bAirSteering)
+		// 空中アミは使用中でも操舵できるが、Controllerを経由しない呼び出しもStage停止には従う。
+		return !IsGameplayBlocked(Status);
+
+	return CanUseMovement(Status);
+}
+
+bool FPlayerActionRules::CanReceiveBoarContact(const FPlayerActionStatus& Status, bool bInvincible)
+{
+	return !bInvincible && !IsGameplayBlocked(Status);
+}
+
 bool FPlayerActionRules::CanSwitchGadgetSlot(const FPlayerActionStatus& Status)
 {
 	if (IsGameplayBlocked(Status))

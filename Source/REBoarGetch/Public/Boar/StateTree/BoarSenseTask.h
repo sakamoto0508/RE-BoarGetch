@@ -17,7 +17,6 @@ struct FStateTreeBoarSenseTask : public FStateTreeTaskCommonBase
 	FStateTreeBoarSenseTask()
 	{
 		bShouldCallTick = true;
-		//bShouldStateChangeOnReselect = false;
 	}
 
 	/** このタスクが使用する共有インスタンスデータ型を返します。 */
@@ -41,5 +40,13 @@ struct FStateTreeBoarSenseTask : public FStateTreeTaskCommonBase
 	virtual FText GetDescription(const FGuid& ID,FStateTreeDataView InstanceDataView,
 		const IStateTreeBindingLookup& BindingLookup,
 		EStateTreeNodeFormatting Formatting = EStateTreeNodeFormatting::Text) const override;
+#endif
+
+private:
+	/** 認識出力を更新します。NPCが無効なら認識出力を消去し、巡回・逃走データは保持します。 */
+	static EStateTreeRunStatus UpdateSenseData(FInstanceDataType& InstanceData);
+
+#if WITH_DEV_AUTOMATION_TESTS
+	friend class FBoarSenseTaskOutputTest;
 #endif
 };

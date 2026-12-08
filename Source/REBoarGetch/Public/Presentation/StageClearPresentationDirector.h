@@ -188,6 +188,22 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|VFX")
 	TObjectPtr<UNiagaraSystem> TransferVFX;
 
+	/** 勝利Montageを停止するときのブレンド時間（秒）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Clear Presentation|Animation", meta = (ClampMin = "0", Units = "s"))
+	float StopMontageBlend = .1f;
+
+	/** 転送VFXをデータ化の下端から上にずらす距離（cm）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Clear Presentation|VFX", meta = (Units = "cm"))
+	float TransferVFXLift = 2.f;
+
+	/** 転送VFXの大きさの倍率。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Clear Presentation|VFX", meta = (ClampMin = "0"))
+	float TransferVFXScale = .7f;
+
+	/** 転送VFXの色パラメータに渡す不透明度（0〜1）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Clear Presentation|VFX", meta = (ClampMin = "0", ClampMax = "1"))
+	float TransferVFXAlpha = .85f;
+
 	/** データ化と転送VFXに適用する色。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|VFX")
 	FLinearColor DataColor = FLinearColor(.02f, .8f, 1.f);

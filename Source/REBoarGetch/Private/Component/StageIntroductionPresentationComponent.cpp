@@ -65,20 +65,31 @@ bool UStageIntroductionPresentationComponent::StartPresentation()
 	Director->SetIntroductionMode(Mode);
 	// FinishSpawningはBPのConstructionとBeginPlayを実行するため、中断を受けられる状態にしてから呼ぶ。
 	State = EStageIntroductionRequestState::Playing;
+	const TWeakObjectPtr<AStageIntroductionPresentationDirector> Starting(Director.Get());
 	Director->FinishSpawning(FTransform::Identity);
-	if (State != EStageIntroductionRequestState::Playing || !IsValid(Director))
+	// Construction中に中断・再開された場合、元の開始処理で新しいDirectorを操作しません。
+	if (Starting != TWeakObjectPtr<AStageIntroductionPresentationDirector>(Director.Get()))
+		return IsValid(Director) && State == EStageIntroductionRequestState::Playing;
+	if (!Starting.IsValid() || State != EStageIntroductionRequestState::Playing)
 	{
 		CancelPresentation();
 		return false;
 	}
 
-	Director->BeginPresentation(PC, FSimpleDelegate::CreateUObject(this, &UStageIntroductionPresentationComponent::Finish));
+	Director->BeginPresentation(PC, FSimpleDelegate::CreateUObject(
+		this, &UStageIntroductionPresentationComponent::FinishFromDirector, TWeakObjectPtr<AStageIntroductionPresentationDirector>(Director.Get())));
 	return true;
 }
 
 bool UStageIntroductionPresentationComponent::RequestSkip()
 {
 	return bAllowSkip && State == EStageIntroductionRequestState::Playing && IsValid(Director) && Director->RequestSkip();
+}
+
+void UStageIntroductionPresentationComponent::FinishFromDirector(TWeakObjectPtr<AStageIntroductionPresentationDirector> Source)
+{
+	if (Source.IsValid() && Source.Get() == Director)
+		Finish();
 }
 
 void UStageIntroductionPresentationComponent::Finish()

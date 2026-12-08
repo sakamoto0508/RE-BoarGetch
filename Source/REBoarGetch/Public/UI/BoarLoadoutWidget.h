@@ -10,6 +10,7 @@ class UPanelWidget;
 class UTextBlock;
 class UImage;
 class UButton;
+/** 装備画面を閉じた際に、呼び出し元へ画面復帰の契機を伝える。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnLoadoutClosed);
 
 /** 装備スロット・候補・詳細を描画するView。操作の判断とモデルへの変更要求はPresenterへ渡します。 */
