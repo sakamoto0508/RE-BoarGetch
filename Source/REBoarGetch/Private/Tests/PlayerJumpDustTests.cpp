@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
+#include "Component/PlayerAirNetDropComponent.h"
 #include "Component/PlayerJumpDustComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -93,13 +94,24 @@ bool FBoarPlayerJumpDustTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("通常の着地で1回"), Count(EPlayerJumpDustKind::Landing), 1);
 	TestEqual(TEXT("着地はジャンプの煙を増やさない"), Count(EPlayerJumpDustKind::GroundJump) + Count(EPlayerJumpDustKind::AirJump), 2);
 
+	// 空中アミの急降下からの着地：Landedは移動モードがWalkingへ切り替わる前（段階が急降下のまま）に呼ばれる。
+	UPlayerAirNetDropComponent* AirNet = Player->GetAirNetDropComponent();
+	if (TestNotNull(TEXT("空中アミComponent"), AirNet))
+	{
+		AirNet->Phase = EAirNetDropPhase::Drop;
+		Move->Velocity = FVector(0, 0, -AirNet->MaxFallSpeed);
+		Character->Landed(Floor);
+		AirNet->Phase = EAirNetDropPhase::None;
+		TestEqual(TEXT("空中アミの急降下からの着地でも土煙を1回出す"), Count(EPlayerJumpDustKind::Landing), 2);
+	}
+
 	// 演出無効時はどの契機でも出さない（Gameplay側の処理は変わらない）。
 	Dust->bEnabled = false;
 	Character->JumpCurrentCount = 1;
 	Character->OnJumped();
 	Character->Landed(Floor);
 	TestEqual(TEXT("無効時は地上ジャンプの土煙を出さない"), Count(EPlayerJumpDustKind::GroundJump), 1);
-	TestEqual(TEXT("無効時は着地の土煙を出さない"), Count(EPlayerJumpDustKind::Landing), 1);
+	TestEqual(TEXT("無効時は着地の土煙を出さない"), Count(EPlayerJumpDustKind::Landing), 2);
 	return true;
 }
 #endif

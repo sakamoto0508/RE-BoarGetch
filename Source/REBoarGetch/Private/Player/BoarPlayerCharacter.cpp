@@ -101,6 +101,26 @@ int32 ABoarPlayerCharacter::ResolveJumpMaxCount(int32 Setting, int32 Limit)
 	return Limit > 0 ? FMath::Min(Base, Limit) : Base;
 }
 
+USoundBase* ABoarPlayerCharacter::SelectLandSound(const FBoarPlayerAudioSettings& Audio, float FallSpeed, bool bAirNetDropLanding)
+{
+	USoundBase* Hard = Audio.HardLand ? Audio.HardLand.Get() : Audio.Land.Get();
+	if (bAirNetDropLanding)
+		return Audio.AirNetSlamLand ? Audio.AirNetSlamLand.Get() : Hard;
+	if (FallSpeed < Audio.MinLandSpeed)
+		return nullptr;
+	return FallSpeed >= Audio.HardLandSpeed ? Hard : Audio.Land.Get();
+}
+
+FVector ABoarPlayerCharacter::PredictFallLocation(const FVector& Location, const FVector& Velocity, float GravityZ, float LeadTime)
+{
+	return Location + Velocity * LeadTime + FVector(0.0f, 0.0f, 0.5f * GravityZ * LeadTime * LeadTime);
+}
+
+float ABoarPlayerCharacter::PredictImpactFallSpeed(float VelocityZ, float GravityZ, float TimeToImpact)
+{
+	return -(VelocityZ + GravityZ * TimeToImpact);
+}
+
 void ABoarPlayerCharacter::SetJumpCountLimit(int32 Limit)
 {
 	JumpMaxCount = ResolveJumpMaxCount(MaxJumpCountSetting, Limit);
@@ -195,6 +215,7 @@ void ABoarPlayerCharacter::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	TickStamina(DeltaSeconds);
+	TickLandSoundPrediction();
 
 	if (IsAirNetDropActive())
 	{
@@ -823,21 +844,81 @@ void ABoarPlayerCharacter::StartStunRecovery()
 		EndStun();
 }
 
+void ABoarPlayerCharacter::TickLandSoundPrediction()
+{
+	const UCharacterMovementComponent* Move = GetCharacterMovement();
+	if (!Move || !Move->IsFalling())
+	{
+		// Landedを経ずに落下が終わった（移動無効化など）場合も、次の落下で先読みできるよう戻す。
+		bLandSoundPlayedThisFall = false;
+		return;
+	}
+
+	// 鳴らした後に上昇へ転じた（接地直前の二段ジャンプ等）場合は、実際の着地でもう一度鳴らせるよう戻す。
+	if (Move->Velocity.Z > 0.0f)
+	{
+		bLandSoundPlayedThisFall = false;
+		return;
+	}
+
+	const float LeadTime = PlayerAudio.LandSoundLeadTime;
+	// Landedと同じく、スタン・ダウン中の着地は尻もちの専用音に任せる。
+	if (bLandSoundPlayedThisFall || LeadTime <= 0.0f || bIsStunned || bIsDowned)
+		return;
+
+	const UCapsuleComponent* Capsule = GetCapsuleComponent();
+	UWorld* World = GetWorld();
+	if (!Capsule || !World)
+		return;
+
+	// 現在の落下速度と重力のままLeadTime秒進んだ位置までCapsuleを掃引し、歩ける床に当たれば接地が近いとみなす。
+	const float GravityZ = Move->GetGravityZ();
+	const FVector Start = GetActorLocation();
+	const FVector End = PredictFallLocation(Start, Move->Velocity, GravityZ, LeadTime);
+
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(PlayerLandSoundPrediction), false, this);
+	TArray<AActor*> AttachedActors;
+	GetAttachedActors(AttachedActors);
+	Params.AddIgnoredActors(AttachedActors);
+	FCollisionResponseParams ResponseParams;
+	Capsule->InitSweepCollisionParams(Params, ResponseParams);
+
+	FHitResult Hit;
+	if (!World->SweepSingleByChannel(Hit, Start, End, GetActorQuat(), Capsule->GetCollisionObjectType(),
+			Capsule->GetCollisionShape(), Params, ResponseParams) ||
+		Hit.bStartPenetrating || !Move->IsWalkable(Hit))
+		return;
+
+	// 掃引は直線で近似するため、当たった割合をそのまま接地までの時間とみなす。
+	const float FallSpeed = PredictImpactFallSpeed(Move->Velocity.Z, GravityZ, Hit.Time * LeadTime);
+	USoundBase* Sound = SelectLandSound(PlayerAudio, FallSpeed, IsAirNetDropActive());
+	if (!Sound)
+		return;
+
+	PlayPlayerSound(Sound);
+	bLandSoundPlayedThisFall = true;
+}
+
 void ABoarPlayerCharacter::Landed(const FHitResult& Hit)
 {
 	Super::Landed(Hit);
 
-	// 着地音は1回の着地で通常／強着地のどちらか一方だけ。被弾の尻もち（HitReaction）と空中アミの叩き付けは各専用音に任せる。
-	if (!bIsStunned && !bIsDowned && !IsAirNetDropActive())
+	// 先読み（TickLandSoundPrediction）で鳴らし済みなら、この着地では鳴らさない。次の落下に備えて戻す。
+	const bool bLandSoundAlreadyPlayed = bLandSoundPlayedThisFall;
+	bLandSoundPlayedThisFall = false;
+
+	if (!bIsStunned && !bIsDowned)
 	{
 		const float FallSpeed = -GetVelocity().Z;
-		if (FallSpeed >= PlayerAudio.MinLandSpeed)
-		{
-			const bool bHard = FallSpeed >= PlayerAudio.HardLandSpeed && PlayerAudio.HardLand;
-			PlayPlayerSound(bHard ? PlayerAudio.HardLand.Get() : PlayerAudio.Land.Get());
-		}
 
-		// 着地の土煙も着地音と同じ条件に揃え、尻もち・空中アミの叩き付けの専用演出と重ねない。
+		// 着地音は1回の着地で通常／強着地のどちらか一方だけ。空中アミの急降下からの着地は叩き付けの音（AirNetSlamLand、未設定ならHardLand）を鳴らす。
+		// 被弾の尻もち（HitReaction）は専用音に任せるため、スタン・ダウン中はここに来ない。
+		// 先読みで当たらなかった着地（真横からの段差への乗り上げ等）だけ、ここで接地の瞬間に鳴らす。
+		if (!bLandSoundAlreadyPlayed)
+			PlayPlayerSound(SelectLandSound(PlayerAudio, FallSpeed, IsAirNetDropActive()));
+
+		// 着地の土煙は空中アミの急降下からの着地でも出す（叩き付けに専用の煙は無いため）。尻もちの着地とは重ねない。
+		// Landedは移動モードがWalkingへ切り替わる前に、接地直前の速度で呼ばれるため、急降下の速さがそのまま強さになる。
 		// LandedはCharacterMovementが落下→接地を確定したときだけ呼ばれるため、移動モードの切替（初期化・移動無効化）では出ない。
 		if (JumpDustComponent)
 			JumpDustComponent->HandleLanded(Hit, FallSpeed);

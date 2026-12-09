@@ -112,6 +112,16 @@ public:
 	void SetJumpCountLimit(int32 Limit);
 	/** MaxJumpCountSettingと場所の上限から、実際のジャンプ可能回数を決めます（1以上）。 */
 	static int32 ResolveJumpMaxCount(int32 Setting, int32 Limit);
+	/**
+	 * 着地1回で鳴らす着地音を選びます。鳴らさない場合はnullptrです。
+	 * 空中アミの急降下からの着地は落下速度に関係なくAirNetSlamLand（未設定ならHardLand）、それ以外はMinLandSpeed未満で無音、HardLandSpeed以上でHardLandです。
+	 * HardLandが未設定ならLandを使います。FallSpeedは接地直前の下向き速度（cm/s、正の値）です。
+	 */
+	static USoundBase* SelectLandSound(const FBoarPlayerAudioSettings& Audio, float FallSpeed, bool bAirNetDropLanding);
+	/** 落下中の位置・速度・重力（GravityZ、下向きが負）から、LeadTime秒後の位置を返します。着地音の先読みSweepの終点に使います。 */
+	static FVector PredictFallLocation(const FVector& Location, const FVector& Velocity, float GravityZ, float LeadTime);
+	/** 下向き速度VelocityZ・重力GravityZのまま、TimeToImpact秒後に接地したときの落下速度（cm/s、下向きが正）を返します。 */
+	static float PredictImpactFallSpeed(float VelocityZ, float GravityZ, float TimeToImpact);
 
 private:
 	friend class FBoarGameplayRegressionTest;
@@ -320,6 +330,11 @@ private:
 	/** ジャンプ・着地・ダッシュ・足音のSEです。Gameplayの判定には使いません。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Player|Audio", meta = (AllowPrivateAccess = "true"))
 	FBoarPlayerAudioSettings PlayerAudio;
+
+	/** 落下中に足元を先読みし、接地のLandSoundLeadTime秒前に着地音を鳴らします。Tickから呼びます。 */
+	void TickLandSoundPrediction();
+	/** 今回の落下で、先読みにより着地音を鳴らし済みならtrueです。Landedで二重に鳴らさないために使います。 */
+	bool bLandSoundPlayedThisFall = false;
 
 	/** UIFlowが設定するメニュー表示状態。行動表示とDash消費判定で参照し、入力ロックはControllerが管理します。 */
 	bool bMenuOpen = false;

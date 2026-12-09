@@ -49,6 +49,7 @@ class REBOARGETCH_API UPlayerAirNetDropComponent : public UActorComponent
 
 	friend class FBoarGameplayRegressionTest;
 	friend class FBoarNetStunInterruptTest;
+	friend class FBoarPlayerJumpDustTest;
 
 public:
 	UPlayerAirNetDropComponent();
