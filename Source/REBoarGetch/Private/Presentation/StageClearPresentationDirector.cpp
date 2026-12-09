@@ -12,6 +12,8 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Cage/Cage.h"
+#include "EngineUtils.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -36,6 +38,9 @@ namespace StageClearPresentation
 	/** カメラの最終位置までのSweep球と、現在のカメラから開始位置までのSweep球の半径（cm）。 */
 	constexpr float CameraProbeRadius = 15.f;
 	constexpr float BlendPathProbeRadius = 10.f;
+
+	/** 回り込みの円弧を遮蔽物の判定で区切る数（円弧上の点を結ぶ折れ線でSweepする）。 */
+	constexpr int32 ApproachPathSegments = 6;
 
 	// ---- アニメーション ----
 
@@ -202,6 +207,18 @@ void AStageClearPresentationDirector::BeginVictoryShot()
 		? PC->PlayerCameraManager->GetCameraLocation()
 		: VictoryFocusPoint;
 
+	// 檻の壁は通常カメラが吸い付かないようCameraチャンネルを無視しているため、Sweepでは分からない。
+	// 檻の当たり判定の範囲（Probe半径だけ広げた箱）を別に集め、カメラが檻の中や檻越しにならないようにする。
+	CameraBlockerBoxes.Reset();
+	for (TActorIterator<ACage> It(GetWorld()); It; ++It)
+	{
+		const FBox Box = It->GetComponentsBoundingBox(false);
+		if (Box.IsValid)
+		{
+			CameraBlockerBoxes.Add(Box.ExpandBy(CameraProbeRadius));
+		}
+	}
+
 	for (float Yaw : Candidates)
 	{
 		const FVector Dir = Forward.RotateAngleAxis(Yaw, FVector::UpVector);
@@ -210,16 +227,18 @@ void AStageClearPresentationDirector::BeginVictoryShot()
 			+ FVector(0, 0, CameraHeight + RetreatHeight);
 
 		FHitResult Hit;
-		const bool bHit = GetWorld()->SweepSingleByChannel(Hit, VictoryFocusPoint, Target, FQuat::Identity, ECC_Camera,
+		const bool bSweepHit = GetWorld()->SweepSingleByChannel(Hit, VictoryFocusPoint, Target, FQuat::Identity, ECC_Camera,
 			FCollisionShape::MakeSphere(CameraProbeRadius), Params);
-		const float Fraction = bHit ? Hit.Time : 1.f;
+		const float Fraction = FMath::Min(bSweepHit ? Hit.Time : 1.f,
+			FStageClearPresentationCurves::GetBoxBlockFraction(CameraBlockerBoxes, VictoryFocusPoint, Target));
+		const bool bHit = Fraction < 1.f;
 
-		// Blendは直線補間なので、現在のカメラから開始位置までが通るかも評価します（檻などを突き抜けないように）。
+		// 現在のカメラから開始位置まで回り込む円弧が通るかも評価します（檻・木・壁を突き抜けないように）。
 		const FVector Start = VictoryFocusPoint + Dir * CameraDistance + FVector(0, 0, CameraHeight);
-		const bool bBlendBlocked = GetWorld()->SweepTestByChannel(CurrentCamera, Start, FQuat::Identity, ECC_Camera,
-			FCollisionShape::MakeSphere(BlendPathProbeRadius), Params);
+		const bool bBlendBlocked = IsApproachPathBlocked(CurrentCamera, Start, Params);
 
-		const float Score = FStageClearPresentationCurves::ScoreCameraCandidate(Fraction, bBlendBlocked);
+		const float StartFraction = (Start - VictoryFocusPoint).Size() / FMath::Max((Target - VictoryFocusPoint).Size(), UE_KINDA_SMALL_NUMBER);
+		const float Score = FStageClearPresentationCurves::ScoreCameraCandidate(Fraction, bBlendBlocked, StartFraction);
 		if (FStageClearPresentationCurves::IsBetterCameraScore(Score, BestScore))
 		{
 			BestScore = Score;
@@ -238,27 +257,42 @@ void AStageClearPresentationDirector::BeginVictoryShot()
 	MaxRetreatDistance = RetreatDistance * Scale;
 	MaxRetreatHeight = RetreatHeight * Scale;
 
-	// ---- 勝利カメラを生成して切り替える ----
+	// ---- 勝利カメラを通常カメラと同じ位置・向き・FOVで生成し、そこから開始位置へ回り込む ----
+	// PCMのViewTarget Blendは位置を直線補間するため、背後から正面へ回るとプレイヤーの横をかすめて画面が顔で埋まる。
+	// 勝利カメラ自身を通常カメラの位置へ置いてカットで切り替え（見た目は連続）、以後の移動はUpdateApproachが円弧で行う。
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.ObjectFlags |= RF_Transient;
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
 	const FVector CameraStart = ComputeCameraLocation(0.f);
-	VictoryCamera = GetWorld()->SpawnActor<ACameraActor>(CameraStart, (VictoryFocusPoint - CameraStart).Rotation(), SpawnParams);
+	const FRotator CurrentRotation = PC->PlayerCameraManager
+		? PC->PlayerCameraManager->GetCameraRotation()
+		: (VictoryFocusPoint - CurrentCamera).Rotation();
+
+	Approach.FocusPoint = VictoryFocusPoint;
+	Approach.StartOffset = CurrentCamera - VictoryFocusPoint;
+	Approach.EndOffset = CameraStart - VictoryFocusPoint;
+	ApproachStartRotation = CurrentRotation.Quaternion();
+	ApproachStartFOV = PC->PlayerCameraManager ? PC->PlayerCameraManager->GetFOVAngle() : VictoryFOV;
+	ApproachAge = 0.f;
+
+	VictoryCamera = GetWorld()->SpawnActor<ACameraActor>(CurrentCamera, CurrentRotation, SpawnParams);
 	if (VictoryCamera)
 	{
 		VictoryCamera->GetCameraComponent()->SetConstraintAspectRatio(false);
-		VictoryCamera->GetCameraComponent()->SetFieldOfView(VictoryFOV);
+		VictoryCamera->GetCameraComponent()->SetFieldOfView(ApproachStartFOV);
 		OriginalViewTarget = PC->GetViewTarget();
 
 		// ACFはViewTargetに関係なく上に乗るため、勝利カメラを外部ViewTargetとして登録し、ACFの通常カメラで上書きさせない。
-		// 切替・復帰のブレンドは従来どおりPCMのViewTarget Blendだけが行う（ACFは裏で評価を続ける）。
+		// 復帰はRestoreCameraのカットで行う（ACFは裏で評価を続けているため、最新の構図から再開する）。
 		if (UACFCameraSubsystem* Cameras = UACFCameraBlueprintLibrary::GetCameraSubsystem(PC))
 		{
 			Cameras->AddExternalViewTarget(VictoryCamera, this);
 		}
 
-		PC->SetViewTargetWithBlend(VictoryCamera, CameraBlendTime, VTBlend_Cubic);
+		PC->SetViewTarget(VictoryCamera);
+		bApproaching = true;
+		UpdateApproach(0.f);
 	}
 
 	UE_LOG(LogREBoarGetch, Log, TEXT("[StageClear] 勝利演出開始 Focus=%s RetreatScale=%.2f"), *VictoryFocusPoint.ToString(), Scale);
@@ -289,6 +323,59 @@ void AStageClearPresentationDirector::UpdateCamera(float A)
 	const FVector Location = ComputeCameraLocation(A);
 	VictoryCamera->SetActorLocationAndRotation(Location, (VictoryFocusPoint - Location).Rotation());
 	VictoryCamera->GetCameraComponent()->SetFieldOfView(FMath::Lerp(VictoryFOV, RetreatEndFOV, A));
+}
+
+bool AStageClearPresentationDirector::IsApproachPathBlocked(const FVector& Start, const FVector& End,
+	const FCollisionQueryParams& Params) const
+{
+	using namespace StageClearPresentation;
+
+	FStageClearCameraApproach Path;
+	Path.FocusPoint = VictoryFocusPoint;
+	Path.StartOffset = Start - VictoryFocusPoint;
+	Path.EndOffset = End - VictoryFocusPoint;
+
+	// 円弧を折れ線で近似して区間ごとにSweepする（どこか1区間でも当たれば塞がれているとみなす）。
+	FVector Previous = Start;
+	for (int32 I = 1; I <= ApproachPathSegments; ++I)
+	{
+		const FVector Next = FStageClearPresentationCurves::GetApproachLocation(Path, float(I) / ApproachPathSegments);
+		if (GetWorld()->SweepTestByChannel(Previous, Next, FQuat::Identity, ECC_Camera,
+			FCollisionShape::MakeSphere(BlendPathProbeRadius), Params)
+			|| FStageClearPresentationCurves::GetBoxBlockFraction(CameraBlockerBoxes, Previous, Next) < 1.f)
+			return true;
+
+		Previous = Next;
+	}
+
+	return false;
+}
+
+void AStageClearPresentationDirector::UpdateApproach(float Dt)
+{
+	if (!VictoryCamera)
+	{
+		bApproaching = false;
+		return;
+	}
+
+	ApproachAge += Dt;
+	const float T = CameraBlendTime > 0.f ? ApproachAge / CameraBlendTime : 1.f;
+	const float Alpha = FStageClearPresentationCurves::EvaluateApproach(T, CameraApproachEaseExponent);
+
+	// 見る点を「開始時の通常カメラが見ていた点（注視点と同じ距離）」から注視点へ寄せ、毎フレームその点を向く。
+	// 向き（Rotation）同士の補間だと、円弧で横へ回る間にプレイヤーが画面の端へ外れるため。到着時には注視点を正確に向く。
+	const FVector Location = FStageClearPresentationCurves::GetApproachLocation(Approach, Alpha);
+	const FVector StartCamera = Approach.FocusPoint + Approach.StartOffset;
+	const FVector StartTarget = StartCamera + ApproachStartRotation.GetForwardVector() * Approach.StartOffset.Size();
+	const FVector Target = FMath::Lerp(StartTarget, VictoryFocusPoint, Alpha);
+	VictoryCamera->SetActorLocationAndRotation(Location, (Target - Location).Rotation());
+	VictoryCamera->GetCameraComponent()->SetFieldOfView(FMath::Lerp(ApproachStartFOV, VictoryFOV, Alpha));
+
+	if (T >= 1.f)
+	{
+		bApproaching = false;
+	}
 }
 
 void AStageClearPresentationDirector::PlayVictoryMontage()
@@ -751,6 +838,7 @@ void AStageClearPresentationDirector::BeginCameraRetreat(float Duration, float I
 		return;
 
 	bRetreating = true;
+	bApproaching = false;
 	RetreatAge = 0.f;
 	RetreatDuration = FMath::Max(MinRetreatDuration, Duration);
 	ParticleFadeDuration = FMath::Max(MinParticleFadeDuration, InParticleFadeDuration);
@@ -809,6 +897,12 @@ void AStageClearPresentationDirector::TickPresentation(float Dt)
 	using namespace StageClearPresentation;
 
 	MontageAge += Dt;
+
+	// ---- 正面への回り込み（後退が始まったら後退が位置を決める） ----
+	if (bApproaching && !bRetreating)
+	{
+		UpdateApproach(Dt);
+	}
 
 	if (bMontagePlaying || bFallbackJump)
 	{

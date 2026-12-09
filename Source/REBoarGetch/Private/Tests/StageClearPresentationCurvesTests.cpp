@@ -23,13 +23,17 @@ bool FStageClearCurvesCameraTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("次に反対側"), Yaws[1], -30.f);
 	TestEqual(TEXT("片側のさらに外側"), Yaws[2], 75.f);
 	TestEqual(TEXT("反対側のさらに外側"), Yaws[3], -75.f);
-	TestEqual(TEXT("最後は真正面"), Yaws[4], 0.f);
+	TestEqual(TEXT("次に真正面"), Yaws[4], 0.f);
+	TestEqual(TEXT("正面側が塞がれたときの片側の真横寄り"), Yaws[5], 120.f);
+	TestEqual(TEXT("反対側の真横寄り"), Yaws[6], -120.f);
 
 	const float Open = FStageClearPresentationCurves::ScoreCameraCandidate(1.f, false);
 	const float BlendBlocked = FStageClearPresentationCurves::ScoreCameraCandidate(1.f, true);
 	const float WallButBlendOpen = FStageClearPresentationCurves::ScoreCameraCandidate(.6f, false);
 	TestTrue(TEXT("切り替えの経路が通る向きを優先する"), Open > BlendBlocked);
 	TestTrue(TEXT("経路が通れば多少壁に近くても優先する"), WallButBlendOpen > BlendBlocked);
+	TestTrue(TEXT("開始位置の手前で塞がれる向き（檻越し）は、経路が塞がれた向きより後回し"),
+	         FStageClearPresentationCurves::ScoreCameraCandidate(.3f, false, .6f) < FStageClearPresentationCurves::ScoreCameraCandidate(.7f, true, .6f));
 	TestFalse(TEXT("僅差なら先に試した向きを残す"), FStageClearPresentationCurves::IsBetterCameraScore(1.02f, 1.f));
 	TestTrue(TEXT("はっきり良ければ替える"), FStageClearPresentationCurves::IsBetterCameraScore(1.1f, 1.f));
 	TestTrue(TEXT("最初の候補は必ず選ばれる"), FStageClearPresentationCurves::IsBetterCameraScore(0.f, -1.f));
@@ -60,6 +64,63 @@ bool FStageClearCurvesCameraTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("後退は0から"), FStageClearPresentationCurves::EvaluateRetreat(0.f, nullptr, 2.2f), 0.f, Tolerance);
 	TestEqual(TEXT("後退は中間で半分（Ease In-Out）"), FStageClearPresentationCurves::EvaluateRetreat(.5f, nullptr, 2.2f), .5f, Tolerance);
 	TestEqual(TEXT("時間を過ぎても1で止まる"), FStageClearPresentationCurves::EvaluateRetreat(1.5f, nullptr, 2.2f), 1.f, Tolerance);
+	return true;
+}
+
+// 通常カメラ（プレイヤーの背後）から勝利カメラ（正面）への回り込み。
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStageClearCurvesApproachTest, "REBoarGetch.Spec.StageClearPresentationCurves.Approach",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FStageClearCurvesApproachTest::RunTest(const FString& Parameters)
+{
+	using namespace StageClearPresentationCurvesTests;
+
+	// 注視点(100,0,120)の背後（-X側）水平350cm・高さ10cmから、ほぼ反対側の正面寄り（+X側から20度）水平560cm・高さ25cmへ。
+	FStageClearCameraApproach Approach;
+	Approach.FocusPoint = FVector(100.0, 0.0, 120.0);
+	Approach.StartOffset = FVector(-350.0, 0.0, 10.0);
+	Approach.EndOffset = FRotator(0.f, 20.f, 0.f).Vector() * 560.0 + FVector(0.0, 0.0, 25.0);
+
+	TestTrue(TEXT("開始は通常カメラの位置"),
+	         FStageClearPresentationCurves::GetApproachLocation(Approach, 0.f).Equals(Approach.FocusPoint + Approach.StartOffset, Tolerance));
+	TestTrue(TEXT("終了は勝利カメラの開始位置"),
+	         FStageClearPresentationCurves::GetApproachLocation(Approach, 1.f).Equals(Approach.FocusPoint + Approach.EndOffset, .01f));
+	TestTrue(TEXT("範囲外の進み具合は終点に止める"),
+	         FStageClearPresentationCurves::GetApproachLocation(Approach, 1.5f).Equals(Approach.FocusPoint + Approach.EndOffset, .01f));
+
+	// 直線補間なら中間で注視点の約130cm横を通るが、回り込みは水平距離を開始と終了の間に保つ。
+	float MinDistance = TNumericLimits<float>::Max();
+	for (int32 I = 0; I <= 20; ++I)
+	{
+		const FVector P = FStageClearPresentationCurves::GetApproachLocation(Approach, I / 20.f);
+		MinDistance = FMath::Min(MinDistance, float(FVector::Dist2D(P, Approach.FocusPoint)));
+	}
+	TestTrue(TEXT("途中でプレイヤーへ近づかない"), MinDistance >= 350.f - Tolerance);
+
+	// 背後(180度)から20度へは、近い側（+Yを通って160度）を回る。
+	const FVector Mid = FStageClearPresentationCurves::GetApproachLocation(Approach, .5f) - Approach.FocusPoint;
+	TestEqual(TEXT("中間の向きは近い側"), float(FMath::RadiansToDegrees(FMath::Atan2(Mid.Y, Mid.X))), 100.f, .01f);
+	TestEqual(TEXT("中間の高さは開始と終了の間"), float(Mid.Z), 17.5f, Tolerance);
+
+	// 真上から始まる（水平の向きが無い）場合は、終了側の向きのまま距離を変える。
+	FStageClearCameraApproach Above = Approach;
+	Above.StartOffset = FVector(0.0, 0.0, 300.0);
+	const FVector AboveMid = FStageClearPresentationCurves::GetApproachLocation(Above, .5f) - Above.FocusPoint;
+	TestEqual(TEXT("真上からは終了側の向き"), float(FMath::RadiansToDegrees(FMath::Atan2(AboveMid.Y, AboveMid.X))), 20.f, .01f);
+
+	// Cameraチャンネルで当たらない檻は箱で判定する。箱は x=200〜400 の範囲。
+	const FBox Cage(FVector(200.0, -100.0, 0.0), FVector(400.0, 100.0, 300.0));
+	const TArray<FBox> Boxes = { Cage };
+	TestEqual(TEXT("箱の手前の面で止まる"),
+	          FStageClearPresentationCurves::GetBoxBlockFraction(Boxes, FVector(0.0, 0.0, 100.0), FVector(800.0, 0.0, 100.0)), .25f, Tolerance);
+	TestEqual(TEXT("箱を外れる線分は1"),
+	          FStageClearPresentationCurves::GetBoxBlockFraction(Boxes, FVector(0.0, 300.0, 100.0), FVector(800.0, 300.0, 100.0)), 1.f, Tolerance);
+	TestEqual(TEXT("内側から始まる箱は無視する"),
+	          FStageClearPresentationCurves::GetBoxBlockFraction(Boxes, FVector(300.0, 0.0, 100.0), FVector(800.0, 0.0, 100.0)), 1.f, Tolerance);
+
+	TestEqual(TEXT("回り込みは0から"), FStageClearPresentationCurves::EvaluateApproach(0.f, 2.f), 0.f, Tolerance);
+	TestEqual(TEXT("回り込みは中間で半分"), FStageClearPresentationCurves::EvaluateApproach(.5f, 2.f), .5f, Tolerance);
+	TestEqual(TEXT("時間を過ぎても1で止まる"), FStageClearPresentationCurves::EvaluateApproach(2.f, 2.f), 1.f, Tolerance);
 	return true;
 }
 

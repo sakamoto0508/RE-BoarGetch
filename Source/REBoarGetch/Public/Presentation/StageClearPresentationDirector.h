@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Presentation/BoarPresentationDirector.h"
+#include "Presentation/StageClearPresentationCurves.h"
 #include "StageClearPresentationDirector.generated.h"
 
 class ACameraActor;
@@ -42,7 +43,7 @@ struct FStageClearHiddenMesh
 
 // Stage Clear勝利演出の部品群です。順序とタイミング（Montage開始・星・発光・分解・後退・暗転）、SE、BGMは
 // 派生BP（BP_StageClearPresentation）のEvent Graphで組み立てます。
-// このクラスは毎フレーム処理が必要な下位処理（勝利カメラの選定と後退、Montageの最終ポーズ保持、データ化Proxy、粒子）と、
+// このクラスは毎フレーム処理が必要な下位処理（勝利カメラの選定・回り込み・後退、Montageの最終ポーズ保持、データ化Proxy、粒子）と、
 // Level遷移・中断時の見た目の復元だけを担当します。Player/網のActorはDestroyせず、Mesh表示とOverlayだけを一時変更します。
 /** ステージクリア演出の勝利ポーズ・カメラ・データ化を制御する。 */
 UCLASS(Abstract, Blueprintable)
@@ -51,7 +52,11 @@ class REBOARGETCH_API AStageClearPresentationDirector : public ABoarPresentation
 	GENERATED_BODY()
 
 public:
-	/** HUDを隠し、注視点を固定して遮蔽の少ない斜め前方へ勝利カメラを置き、通常カメラからBlendします。 */
+	/**
+	 * HUDを隠し、注視点を固定して遮蔽の少ない正面寄りの向きを選び、通常カメラの位置から注視点の周りを回り込んで
+	 * 勝利カメラの開始位置へCameraBlendTime秒で移動します（移動中もプレイヤーへ近づかず、向きは注視点へ寄せていきます）。
+	 * 二度目以降の呼び出しは何もしません。
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Stage Clear Presentation")
 	void BeginVictoryShot();
 
@@ -110,13 +115,17 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|Camera")
 	float CameraHeight = 15.f;
 
-	/** プレイヤー正面から横へずらす角度（度）。 */
+	/** プレイヤー正面から横へずらす角度（度）。正の値はプレイヤーの右手側、負の値は左手側。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|Camera", meta = (ClampMin = "-90", ClampMax = "90"))
 	float CameraYawOffset = 28.f;
 
-	/** 勝利カメラへ切り替えるブレンド時間（秒）。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|Camera", meta = (ClampMin = "0"))
+	/** 通常カメラの位置から勝利カメラの開始位置へ回り込む時間（秒、実時間）。0なら即座に切り替えます。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|Camera", meta = (ClampMin = "0", Units = "s"))
 	float CameraBlendTime = .5f;
+
+	/** 回り込みのEase In-Outの指数（1で等速、大きいほど出だしと到着がゆっくり）。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|Camera", meta = (ClampMin = "1"))
+	float CameraApproachEaseExponent = 2.f;
 
 	/** 勝利カメラ開始時のFOV（度）。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|Camera", meta = (ClampMin = "20", ClampMax = "120"))
@@ -261,6 +270,10 @@ private:
 	FVector ComputeCameraLocation(float RetreatAlpha) const;
 	float EvaluateRetreat(float T) const;
 	void UpdateCamera(float RetreatAlpha);
+	/** 通常カメラの位置（Start）から勝利カメラの開始位置へ回り込む円弧が、遮蔽物に当たらず通るかを調べます。 */
+	bool IsApproachPathBlocked(const FVector& Start, const FVector& End, const FCollisionQueryParams& Params) const;
+	/** 回り込みを経過時間（実時間）だけ進め、終わったら開始位置・注視の向き・VictoryFOVで止めます。 */
+	void UpdateApproach(float Dt);
 	void UpdateMontage();
 	void DestroyParticles();
 	void RestoreVisuals();
@@ -286,6 +299,18 @@ private:
 	bool bDissolveFinished = false;
 	/** 勝利カメラが後退中か。 */
 	bool bRetreating = false;
+	/** 勝利カメラが通常カメラの位置から開始位置へ回り込んでいる途中か。 */
+	bool bApproaching = false;
+	/** 回り込みの開始からの実時間（秒）。 */
+	float ApproachAge = 0.f;
+	/** 回り込みの円弧（注視点と、開始・終了のオフセット）。 */
+	FStageClearCameraApproach Approach;
+	/** 回り込み開始時のカメラの向き（通常カメラの向き）。この向きで見ていた点から、到着までに注視点へ見る点を寄せる。 */
+	FQuat ApproachStartRotation = FQuat::Identity;
+	/** Cameraチャンネルでは当たらない遮蔽物（檻）の範囲（ワールド座標の箱、cm）。勝利カメラの向きを選ぶときだけ使う。 */
+	TArray<FBox> CameraBlockerBoxes;
+	/** 回り込み開始時のFOV（度、通常カメラのFOV）。到着までにVictoryFOVへ寄せる。 */
+	float ApproachStartFOV = 90.f;
 	/** 勝利Montageの再生確認に使う残りフレーム数。 */
 	int32 MontageCheckFrames = 0;
 	/** 勝利Montage開始からの実時間（秒）。 */

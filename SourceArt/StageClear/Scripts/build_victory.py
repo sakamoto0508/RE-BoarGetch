@@ -1,6 +1,12 @@
 """Builds Player_Victory_NetRaise on the existing player skeleton (rig from UE export) with the real net attached.
-Small hop (pelvis bone translation, no root motion) + raise the net high, then hold.  Saves .blend + .fbx + previews.
-Run: blender -b --python build_victory.py [-- --render]"""
+Short crouch -> small hop while thrusting the net up and the free (left) fist up -> land and pump the left fist down
+("yes!") -> hold the pose with a light breath.  No root motion (pelvis bone translation only), feet stay planted
+with 2-bone IK.  Saves .blend + .fbx + previews.
+Run: blender -b --python build_victory.py [-- --render]
+
+Timing (s): the in-game director starts this montage while its camera is still travelling to the front, so the
+crouch (0-.14) overlaps the camera move and the pump (.46-.58) lands after the camera has arrived.  The montage is
+held at PlayLength - BlendOut - .05 (= 1.15 with BlendOut .2), i.e. inside the breathing hold."""
 import sys, math
 sys.path.append('C:/UnrealGames/REBoarGetch/SourceArt/StageClear/Scripts')
 import bpy
@@ -9,10 +15,15 @@ from mathutils.bvhtree import BVHTree
 from victory_common import *
 
 FPS = 30
-DURATION = 1.9
+DURATION = 1.4
 NFRAMES = int(round(DURATION * FPS))          # last frame index
-T_TAKEOFF, T_APEX, T_LAND = .27, .54, .80
-JUMP_HEIGHT = 30.0                            # cm, pelvis rise at apex
+T_CROUCH = .14                                # end of the anticipation crouch
+T_TAKEOFF, T_APEX, T_LAND = .24, .36, .48
+JUMP_HEIGHT = 16.0                            # cm, pelvis rise at apex (a light hop, not a big jump)
+CROUCH_DEPTH = 8.0                            # cm, pelvis drop of the anticipation crouch
+LAND_DEPTH = 7.0                              # cm, pelvis drop when landing (absorbs the hop, accents the pump)
+T_PUMP = (.46, .58)                           # left fist yanked down from overhead to the pump pose
+T_SETTLE = .80                                # pelvis back to standing; breathing hold after this
 DO_RENDER = '--render' in sys.argv
 
 reset()
@@ -95,19 +106,19 @@ FWD = Vector((0, -1, 0))  # character forward in rig space
 
 
 def pelvis_dz(t):
-    if t < .20:
-        return -9.0 * smooth(0, .20, t)
+    if t < T_CROUCH:
+        return -CROUCH_DEPTH * smooth(0, T_CROUCH, t)
     if t < T_TAKEOFF:
-        return -9.0 + 11.0 * smooth(.20, T_TAKEOFF, t)
+        return -CROUCH_DEPTH + (CROUCH_DEPTH + 2.0) * smooth(T_CROUCH, T_TAKEOFF, t)
     if t < T_LAND:
         # ballistic arc from +2 at takeoff to +2 at landing, peak JUMP_HEIGHT at T_APEX
         s = (t - T_APEX) / (T_LAND - T_APEX if t > T_APEX else T_APEX - T_TAKEOFF)
         return 2.0 + (JUMP_HEIGHT - 2.0) * (1 - s * s)
-    if t < .92:
-        return 2.0 - 9.0 * smooth(T_LAND, .92, t)
-    if t < 1.18:
-        return -7.0 + 7.0 * smooth(.92, 1.18, t)
-    return -.8 * math.sin((t - 1.18) * 2 * math.pi / 1.4)  # breathing hold
+    if t < T_PUMP[1]:
+        return 2.0 - (LAND_DEPTH + 2.0) * smooth(T_LAND, T_PUMP[1], t)
+    if t < T_SETTLE:
+        return -LAND_DEPTH + LAND_DEPTH * smooth(T_PUMP[1], T_SETTLE, t)
+    return -.8 * math.sin((t - T_SETTLE) * 2 * math.pi / 1.4)  # breathing hold
 
 
 def foot_lift(t):
@@ -115,19 +126,39 @@ def foot_lift(t):
     if t < T_TAKEOFF or t >= T_LAND:
         return 0.0
     air = pelvis_dz(t) - 2.0
-    tuck = 9.0 * math.sin(math.pi * (t - T_TAKEOFF) / (T_LAND - T_TAKEOFF))
+    tuck = 5.0 * math.sin(math.pi * (t - T_TAKEOFF) / (T_LAND - T_TAKEOFF))
     return max(0.0, air - tuck + 2.0)
 
 
 def raise_amount(t):
-    return smooth(.08, .50, t)
+    return smooth(.06, .36, t)
 
 
-D_NET_UP = Vector((-.62, .06, 1.0)).normalized()   # up and outward to the character's right so the shaft clears the head
-R_UPPER = Vector((-.70, .04, .71)).normalized()
-R_LOWER = Vector((-.42, -.02, .91)).normalized()
-L_UPPER = Vector((.78, -.28, .56)).normalized()
-L_LOWER = Vector((.25, -.42, .87)).normalized()
+# Net arm: raised diagonally up and out to the character's right (forearm ~50 deg above horizontal), slightly forward
+# (toward the camera), with the shaft leaning ~30 deg inward over the head.  In a fist the shaft runs across the palm at
+# roughly a right angle to the forearm (87 deg in the idle grip), and the wrist can only tilt it ~20 deg either way, so the
+# shaft is kept ~70 deg from the forearm.  Pointing the shaft along the forearm needed a ~70 deg sideways wrist bend and
+# read as an impossible grip.  The butt end then hangs outward-down, away from the face.
+D_NET_UP = Vector((.50, -.06, .86)).normalized()
+R_UPPER = Vector((-.70, -.08, .71)).normalized()
+R_LOWER = Vector((-.62, -.10, .78)).normalized()
+# Left (free) arm: thrown overhead with the jump, then pumped down: elbow below the shoulder and out to the side,
+# forearm up with the fist in front of the shoulder, so it reads as a fist pump from the front camera.
+L_UPPER_HIGH = Vector((.62, -.30, .72)).normalized()
+L_LOWER_HIGH = Vector((.15, -.35, .92)).normalized()
+L_UPPER_PUMP = Vector((.66, -.22, -.42)).normalized()
+L_LOWER_PUMP = Vector((-.12, -.30, .95)).normalized()
+
+
+def left_arm_dirs(t):
+    """Upper/lower arm directions of the free arm: idle -> overhead (with the hop) -> pump (on landing) -> hold."""
+    up = smooth(.10, .32, t)
+    pump = smooth(T_PUMP[0], T_PUMP[1], t)
+    upper = slerp_vec(slerp_vec(idle_dir('upperarm_l'), L_UPPER_HIGH, up), L_UPPER_PUMP, pump)
+    lower = slerp_vec(slerp_vec(idle_dir('lowerarm_l'), L_LOWER_HIGH, up), L_LOWER_PUMP, pump)
+    # a small second pump during the hold keeps the pose alive without stealing focus from the raised net
+    bob = math.radians(9) * math.sin(math.pi * smooth(.84, 1.02, t))
+    return Quaternion(Vector((1, 0, 0)), bob) @ upper, lower
 
 
 def pose_frame(t):
@@ -138,8 +169,10 @@ def pose_frame(t):
     pb = rig.pose.bones['pelvis']
     pb.matrix = Matrix.Translation((0, 0, dz)) @ pb.matrix
     upd()
-    crouch = max(0.0, -dz) / 9.0 if t < T_TAKEOFF + .05 or t > T_LAND else 0.0
-    lean = math.radians(10) * crouch - math.radians(7) * smooth(T_TAKEOFF, T_APEX, t) * (1 - smooth(1.0, 1.4, t)) - math.radians(2) * smooth(1.0, 1.4, t)
+    crouch = max(0.0, -dz) / CROUCH_DEPTH if t < T_TAKEOFF + .05 or t > T_LAND else 0.0
+    # forward into the crouches, back (chest up) in the air, then a slightly proud upright hold
+    lean = (math.radians(9) * crouch - math.radians(6) * smooth(T_TAKEOFF, T_APEX, t) * (1 - smooth(T_LAND, T_PUMP[1], t))
+            - math.radians(3) * smooth(T_PUMP[1], T_SETTLE, t))
     for n, w in (('spine_01', .3), ('spine_02', .35), ('spine_03', .35)):
         rotate_about(n, Quaternion(Vector((1, 0, 0)), lean * w))
     # legs: planted feet, lifted/tucked in air
@@ -154,23 +187,42 @@ def pose_frame(t):
         set_world_rotation('foot_' + s, Matrix.Rotation(-toe, 3, 'X') @ footrot0[s])
     # arms
     r = raise_amount(t)
-    wave = math.radians(4) * math.sin((t - 1.1) * 2 * math.pi / .9) * smooth(1.05, 1.3, t)
+    wave = math.radians(4) * math.sin((t - .9) * 2 * math.pi / .9) * smooth(.85, 1.1, t)
     up_r = slerp_vec(idle_dir('upperarm_r'), R_UPPER, r)
     aim('upperarm_r', up_r)
     aim('lowerarm_r', slerp_vec(idle_dir('lowerarm_r'), R_LOWER, r))
-    l = smooth(.12, .48, t)
-    aim('upperarm_l', slerp_vec(idle_dir('upperarm_l'), L_UPPER, l))
-    aim('lowerarm_l', slerp_vec(idle_dir('lowerarm_l'), L_LOWER, l))
-    # wrist: point the net shaft up (blend from the idle carrying angle)
-    g, h = [W2A @ p for p in net_points_world(net)]
-    cur = (h - g).normalized()
+    l_upper, l_lower = left_arm_dirs(t)
+    aim('upperarm_l', l_upper)
+    aim('lowerarm_l', l_lower)
+    # net shaft toward D_NET_UP within a real arm's range: first roll the whole (nearly straight) arm about the
+    # shoulder-to-wrist line (shoulder rotation, at most ARM_ROLL_MAX), then tilt the wrist (at most WRIST_TILT_MAX).
+    # An unlimited shortest-arc rotation of the hand alone bent the wrist ~70 deg sideways / twisted it ~90 deg and
+    # read as an impossible grip.
     want = slerp_vec(net_dir0, Quaternion(Vector((0, 1, 0)), wave) @ D_NET_UP, r)
-    rotate_about('hand_r', cur.rotation_difference(want))
-    # head looks up a little at the apex and stays proud
-    rotate_about('head', Quaternion(Vector((1, 0, 0)), -math.radians(9) * smooth(.3, .6, t) + math.radians(3) * smooth(1.0, 1.5, t)))
+    shoulder = rig.pose.bones['upperarm_r'].head.copy()
+    axis = (rig.pose.bones['hand_r'].head - shoulder).normalized()
+    cur = shaft_dir()
+    a = (cur - axis * cur.dot(axis)).normalized()
+    b = (want - axis * want.dot(axis)).normalized()
+    roll = math.atan2(axis.dot(a.cross(b)), a.dot(b)) * r
+    rotate_about('upperarm_r', Quaternion(axis, max(-ARM_ROLL_MAX, min(ARM_ROLL_MAX, roll))), shoulder)
+    cur = shaft_dir()
+    tilt = min(cur.angle(want), WRIST_TILT_MAX)
+    if tilt > 1e-4:
+        rotate_about('hand_r', Quaternion(cur.cross(want).normalized(), tilt))
+    # head looks up at the raised net with the hop, nods with the pump, then faces forward (toward the camera)
+    rotate_about('head', Quaternion(Vector((1, 0, 0)), -math.radians(10) * smooth(.12, .36, t)
+                                    + math.radians(7) * smooth(T_PUMP[0], T_PUMP[1], t) - math.radians(4) * smooth(T_PUMP[1], T_SETTLE, t)))
 
 
 _idle_dirs = {}
+ARM_ROLL_MAX = math.radians(100)     # roll of the straight arm at the shoulder
+WRIST_TILT_MAX = math.radians(20)    # extra wrist bend allowed beyond the idle grip
+
+
+def shaft_dir():
+    g, h = [W2A @ p for p in net_points_world(net)]
+    return (h - g).normalized()
 
 
 def idle_dir(n):

@@ -10,6 +10,8 @@ namespace StageClearPresentationCurves
 	/** 現在のカメラから開始位置までが通る向きを優先するための加点と、より良いとみなす最小の差。 */
 	constexpr float ClearBlendPathBonus = .5f;
 	constexpr float BetterScoreMargin = .05f;
+	/** 開始位置より手前で塞がれる向きの減点（通る割合＋加点の最大1.5より大きくし、必ず他の向きを優先させる）。 */
+	constexpr float StartBlockedPenalty = 2.f;
 
 	/** 壁の手前で止めるとき、当たった位置からさらに手前に戻す距離（cm）。 */
 	constexpr float RetreatWallMargin = 20.f;
@@ -39,12 +41,18 @@ TStaticArray<float, FStageClearPresentationCurves::CameraCandidateCount> FStageC
 	Candidates[2] = YawOffset + CameraFallbackYawStep;
 	Candidates[3] = -YawOffset - CameraFallbackYawStep;
 	Candidates[4] = 0.f;
+	// 正面側が全て塞がれる（檻や壁を向いて立っている）ときのため、真横寄りも試す。
+	Candidates[5] = YawOffset + 2.f * CameraFallbackYawStep;
+	Candidates[6] = -YawOffset - 2.f * CameraFallbackYawStep;
 	return Candidates;
 }
 
-float FStageClearPresentationCurves::ScoreCameraCandidate(float ClearFraction, bool bBlendPathBlocked)
+float FStageClearPresentationCurves::ScoreCameraCandidate(float ClearFraction, bool bBlendPathBlocked, float StartFraction)
 {
-	return ClearFraction + (bBlendPathBlocked ? 0.f : StageClearPresentationCurves::ClearBlendPathBonus);
+	using namespace StageClearPresentationCurves;
+
+	const float Penalty = ClearFraction < StartFraction ? StartBlockedPenalty : 0.f;
+	return ClearFraction + (bBlendPathBlocked ? 0.f : ClearBlendPathBonus) - Penalty;
 }
 
 bool FStageClearPresentationCurves::IsBetterCameraScore(float Score, float BestScore)
@@ -76,6 +84,50 @@ float FStageClearPresentationCurves::EvaluateRetreat(float T, const UCurveFloat*
 		return FMath::Clamp(Curve->GetFloatValue(T), 0.f, 1.f);
 
 	return FMath::InterpEaseInOut(0.f, 1.f, T, EaseExponent);
+}
+
+FVector FStageClearPresentationCurves::GetApproachLocation(const FStageClearCameraApproach& Approach, float Alpha)
+{
+	Alpha = FMath::Clamp(Alpha, 0.f, 1.f);
+
+	const FVector2D Start(Approach.StartOffset);
+	const FVector2D End(Approach.EndOffset);
+	const float StartDistance = Start.Size();
+	const float EndDistance = End.Size();
+
+	// 真上・真下から始まる等で水平の向きが決まらない場合は、終了側の向きのまま距離だけ変える。
+	const float EndYaw = FMath::RadiansToDegrees(FMath::Atan2(End.Y, End.X));
+	const float StartYaw = StartDistance > KINDA_SMALL_NUMBER ? FMath::RadiansToDegrees(FMath::Atan2(Start.Y, Start.X)) : EndYaw;
+	const float Yaw = StartYaw + FMath::FindDeltaAngleDegrees(StartYaw, EndYaw) * Alpha;
+
+	const FVector Horizontal = FRotator(0.f, Yaw, 0.f).Vector() * FMath::Lerp(StartDistance, EndDistance, Alpha);
+	const float Height = FMath::Lerp(Approach.StartOffset.Z, Approach.EndOffset.Z, Alpha);
+	return Approach.FocusPoint + FVector(Horizontal.X, Horizontal.Y, Height);
+}
+
+float FStageClearPresentationCurves::GetBoxBlockFraction(TArrayView<const FBox> Boxes, const FVector& Start, const FVector& End)
+{
+	float Fraction = 1.f;
+	for (const FBox& Box : Boxes)
+	{
+		// 内側から始まる箱は「カメラを外へ出す」向きを選べないため、遮蔽の判定から外す。
+		if (!Box.IsValid || Box.IsInside(Start))
+			continue;
+
+		FVector HitLocation, HitNormal;
+		float HitTime = 1.f;
+		if (FMath::LineExtentBoxIntersection(Box, Start, End, FVector::ZeroVector, HitLocation, HitNormal, HitTime))
+		{
+			Fraction = FMath::Min(Fraction, HitTime);
+		}
+	}
+
+	return Fraction;
+}
+
+float FStageClearPresentationCurves::EvaluateApproach(float T, float EaseExponent)
+{
+	return FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(T, 0.f, 1.f), EaseExponent);
 }
 
 float FStageClearPresentationCurves::GetGlowAmount(float Age, float Ramp)

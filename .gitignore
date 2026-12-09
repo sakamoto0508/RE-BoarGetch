@@ -89,6 +89,7 @@ SourceArt/**/Review/
 SourceArt/**/UEExport/
 SourceArt/**/__pycache__/
 SourceArt/**/*.log
+SourceArt/**/*.md
 *.blend1
 Source/REBoarGetch/Verification/
 

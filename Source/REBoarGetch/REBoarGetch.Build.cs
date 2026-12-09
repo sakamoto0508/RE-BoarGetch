@@ -13,6 +13,8 @@ public class REBoarGetch : ModuleRules
 			"Core",
 			"CoreUObject",
 			"Engine",
+			// 足音の接地面判定（UPhysicalMaterial::DetermineSurfaceType）で使用します。
+			"PhysicsCore",
 			"EngineSettings",
 			"InputCore",
 			"EnhancedInput",

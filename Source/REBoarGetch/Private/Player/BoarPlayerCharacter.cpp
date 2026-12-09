@@ -12,6 +12,7 @@
 #include "Component/PlayerHitReactionComponent.h"
 #include "Component/PlayerAirNetDropComponent.h"
 #include "Component/FootstepDustComponent.h"
+#include "Component/PlayerFootstepAudioComponent.h"
 #include "Component/PlayerJumpDustComponent.h"
 #include "Component/BoarPlayerMovementComponent.h"
 
@@ -61,6 +62,9 @@ ABoarPlayerCharacter::ABoarPlayerCharacter(const FObjectInitializer& ObjectIniti
 	FootstepDustComponent->MinStrength = FFootstepDustStrength(/*SpawnCount=*/3, /*SizeScale=*/0.40f, /*Lifetime=*/0.30f, /*KickSpeed=*/70.0f, /*KickUp=*/30.0f, /*StreakCount=*/0);
 	FootstepDustComponent->FullStrength = FFootstepDustStrength(/*SpawnCount=*/6, /*SizeScale=*/0.62f, /*Lifetime=*/0.42f, /*KickSpeed=*/150.0f, /*KickUp=*/50.0f, /*StreakCount=*/0);
 	FootstepDustComponent->Spread = 0.6f;
+
+	// 接地面（Surface Type）ごとの足音。CharacterはComponentを持つだけで、選択・Trace・再生要求は担当Componentが行う。
+	FootstepAudioComponent = CreateDefaultSubobject<UPlayerFootstepAudioComponent>(TEXT("FootstepAudioComponent"));
 
 	// ジャンプ・二段ジャンプ・着地の土煙（演出のみ）。Characterは成立を通知するだけで、量・位置・Niagaraは担当Componentが決める。
 	JumpDustComponent = CreateDefaultSubobject<UPlayerJumpDustComponent>(TEXT("JumpDustComponent"));

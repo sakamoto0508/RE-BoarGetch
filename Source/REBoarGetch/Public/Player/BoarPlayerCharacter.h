@@ -15,6 +15,7 @@ class UCaptureComponent;
 class UPlayerHitReactionComponent;
 class UPlayerAirNetDropComponent;
 class UFootstepDustComponent;
+class UPlayerFootstepAudioComponent;
 class UPlayerJumpDustComponent;
 class UCameraComponent;
 class USpringArmComponent;
@@ -309,7 +310,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Player|Stamina")
 	bool IsDashing() const { return bIsDashing; }
 
-	/** Playerの移動SE設定です（足音はAnimNotify_BoarFootstepから参照します）。 */
+	/** Playerの移動SE設定です（足音はAnimNotify_BoarFootstepの通知を受けたUPlayerFootstepAudioComponentが参照します）。 */
 	const FBoarPlayerAudioSettings& GetPlayerAudio() const { return PlayerAudio; }
 
 	/** Player位置から位置付きSEを一度鳴らします（BoarAudioManagerSubsystem経由。未設定なら何もしません）。 */
@@ -449,6 +450,10 @@ private:
 	/** 走行中の接地で足元に出す土煙（演出のみ）。量・勢い・色はこのComponentのDetailsで調整します。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components",meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UFootstepDustComponent> FootstepDustComponent;
+
+	/** 接地面に応じた足音の選択・再生要求（演出のみ）。音源・調整値はPlayer Audioで設定し、このComponentは状態だけを持ちます。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components",meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UPlayerFootstepAudioComponent> FootstepAudioComponent;
 
 	/** ジャンプ・二段ジャンプ・着地で足元に出す土煙（演出のみ）。量・広がり・色はこのComponentのDetailsで調整します。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components",meta = (AllowPrivateAccess = "true"))
