@@ -60,6 +60,7 @@ USoundBase* UBoarAudioSettings::GetPortalSound(EBoarPortalSound Sound) const
 	{
 	case EBoarPortalSound::InteractAccepted: return PortalInteractAccepted.LoadSynchronous();
 	case EBoarPortalSound::Activate: return PortalActivate.LoadSynchronous();
+	case EBoarPortalSound::ReturnToLobby: return PortalReturnToLobby.LoadSynchronous();
 	case EBoarPortalSound::Reject: return PortalReject.LoadSynchronous();
 	}
 	return nullptr;

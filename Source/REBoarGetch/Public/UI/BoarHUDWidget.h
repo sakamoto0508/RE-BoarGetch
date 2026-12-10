@@ -105,7 +105,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD Widget References")
 	TArray<FName> GadgetSelectionWidgetNames;
 
-	/** trueなら体力ゲージの色を残量で切り替えます（旧HUDは色を変えないためfalse）。 */
+	/** trueなら体力ゲージの色を残量で切り替えます。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD Health")
 	bool bTintHealthByRatio = false;
 

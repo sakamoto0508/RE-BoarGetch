@@ -31,9 +31,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "UI/BoarUILayers.h"
-#include "UI/BoarCRTSettings.h"
-#include "HAL/IConsoleManager.h"
-#include "EngineUtils.h"
+#include "Audio/BoarAudioManagerSubsystem.h"
+#include "Engine/GameInstance.h"
 
 ABoarPlayerController::ABoarPlayerController()
 {
@@ -255,50 +254,13 @@ void ABoarPlayerController::SetupInputComponent()
 	}
 }
 
-namespace
-{
-	/** 0=新HUD（PlayerHUDWidgetClass）, 1=比較用の旧HUD（LegacyPlayerHUDWidgetClass）。 */
-	int32 GBoarUILegacyHUD = 0;
-
-	FAutoConsoleVariableRef CVarBoarUILegacyHUD(
-		TEXT("Boar.UI.LegacyHUD"),
-		GBoarUILegacyHUD,
-		TEXT("新旧HUDの比較。0=新HUD, 1=旧HUD。変更すると表示中のHUDを作り直します。"),
-		FConsoleVariableDelegate::CreateLambda([](IConsoleVariable*)
-		{
-			// 比較用の切り替えなので、ゲーム中のWorldにいるローカルControllerだけを対象にする。
-			for (TObjectIterator<ABoarPlayerController> It; It; ++It)
-			{
-				ABoarPlayerController* Controller = *It;
-				const UWorld* World = Controller ? Controller->GetWorld() : nullptr;
-				if (Controller && !Controller->HasAnyFlags(RF_ClassDefaultObject | RF_ArchetypeObject) && World && World->IsGameWorld())
-				{
-					Controller->RecreatePlayerHUD();
-				}
-			}
-		}),
-		ECVF_Default);
-}
-
-void ABoarPlayerController::RecreatePlayerHUD()
-{
-	if (HUDPresenter)
-		HUDPresenter->RecreateHUD(GetPlayerHUDWidgetClass(), GetBoarCharacter());
-}
-
-TSubclassOf<UBoarHUDWidget> ABoarPlayerController::GetPlayerHUDWidgetClass() const
-{
-	// 比較用の旧HUDは、指定があるときだけ使う。未設定なら通常のHUDのまま。
-	return UBoarHUDPresenterComponent::ResolveHUDClass(PlayerHUDWidgetClass, LegacyPlayerHUDWidgetClass, GBoarUILegacyHUD != 0);
-}
-
 void ABoarPlayerController::CreatePlayerHUD()
 {
 	// HUDはローカル画面専用。Server Controllerでは生成しない（生成済み・Class未設定はHUDPresenterが除外する）。
 	if (!IsLocalController() || !HUDPresenter)
 		return;
 
-	HUDPresenter->CreateHUD(GetPlayerHUDWidgetClass(), GetBoarCharacter());
+	HUDPresenter->CreateHUD(PlayerHUDWidgetClass, GetBoarCharacter());
 }
 
 void ABoarPlayerController::HandleStageCleared(const FStageRunData& Run, int32 TargetCount, bool bSaveSucceeded)
@@ -325,7 +287,7 @@ void ABoarPlayerController::HandleStageCleared(const FStageRunData& Run, int32 T
 	}
 
 	if (ResultWidgetClass)
-		ResultWidget = CreateWidget<UBoarResultWidget>(this, UBoarCRTSettings::ResolveScreenClass(ResultWidgetClass));
+		ResultWidget = CreateWidget<UBoarResultWidget>(this, ResultWidgetClass);
 
 	if (!ResultWidget)
 	{
@@ -408,6 +370,11 @@ void ABoarPlayerController::ReturnToLobby()
 		ResultWidget->SetIsEnabled(false);
 	}
 
+	// 遷移が確定した時点で1回だけ鳴らす。
+	if (UGameInstance* GI = GetGameInstance())
+		if (auto* Audio = GI->GetSubsystem<UBoarAudioManagerSubsystem>())
+			Audio->PlayPortalSound(this, EBoarPortalSound::ReturnToLobby);
+
 	// ステージから戻るときだけ、ロビー側で帰還の転送演出を再生させる（施設からの帰還は対象外）。
 	const bool bFromStage = GetWorld() && GetWorld()->GetAuthGameMode<ABoarGameMode>();
 	UBoarLevelTransitionLibrary::OpenLevelBySoftObjectPtrWithTransition(this, Destination, EBoarLevelTransitionStyle::ReturnToLobby, true,
@@ -473,7 +440,7 @@ void ABoarPlayerController::HandleStageGameOver()
 	SetPlayerHUDHidden(true);
 
 	UBoarGameOverWidget* Widget = GameOverWidgetClass
-			? CreateWidget<UBoarGameOverWidget>(this, UBoarCRTSettings::ResolveScreenClass(GameOverWidgetClass))
+			? CreateWidget<UBoarGameOverWidget>(this, GameOverWidgetClass)
 			: nullptr;
 	// 必須ボタンが欠けた画面は表示しません。C++で代替画面は作らず、GameOver状態のまま止めます（自動Retry・Level遷移なし）。
 	const TArray<FString> Missing = Widget ? Widget->GetMissingRequiredWidgets() : TArray<FString>();

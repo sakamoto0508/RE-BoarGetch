@@ -78,18 +78,6 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Impact", meta = (ClampMin = "0.0", Units = "s"))
 	float MinImpactVFXInterval = 0.15f;
 
-	/** 比較用の旧衝撃波（カメラ正面向きのオレンジのリング＋星）です。 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Impact|Legacy")
-	TObjectPtr<UNiagaraSystem> LegacyImpactVFX;
-
-	/** trueなら旧衝撃波を再生します。PIE中はConsole Variable「boar.HitVFX.UseLegacy 1 / 0」で一時的に切り替えられます。 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Impact|Legacy")
-	bool bUseLegacyImpactVFX = false;
-
-	/** 旧方式の被弾VFXに渡す色。 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Impact|Legacy")
-	FLinearColor LegacyImpactVFXColor = FLinearColor(1.0f, 0.42f, 0.12f, 1.0f);
-
 	/** 命中した瞬間の重い被弾SEです（2D再生）。未設定なら無音です。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Audio")
 	TObjectPtr<USoundBase> ImpactSound;

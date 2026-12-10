@@ -63,10 +63,8 @@ public:
 	/** 全Stageの表示順一覧です。図鑑・展示・ステージ選択はこの一覧を正本として参照します。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Progress")
 	TArray<TObjectPtr<UStageConfig>> StageCatalog;
-	/** GameInstanceのStageCatalogを返します。未設定の間だけ呼び出し元の旧設定を使い、移行を促す警告を出します。 */
-	static const TArray<TObjectPtr<UStageConfig>>& ResolveStageCatalog(const UObject* WorldContext,
-		const TArray<TObjectPtr<UStageConfig>>&
-		LegacyCatalog);
+	/** WorldのGameInstanceのStageCatalogを返します。GameInstanceが無ければ空です。 */
+	static const TArray<TObjectPtr<UStageConfig>>& GetStageCatalog(const UObject* WorldContext);
 	/** 試用対象の変更を施設へ通知する。 */
 	UPROPERTY(BlueprintAssignable)
 	FOnGadgetsUnlocked OnTestGadgetChanged;

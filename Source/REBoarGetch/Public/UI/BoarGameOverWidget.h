@@ -83,7 +83,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Selection")
 	FName LobbyLabelWidgetName = TEXT("LobbyLabel");
 
-	/** 選択を移したときに光の走査を出す発光用UBoarCRTImageの名前（任意）。旧画面には無く、その場合は光らせません。 */
+	/** 選択を移したときに光の走査を出す発光用UBoarCRTImageの名前（任意）。未設定・見つからない場合は光らせません。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Selection")
 	FName RetryGlowWidgetName = TEXT("RetryFocusGlow");
 

@@ -19,9 +19,6 @@ public:
     UPROPERTY(BlueprintAssignable)
     FOnArchiveSelectionClosed OnClosed;
 
-    /** 旧設定です。GameInstanceのStageCatalogが未設定の間だけ使います。設定後は空にしてください。 */
-    UPROPERTY(EditDefaultsOnly,Category="Archive")
-    TArray<TObjectPtr<class UStageConfig>> StageCatalog;
 
     /** 展示枠と候補個体のカードに使うWidgetクラス。 */
     UPROPERTY(EditDefaultsOnly,Category="Archive")

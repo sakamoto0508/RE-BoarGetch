@@ -38,7 +38,9 @@ enum class EBoarPortalSound : uint8
 	/** Level遷移演出を開始したとき（遷移確定）。 */
 	Activate,
 	/** 遷移先が無効などで操作を受け付けなかったとき。 */
-	Reject
+	Reject,
+	/** ステージ・施設からLobbyへ戻るLevel遷移を開始したとき。 */
+	ReturnToLobby
 };
 
 /**

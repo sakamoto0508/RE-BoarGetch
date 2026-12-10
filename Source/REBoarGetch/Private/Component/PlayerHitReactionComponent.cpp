@@ -12,7 +12,6 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
-#include "HAL/IConsoleManager.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "NiagaraComponent.h"
@@ -34,12 +33,6 @@ namespace BoarHitReaction
 
 	/** Niagaraの色はUser Parameter「Color」で受けます（捕獲・Stage Clearの既存Systemと同じ規約）。 */
 	const FName ColorParameter(TEXT("Color"));
-
-	/** PIEで新旧の衝撃波を見比べるためのConsole Variableです。 */
-	TAutoConsoleVariable<int32> CVarUseLegacyImpactVFX(
-		TEXT("boar.HitVFX.UseLegacy"), -1,
-		TEXT("赤いBoarに当たったときの衝撃波: -1 = HitReactionComponentの設定（既定）、0 = 新しいインパクト、1 = 従来のリング。"),
-		ECVF_Default);
 }
 
 UPlayerHitReactionComponent::UPlayerHitReactionComponent()
@@ -174,9 +167,7 @@ void UPlayerHitReactionComponent::HandleStunEnded(bool bInterrupted)
 void UPlayerHitReactionComponent::PlayImpactVFX(const FBoarPlayerHitInfo& HitInfo)
 {
 	UWorld* World = GetWorld();
-	const int32 LegacyOverride = BoarHitReaction::CVarUseLegacyImpactVFX.GetValueOnGameThread();
-	const bool bLegacy = LegacyOverride >= 0 ? LegacyOverride != 0 : bUseLegacyImpactVFX;
-	UNiagaraSystem* System = bLegacy ? LegacyImpactVFX.Get() : ImpactVFX.Get();
+	UNiagaraSystem* System = ImpactVFX.Get();
 	if (!System || !World)
 		return;
 
@@ -199,18 +190,6 @@ void UPlayerHitReactionComponent::PlayImpactVFX(const FBoarPlayerHitInfo& HitInf
 		Direction = FVector::ForwardVector;
 
 	const FRotator Rotation = FRotationMatrix::MakeFromX(Direction).Rotator();
-
-	if (bLegacy)
-	{
-		if (UNiagaraComponent* VFX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
-			World, System, HitInfo.HitLocation, Rotation, FVector(ImpactVFXScale), true, true, ENCPoolMethod::AutoRelease))
-		{
-			VFX->SetVariableLinearColor(BoarHitReaction::ColorParameter, LegacyImpactVFXColor);
-			++ImpactVFXSpawnCount;
-		}
-
-		return;
-	}
 
 	// 衝撃波の向き・User Parameterの設定は檻への攻撃命中（UCageVisualComponent）と共通（BoarImpactShockwave）。
 	FBoarImpactShockwaveParams Params;

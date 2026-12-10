@@ -150,24 +150,12 @@ bool UBoarGameInstance::SaveGadgetLoadout(const TArray<FName>& Ids)
 	return SaveCandidate(Candidate);
 }
 
-const TArray<TObjectPtr<UStageConfig>>& UBoarGameInstance::ResolveStageCatalog(
-	const UObject* WorldContext, const TArray<TObjectPtr<UStageConfig>>& LegacyCatalog)
+const TArray<TObjectPtr<UStageConfig>>& UBoarGameInstance::GetStageCatalog(const UObject* WorldContext)
 {
+	static const TArray<TObjectPtr<UStageConfig>> Empty;
 	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
 	const auto* Instance = World ? World->GetGameInstance<UBoarGameInstance>() : nullptr;
-	if (Instance && !Instance->StageCatalog.IsEmpty())
-		return Instance->StageCatalog;
-
-	static bool bWarned = false;
-	if (!LegacyCatalog.IsEmpty() && !bWarned)
-	{
-		bWarned = true;
-		UE_LOG(LogREBoarGetch, Warning,
-			TEXT("[Stage] GameInstanceのStageCatalogが未設定のため、%sの個別StageCatalogを使用します。BP_BoarGameInstanceへ移してください。"),
-			*GetNameSafe(WorldContext));
-	}
-
-	return LegacyCatalog;
+	return Instance ? Instance->StageCatalog : Empty;
 }
 
 bool UBoarGameInstance::IsStageUnlocked(const UStageConfig* Config) const

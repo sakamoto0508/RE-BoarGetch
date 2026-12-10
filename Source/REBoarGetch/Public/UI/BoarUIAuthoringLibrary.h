@@ -209,7 +209,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
 	static bool MoveWidget(UObject* WidgetBlueprint, FName WidgetName, FName NewParentPanelName);
 
-	/** Event Graph・関数グラフのノード名を列挙します（削除はしません）。 */
+	/** Event Graph・関数グラフのノード名を列挙します（未接続の入力ピンの値も添えます。削除はしません）。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
 	static FString DescribeBlueprintGraphs(UObject* Blueprint);
 

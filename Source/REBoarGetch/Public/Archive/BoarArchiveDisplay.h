@@ -28,9 +28,6 @@ public:
 	/** BoarVisualだけのYaw回転速度。12度/秒なら30秒で一周します。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Archive", meta=(Units="deg/s"))
 	float RotationSpeed = 12.f;
-	/** 旧設定です。GameInstanceのStageCatalogが未設定の間だけ使います。設定後は空にしてください。 */
-	UPROPERTY(EditAnywhere, Category="Archive")
-	TArray<TObjectPtr<class UStageConfig>> StageCatalog;
 	/** 本編Visualを取得できない場合のEditor表示用Mesh。Runtimeの未捕獲枠は埋めません。 */
 	UPROPERTY(EditAnywhere, Category="Archive|Visual")
 	TObjectPtr<class USkeletalMesh> PreviewMesh;

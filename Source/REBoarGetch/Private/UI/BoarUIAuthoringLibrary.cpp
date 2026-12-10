@@ -16,6 +16,7 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "K2Node_CallFunction.h"
+#include "EdGraphSchema_K2.h"
 #include "Engine/LevelScriptBlueprint.h"
 #include "Serialization/ArchiveReplaceObjectRef.h"
 #include "Serialization/FindReferencersArchive.h"
@@ -1119,7 +1120,24 @@ FString UBoarUIAuthoringLibrary::DescribeBlueprintGraphs(UObject* Object)
 		if (Graph)
 			for (UEdGraphNode* Node : Graph->Nodes)
 				if (Node)
-					Out += FString::Printf(TEXT("%s: %s\n"), *Graph->GetName(), *Node->GetNodeTitle(ENodeTitleType::ListView).ToString());
+				{
+					Out += FString::Printf(TEXT("%s: %s"), *Graph->GetName(), *Node->GetNodeTitle(ENodeTitleType::ListView).ToString());
+
+					// 入力ピンの既定値（未接続のときだけ意味がある）を並べ、値を書き写せるようにする。
+					for (const UEdGraphPin* Pin : Node->Pins)
+					{
+						if (!Pin || Pin->Direction != EGPD_Input || Pin->PinType.PinCategory == UEdGraphSchema_K2::PC_Exec
+							|| Pin->PinName == UEdGraphSchema_K2::PN_Self)
+							continue;
+
+						const FString Value = !Pin->LinkedTo.IsEmpty() ? TEXT("<linked>")
+							: Pin->DefaultObject ? Pin->DefaultObject->GetName()
+							: Pin->DefaultValue;
+						if (!Value.IsEmpty())
+							Out += FString::Printf(TEXT(" [%s=%s]"), *Pin->PinName.ToString(), *Value);
+					}
+					Out += TEXT("\n");
+				}
 
 	return Out;
 }
