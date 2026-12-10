@@ -18,10 +18,38 @@ void ABoarPresentationDirector::BeginPresentation(ABoarPlayerController* InContr
 	Controller = InController;
 	OnFinished = MoveTemp(InOnFinished);
 	LastRealTime = GetWorld()->GetRealTimeSeconds();
+
+	// 時刻順に並べる（同じ時刻は返した順のまま）。
+	Steps = MakePresentationSteps();
+	Steps.StableSort([](const FBoarPresentationStep& A, const FBoarPresentationStep& B) { return A.Time < B.Time; });
+	NextStep = 0;
+
 	NativePresentationStarted();
+	// 0秒の段階は、開始と同じフレームで実行する。
+	RunDueSteps();
 	// C++側の開始失敗で既に完了・破棄された場合、BPで演出を起動し直さない。
 	if (!bFinished && IsValid(this) && !IsActorBeingDestroyed())
 		OnPresentationStarted();
+}
+
+int32 ABoarPresentationDirector::FindStepEnd(const TArray<FBoarPresentationStep>& InSteps, int32 From, float InAge)
+{
+	int32 End = FMath::Max(From, 0);
+	while (End < InSteps.Num() && InSteps[End].Time <= InAge)
+		++End;
+	return End;
+}
+
+void ABoarPresentationDirector::RunDueSteps()
+{
+	// 段階の中で完了通知（FinishPresentation）や中断による破棄が起きても、残りの段階は実行しない。
+	while (!bFinished && IsValid(this) && !IsActorBeingDestroyed() && NextStep < FindStepEnd(Steps, NextStep, Age))
+	{
+		const FBoarPresentationStep& Step = Steps[NextStep++];
+		UE_LOG(LogREBoarGetch, Verbose, TEXT("[Presentation] %s: %s（%.2f秒）"), *GetClass()->GetName(), *Step.Name.ToString(), Age);
+		if (Step.Action)
+			Step.Action();
+	}
 }
 
 void ABoarPresentationDirector::FinishPresentation()
@@ -84,5 +112,7 @@ void ABoarPresentationDirector::Tick(float DeltaSeconds)
 	const float Dt = FMath::Clamp(float(Now - LastRealTime), 0.f, BoarPresentationTiming::MaxFrameDeltaTime);
 	LastRealTime = Now;
 	Age += Dt;
-	TickPresentation(Dt);
+	RunDueSteps();
+	if (IsValid(this) && !IsActorBeingDestroyed())
+		TickPresentation(Dt);
 }

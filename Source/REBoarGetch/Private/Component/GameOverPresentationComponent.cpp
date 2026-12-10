@@ -87,7 +87,7 @@ void UGameOverPresentationComponent::Finish()
 void UGameOverPresentationComponent::NotifyGameOverUIShown()
 {
 	if (IsValid(Director))
-		Director->OnGameOverUIShown();
+		Director->HandleGameOverUIShown();
 }
 
 void UGameOverPresentationComponent::CancelPresentation()

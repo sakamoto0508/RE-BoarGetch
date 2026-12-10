@@ -1179,6 +1179,61 @@ int32 UBoarUIAuthoringLibrary::RetargetFunctionCalls(UObject* Object, FName OldF
 	return Count;
 }
 
+int32 UBoarUIAuthoringLibrary::RemoveFunctionCalls(UObject* Object, FName FunctionName)
+{
+	UBlueprint* BP = Cast<UBlueprint>(Object);
+	if (!BP)
+		return 0;
+
+	TArray<UEdGraph*> Graphs = BP->UbergraphPages;
+	Graphs.Append(BP->FunctionGraphs);
+	int32 Count = 0;
+
+	for (UEdGraph* Graph : Graphs)
+	{
+		if (!Graph)
+			continue;
+
+		// 削除でNodesが変わるため、対象を先に集める。
+		TArray<UK2Node_CallFunction*> Targets;
+		for (UEdGraphNode* Node : Graph->Nodes)
+			if (auto* Call = Cast<UK2Node_CallFunction>(Node); Call && Call->FunctionReference.GetMemberName() == FunctionName)
+				Targets.Add(Call);
+
+		for (UK2Node_CallFunction* Call : Targets)
+		{
+			UEdGraphPin* ExecIn = Call->GetExecPin();
+			UEdGraphPin* Then = Call->GetThenPin();
+
+			// 戻り値が他のノードで使われていれば、消すと処理が壊れるので残す。
+			bool bOutputUsed = false;
+			for (const UEdGraphPin* Pin : Call->Pins)
+				if (Pin && Pin->Direction == EGPD_Output && Pin != Then && !Pin->LinkedTo.IsEmpty())
+					bOutputUsed = true;
+			if (bOutputUsed)
+				continue;
+
+			const TArray<UEdGraphPin*> Sources = ExecIn ? ExecIn->LinkedTo : TArray<UEdGraphPin*>();
+			const TArray<UEdGraphPin*> Destinations = Then ? Then->LinkedTo : TArray<UEdGraphPin*>();
+
+			Graph->Modify();
+			Call->Modify();
+			Call->BreakAllNodeLinks();
+			for (UEdGraphPin* Source : Sources)
+				for (UEdGraphPin* Destination : Destinations)
+					Source->MakeLinkTo(Destination);
+
+			Graph->RemoveNode(Call);
+			++Count;
+		}
+	}
+
+	if (Count > 0)
+		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+
+	return Count;
+}
+
 FString UBoarUIAuthoringLibrary::ReplaceActorsWithSubclass(const TArray<AActor*>& Actors, TSubclassOf<AActor> NewClass)
 {
 	FString Out;
@@ -1541,7 +1596,8 @@ FString UBoarUIAuthoringLibrary::ClearBlueprintGraphs(UObject* Object)
 
 	for (UEdGraph* Graph : TArray<UEdGraph*>(BP->FunctionGraphs))
 	{
-		if (!Graph)
+		// Construction ScriptはActor BPが必ず持つグラフなので残す（ユーザーの処理は置いていない前提）。
+		if (!Graph || Graph->GetFName() == UEdGraphSchema_K2::FN_UserConstructionScript)
 			continue;
 
 		Out += FString::Printf(TEXT("function %s\n"), *Graph->GetName());

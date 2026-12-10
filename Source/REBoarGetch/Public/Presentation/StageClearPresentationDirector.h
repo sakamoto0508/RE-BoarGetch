@@ -41,10 +41,72 @@ struct FStageClearHiddenMesh
 	bool bOriginalHiddenInGame = false;
 };
 
-// Stage Clear勝利演出の部品群です。順序とタイミング（Montage開始・星・発光・分解・後退・暗転）、SE、BGMは
-// 派生BP（BP_StageClearPresentation）のEvent Graphで組み立てます。
-// このクラスは毎フレーム処理が必要な下位処理（勝利カメラの選定・回り込み・後退、Montageの最終ポーズ保持、データ化Proxy、粒子）と、
-// Level遷移・中断時の見た目の復元だけを担当します。Player/網のActorはDestroyせず、Mesh表示とOverlayだけを一時変更します。
+/** ステージクリア演出の段取り（演出開始からの時刻と、各段階に渡す値）です。時刻はすべて演出開始からの秒数（実時間。Pause中は進まない）です。 */
+USTRUCT(BlueprintType)
+struct REBOARGETCH_API FStageClearPresentationTimeline
+{
+	GENERATED_BODY()
+
+	/** 演出開始（勝利カメラへの切り替え）でステージBGMを止めるフェード時間。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float StageBGMFadeOutTime = .45f;
+
+	/** 勝利ポーズ・バナー・ジングルの開始時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float VictoryPoseTime = .15f;
+
+	/** 勝利ポーズのジャンプ音の時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float VictoryJumpSoundTime = .35f;
+
+	/** 網の先端から星を出す時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float StarBurstTime = .55f;
+
+	/** 体が発光し始める時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float GlowTime = 1.25f;
+
+	/** 発光が最大になるまでの時間。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float GlowRampDuration = .25f;
+
+	/** データ化（分解）の開始時刻。最後まで進んだ瞬間に転送完了の音を鳴らします。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float DissolveTime = 1.5f;
+
+	/** データ化にかける時間。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float DissolveDuration = .75f;
+
+	/** カメラが後退し始める時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float CameraRetreatTime = 2.3f;
+
+	/** カメラの後退にかける時間。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float CameraRetreatDuration = 2.1f;
+
+	/** 後退の終盤で星と粒子を消す時間。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float ParticleFadeDuration = .7f;
+
+	/** 暗転の開始時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float ScreenFadeOutTime = 4.4f;
+
+	/** 暗転にかける時間。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float ScreenFadeOutDuration = .6f;
+
+	/** 演出を終えてResultへ進む時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float FinishTime = 5.f;
+};
+
+// Stage Clear勝利演出です。順序とタイミングはTimelineの時刻でMakePresentationStepsが組み立て、実時間で進めます。
+// 毎フレーム処理が必要な下位処理（勝利カメラの選定・回り込み・後退、Montageの最終ポーズ保持、データ化Proxy、粒子）と、
+// Level遷移・中断時の見た目の復元もこのクラスが担当します。Player/網のActorはDestroyせず、Mesh表示とOverlayだけを一時変更します。
 /** ステージクリア演出の勝利ポーズ・カメラ・データ化を制御する。 */
 UCLASS(Abstract, Blueprintable)
 class REBOARGETCH_API AStageClearPresentationDirector : public ABoarPresentationDirector
@@ -245,7 +307,31 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|UI", meta = (ClampMin = "0"))
 	float BannerFadeOutTime = .35f;
 
+	// ---- Timeline ----
+	/** 演出の段取り（各段階の時刻と値）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Clear Presentation|Timeline", meta = (ShowOnlyInnerProperties))
+	FStageClearPresentationTimeline Timeline;
+
+	// ---- Audio（音量はSound Volumesで設定します。未設定の音は鳴らしません） ----
+	/** 勝利ポーズの開始（Timeline.VictoryPoseTime）からBGMチャンネルで1回流すジングル。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Clear Presentation|Audio")
+	TObjectPtr<USoundBase> VictoryJingle;
+
+	/** 勝利ポーズのジャンプ音（Timeline.VictoryJumpSoundTime）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Clear Presentation|Audio")
+	TObjectPtr<USoundBase> VictoryJumpSound;
+
+	/** データ化が最後まで進んだ瞬間（転送完了）の音。暗転で打ち切られたときは鳴らしません。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Clear Presentation|Audio")
+	TObjectPtr<USoundBase> TransferCompleteSound;
+
 	AStageClearPresentationDirector();
+
+	/**
+	 * 勝利カメラ → ポーズとジングル → 星 → 発光 → データ化 → カメラ後退 → 暗転 → 完了 の段階を、Timelineの時刻で返します。
+	 * 時刻は呼んだ時点のTimelineから取り、各段階に渡す長さなどの値は実行する時点のTimelineから読みます。
+	 */
+	virtual TArray<FBoarPresentationStep> MakePresentationSteps() override;
 
 protected:
 	virtual void BeginPlay() override;

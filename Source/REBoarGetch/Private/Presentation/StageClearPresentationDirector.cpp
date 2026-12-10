@@ -118,6 +118,25 @@ void AStageClearPresentationDirector::BeginPlay()
 	}
 }
 
+TArray<FBoarPresentationStep> AStageClearPresentationDirector::MakePresentationSteps()
+{
+	// 時刻は並べ替えに使うのでここで確定させる。各段階はDirector自身が保持して実行するため、thisを捕まえてよい。
+	const FStageClearPresentationTimeline& T = Timeline;
+	return {
+		// クリアが確定した瞬間に勝利カメラへ切り替え、ステージBGMを下げる。
+		{ TEXT("VictoryShot"), 0.f, [this] { BeginVictoryShot(); StopStageBGM(Timeline.StageBGMFadeOutTime); } },
+		{ TEXT("VictoryPose"), T.VictoryPoseTime, [this] { PlayVictoryMontage(); PlayPresentationBGM(VictoryJingle); } },
+		{ TEXT("VictoryJumpSound"), T.VictoryJumpSoundTime, [this] { PlayPresentationSound(VictoryJumpSound); } },
+		{ TEXT("StarBurst"), T.StarBurstTime, [this] { SpawnStarBurst(); } },
+		{ TEXT("Glow"), T.GlowTime, [this] { BeginGlow(Timeline.GlowRampDuration); } },
+		{ TEXT("Dissolve"), T.DissolveTime, [this] { BeginDissolve(Timeline.DissolveDuration); } },
+		{ TEXT("CameraRetreat"), T.CameraRetreatTime,
+			[this] { BeginCameraRetreat(Timeline.CameraRetreatDuration, Timeline.ParticleFadeDuration); } },
+		{ TEXT("ScreenFadeOut"), T.ScreenFadeOutTime, [this] { BeginScreenFadeOut(Timeline.ScreenFadeOutDuration); } },
+		{ TEXT("Finish"), T.FinishTime, [this] { FinishPresentation(); } },
+	};
+}
+
 void AStageClearPresentationDirector::EndPlay(const EEndPlayReason::Type Reason)
 {
 	// 中断やLevel遷移でも、演出Actorの外にある対象メッシュとControllerの表示状態を復元する。
@@ -937,6 +956,8 @@ void AStageClearPresentationDirector::TickPresentation(float Dt)
 			if (DissolveAge >= DissolveDuration)
 			{
 				FinishDissolve();
+				// 転送完了の音は最後まで進んだときだけ鳴らす（暗転での打ち切りはFinishDissolveを直接呼ぶ）。
+				PlayPresentationSound(TransferCompleteSound);
 			}
 		}
 

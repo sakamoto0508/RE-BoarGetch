@@ -33,10 +33,123 @@ struct FGameOverGadgetMesh
 	TObjectPtr<UMaterialInterface> OriginalOverlay;
 };
 
-// GameOverダウン演出の部品群です。順序とタイミング（赤フラッシュ・ヒットストップ・ダウン・カメラ・警告・SE）は
-// 派生BP（BP_GameOverPresentation）のEvent Graphで組み立てます。
-// このクラスは毎フレーム処理が必要な下位処理（実時間ヒットストップ、既存SpringArmの後退、ダウンMontageの保持、
-// 跳ね返り、発光減衰、効果Widgetの値）と、中断・Level遷移時の復元（時間倍率・カメラ・Overlay・HUD・Widget）だけを担当します。
+/** ゲームオーバー演出の段取り（演出開始からの時刻と、各段階に渡す値）です。時刻はすべて演出開始からの秒数（実時間。Pause中は進まない）です。 */
+USTRUCT(BlueprintType)
+struct REBOARGETCH_API FGameOverPresentationTimeline
+{
+	GENERATED_BODY()
+
+	// ---- 0秒：倒された瞬間（衝撃音・赤フラッシュ・ヒットストップ・跳ね返り） ----
+	/** ステージBGMを止めるフェード時間。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float StageBGMFadeOutTime = .8f;
+
+	/** 赤フラッシュの最大の濃さ（0〜1）。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", ClampMax = "1"))
+	float RedFlashPeakAlpha = .5f;
+
+	/** 赤フラッシュの長さ。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float RedFlashDuration = .24f;
+
+	/** ヒットストップの長さ。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float HitStopDuration = .09f;
+
+	/** ヒットストップ中の再生速度の倍率。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", ClampMax = "1"))
+	float HitStopTimeScale = .05f;
+
+	/** 跳ね返す範囲の半径。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "cm"))
+	float KnockBackRadius = 260.f;
+
+	/** 跳ね返す距離。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "cm"))
+	float KnockBackDistance = 170.f;
+
+	/** 跳ね返りの高さ。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "cm"))
+	float KnockBackHopHeight = 35.f;
+
+	/** 跳ね返りにかける時間。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float KnockBackDuration = .4f;
+
+	// ---- それ以降 ----
+	/** 画面ノイズとノイズ音の時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float NoiseTime = .02f;
+
+	/** 画面ノイズの長さ（倒れ込みの2回目のノイズも同じ長さ）。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float NoiseDuration = .18f;
+
+	/** 画面ノイズの強さ。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0"))
+	float NoiseIntensity = .8f;
+
+	/** ダウンのアニメーションを始める時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float DownAnimationTime = .1f;
+
+	/** 装備の発光を弱め、HUDを消し始める時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float GadgetGlowTime = .15f;
+
+	/** 装備の発光が消えるまでの時間。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float GadgetGlowDecayTime = 1.1f;
+
+	/** HUDを消す時間。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float HUDFadeOutDuration = .4f;
+
+	/** 警告ラインを出す時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float WarningTime = .25f;
+
+	/** 警告ラインが出きるまでの時間。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float WarningFadeInTime = .35f;
+
+	/** システムダウン音の時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float SystemDownSoundTime = .45f;
+
+	/** カメラが引き始める時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float CameraPullBackTime = .8f;
+
+	/** カメラの引きにかける時間。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float CameraPullBackDuration = 1.4f;
+
+	/** カメラが上昇する時間。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float CameraRiseDuration = .6f;
+
+	/** 倒れ込む音と2回目の画面ノイズの時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float BodyFallTime = 1.14f;
+
+	/** 2回目の画面ノイズの強さ。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0"))
+	float BodyFallNoiseIntensity = .56f;
+
+	/** 演出を終えてGameOver画面へ進む時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float FinishTime = 2.5f;
+
+	/** GameOver画面の表示中に残す警告ラインの濃さ（0〜1）。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", ClampMax = "1"))
+	float WarningAlphaWithUI = .35f;
+};
+
+// GameOverダウン演出です。順序とタイミング（赤フラッシュ・ヒットストップ・ダウン・カメラ・警告・SE）はTimelineの時刻で
+// MakePresentationStepsが組み立て、実時間で進めます。
+// 毎フレーム処理が必要な下位処理（実時間ヒットストップ、既存SpringArmの後退、ダウンMontageの保持、跳ね返り、発光減衰、効果Widgetの値）と、
+// 中断・Level遷移時の復元（時間倍率・カメラ・Overlay・HUD・Widget）もこのクラスが担当します。
 /** ゲームオーバー演出のダウン姿勢・カメラ・画面効果を制御する。 */
 UCLASS(Abstract, Blueprintable)
 class REBOARGETCH_API AGameOverPresentationDirector : public ABoarPresentationDirector
@@ -101,7 +214,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "GameOver Presentation")
 	void BeginCameraDarken(float FadeInTime = -1.f);
 
-	/** GameOver UI表示時に呼ばれます（敗北ジングルなど）。 */
+	/** GameOver UI表示時に呼ばれます（HandleGameOverUIShownのあと。BPで追加の処理をするとき用）。 */
 	UFUNCTION(BlueprintImplementableEvent, Category = "GameOver Presentation")
 	void OnGameOverUIShown();
 
@@ -220,6 +333,37 @@ public:
 	/** RetroRender（1000）より上にします。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "GameOver Presentation|Camera Darken")
 	float CameraDarkenPriority = 2000.f;
+
+	// ---- Timeline ----
+	/** 演出の段取り（各段階の時刻と値）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "GameOver Presentation|Timeline", meta = (ShowOnlyInnerProperties))
+	FGameOverPresentationTimeline Timeline;
+
+	// ---- Audio（音量はSound Volumesで設定します。未設定の音は鳴らしません） ----
+	/** 倒された瞬間（演出開始）の衝撃音。 */
+	UPROPERTY(EditDefaultsOnly, Category = "GameOver Presentation|Audio")
+	TObjectPtr<USoundBase> ImpactSound;
+
+	/** 画面ノイズの音（Timeline.NoiseTime）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "GameOver Presentation|Audio")
+	TObjectPtr<USoundBase> NoiseSound;
+
+	/** システムダウンの音（Timeline.SystemDownSoundTime）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "GameOver Presentation|Audio")
+	TObjectPtr<USoundBase> SystemDownSound;
+
+	/** 倒れ込む音（Timeline.BodyFallTime）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "GameOver Presentation|Audio")
+	TObjectPtr<USoundBase> BodyFallSound;
+
+	/**
+	 * 衝撃 → ノイズ → ダウン → ガジェット消灯とHUD消去 → 警告 → システムダウン音 → カメラ引き → 倒れ込み → 完了 の段階を、Timelineの時刻で返します。
+	 * 時刻は呼んだ時点のTimelineから取り、各段階に渡す長さなどの値は実行する時点のTimelineから読みます。
+	 */
+	virtual TArray<FBoarPresentationStep> MakePresentationSteps() override;
+
+	/** GameOver画面を出したときに所有Componentが呼びます。警告ラインを画面用の濃さにし、BPのOnGameOverUIShownを呼びます。 */
+	void HandleGameOverUIShown();
 
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;

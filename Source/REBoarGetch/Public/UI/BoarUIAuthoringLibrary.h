@@ -213,7 +213,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
 	static FString DescribeBlueprintGraphs(UObject* Blueprint);
 
-	/** Event Graphの全ノードとユーザー関数グラフを削除し、削除したノード・関数を列挙して返します（処理をC++へ移した画面用）。 */
+	/** Event Graphの全ノードとユーザー関数グラフ（Construction Scriptは残す）を削除し、削除したノード・関数を列挙して返します（処理をC++へ移した画面用）。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
 	static FString ClearBlueprintGraphs(UObject* Blueprint);
 
@@ -223,6 +223,13 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
 	static int32 RetargetFunctionCalls(UObject* Blueprint, FName OldFunctionName, UClass* NewOwnerClass, FName NewFunctionName);
+
+	/**
+	 * 関数呼び出しノード（FunctionName）を削除し、前のノードの実行ピンを次のノードへつなぎ直します（処理をC++へ移した呼び出し用）。
+	 * 戻り値を使っているノードは消しません。削除したノードの数を返します。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
+	static int32 RemoveFunctionCalls(UObject* Blueprint, FName FunctionName);
 
 	/**
 	 * 配置済みActorを、その子クラス（BPなど）のActorへ置き換えます。名前・ラベル・フォルダ・Transform・アタッチ・

@@ -102,6 +102,52 @@ UBoarGameOverEffectWidget* AGameOverPresentationDirector::EnsureEffectWidget()
 	return EffectWidget;
 }
 
+TArray<FBoarPresentationStep> AGameOverPresentationDirector::MakePresentationSteps()
+{
+	// 時刻は並べ替えに使うのでここで確定させる。各段階はDirector自身が保持して実行するため、thisを捕まえてよい。
+	const FGameOverPresentationTimeline& T = Timeline;
+	return {
+		// 倒された瞬間：衝撃音・赤フラッシュ・ヒットストップを同時に出し、近くのBoarを跳ね返してダウンを見せる。
+		{ TEXT("Impact"), 0.f, [this]
+		{
+			BeginRedFlash(Timeline.RedFlashPeakAlpha, Timeline.RedFlashDuration);
+			PlayPresentationSound(ImpactSound);
+			StopStageBGM(Timeline.StageBGMFadeOutTime);
+			BeginHitStop(Timeline.HitStopDuration, Timeline.HitStopTimeScale);
+			SettlePlayerOnGround();
+			KnockBackNearbyBoars(Timeline.KnockBackRadius, Timeline.KnockBackDistance, Timeline.KnockBackHopHeight,
+				Timeline.KnockBackDuration);
+		} },
+		{ TEXT("Noise"), T.NoiseTime, [this]
+		{
+			PlayNoiseBurst(Timeline.NoiseDuration, Timeline.NoiseIntensity);
+			PlayPresentationSound(NoiseSound);
+		} },
+		{ TEXT("DownAnimation"), T.DownAnimationTime, [this] { PlayDownAnimation(); } },
+		{ TEXT("GadgetGlowAndHUD"), T.GadgetGlowTime, [this]
+		{
+			BeginGadgetGlowDecay(Timeline.GadgetGlowDecayTime);
+			FadeOutHUD(Timeline.HUDFadeOutDuration);
+		} },
+		{ TEXT("Warning"), T.WarningTime, [this] { BeginWarning(Timeline.WarningFadeInTime); } },
+		{ TEXT("SystemDownSound"), T.SystemDownSoundTime, [this] { PlayPresentationSound(SystemDownSound); } },
+		{ TEXT("CameraPullBack"), T.CameraPullBackTime,
+			[this] { BeginCameraPullBack(Timeline.CameraPullBackDuration, Timeline.CameraRiseDuration); } },
+		{ TEXT("BodyFall"), T.BodyFallTime, [this]
+		{
+			PlayPresentationSound(BodyFallSound);
+			PlayNoiseBurst(Timeline.NoiseDuration, Timeline.BodyFallNoiseIntensity);
+		} },
+		{ TEXT("Finish"), T.FinishTime, [this] { FinishPresentation(); } },
+	};
+}
+
+void AGameOverPresentationDirector::HandleGameOverUIShown()
+{
+	SetWarningAlphaForUI(Timeline.WarningAlphaWithUI);
+	OnGameOverUIShown();
+}
+
 void AGameOverPresentationDirector::BeginRedFlash(float PeakAlpha, float Duration)
 {
 	FlashPeak = PeakAlpha;
