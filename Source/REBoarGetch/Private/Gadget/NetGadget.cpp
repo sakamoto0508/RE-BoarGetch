@@ -7,6 +7,11 @@
 #include "GameFramework/Actor.h"
 #include "Engine/World.h"
 
+FVector ANetGadget::GetNetHeadLocation() const
+{
+	return CaptureCollision ? CaptureCollision->GetComponentLocation() : GetActorLocation();
+}
+
 ANetGadget::ANetGadget()
 {
 	PrimaryActorTick.bCanEverTick = false;

@@ -118,6 +118,8 @@ public:
 	 * HardLandが未設定ならLandを使います。FallSpeedは接地直前の下向き速度（cm/s、正の値）です。
 	 */
 	static USoundBase* SelectLandSound(const FBoarPlayerAudioSettings& Audio, float FallSpeed, bool bAirNetDropLanding);
+	/** 着地音を接地の何秒前に鳴らすか（秒）を返します。空中アミの急降下中はAirNetSlamLandLeadTime、それ以外はLandSoundLeadTimeです。 */
+	static float SelectLandSoundLeadTime(const FBoarPlayerAudioSettings& Audio, bool bAirNetDropLanding);
 	/** 落下中の位置・速度・重力（GravityZ、下向きが負）から、LeadTime秒後の位置を返します。着地音の先読みSweepの終点に使います。 */
 	static FVector PredictFallLocation(const FVector& Location, const FVector& Velocity, float GravityZ, float LeadTime);
 	/** 下向き速度VelocityZ・重力GravityZのまま、TimeToImpact秒後に接地したときの落下速度（cm/s、下向きが正）を返します。 */

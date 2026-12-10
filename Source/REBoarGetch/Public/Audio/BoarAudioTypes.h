@@ -166,11 +166,18 @@ struct REBOARGETCH_API FBoarPlayerAudioSettings
 	float HardLandSpeed = 1100.f;
 
 	/**
-	 * 着地音（Land・HardLand・AirNetSlamLand）を、接地のこの秒数前に鳴らします。落下中に足元を先読みして判定します。
+	 * 通常の着地音（Land・HardLand）を、接地のこの秒数前に鳴らします。落下中に足元を先読みして判定します。
 	 * 0で接地した瞬間に鳴らします。先読みで当たらなかった着地は、接地した瞬間に鳴らします。
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio|Movement", meta = (ClampMin = "0.0", ClampMax = "0.5", Units = "s"))
 	float LandSoundLeadTime = 0.1f;
+
+	/**
+	 * 空中アミの急降下からの叩き付け音（AirNetSlamLand）を、接地のこの秒数前に鳴らします。通常の着地より早めに鳴らすための専用値です。
+	 * 0で接地した瞬間に鳴らします。急降下は通常の着地より速いため、同じ秒数でも手前の距離は長くなります（最高速1200cm/sで0.13秒 = 約16cm手前）。
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio|Movement", meta = (ClampMin = "0.0", ClampMax = "0.5", Units = "s"))
+	float AirNetSlamLandLeadTime = 0.13f;
 
 	/** Dash開始です（スタミナ切れで拒否された入力では鳴りません）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio|Movement")

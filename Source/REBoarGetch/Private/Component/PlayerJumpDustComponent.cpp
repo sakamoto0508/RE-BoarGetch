@@ -4,6 +4,7 @@
 #include "Core/BoarGameMode.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
+#include "Gadget/NetGadget.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
@@ -12,6 +13,8 @@ namespace PlayerJumpDust
 {
 	/** 地面を探すTraceの開始位置をCapsule下端より少し上（cm）にして、接地中の微小なめり込みでも当たるようにする。 */
 	constexpr float GroundTraceStartOffset = 15.0f;
+	/** 網・棒の真下を探すTraceの開始位置の上乗せ（cm）。振り下ろした網の先が地面にめり込んでいても、その地面に当たるようにする。 */
+	constexpr float NetGroundTraceStartOffset = 50.0f;
 }
 
 FPlayerJumpDustSettings FPlayerJumpDustSettings::Lerp(const FPlayerJumpDustSettings& A, const FPlayerJumpDustSettings& B, float Alpha)
@@ -45,6 +48,12 @@ UPlayerJumpDustComponent::UPlayerJumpDustComponent()
 	// 着地は地面に沿って放射状に広げるため、上向き速度を抑えて外向きを強くする。
 	LandingMin = FPlayerJumpDustSettings(/*SpawnCount=*/7, /*SizeScale=*/0.55f, /*Lifetime=*/0.38f, /*OutwardSpeed=*/150.0f, /*VerticalSpeed=*/25.0f, /*SpawnRadius=*/8.0f);
 	LandingFull = FPlayerJumpDustSettings(/*SpawnCount=*/12, /*SizeScale=*/0.80f, /*Lifetime=*/0.50f, /*OutwardSpeed=*/280.0f, /*VerticalSpeed=*/40.0f, /*SpawnRadius=*/12.0f);
+
+	// 叩き付けは通常の高所着地（LandingFull）の約1.5〜2倍にし、足元は網の届く範囲（約90cm）まで広げる。
+	// 網の先は足元に近い強さ、棒は足元と網の先をつなぐ程度に小さくする。
+	AirNetSlamFeet = FPlayerJumpDustSettings(/*SpawnCount=*/20, /*SizeScale=*/1.2f, /*Lifetime=*/0.65f, /*OutwardSpeed=*/550.0f, /*VerticalSpeed=*/60.0f, /*SpawnRadius=*/25.0f);
+	AirNetSlamNet = FPlayerJumpDustSettings(/*SpawnCount=*/16, /*SizeScale=*/1.1f, /*Lifetime=*/0.6f, /*OutwardSpeed=*/420.0f, /*VerticalSpeed=*/70.0f, /*SpawnRadius=*/20.0f);
+	AirNetSlamPole = FPlayerJumpDustSettings(/*SpawnCount=*/6, /*SizeScale=*/0.8f, /*Lifetime=*/0.5f, /*OutwardSpeed=*/220.0f, /*VerticalSpeed=*/40.0f, /*SpawnRadius=*/10.0f);
 }
 
 bool UPlayerJumpDustComponent::CanSpawnDust() const
@@ -114,6 +123,60 @@ void UPlayerJumpDustComponent::HandleLanded(const FHitResult& Hit, float FallSpe
 	SpawnDust(EPlayerJumpDustKind::Landing, *Settings, Hit.ImpactPoint, Normal);
 }
 
+TArray<FVector> UPlayerJumpDustComponent::MakeNetSlamDustPoints(const FVector& NetHandle, const FVector& NetHead, int32 PolePuffCount)
+{
+	TArray<FVector> Points;
+	Points.Add(NetHead);
+
+	const int32 Count = FMath::Max(PolePuffCount, 0);
+	for (int32 I = 1; I <= Count; ++I)
+	{
+		// 両端（網の先・根元）を除いて等分する。根元は手元で足元の土煙と重なるため出さない。
+		Points.Add(FMath::Lerp(NetHead, NetHandle, static_cast<float>(I) / (Count + 1)));
+	}
+	return Points;
+}
+
+bool UPlayerJumpDustComponent::FindGroundBelow(const FVector& Point, FHitResult& OutHit) const
+{
+	const AActor* Owner = GetOwner();
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(PlayerAirNetSlamDust), false, Owner);
+	if (Owner)
+	{
+		// 網はPlayerに付いた別Actorなので、Player本体と合わせて除外しないと網自身に当たる。
+		TArray<AActor*> Attached;
+		Owner->GetAttachedActors(Attached, true, true);
+		Query.AddIgnoredActors(Attached);
+	}
+
+	return GetWorld()->LineTraceSingleByChannel(OutHit, Point + FVector(0.0, 0.0, PlayerJumpDust::NetGroundTraceStartOffset),
+		Point - FVector(0.0, 0.0, AirNetSlamGroundSearchDistance), ECC_Visibility, Query);
+}
+
+void UPlayerJumpDustComponent::HandleAirNetSlamLanded(const FHitResult& Hit, const ANetGadget* Net)
+{
+	if (!CanSpawnDust())
+		return;
+
+	const FVector FeetNormal = Hit.ImpactNormal.IsNearlyZero() ? FVector::UpVector : Hit.ImpactNormal;
+	SpawnDust(EPlayerJumpDustKind::AirNetSlam, AirNetSlamFeet, Hit.ImpactPoint, FeetNormal);
+
+	if (!Net)
+		return;
+
+	// 接地の瞬間は急降下の構え（網を前下へ突き出した姿勢）のままなので、その網と棒の真下の地面から出す。
+	const TArray<FVector> Points = MakeNetSlamDustPoints(Net->GetActorLocation(), Net->GetNetHeadLocation(), AirNetSlamPolePuffCount);
+	for (int32 I = 0; I < Points.Num(); ++I)
+	{
+		FHitResult Ground;
+		if (!FindGroundBelow(Points[I], Ground))
+			continue;
+
+		const FVector Normal = Ground.ImpactNormal.IsNearlyZero() ? FVector::UpVector : Ground.ImpactNormal;
+		SpawnDust(EPlayerJumpDustKind::AirNetSlam, I == 0 ? AirNetSlamNet : AirNetSlamPole, Ground.ImpactPoint, Normal);
+	}
+}
+
 void UPlayerJumpDustComponent::SpawnDust(EPlayerJumpDustKind Kind, const FPlayerJumpDustSettings& Settings,
 	const FVector& Location, const FVector& SurfaceNormal)
 {
@@ -126,6 +189,7 @@ void UPlayerJumpDustComponent::SpawnDust(EPlayerJumpDustKind Kind, const FPlayer
 	case EPlayerJumpDustKind::GroundJump: ++GroundJumpDustCount; break;
 	case EPlayerJumpDustKind::AirJump: ++AirJumpDustCount; break;
 	case EPlayerJumpDustKind::Landing: ++LandingDustCount; break;
+	case EPlayerJumpDustKind::AirNetSlam: ++AirNetSlamDustCount; break;
 	}
 
 	// 位置を固定したWorld Spaceの単発Burst。Playerに追従させないためAttachせず、Pool返却後は参照を残さない。
@@ -154,6 +218,7 @@ int32 UPlayerJumpDustComponent::GetDustSpawnCount(EPlayerJumpDustKind Kind) cons
 	case EPlayerJumpDustKind::GroundJump: return GroundJumpDustCount;
 	case EPlayerJumpDustKind::AirJump: return AirJumpDustCount;
 	case EPlayerJumpDustKind::Landing: return LandingDustCount;
+	case EPlayerJumpDustKind::AirNetSlam: return AirNetSlamDustCount;
 	}
 	return 0;
 }

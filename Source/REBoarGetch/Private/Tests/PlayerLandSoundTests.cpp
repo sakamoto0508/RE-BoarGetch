@@ -43,6 +43,12 @@ bool FBoarPlayerLandSoundTest::RunTest(const FString& Parameters)
 	// 両方未設定なら鳴らさない。
 	Audio.Land = nullptr;
 	TestNull(TEXT("音源未設定なら鳴らさない"), ABoarPlayerCharacter::SelectLandSound(Audio, 1500.0f, true));
+
+	// 先読みの秒数は、叩き付けと通常の着地で別々に調整できる。
+	Audio.LandSoundLeadTime = 0.1f;
+	Audio.AirNetSlamLandLeadTime = 0.2f;
+	TestEqual(TEXT("通常の着地はLandSoundLeadTime"), ABoarPlayerCharacter::SelectLandSoundLeadTime(Audio, false), 0.1f);
+	TestEqual(TEXT("急降下の着地はAirNetSlamLandLeadTime"), ABoarPlayerCharacter::SelectLandSoundLeadTime(Audio, true), 0.2f);
 	return true;
 }
 

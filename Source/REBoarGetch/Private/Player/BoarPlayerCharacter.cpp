@@ -111,6 +111,11 @@ USoundBase* ABoarPlayerCharacter::SelectLandSound(const FBoarPlayerAudioSettings
 	return FallSpeed >= Audio.HardLandSpeed ? Hard : Audio.Land.Get();
 }
 
+float ABoarPlayerCharacter::SelectLandSoundLeadTime(const FBoarPlayerAudioSettings& Audio, bool bAirNetDropLanding)
+{
+	return bAirNetDropLanding ? Audio.AirNetSlamLandLeadTime : Audio.LandSoundLeadTime;
+}
+
 FVector ABoarPlayerCharacter::PredictFallLocation(const FVector& Location, const FVector& Velocity, float GravityZ, float LeadTime)
 {
 	return Location + Velocity * LeadTime + FVector(0.0f, 0.0f, 0.5f * GravityZ * LeadTime * LeadTime);
@@ -861,7 +866,7 @@ void ABoarPlayerCharacter::TickLandSoundPrediction()
 		return;
 	}
 
-	const float LeadTime = PlayerAudio.LandSoundLeadTime;
+	const float LeadTime = SelectLandSoundLeadTime(PlayerAudio, IsAirNetDropActive());
 	// Landedと同じく、スタン・ダウン中の着地は尻もちの専用音に任せる。
 	if (bLandSoundPlayedThisFall || LeadTime <= 0.0f || bIsStunned || bIsDowned)
 		return;
@@ -917,11 +922,21 @@ void ABoarPlayerCharacter::Landed(const FHitResult& Hit)
 		if (!bLandSoundAlreadyPlayed)
 			PlayPlayerSound(SelectLandSound(PlayerAudio, FallSpeed, IsAirNetDropActive()));
 
-		// 着地の土煙は空中アミの急降下からの着地でも出す（叩き付けに専用の煙は無いため）。尻もちの着地とは重ねない。
-		// Landedは移動モードがWalkingへ切り替わる前に、接地直前の速度で呼ばれるため、急降下の速さがそのまま強さになる。
+		// 着地の土煙は尻もちの着地とは重ねない。空中アミの急降下からの着地は、通常の着地の代わりに叩き付けの土煙（足元・網・棒）を出す。
+		// Landedは移動モードがWalkingへ切り替わる前（空中アミの段階が急降下のまま）に、接地直前の速度で呼ばれる。
 		// LandedはCharacterMovementが落下→接地を確定したときだけ呼ばれるため、移動モードの切替（初期化・移動無効化）では出ない。
 		if (JumpDustComponent)
-			JumpDustComponent->HandleLanded(Hit, FallSpeed);
+		{
+			if (IsAirNetDropActive())
+			{
+				const ANetGadget* Net = GadgetComponent ? Cast<ANetGadget>(GadgetComponent->GetCurrentGadget()) : nullptr;
+				JumpDustComponent->HandleAirNetSlamLanded(Hit, Net);
+			}
+			else
+			{
+				JumpDustComponent->HandleLanded(Hit, FallSpeed);
+			}
+		}
 	}
 
 	if (!bIsStunned || !bStunAwaitingLanding)

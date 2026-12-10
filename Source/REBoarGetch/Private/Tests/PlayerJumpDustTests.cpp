@@ -30,6 +30,23 @@ bool FBoarPlayerJumpDustTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("着地は地上ジャンプより粒が多い"), Weak->SpawnCount > Defaults->GroundJump.SpawnCount);
 		}
 		TestTrue(TEXT("二段ジャンプの煙は下向き"), Defaults->AirJump.VerticalSpeed < 0.0f);
+		TestTrue(TEXT("叩き付けの足元は高所の着地より大きい"), Defaults->AirNetSlamFeet.SizeScale > Defaults->LandingFull.SizeScale);
+		TestTrue(TEXT("叩き付けの足元は高所の着地より広がる"), Defaults->AirNetSlamFeet.OutwardSpeed > Defaults->LandingFull.OutwardSpeed);
+	}
+
+	// 網の土煙の位置：先頭が網の先、続いて棒の上を網の先から根元へ等間隔（根元は足元と重なるので含めない）。
+	{
+		const FVector Handle(0, 0, 0);
+		const FVector Head(0, 0, 180);
+		const TArray<FVector> Points = UPlayerJumpDustComponent::MakeNetSlamDustPoints(Handle, Head, 2);
+		if (TestEqual(TEXT("網の先1点 + 棒2点"), Points.Num(), 3))
+		{
+			TestEqual(TEXT("先頭は網の先"), Points[0], Head);
+			TestEqual(TEXT("棒の1点目は網の先寄り（2/3）"), Points[1], FVector(0, 0, 120));
+			TestEqual(TEXT("棒の2点目は根元寄り（1/3）"), Points[2], FVector(0, 0, 60));
+		}
+		TestEqual(TEXT("棒0点なら網の先だけ"), UPlayerJumpDustComponent::MakeNetSlamDustPoints(Handle, Head, 0).Num(), 1);
+		TestEqual(TEXT("負の数は0点扱い"), UPlayerJumpDustComponent::MakeNetSlamDustPoints(Handle, Head, -3).Num(), 1);
 	}
 
 	const auto Initialization = UWorld::InitializationValues().AllowAudioPlayback(false)
@@ -102,7 +119,9 @@ bool FBoarPlayerJumpDustTest::RunTest(const FString& Parameters)
 		Move->Velocity = FVector(0, 0, -AirNet->MaxFallSpeed);
 		Character->Landed(Floor);
 		AirNet->Phase = EAirNetDropPhase::None;
-		TestEqual(TEXT("空中アミの急降下からの着地でも土煙を1回出す"), Count(EPlayerJumpDustKind::Landing), 2);
+		// 検証Worldには網を装備しておらず物理Sceneも無いため、足元の1か所だけになる。
+		TestEqual(TEXT("空中アミの急降下からの着地は叩き付けの土煙を出す"), Count(EPlayerJumpDustKind::AirNetSlam), 1);
+		TestEqual(TEXT("叩き付けでは通常の着地の土煙を出さない"), Count(EPlayerJumpDustKind::Landing), 1);
 	}
 
 	// 演出無効時はどの契機でも出さない（Gameplay側の処理は変わらない）。
@@ -111,7 +130,7 @@ bool FBoarPlayerJumpDustTest::RunTest(const FString& Parameters)
 	Character->OnJumped();
 	Character->Landed(Floor);
 	TestEqual(TEXT("無効時は地上ジャンプの土煙を出さない"), Count(EPlayerJumpDustKind::GroundJump), 1);
-	TestEqual(TEXT("無効時は着地の土煙を出さない"), Count(EPlayerJumpDustKind::Landing), 2);
+	TestEqual(TEXT("無効時は着地の土煙を出さない"), Count(EPlayerJumpDustKind::Landing), 1);
 	return true;
 }
 #endif
