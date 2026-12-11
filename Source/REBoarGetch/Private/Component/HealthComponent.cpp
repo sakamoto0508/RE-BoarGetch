@@ -40,6 +40,12 @@ void UHealthComponent::ResetHealth()
 	SubmitChange({EChange::Reset, 0.f});
 }
 
+bool UHealthComponent::CanHeal() const
+{
+	// ApplyChangeのHeal拒否条件と同じ。差が出ると、消費したのに回復しない取得が起きる。
+	return bHealthInitialized && !IsDead() && CurrentHealth < MaxHealth && ABoarGameMode::IsStageProgressAllowed(this);
+}
+
 bool UHealthComponent::IsDead() const
 {
 	return CurrentHealth <= 0.0f;

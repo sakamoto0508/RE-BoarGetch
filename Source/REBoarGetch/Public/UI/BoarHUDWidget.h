@@ -141,6 +141,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD CRT")
 	FName CaptureFocusGlowWidgetName;
 
+	/** HPが回復したときに緑に光らせる発光用UBoarCRTImageのWidget名。未配置ならScreenの信号演出だけを行います。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD CRT")
+	FName HealthRecoverGlowWidgetName;
+
 	/** Slot 1～4を選んだときに光の走査を出す発光用UBoarCRTImageのWidget名。要素順がスロット番号に対応します。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD CRT")
 	TArray<FName> GadgetFocusGlowWidgetNames;
@@ -175,6 +179,10 @@ private:
 	/** 捕獲数が増えたときの発光。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UBoarCRTImage> CaptureFocusGlow;
+
+	/** HPが回復したときの緑の発光。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UBoarCRTImage> HealthRecoverGlow;
 
 	/** 装備枠ごとの選択時の発光。添字がスロット番号に対応します。 */
 	UPROPERTY(Transient)

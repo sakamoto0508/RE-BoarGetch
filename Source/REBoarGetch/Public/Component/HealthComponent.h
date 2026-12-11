@@ -30,6 +30,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Health")
 	void Heal(float HealAmount);
 
+	/** 今Healを呼べばHPが増えるかを返します。初期化前・死亡・満タン・ステージ進行停止中はfalse。
+	 * HPを変更しないため、回復アイテムのような「回復できる時だけ消費する」判定に使います。 */
+	UFUNCTION(BlueprintPure, Category="Health")
+	bool CanHeal() const;
+
 	/** 現在HPを最大値へ戻し、次の致死ダメージで再び死亡を通知できるようにします。通知中は適用を遅らせます。 */
 	UFUNCTION(BlueprintCallable, Category="Health")
 	void ResetHealth();

@@ -70,6 +70,7 @@ void UBoarHUDWidget::ResolveWidgetReferences()
 	CaptureScreen = ResolveHUDWidget<UBoarCRTScreen>(WidgetTree, CaptureScreenWidgetName);
 	GadgetScreen = ResolveHUDWidget<UBoarCRTScreen>(WidgetTree, GadgetScreenWidgetName);
 	HealthWarningGlow = ResolveHUDWidget<UBoarCRTImage>(WidgetTree, HealthWarningGlowWidgetName);
+	HealthRecoverGlow = ResolveHUDWidget<UBoarCRTImage>(WidgetTree, HealthRecoverGlowWidgetName);
 	CaptureFocusGlow = ResolveHUDWidget<UBoarCRTImage>(WidgetTree, CaptureFocusGlowWidgetName);
 
 	GadgetIconWidgets.Reset();
@@ -195,10 +196,8 @@ void UBoarHUDWidget::UpdateHealth(float CurrentHealth, float MaxHealth)
 	if (DisplayedHealth >= 0.f && !FMath::IsNearlyEqual(CurrentHealth, DisplayedHealth))
 	{
 		const EBoarCRTSignal Signal = CurrentHealth < DisplayedHealth ? EBoarCRTSignal::Warning : EBoarCRTSignal::Focus;
-		if (Signal == EBoarCRTSignal::Warning)
-		{
-			PlayGlow(HealthWarningGlow, Signal);
-		}
+		// 回復はStage中の回復アイテムだけで起きる（Lobbyの全回復はLevelごとのHP初期化で、初回の反映なので光らない）。
+		PlayGlow(Signal == EBoarCRTSignal::Warning ? HealthWarningGlow : HealthRecoverGlow, Signal);
 
 		if (HealthScreen)
 		{
