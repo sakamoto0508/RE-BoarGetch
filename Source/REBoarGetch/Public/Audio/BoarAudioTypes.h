@@ -254,6 +254,17 @@ struct REBOARGETCH_API FBoarArchetypeAudioSettings
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio|Movement", meta = (ClampMin = "0.0"))
 	float FootstepVolume = 0.5f;
 
+	/**
+	 * 1歩ごとにランダムで掛けるピッチ倍率の範囲です（Min〜Max、1 = 変化なし）。同じ音源の繰り返しを歩きらしく聞かせます。
+	 * 揺らぎを持つSound Cueを足音に使う場合は1〜1にして、音源側と二重に揺らさないようにします。
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio|Movement")
+	FFloatInterval FootstepPitchVariation = FFloatInterval(0.92f, 1.08f);
+
+	/** 1歩ごとにランダムで掛ける音量倍率の範囲です（Min〜Max、1 = 変化なし）。FootstepVolumeとAnimNotifyの倍率に乗算します。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio|Movement")
+	FFloatInterval FootstepVolumeVariation = FFloatInterval(0.85f, 1.0f);
+
 	/** Boar SEの距離減衰です。未設定ならProject SettingsのDefault World Attenuationを使います。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio")
 	TObjectPtr<USoundAttenuation> Attenuation;
