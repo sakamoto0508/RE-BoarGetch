@@ -9,17 +9,21 @@ step
             実体化するOverlay。線より下はグリッドの輪郭、通った所は残留の発光）、
             MI_PlayerTransferRing（旧リング、既存 M_PlayerHitShockRing の子。いまは未使用だが削除しない）と
             NS_PlayerTransfer（足元リング・渦を巻いて集まる光の筋と粒・光柱・フラッシュ・拡がるリング・スキャンのリング・
-            飛び散る光・残留粒子）を作成・設定
+            飛び散る光・残留粒子）を作成・設定。
+            消える側（ステージクリア）用に M_PlayerTransferData（データ片・データの塊の四角いSprite）と
+            NS_PlayerTransferCompress（潰れながらはがれるデータ片・データの塊・弾ける光・上空へのビーム・送られるデータ片）も作成・設定
   assets  : DA_PlayerTransfer（UBoarPlayerTransferProfile）を作成して VFX・Material・SE・区間の割合を設定、
             BP_LobbyArrivalPresentation（ALobbyArrivalPresentationDirector）を作成、
             BP_StageIntroductionPresentation・BP_StageClearPresentation の TransferProfile と、BP_BoarPlayerController の
             LobbyArrivalPresentation.DirectorClass を設定
-  inspect : NS_PlayerTransfer の現在値を Logs/ue_setup_player_transfer_inspect.txt へ
+  inspect : NS_PlayerTransfer（-ptsystem=NS_PlayerTransferCompress で圧縮側）の現在値を Logs/ue_setup_player_transfer_inspect.txt へ
 Log: SourceArt/PlayerTransfer/Logs/ue_setup_player_transfer_<step>.json
 
 NS_PlayerTransfer の時刻は C++（FBoarPlayerMaterialization）が User Parameter で渡します（秒、実時間、転送開始=0）：
   User.FormTime     : 輪郭形成の開始時刻（転送区間 × Timing.FormStart）。それまでがエネルギー収束
   User.FlashTime    : フラッシュ・実体化スキャンの開始時刻（転送区間 × Timing.SolidifyStart）
+  User.ScanTime     : スキャンのリングが下り始める時刻。到着では FlashTime と同じ。消える側（ステージクリア）は輪郭のスキャンの開始で、
+                      光柱と収束の光の筋はここで引き、フラッシュ（FlashTime）はデータの塊が弾ける瞬間になる
   User.ScanDuration : 実体化スキャン（頭→足元）の長さ（転送区間の残り）
   User.TailDuration : フラッシュ後、残留粒子と光が消えるまで（スキャン＋残留）
   User.Radius / User.Height : プレイヤーの Capsule 半径・Mesh の高さ（cm、VFXScale 適用済み）
@@ -44,6 +48,11 @@ TPL = '/Niagara/DefaultAssets/Templates/Emitters/'
 
 VFX_DIR = '/Game/REBoarGetch/Art/VFX/PlayerTransfer'
 NS = 'NS_PlayerTransfer'
+NS_COMPRESS = 'NS_PlayerTransferCompress'
+NS_EXPAND = 'NS_PlayerTransferExpand'
+M_DATA = VFX_DIR + '/M_PlayerTransferData'
+# 以下のNiagaraツールの対象System（build_system / configure_* の前に切り替える）。
+CURRENT = {'system': NS}
 MI_RING = VFX_DIR + '/MI_PlayerTransferRing'
 M_TRANSFER_RING = VFX_DIR + '/M_PlayerTransferRing'
 RING_PARENT = '/Game/REBoarGetch/Art/VFX/Player/M_PlayerHitShockRing'
@@ -67,16 +76,24 @@ LOBBY_BP = 'BP_LobbyArrivalPresentation'
 STAGE_BP = BP_DIR + '/BP_StageIntroductionPresentation'
 STAGE_CLEAR_BP = BP_DIR + '/BP_StageClearPresentation'
 CONTROLLER = '/Game/BP/Player/BP_BoarPlayerController'
+# Boarの捕獲演出（CapturePresentationComponent）を持つController。捕獲のデータ化も同じ潰れる転送にする。
+CAPTURE_CONTROLLERS = [CONTROLLER, '/Game/BP/Lobby/BP_PC_Lobby']
 
 FLOAT, INT, COLOR = '/Script/Niagara.NiagaraFloat', '/Script/Niagara.NiagaraInt32', '/Script/CoreUObject.LinearColor'
 VEC3 = '/Script/CoreUObject.Vector3f'
 POSITION = '/Script/Niagara.NiagaraPosition'
 
-# (Emitter名, 雛形)
+# (Emitter名, 雛形)。消える側の圧縮は COMPRESS_EMITTERS。
 EMITTERS = [('GroundRing', 'SimpleSpriteBurst'), ('BaseDisc', 'SimpleSpriteBurst'), ('Converge', 'Fountain'),
             ('Gather', 'Fountain'), ('Pillar', 'SimpleSpriteBurst'), ('Flash', 'SimpleSpriteBurst'),
             ('FlashRing', 'SimpleSpriteBurst'), ('ScanRing', 'SimpleSpriteBurst'), ('Sparks', 'OmnidirectionalBurst'),
             ('Motes', 'OmnidirectionalBurst')]
+# 圧縮しきった輪郭はそのまま弾ける（四角いデータの塊のSpriteは出さない）。
+COMPRESS_EMITTERS = [('Shed', 'Fountain'), ('Core', 'SimpleSpriteBurst'), ('Beam', 'SimpleSpriteBurst'),
+                     ('Packets', 'Fountain')]
+# 現れる側の展開（消える側の逆）：上空からのビーム・降りてくるデータ片・データの塊・広がる体へ集まるデータ片。
+EXPAND_EMITTERS = [('BeamIn', 'SimpleSpriteBurst'), ('PacketsIn', 'Fountain'), ('Core', 'SimpleSpriteBurst'),
+                   ('Settle', 'Fountain')]
 
 rep = {'step': STEP, 'log': []}
 LOG = rep['log']
@@ -88,7 +105,8 @@ class SetupError(Exception):
 
 # ---------------------------------------------------------------- Niagara tool helpers
 def sysref():
-    return {'refPath': '%s/%s.%s' % (VFX_DIR, NS, NS)}
+    ns = CURRENT['system']
+    return {'refPath': '%s/%s.%s' % (VFX_DIR, ns, ns)}
 
 
 def call(tool, args, quiet=False):
@@ -414,23 +432,24 @@ def build_ring_mi():
     LOG.append('MI %s' % MI_RING)
 
 
-def build_system():
-    path = VFX_DIR + '/' + NS
+def build_system(name=NS, emitters=EMITTERS):
+    CURRENT['system'] = name
+    path = VFX_DIR + '/' + name
     if not E.does_asset_exist(path):
-        call('CreateNiagaraSystem', {'assetName': NS, 'assetPath': VFX_DIR,
+        call('CreateNiagaraSystem', {'assetName': name, 'assetPath': VFX_DIR,
                                      'templateSystem': {'refPath': '/Niagara/DefaultAssets/Templates/Systems/RadialBurst.RadialBurst'}})
     old = emitter_names()
-    for em, tpl in EMITTERS:
+    for em, tpl in emitters:
         if em not in old:
             call('AddEmitter', {'system': sysref(), 'templateEmitter': {'refPath': TPL + tpl + '.' + tpl}, 'emitterName': em}, quiet=True)
-    keep = [e for e, _ in EMITTERS]
+    keep = [e for e, _ in emitters]
     for n in old:
         if n not in keep:
             call('RemoveEmitter', {'emitterToRemove': ref(n)}, quiet=True)
     E.save_asset(path, only_if_is_dirty=False)
-    rep['emitters'] = emitter_names()
-    if sorted(rep['emitters']) != sorted(keep):
-        raise SetupError('emitters mismatch: %s' % rep['emitters'])
+    rep['emitters_' + name] = emitter_names()
+    if sorted(rep['emitters_' + name]) != sorted(keep):
+        raise SetupError('emitters mismatch: %s' % rep['emitters_' + name])
 
 
 D = 'Player transfer'
@@ -453,6 +472,7 @@ def configure_system():
         uvar('User.FormTime', FLOAT, {'value': .3}, D + ': seconds from transfer start to the outline forming (C++)'),
         uvar('User.FlashTime', FLOAT, {'value': .55}, D + ': seconds from transfer start to the flash / materialize scan (C++)'),
         uvar('User.ScanDuration', FLOAT, {'value': .15}, D + ': seconds the materialize scan takes from head to foot (C++)'),
+        uvar('User.ScanTime', FLOAT, {'value': .55}, D + ': seconds from transfer start to the scan ring starting down (C++; = FlashTime on arrival)'),
         uvar('User.TailDuration', FLOAT, {'value': .65}, D + ': seconds from the flash until the residual energy is gone (C++)'),
         uvar('User.ConvergeRate', FLOAT, {'value': 170.}, D + ': converging light streaks per second'),
         uvar('User.ConvergeRadius', FLOAT, {'value': 3.4}, D + ': start radius of converging streaks in player radii'),
@@ -463,6 +483,7 @@ def configure_system():
         uvar('User.PillarOpacity', FLOAT, {'value': .6}, D + ': light pillar peak opacity'),
         uvar('User.FlashSize', FLOAT, {'value': 1.7}, D + ': flash diameter in player heights'),
         uvar('User.FlashOpacity', FLOAT, {'value': 1.}, D + ': flash peak opacity'),
+        uvar('User.FlashScale', FLOAT, {'value': 1.}, D + ': flash and expanding ring size multiplier (C++; departure uses Profile.Departure.FlashScale)'),
         uvar('User.FlashRingSize', FLOAT, {'value': 10.0}, D + ': expanding ring final diameter in player radii'),
         uvar('User.ScanRingSize', FLOAT, {'value': 3.2}, D + ': materialize scan ring diameter in player radii'),
         uvar('User.SparkCount', INT, {'value': 40}, D + ': sparks thrown out at the flash'),
@@ -491,7 +512,7 @@ def configure_system():
     for mn in ['GravityForce', 'Drag']:
         call('SetModuleEnabled', {'moduleRef': ref('Converge', 'ParticleUpdateScript', mn), 'bEnabled': False}, quiet=True)
     setin('Converge', 'EmitterUpdateScript', 'SpawnRate', 'SpawnRate',
-          h('(Emitter.Age < User.FormTime) ? User.ConvergeRate : ((Emitter.Age < User.FlashTime * 0.95) ? User.ConvergeRate * 0.35 : 0.0)'))
+          h('(Emitter.Age < User.FormTime) ? User.ConvergeRate : ((Emitter.Age < User.ScanTime * 0.95) ? User.ConvergeRate * 0.35 : 0.0)'))
     setin('Converge', 'ParticleSpawnScript', 'InitializeParticle', 'Lifetime Min', f(.2))
     setin('Converge', 'ParticleSpawnScript', 'InitializeParticle', 'Lifetime Max', f(.3))
     setin('Converge', 'ParticleSpawnScript', 'InitializeParticle', 'Color', h('User.Color'))
@@ -521,10 +542,10 @@ def configure_system():
                  'lerp(User.Color, User.CoreColor, Particles.NormalizedAge)')
     renderer('Gather', MI_GLOW)
 
-    # --- Pillar：収束とともに強まる縦の光柱（Z軸に沿ってカメラを向く）。輪郭形成の間は保ち、フラッシュで消える。
+    # --- Pillar：収束とともに強まる縦の光柱（Z軸に沿ってカメラを向く）。輪郭形成の間は保ち、スキャンの開始（到着ではフラッシュ）で消える。
     single('Pillar', END, 'User.Height * 1.8', 'User.CoreColor', 'float3(0.0, 0.0, User.Height * 0.75)',
            'User.PillarOpacity * saturate(Emitter.Age / max(0.05, User.FormTime)) * '
-           '(1.0 - saturate((Emitter.Age - User.FlashTime) / 0.12))',
+           '(1.0 - saturate((Emitter.Age - User.ScanTime) / 0.12))',
            'lerp(0.6, 1.0, %s)' % RAMP)
     set_parameters('Pillar', 'ParticleSpawnScript', [('Particles.SpriteAlignment', VEC3, {'x': 0, 'y': 0, 'z': 1}, 'float3(0.0, 0.0, 1.0)')])
     renderer('Pillar', MI_PILLAR, 'CustomAlignment', 'FaceCamera')
@@ -532,7 +553,7 @@ def configure_system():
     # ================= FlashTime ～ +ScanDuration：転送フラッシュ・実体化 =================
     # --- Flash：実体化の瞬間の白～シアンの強い閃光。
     burst_at_flash('Flash', 1)
-    single('Flash', '0.28', 'User.Height * User.FlashSize', 'lerp(User.CoreColor, float4(1.0, 1.0, 1.0, 1.0), 0.6)',
+    single('Flash', '0.28', 'User.Height * User.FlashSize * User.FlashScale', 'lerp(User.CoreColor, float4(1.0, 1.0, 1.0, 1.0), 0.6)',
            'float3(0.0, 0.0, User.Height * 0.5)',
            'User.FlashOpacity * (1.0 - Particles.NormalizedAge) * (1.0 - Particles.NormalizedAge)',
            'lerp(0.6, 1.3, sqrt(Particles.NormalizedAge))')
@@ -540,12 +561,12 @@ def configure_system():
 
     # --- FlashRing：フラッシュとともに足元から外へ大きく拡がるリング。
     burst_at_flash('FlashRing', 1)
-    single('FlashRing', '0.5', 'User.Radius * User.FlashRingSize', 'User.CoreColor', 'float3(0.0, 0.0, 8.0)',
+    single('FlashRing', '0.5', 'User.Radius * User.FlashRingSize * User.FlashScale', 'User.CoreColor', 'float3(0.0, 0.0, 8.0)',
            '(1.0 - Particles.NormalizedAge)', 'lerp(0.2, 1.0, 1.0 - (1.0 - Particles.NormalizedAge) * (1.0 - Particles.NormalizedAge))')
     horizontal('FlashRing', M_TRANSFER_RING)
 
-    # --- ScanRing：実体化のスキャン線に合わせて、頭から足元へ下りる水平のリング（Meshのスキャン線と同じ時刻・向き）。
-    burst_at_flash('ScanRing', 1)
+    # --- ScanRing：スキャン線に合わせて、頭から足元へ下りる水平のリング（Meshのスキャン線と同じ時刻・向き）。
+    burst_at_flash('ScanRing', 1, 'User.ScanTime')
     single('ScanRing', 'max(0.05, User.ScanDuration)', 'User.Radius * User.ScanRingSize', 'User.CoreColor',
            'float3(0.0, 0.0, User.Height)', '1.0', '1.0')
     set_parameters('ScanRing', 'ParticleUpdateScript', [
@@ -593,6 +614,202 @@ def configure_system():
     renderer('Motes', MI_GLOW)
 
 
+# ---------------------------------------------------------------- 消える側：圧縮とデータ転送
+# 生成位置は潰れる中心。時刻は潰れ始め=0（C++ が User.SquashDuration と User.BurstTime を渡す）。
+BURST = 'User.BurstTime'
+DC = 'Player transfer compress'
+VEC2 = '/Script/CoreUObject.Vector2f'
+# 白とシアンを粒ごとに振り分ける色。
+DATA_COLOR = 'lerp(User.Color, User.CoreColor, step(0.6, frac(Particles.MaterialRandom * 13.7)))'
+
+
+def configure_compress():
+    CURRENT['system'] = NS_COMPRESS
+    ensure_user([
+        uvar('User.Color', COLOR, {'r': .02, 'g': .8, 'b': 1., 'a': 1.}, DC + ': outer cyan (C++ sets Profile.Color)'),
+        uvar('User.CoreColor', COLOR, {'r': .75, 'g': 1., 'b': 1., 'a': 1.}, DC + ': core color (C++ sets Profile.CoreColor)'),
+        uvar('User.Radius', FLOAT, {'value': 42.}, DC + ': player radius in cm (C++)'),
+        uvar('User.Height', FLOAT, {'value': 200.}, DC + ': player height in cm (C++)'),
+        uvar('User.SquashDuration', FLOAT, {'value': .18}, DC + ': seconds the outline takes to squash flat (C++ Departure.Squash.Duration)'),
+        uvar('User.BurstTime', FLOAT, {'value': .28}, DC + ': seconds from squash start until the data block bursts upward (C++)'),
+        uvar('User.TailDuration', FLOAT, {'value': .5}, DC + ': seconds the residual lasts after the burst (C++)'),
+        uvar('User.ShedRate', FLOAT, {'value': 320.}, DC + ': data pieces per second peeling off while squashing'),
+        uvar('User.CoreSize', FLOAT, {'value': 1.6}, DC + ': burst glow diameter in player radii'),
+        uvar('User.BeamLength', FLOAT, {'value': 2600.}, DC + ': upward beam length (cm)'),
+        uvar('User.BeamWidth', FLOAT, {'value': 40.}, DC + ': upward beam width (cm)'),
+        uvar('User.BeamDuration', FLOAT, {'value': .35}, DC + ': seconds the upward beam lasts'),
+        uvar('User.PacketRate', FLOAT, {'value': 650.}, DC + ': data pieces per second sent upward after the burst'),
+        uvar('User.PacketDuration', FLOAT, {'value': .22}, DC + ': seconds data pieces keep being sent upward'),
+        uvar('User.PacketSize', FLOAT, {'value': 7.}, DC + ': data piece size (cm)'),
+    ])
+    for em, _ in COMPRESS_EMITTERS:
+        setin(em, 'EmitterUpdateScript', 'EmitterState', 'Loop Behavior', LOOP_ONCE)
+        setin(em, 'EmitterUpdateScript', 'EmitterState', 'Loop Duration', h('%s + User.TailDuration + 0.5' % BURST))
+
+    rnd = 'Particles.MaterialRandom'
+    # --- Shed：潰れている間、潰れていく輪郭からはがれて上へ飛ぶデータ片。生成する高さの幅は潰れに合わせて狭まる。
+    fountain_data('Shed', '(Emitter.Age < %s) ? User.ShedRate : 0.0' % BURST, '0.25', '0.45',
+                  'float3((frac(%s * 3.7) - 0.5) * 2.4 * User.Radius, (frac(%s * 7.9) - 0.5) * 2.4 * User.Radius, '
+                  '(frac(%s * 5.3) - 0.5) * User.Height * 0.9 * (1.0 - saturate(Emitter.Age / max(0.02, User.SquashDuration))))' % (rnd, rnd, rnd),
+                  'float3((frac(%s * 11.3) - 0.5) * 160.0, (frac(%s * 17.1) - 0.5) * 160.0, 600.0 + 1000.0 * frac(%s * 23.7))' % (rnd, rnd, rnd))
+
+    # --- Core：データの塊が弾ける瞬間の光。
+    burst_at_flash('Core', 1, BURST)
+    single('Core', '0.16', 'User.Radius * User.CoreSize', 'lerp(User.Color, User.CoreColor, 0.5)', 'float3(0.0, 0.0, 0.0)',
+           '(1.0 - Particles.NormalizedAge) * (1.0 - Particles.NormalizedAge)', 'lerp(0.5, 1.2, sqrt(Particles.NormalizedAge))')
+    renderer('Core', MI_GLOW)
+
+    # --- Beam：弾けた所から上空へ一気に伸び、細くなって消える光の筋（Z軸に沿ってカメラを向く）。
+    burst_at_flash('Beam', 1, BURST)
+    single('Beam', 'User.BeamDuration', 'User.BeamWidth', 'lerp(User.CoreColor, float4(1.0, 1.0, 1.0, 1.0), 0.6) * float4(3.0, 3.0, 3.0, 1.0)', 'float3(0.0, 0.0, 0.0)',
+           '1.0 - saturate((Particles.NormalizedAge - 0.5) / 0.5)', '1.0')
+    grow = 'saturate(Particles.NormalizedAge / 0.25)'
+    set_parameters('Beam', 'ParticleUpdateScript', [
+        ('Particles.SpriteSize', VEC2, {'x': 16, 'y': 100},
+         'float2(User.BeamWidth * (1.0 - 0.7 * Particles.NormalizedAge), max(1.0, User.BeamLength * %s))' % grow),
+        ('Particles.Position', POSITION, {'x': 0, 'y': 0, 'z': 0},
+         'Engine.Owner.Position + float3(0.0, 0.0, User.BeamLength * %s * 0.5)' % grow)])
+    set_parameters('Beam', 'ParticleSpawnScript', [('Particles.SpriteAlignment', VEC3, {'x': 0, 'y': 0, 'z': 1}, 'float3(0.0, 0.0, 1.0)')])
+    renderer('Beam', MI_STREAK, 'CustomAlignment', 'FaceCamera')
+
+    # --- Packets：弾けた後、ビームに沿って上空へ送られるデータ片。
+    fountain_data('Packets', '(Emitter.Age >= %s && Emitter.Age < %s + User.PacketDuration) ? User.PacketRate : 0.0' % (BURST, BURST),
+                  '0.25', '0.45',
+                  'float3((frac(%s * 3.7) - 0.5) * 14.0, (frac(%s * 7.9) - 0.5) * 14.0, (frac(%s * 5.3) - 0.5) * 10.0)' % (rnd, rnd, rnd),
+                  'float3((frac(%s * 11.3) - 0.5) * 120.0, (frac(%s * 17.1) - 0.5) * 120.0, 1800.0 + 2200.0 * frac(%s * 23.7))' % (rnd, rnd, rnd))
+
+
+# ---------------------------------------------------------------- 現れる側：データの到着と展開
+# 生成位置は広がる中心。時刻は転送区間の開始=0。User.ArriveTime にデータの塊が届いて広がり始め、User.ExpandDuration で元の大きさに戻る。
+ARRIVE = 'User.ArriveTime'
+DE = 'Player transfer expand'
+
+
+def configure_expand():
+    CURRENT['system'] = NS_EXPAND
+    ensure_user([
+        uvar('User.Color', COLOR, {'r': .02, 'g': .8, 'b': 1., 'a': 1.}, DE + ': outer cyan (C++ sets Profile.Color)'),
+        uvar('User.CoreColor', COLOR, {'r': .75, 'g': 1., 'b': 1., 'a': 1.}, DE + ': core color (C++ sets Profile.CoreColor)'),
+        uvar('User.Radius', FLOAT, {'value': 42.}, DE + ': player radius in cm (C++)'),
+        uvar('User.Height', FLOAT, {'value': 200.}, DE + ': player height in cm (C++)'),
+        uvar('User.ArriveTime', FLOAT, {'value': .3}, DE + ': seconds until the data block arrives and starts to expand (C++)'),
+        uvar('User.ExpandDuration', FLOAT, {'value': .25}, DE + ': seconds the data block takes to expand back to full size (C++ Arrival)'),
+        uvar('User.TailDuration', FLOAT, {'value': .5}, DE + ': seconds the residual lasts (C++)'),
+        uvar('User.CoreSize', FLOAT, {'value': 1.6}, DE + ': arrival glow diameter in player radii'),
+        uvar('User.BeamLength', FLOAT, {'value': 2600.}, DE + ': downward beam length (cm)'),
+        uvar('User.BeamWidth', FLOAT, {'value': 40.}, DE + ': downward beam width (cm)'),
+        uvar('User.BeamLead', FLOAT, {'value': .2}, DE + ': seconds before arrival the beam starts coming down'),
+        uvar('User.PacketRate', FLOAT, {'value': 650.}, DE + ': data pieces per second coming down before arrival'),
+        uvar('User.PacketSize', FLOAT, {'value': 7.}, DE + ': data piece size (cm)'),
+        uvar('User.SettleRate', FLOAT, {'value': 260.}, DE + ': data pieces per second gathering into the expanding body'),
+    ])
+    for em, _ in EXPAND_EMITTERS:
+        setin(em, 'EmitterUpdateScript', 'EmitterState', 'Loop Behavior', LOOP_ONCE)
+        setin(em, 'EmitterUpdateScript', 'EmitterState', 'Loop Duration', h('%s + User.ExpandDuration + User.TailDuration + 0.5' % ARRIVE))
+
+    rnd = 'Particles.MaterialRandom'
+    lead = 'min(User.BeamLead, %s)' % ARRIVE
+    # --- BeamIn：上空から一気に降りてきて、届いた所で細くなって消える光の筋（Z軸に沿ってカメラを向く）。
+    burst_at_flash('BeamIn', 1, 'max(0.0, %s - %s)' % (ARRIVE, lead))
+    single('BeamIn', 'max(0.05, %s) + 0.15' % lead, 'User.BeamWidth',
+           'lerp(User.CoreColor, float4(1.0, 1.0, 1.0, 1.0), 0.6) * float4(3.0, 3.0, 3.0, 1.0)', 'float3(0.0, 0.0, 0.0)',
+           '1.0 - saturate((Particles.NormalizedAge - 0.6) / 0.4)', '1.0')
+    down = 'saturate(Particles.Age / max(0.03, %s))' % lead
+    set_parameters('BeamIn', 'ParticleUpdateScript', [
+        ('Particles.SpriteSize', VEC2, {'x': 16, 'y': 100},
+         'float2(User.BeamWidth * (1.0 - 0.7 * saturate((Particles.NormalizedAge - 0.6) / 0.4)), max(1.0, User.BeamLength * %s))' % down),
+        ('Particles.Position', POSITION, {'x': 0, 'y': 0, 'z': 0},
+         'Engine.Owner.Position + float3(0.0, 0.0, User.BeamLength * (1.0 - %s * 0.5))' % down)])
+    set_parameters('BeamIn', 'ParticleSpawnScript', [('Particles.SpriteAlignment', VEC3, {'x': 0, 'y': 0, 'z': 1}, 'float3(0.0, 0.0, 1.0)')])
+    renderer('BeamIn', MI_STREAK, 'CustomAlignment', 'FaceCamera')
+
+    # --- PacketsIn：ビームに沿って上空から降りてきて、寿命の終わりにちょうど中心へ届くデータ片。
+    drop = 'float3((frac(%s * 3.7) - 0.5) * 40.0, (frac(%s * 7.9) - 0.5) * 40.0, 300.0 + 900.0 * frac(%s * 23.7))' % (rnd, rnd, rnd)
+    fountain_data('PacketsIn', '(Emitter.Age >= %s - %s && Emitter.Age < %s - 0.03) ? User.PacketRate : 0.0' % (ARRIVE, lead, ARRIVE),
+                  '0.12', '0.2', drop, '-(%s) / max(0.05, Particles.Lifetime)' % drop)
+
+    # --- Core：データの塊が届いた瞬間の光。
+    burst_at_flash('Core', 1, ARRIVE)
+    single('Core', '0.16', 'User.Radius * User.CoreSize', 'lerp(User.Color, User.CoreColor, 0.5)', 'float3(0.0, 0.0, 0.0)',
+           '(1.0 - Particles.NormalizedAge) * (1.0 - Particles.NormalizedAge)', 'lerp(0.5, 1.2, sqrt(Particles.NormalizedAge))')
+    renderer('Core', MI_GLOW)
+
+    # --- Settle：広がっていく体の周りから、体の表面へ吸い付くデータ片（消える側のShedの逆）。
+    # 周囲（半径の2.6倍）から体の表面（0.9倍）まで、寿命の間にまっすぐ寄る。
+    a = '(%s * 6.2832)' % rnd
+    z = '((frac(%s * 5.3) - 0.5) * User.Height * 0.9)' % rnd
+    fountain_data('Settle', '(Emitter.Age >= %s && Emitter.Age < %s + User.ExpandDuration) ? User.SettleRate : 0.0' % (ARRIVE, ARRIVE),
+                  '0.14', '0.22', 'float3(cos(%s) * User.Radius * 2.6, sin(%s) * User.Radius * 2.6, %s)' % (a, a, z),
+                  'float3(-cos(%s) * User.Radius * 1.7, -sin(%s) * User.Radius * 1.7, 0.0) / max(0.05, Particles.Lifetime)' % (a, a))
+
+
+def fountain_data(em, rate, life_min, life_max, offset, velocity):
+    """四角いデータ片を飛ばす（雛形 Fountain。重力・抵抗なし、寿命の終わりへ向けて消える）。"""
+    for mn in ['GravityForce', 'Drag']:
+        call('SetModuleEnabled', {'moduleRef': ref(em, 'ParticleUpdateScript', mn), 'bEnabled': False}, quiet=True)
+    setin(em, 'EmitterUpdateScript', 'SpawnRate', 'SpawnRate', h(rate))
+    setin(em, 'ParticleSpawnScript', 'InitializeParticle', 'Lifetime Min', h(life_min))
+    setin(em, 'ParticleSpawnScript', 'InitializeParticle', 'Lifetime Max', h(life_max))
+    setin(em, 'ParticleSpawnScript', 'InitializeParticle', 'Uniform Sprite Size Min', h('User.PacketSize * 0.55'))
+    setin(em, 'ParticleSpawnScript', 'InitializeParticle', 'Uniform Sprite Size Max', h('User.PacketSize'))
+    setin(em, 'ParticleSpawnScript', 'InitializeParticle', 'Sprite Rotation Mode', ROT_UNSET)
+    set_parameters(em, 'ParticleSpawnScript', [
+        ('Particles.Position', POSITION, {'x': 0, 'y': 0, 'z': 0}, 'Engine.Owner.Position + ' + offset),
+        ('Particles.Velocity', VEC3, {'x': 0, 'y': 0, 'z': 0}, velocity)])
+    set_parameters(em, 'ParticleUpdateScript', [
+        ('Particles.Color', COLOR, {'r': 1, 'g': 1, 'b': 1, 'a': 1},
+         'float4((%s).rgb, 1.0 - Particles.NormalizedAge * Particles.NormalizedAge)' % DATA_COLOR)])
+    renderer(em, M_DATA)
+
+
+# データ片・データの塊：四角の縁と3×3のグリッド線が明るい、加算の四角いSprite（色・透明度は粒の色）。
+DATA_CODE = r'''
+float2 d = abs(UV - 0.5) * 2.0;
+float edge = saturate((max(d.x, d.y) - 0.72) / 0.28);
+float2 g = abs(frac(UV * 3.0) - 0.5);
+float gridLine = saturate((max(g.x, g.y) - 0.42) / 0.08);
+float v = 0.45 + 1.1 * edge + 0.6 * gridLine;
+return float4(C.rgb * v * Intensity * A, A);
+'''
+
+
+def build_data_material():
+    """M_PlayerTransferData を作る（既存なら残す。作り直すときは .uasset を消してから実行）。"""
+    if E.does_asset_exist(M_DATA):
+        LOG.append('MATERIAL kept %s' % M_DATA)
+        return
+    mat = TOOLS.create_asset(M_DATA.split('/')[-1], VFX_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property('used_with_niagara_sprites', True)
+    mat.set_editor_property('blend_mode', unreal.BlendMode.BLEND_ADDITIVE)
+    mat.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property('two_sided', True)
+    node = ML.create_material_expression(mat, unreal.MaterialExpressionCustom, -300, 0)
+    node.set_editor_property('code', DATA_CODE)
+    node.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT4)
+    ins = []
+    for n in ['UV', 'C', 'A', 'Intensity']:
+        ci = unreal.CustomInput()
+        ci.set_editor_property('input_name', n)
+        ins.append(ci)
+    node.set_editor_property('inputs', ins)
+    ML.connect_material_expressions(ML.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -900, -200), '', node, 'UV')
+    pc = ML.create_material_expression(mat, unreal.MaterialExpressionParticleColor, -900, -60)
+    ML.connect_material_expressions(pc, '', node, 'C')
+    ML.connect_material_expressions(pc, 'A', node, 'A')
+    e = ML.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -900, 80)
+    e.set_editor_property('parameter_name', 'Intensity')
+    e.set_editor_property('default_value', 4.0)
+    ML.connect_material_expressions(e, '', node, 'Intensity')
+    rgb = ML.create_material_expression(mat, unreal.MaterialExpressionComponentMask, 0, -60)
+    for k in 'rgba':
+        rgb.set_editor_property(k, k != 'a')
+    ML.connect_material_expressions(node, '', rgb, '')
+    ML.connect_material_property(rgb, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    ML.recompile_material(mat)
+    E.save_asset(M_DATA, only_if_is_dirty=False)
+    LOG.append('MATERIAL %s' % M_DATA)
+
+
 def spiral(em, r0, r1, z0, z1, turns):
     """粒の位置を、半径 r0→r1・高さ z0→z1 へ渦を巻いて近づく軌道で与える（turns：寿命の間に回るラジアン）。
     Velocity は軌道の接線方向（VelocityAligned の筋の向き用）。後半ほど速く吸い込まれるよう進みは二乗。"""
@@ -631,9 +848,9 @@ def horizontal(em, material):
     renderer(em, material, 'Unaligned', 'CustomFacingVector')
 
 
-def burst_at_flash(em, count):
+def burst_at_flash(em, count, time=FT):
     setin(em, 'EmitterUpdateScript', 'SpawnBurst_Instantaneous', 'Spawn Count', {'struct': {'refPath': INT}, 'value': {'value': count}})
-    setin(em, 'EmitterUpdateScript', 'SpawnBurst_Instantaneous', 'Spawn Time', h(FT))
+    setin(em, 'EmitterUpdateScript', 'SpawnBurst_Instantaneous', 'Spawn Time', h(time))
 
 
 def update_color(em, alpha, color):
@@ -647,11 +864,20 @@ def vfx():
     build_ring_mi()
     build_transfer_ring_material()
     build_form_materials()
+    build_data_material()
     build_system()
     configure_system()
     E.save_asset(VFX_DIR + '/' + NS, only_if_is_dirty=False)
-    state = call('GetSystemCompileState', {'system': sysref()}, quiet=True)
-    rep['compile_state'] = state
+    rep['compile_state'] = call('GetSystemCompileState', {'system': sysref()}, quiet=True)
+    build_system(NS_COMPRESS, COMPRESS_EMITTERS)
+    configure_compress()
+    E.save_asset(VFX_DIR + '/' + NS_COMPRESS, only_if_is_dirty=False)
+    rep['compile_state_compress'] = call('GetSystemCompileState', {'system': sysref()}, quiet=True)
+    build_system(NS_EXPAND, EXPAND_EMITTERS)
+    configure_expand()
+    E.save_asset(VFX_DIR + '/' + NS_EXPAND, only_if_is_dirty=False)
+    rep['compile_state_expand'] = call('GetSystemCompileState', {'system': sysref()}, quiet=True)
+    CURRENT['system'] = NS
     errors = [l for l in LOG if 'ERR=' in l and 'ERR=None' not in l and "ERR=''" not in l and 'ERR= ' not in l]
     rep['tool_errors'] = errors
 
@@ -689,6 +915,13 @@ def build_profile():
     timing.set_editor_property('form_start', FORM_SECONDS / TRANSFER_SECONDS)
     timing.set_editor_property('solidify_start', FLASH_SECONDS / TRANSFER_SECONDS)
     da.set_editor_property('timing', timing)
+    # 消える側の時間・Easeは Editor で調整する値なので、VFXの参照だけを設定する（既存の調整値は上書きしない）。
+    departure = da.get_editor_property('departure')
+    departure.set_editor_property('compress_vfx', load(VFX_DIR + '/' + NS_COMPRESS))
+    da.set_editor_property('departure', departure)
+    arrival = da.get_editor_property('arrival')
+    arrival.set_editor_property('expand_vfx', load(VFX_DIR + '/' + NS_EXPAND))
+    da.set_editor_property('arrival', arrival)
     da.set_editor_property('start_sound', load(START_SOUND))
     if E.does_asset_exist(MATERIALIZE_SOUND):
         da.set_editor_property('materialize_sound', load(MATERIALIZE_SOUND))
@@ -696,7 +929,7 @@ def build_profile():
         rep['warning_materialize_sound'] = 'Git管理外の %s が無いため未設定です（SourceArt/Audio/README.md の手順でImport）' % MATERIALIZE_SOUND
     save(da)
     rep['profile'] = {k: str(da.get_editor_property(k)) for k in
-                      ('transfer_vfx', 'hologram_material', 'glow_material', 'start_sound', 'materialize_sound', 'timing')}
+                      ('transfer_vfx', 'hologram_material', 'glow_material', 'start_sound', 'materialize_sound', 'timing', 'departure', 'arrival')}
     return da
 
 
@@ -746,15 +979,31 @@ def wire_controller(director_class):
     rep['controller'] = str(comp.get_editor_property('director_class'))
 
 
+def wire_capture(profile):
+    """Boarの捕獲のデータ化を、プレイヤーの転送と同じ「潰れて圧縮され、データになって送られる」見た目にする。"""
+    rep['capture'] = {}
+    for path in CAPTURE_CONTROLLERS:
+        bp = load(path)
+        comp = unreal.get_default_object(bp.generated_class()).get_component_by_class(unreal.CapturePresentationComponent)
+        if comp is None:
+            raise SetupError('CapturePresentation component not found in ' + path)
+        comp.set_editor_property('squash_transfer_profile', profile)
+        unreal.BlueprintEditorLibrary.compile_blueprint(bp)
+        save(bp)
+        rep['capture'][path] = str(comp.get_editor_property('squash_transfer_profile'))
+
+
 def assets():
     profile = build_profile()
     director_class = build_lobby_director(profile)
     wire_stage_director(profile)
     wire_stage_clear(profile)
     wire_controller(director_class)
+    wire_capture(profile)
 
 
 def inspect():
+    CURRENT['system'] = next((a.split('=', 1)[1] for a in _ARGS if a.startswith('-ptsystem=')), NS)
     lines = []
     for em in emitter_names():
         r = call('GetEmitterInputValues', {'emitterRef': ref(em)}, quiet=True)

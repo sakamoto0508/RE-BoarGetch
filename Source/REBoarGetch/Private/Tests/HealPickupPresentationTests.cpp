@@ -8,6 +8,9 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Item/HealPickup.h"
+#include "Components/CapsuleComponent.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Player/BoarPlayerCharacter.h"
 #include "Presentation/HealPickupMotion.h"
@@ -25,6 +28,12 @@ struct FHealPickupPresentationTestAccess
 		Component->TickComponent(DeltaTime, LEVELTICK_All, nullptr);
 	}
 
+	/** プレイヤーの接触を直接通知します（物理なしのWorldではOverlapが起きないため）。 */
+	static void Touch(AHealPickup* Pickup, AActor* Other)
+	{
+		Pickup->OnPickupBeginOverlap(nullptr, Other, nullptr, 0, false, FHitResult());
+	}
+
 	/** 待機に移ったか。 */
 	static bool IsIdle(const UHealPickupPresentationComponent* Component)
 	{
@@ -38,7 +47,7 @@ namespace HealPickupPresentationTests
 	constexpr float Tolerance = 0.01f;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHealPickupMotionTest, "REBoarGetch.Spec.HealPickup.Motion",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHealPickupMotionTest, "REBoarGetch.Spec.HealPickupPresentation.Motion",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FHealPickupMotionTest::RunTest(const FString& Parameters)
@@ -101,7 +110,7 @@ bool FHealPickupMotionTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHealPickupPresentationLifecycleTest, "REBoarGetch.Spec.HealPickup.PresentationLifecycle",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHealPickupPresentationLifecycleTest, "REBoarGetch.Spec.HealPickupPresentation.Lifecycle",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FHealPickupPresentationLifecycleTest::RunTest(const FString& Parameters)
@@ -140,7 +149,8 @@ bool FHealPickupPresentationLifecycleTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Meshに発光スロットがある"), Mesh && Mesh->GetMaterialIndex(Visual->GlowSlotName) != INDEX_NONE);
 	TestNotNull(TEXT("回復VFXを設定済み"), Visual->RestoreEffect.Get());
 
-	// Niagara・SEを使わずに、動きと寿命だけを確かめる。
+	// 待機まではNiagara・SEを使わずに、動きと寿命だけを確かめる（回復VFXは取得の確認で戻す）。
+	UNiagaraSystem* const RestoreEffect = Visual->RestoreEffect.Get();
 	Visual->RestoreEffect = nullptr;
 	Visual->AppearSound = nullptr;
 	Battery->DispatchBeginPlay();
@@ -177,9 +187,9 @@ bool FHealPickupPresentationLifecycleTest::RunTest(const FString& Parameters)
 		return false;
 
 	Health->TakeDamage(2.f);
+	Visual->RestoreEffect = RestoreEffect;
 	const float Before = Health->GetCurrentHealth();
-	Trigger->OnComponentBeginOverlap.Broadcast(
-		Trigger, Player, nullptr, 0, false, FHitResult());
+	FHealPickupPresentationTestAccess::Touch(Battery, Player);
 	TestEqual(TEXT("接触の瞬間に1回復"), Health->GetCurrentHealth(), Before + 1.f);
 	TestTrue(TEXT("吸い込み中"), Visual->IsPlayingCollect());
 	TestFalse(TEXT("吸い込みの間は消えない"), Battery->IsActorBeingDestroyed());
@@ -189,13 +199,40 @@ bool FHealPickupPresentationLifecycleTest::RunTest(const FString& Parameters)
 	FHealPickupPresentationTestAccess::Tick(Visual, Visual->CollectMotion.Duration * 0.75f);
 	TestTrue(TEXT("プレイヤーへ近づく"), FVector::Dist(Visual->GetComponentLocation(), Player->GetActorLocation()) < StartDistance);
 
-	Trigger->OnComponentBeginOverlap.Broadcast(
-		Trigger, Player, nullptr, 0, false, FHitResult());
+	FHealPickupPresentationTestAccess::Touch(Battery, Player);
 	TestEqual(TEXT("吸い込み中に重ねて触れても回復しない"), Health->GetCurrentHealth(), Before + 1.f);
 
 	FHealPickupPresentationTestAccess::Tick(Visual, Visual->CollectMotion.Duration);
 	TestFalse(TEXT("吸い込みが終わる"), Visual->IsPlayingCollect());
 	TestTrue(TEXT("吸い込みの後に消える"), Battery->IsActorBeingDestroyed());
+
+	// 回復VFXは取得したPlayerの足元へ付けて出す（走り抜けても置いて行かれない）。
+	// Poolから出たComponentはPlayerの所有にならないので、PlayerのRootに付いた子から探す。
+	TArray<USceneComponent*> Attached;
+	Player->GetRootComponent()->GetChildrenComponents(false, Attached);
+	UNiagaraComponent* Found = nullptr;
+	for (USceneComponent* Child : Attached)
+	{
+		UNiagaraComponent* Effect = Cast<UNiagaraComponent>(Child);
+		if (Effect && Effect->GetAsset() == RestoreEffect)
+			Found = Effect;
+	}
+	UNiagaraComponent* const* Restore = Found ? &Found : nullptr;
+	// 描画の無い検証Worldでは、NiagaraがComponentを出さない（事前Culling）ことがある。そのときは付け先の確認だけを省く。
+	UNiagaraComponent* Probe = UNiagaraFunctionLibrary::SpawnSystemAttached(RestoreEffect, Player->GetRootComponent(), NAME_None,
+		FVector::ZeroVector, FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, true, true, ENCPoolMethod::None);
+	if (!Probe)
+	{
+		AddInfo(TEXT("この検証WorldではNiagaraを出せないため、回復VFXの付け先の確認を省きます。"));
+	}
+	else if (TestNotNull(TEXT("回復VFXはPlayerに付く"), Restore))
+	{
+		const float FeetZ = Player->GetActorLocation().Z - Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		TestEqual(TEXT("回復VFXは足元"), static_cast<float>((*Restore)->GetComponentLocation().Z), FeetZ, 1.f);
+		const FVector Moved = (*Restore)->GetComponentLocation() + FVector(500.f, 0.f, 0.f);
+		Player->SetActorLocation(Player->GetActorLocation() + FVector(500.f, 0.f, 0.f));
+		TestTrue(TEXT("Playerが動くと回復VFXも付いて行く"), (*Restore)->GetComponentLocation().Equals(Moved, 1.f));
+	}
 	return true;
 }
 #endif

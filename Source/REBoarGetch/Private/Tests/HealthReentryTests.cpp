@@ -37,6 +37,8 @@ bool FBoarHealthReentryTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("HP通知中の致死ダメージを適用する"), Health->IsDead());
 	TestEqual(TEXT("再入した致死ダメージを一度だけ通知する"), Deaths, 2);
 
+	// 前の検証の購読処理（HPが残っていれば致死ダメージ）がこのResetの通知で動かないよう、先に外す。
+	Probe->OnHealth = nullptr;
 	Health->ResetHealth();
 	Probe->OnHealth = [&](float HP)
 	{

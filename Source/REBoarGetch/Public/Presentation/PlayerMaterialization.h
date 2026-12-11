@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Presentation/BoarDataSquash.h"
 #include "PlayerMaterialization.generated.h"
 
 class ABoarPlayerCharacter;
@@ -30,7 +31,8 @@ struct FBoarMaterializingMesh
 	TObjectPtr<UMeshComponent> HologramProxy;
 };
 
-// プレイヤーの「隠す → グリッド状の輪郭が形成 → フラッシュとともに頭から足元へスキャンして実体化 → 残留の発光が引いて通常表示」と、
+// プレイヤーの「隠す → データの塊が届き、横へ広がって縦に戻りグリッドの輪郭になる（消える側の潰れ・圧縮の逆）
+// → フラッシュとともに頭から足元へスキャンして実体化 → 残留の発光が引いて通常表示」と、
 // 転送VFXの寿命を扱います。
 // 演出Director（ステージ開始・ロビー到着）が値メンバとして持ち、所有者のUPROPERTYに置くことでMID・代理Mesh・VFXをGCから守ります。
 // 区間の時刻・カメラ・入力・SEの再生経路は所有者の担当です。ここはPlayerのMesh表示・Overlayと、生成したComponentだけを変更します。
@@ -55,7 +57,8 @@ struct REBOARGETCH_API FBoarPlayerMaterialization
 	void BeginTransfer(UObject* Owner, const FVector& Foot, float Duration);
 
 	/**
-	 * 転送区間の進み（0～1）に合わせて、輪郭形成・実体化のスキャンを進めます。
+	 * 転送区間の進み（0～1）に合わせて、データの展開（Profile.Arrival）・実体化のスキャンを進めます。
+	 * 展開は実体化（Timing.SolidifyStart）の時刻に終わるように始まり、展開が実体化までの時間より長ければ速めて収めます。
 	 * 実体化（元のMeshの表示とフラッシュ）が始まったフレームだけtrueを返します（所有者がSEを鳴らすため）。
 	 */
 	bool Update(UObject* Owner, float Alpha);
@@ -76,8 +79,10 @@ struct REBOARGETCH_API FBoarPlayerMaterialization
 	bool HasTransferStarted() const { return bTransferStarted; }
 
 private:
-	/** 同じ姿勢の代理Meshへ輪郭形成のMaterialを掛け、グリッド状の輪郭を出し始めます。 */
+	/** 同じ姿勢の代理Meshへ輪郭のMaterialを掛け、データの塊の大きさから広げ始めます。 */
 	void BeginForm(UObject* Owner);
+	/** 展開のVFX（Profile.Arrival.ExpandVFX）を広がる中心に出します。 */
+	void SpawnExpandVFX(UObject* Owner, float Radius, float Height);
 	/** 代理Meshを外し、元のMeshを表示して実体化スキャンのOverlayを重ねます。 */
 	void BeginSolidify(UObject* Owner);
 
@@ -105,6 +110,14 @@ private:
 	UPROPERTY()
 	TObjectPtr<UNiagaraComponent> VFX;
 
+	/** 展開のVFX（データの到着・展開）。BeginTransferで生成し、DestroyVFXで破棄する。 */
+	UPROPERTY()
+	TObjectPtr<UNiagaraComponent> ExpandVFX;
+
+	/** 代理Meshをまとめて広げる親（広がる中心に置く）。 */
+	UPROPERTY()
+	FBoarDataSquashRig ExpandRig;
+
 	/** 転送区間を開始したか。 */
 	bool bTransferStarted = false;
 	/** ホログラムの形成を始めたか。 */
@@ -118,4 +131,13 @@ private:
 	float FormMinZ = 0.f;
 	/** 形成・発光の範囲に使うMeshの高さ（cm）。 */
 	float FormHeight = 0.f;
+
+	/** 転送区間の長さ（秒）。 */
+	float TransferDuration = 0.f;
+	/** 展開を始める時刻（転送区間の開始から秒）。 */
+	float ExpandStart = 0.f;
+	/** 展開の再生速度（展開が実体化までの時間より長いときに1より大きくして収める）。 */
+	float ExpandSpeed = 1.f;
+	/** 広がる中心（ワールド座標、cm）。 */
+	FVector ExpandPivot = FVector::ZeroVector;
 };

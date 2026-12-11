@@ -4,6 +4,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "NiagaraComponent.h"
+#include "Presentation/PlayerTransferProfile.h"
 
 namespace CaptureVisual
 {
@@ -143,8 +144,8 @@ FCaptureTeleportShape FCaptureVisual::GetTeleportShape(const FVector& CaptureLoc
 void FCaptureVisualTarget::UpdateGlowAndRing(const FCaptureVisualTimeline& Timeline, const FCaptureGlowSettings& GlowSettings,
 	const FLinearColor& CaptureColor, float VFXScale)
 {
-	// ---- 発光 ----
-	if (Glow)
+	// ---- 発光（プレイヤーの転送と同じ見た目では、捕獲演出Componentがスキャンとして進める） ----
+	if (Glow && !bTransferStyle)
 	{
 		const FCaptureGlowSample Sample = FCaptureVisual::SampleGlow(Age, Timeline, GlowSettings);
 		Glow->SetScalarParameterValue(TEXT("GlowAmount"), Sample.Amount);
@@ -163,12 +164,51 @@ void FCaptureVisualTarget::UpdateGlowAndRing(const FCaptureVisualTimeline& Timel
 	}
 }
 
-void FCaptureVisualTarget::UpdateDataConversion(const FCaptureVisualTimeline& Timeline, float EndWidthScale, float RiseDistance)
+void FCaptureVisualTarget::UpdateDataConversion(const FCaptureVisualTimeline& Timeline, float EndWidthScale, float RiseDistance,
+	const FBoarPlayerTransferDeparture* Squash)
 {
 	if (!bDataStarted)
 		return;
 
 	const float DataAge = FMath::Max(0.f, Age - Timeline.DataStart);
+
+	if (IsValid(DataVFX))
+	{
+		DataVFX->SetDesiredAge(DataAge);
+	}
+
+	if (Squash)
+	{
+		// 全身がデータの輪郭のまま（Dissolveで消さない）、潰れ始めたら縦に潰れ・横に膨らみ、続いて小さなデータの塊へ圧縮する。
+		const float SquashAge = DataAge - Squash->GetSquashStart();
+		const float SquashTotal = FMath::Max(KINDA_SMALL_NUMBER, Squash->Squash.Duration + Squash->Compress.Duration);
+		if (DataMaterial)
+		{
+			// グリッドの輪郭（Form）は1で全セルが点いた状態、捕獲のData Materialは0で消えていない状態。
+			DataMaterial->SetScalarParameterValue(TEXT("DissolveProgress"), bTransferStyle ? 1.f : 0.f);
+			DataMaterial->SetScalarParameterValue(TEXT("GlowAmount"),
+				FBoarDataSquashCurves::Glow(Squash->Shape, SquashAge / SquashTotal));
+		}
+
+		if (SquashAge >= 0.f && IsValid(DataMesh))
+		{
+			if (!SquashRig.IsAttached())
+			{
+				const FVector Center = DataMesh->Bounds.Origin;
+				SquashRig.Attach({DataMesh.Get()},
+					FVector(Center.X, Center.Y, CaptureMinZ + CaptureHeight * Squash->Shape.PivotHeight));
+			}
+
+			SquashRig.SetScale(FBoarDataSquashCurves::Squash(Squash->Shape, Squash->Squash, Squash->Compress, SquashAge));
+		}
+
+		if (IsValid(CompressVFX))
+		{
+			CompressVFX->SetDesiredAge(FMath::Max(0.f, SquashAge));
+		}
+		return;
+	}
+
 	const FCaptureDataSample Data = FCaptureVisual::SampleData(DataAge, Timeline, EndWidthScale);
 
 	if (DataMaterial)
@@ -184,11 +224,6 @@ void FCaptureVisualTarget::UpdateDataConversion(const FCaptureVisualTimeline& Ti
 		// 上昇しながら横方向に細く吸い込まれる（残像Proxyだけを変形し、元のMeshは変えない）。
 		const FVector Base = Mesh->GetRelativeScale3D();
 		DataMesh->SetRelativeScale3D(FVector(Base.X * Data.WidthScale, Base.Y * Data.WidthScale, Base.Z));
-	}
-
-	if (IsValid(DataVFX))
-	{
-		DataVFX->SetDesiredAge(DataAge);
 	}
 }
 
@@ -213,6 +248,14 @@ bool FCaptureVisualTarget::RestoreVisuals()
 	{
 		DataMesh->DestroyComponent();
 	}
+
+	SquashRig.Release();
+
+	if (IsValid(CompressVFX))
+	{
+		CompressVFX->DestroyComponent();
+	}
+	CompressVFX = nullptr;
 
 	if (IsValid(DataVFX))
 	{

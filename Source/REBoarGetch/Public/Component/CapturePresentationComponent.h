@@ -9,6 +9,7 @@
 #include "Presentation/CaptureAudio.h"
 #include "Presentation/CaptureTimeControl.h"
 #include "Presentation/CaptureCamera.h"
+#include "Presentation/BoarDataSquash.h"
 #include "Presentation/CaptureVisual.h"
 #include "CapturePresentationComponent.generated.h"
 
@@ -21,6 +22,8 @@ class USkeletalMeshComponent;
 class UNiagaraSystem;
 class UNiagaraComponent;
 class USoundBase;
+class UBoarPlayerTransferProfile;
+struct FBoarPlayerTransferDeparture;
 
 /** 捕獲成功時の小さなCamera Shakeの基底。既定の揺れはコンストラクタで設定し、BP_CaptureSuccessCameraShakeで調整します。 */
 UCLASS(Abstract)
@@ -74,6 +77,23 @@ struct FCaptureVisualTarget
 	UPROPERTY()
 	TObjectPtr<UNiagaraComponent> TeleportVFX;
 
+	/** 潰れる転送で、残像Proxyをまとめて潰す親（潰れる中心に置く）。 */
+	UPROPERTY()
+	FBoarDataSquashRig SquashRig;
+
+	/** 潰れる転送の、潰れ・圧縮・上空へのビームのVFX（Departure.CompressVFX）。 */
+	UPROPERTY()
+	TObjectPtr<UNiagaraComponent> CompressVFX;
+
+	/** 潰れる転送で、残像が潰れ始めたか。 */
+	bool bSquashStarted = false;
+
+	/**
+	 * プレイヤーの転送と同じ見た目で消えるか（Squash Transfer Profile あり）。発光はプレイヤーのスキャンMaterial、
+	 * 残像はグリッドの輪郭、テレポート光はプレイヤーの転送VFXになります。
+	 */
+	bool bTransferStyle = false;
+
 	/** 演出開始前に元メッシュが表示されていたか。 */
 	bool bOriginalVisible = true;
 	/** 捕獲地点でのデータ化を開始済みか。 */
@@ -98,8 +118,12 @@ struct FCaptureVisualTarget
 	void UpdateGlowAndRing(const FCaptureVisualTimeline& Timeline, const FCaptureGlowSettings& GlowSettings,
 		const FLinearColor& CaptureColor, float VFXScale);
 
-	/** データ化開始後の残像と粒子を更新します。RiseDistanceはcmです。 */
-	void UpdateDataConversion(const FCaptureVisualTimeline& Timeline, float EndWidthScale, float RiseDistance);
+	/**
+	 * データ化開始後の残像と粒子を更新します。RiseDistanceはcmです。
+	 * Squashを渡すと、残像は上昇・細くする代わりにその設定（データ化～転送完了の長さに収めたもの）で潰れて圧縮されます。
+	 */
+	void UpdateDataConversion(const FCaptureVisualTimeline& Timeline, float EndWidthScale, float RiseDistance,
+		const FBoarPlayerTransferDeparture* Squash = nullptr);
 
 	/** 初回だけメッシュを復元して生成物を破棄します。余韻に残すVFXは呼び出し前に引き渡します。 */
 	bool RestoreVisuals();
@@ -282,6 +306,15 @@ public:
 	/** データ化開始時に捕獲地点から上昇するデータ粒子（四角い破片と縦長の光片）のNiagara System。粒子数・サイズ・速度・遅延・消失はこのSystemで調整します。未設定なら粒子を表示しません（捕獲処理には影響しません）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Visual")
 	TObjectPtr<UNiagaraSystem> DataFragmentVFX;
+
+	/**
+	 * 捕獲のデータ化を、プレイヤーの転送（ステージクリア）と同じ「潰れて圧縮され、データの塊になって送られる」見た目にする設定（DA_PlayerTransfer）。
+	 * Departureの潰れ・圧縮の時間とEase・形・Compress VFXを使い、Capture Dissolve Duration＋Transfer Finish Durationに収めます
+	 * （長ければ同じ割合で縮め、短ければ潰れ始めるまで待つ）。捕獲確定の時刻は変わりません。色はCapture Colorを使います。
+	 * 未設定なら従来どおり、残像が上昇しながら細くなって消えます。
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Visual")
+	TObjectPtr<UBoarPlayerTransferProfile> SquashTransferProfile;
 
 	/** 転送完了時にBoarのデータ残像が上へ移動する距離（cm）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Visual", meta=(ClampMin="0", ClampMax="250", Units="cm"))
@@ -525,6 +558,16 @@ private:
 
 	// ---- テレポートの余韻 ----
 	void UpdateLingering(float RealDelta);
+	/** 潰れる転送の設定（データ化～転送完了の長さに収めたもの）。SquashTransferProfileが無ければ空。 */
+	TOptional<FBoarPlayerTransferDeparture> MakeSquashDeparture() const;
+	/** 潰れる転送で、残像が潰れ始めたときに潰れる中心へCompress VFXを出します。 */
+	void SpawnCompressVFX(FCaptureVisualTarget& T, const FBoarPlayerTransferDeparture& Squash);
+	/** プレイヤーの転送と同じ見た目：発光（収束）→頭から足元へのスキャン→グリッドの輪郭への切り替えを進めます。 */
+	void UpdateTransferStyle(FCaptureVisualTarget& T, const FCaptureVisualTimeline& Timeline, const FBoarPlayerTransferDeparture& Squash);
+	/** 元のMeshを隠し、同じ姿勢のグリッドの輪郭（Profile.HologramMaterial の代理Mesh）へ切り替えます。 */
+	void CreateFormProxy(FCaptureVisualTarget& T);
+	/** プレイヤーの転送VFX（Profile.TransferVFX）を、テレポート光の代わりに足元へ出します。 */
+	void StartTransferStyleVFX(FCaptureVisualTarget& T, const FCaptureTeleportShape& Shape);
 	void DestroyLingering();
 	void StartTeleport(FCaptureVisualTarget& Target);
 

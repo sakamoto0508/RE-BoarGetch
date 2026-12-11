@@ -172,6 +172,13 @@ public:
 	static bool PreviewVerificationDiscoveryIcon(class UBoarDiscoveryIconComponent* Component, float Elapsed);
 
 	/**
+	 * 検証用：-game の撮影中に、Pythonから任意のActor（撮影用のCameraActor等）をWorldへ出します。重なりは無視して必ず出します。
+	 * PythonにはゲームWorldへActorを出すAPIが無いため使います。Mapは保存しません。出せなければnullptr。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification", meta = (WorldContext = "WorldContextObject"))
+	static AActor* SpawnVerificationActor(const UObject* WorldContextObject, TSubclassOf<AActor> ActorClass, FTransform Transform);
+
+	/**
 	 * Curve FloatのKeyを、渡した(時刻, 値)の並びで丸ごと置き換えます（直線補間）。PythonからはRichCurveのKeyを編集できないため使います。
 	 * 保存はしません。Curveが無ければfalse。
 	 */

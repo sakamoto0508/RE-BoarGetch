@@ -520,6 +520,17 @@ bool UBoarUIAuthoringLibrary::DrawVerificationWidgetComponent(UWidgetComponent* 
 	return Component->GetUserWidgetObject() != nullptr || Component->GetSlateWidget().IsValid();
 }
 
+AActor* UBoarUIAuthoringLibrary::SpawnVerificationActor(const UObject* WorldContextObject, TSubclassOf<AActor> ActorClass, FTransform Transform)
+{
+	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::LogAndReturnNull) : nullptr;
+	if (!World || !ActorClass)
+		return nullptr;
+
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	return World->SpawnActor<AActor>(ActorClass, Transform, Spawn);
+}
+
 bool UBoarUIAuthoringLibrary::PreviewVerificationDiscoveryIcon(UBoarDiscoveryIconComponent* Component, float Elapsed)
 {
 	if (!Component || !Component->IsRegistered())

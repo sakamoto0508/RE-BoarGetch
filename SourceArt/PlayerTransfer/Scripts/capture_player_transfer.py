@@ -10,6 +10,7 @@ capture_player_transfer.sh が `-game -benchmark -fps=30`（固定タイムス�
     lobby_to_stage : L_Lobby_Redesign から StageDeparture の画面効果で L_Stage01（全景→特徴的な場所→転送→TPS）
     title_to_lobby : L_Title から Menu の画面効果で L_Lobby_Redesign?BoarArrival=Title
     stage_clear    : （-PlayerTransferClips で指定したときだけ）L_Stage01 でステージクリアを要求し、勝利演出の転送（消える側）を撮る
+    boar_capture   : （-PlayerTransferClips で指定したときだけ）L_Stage01 でPlayerに最も近いBoarを捕獲し、捕獲演出（潰れる転送）を撮る
 
 注意: World（演出Director・Niagara・Sequence）は1 Tickに1/30秒ずつ進むが、UMGのWidget AnimationはSlateの実時間で進むため、
 撮影が遅い分だけ画面効果やタイトル表示が実際より速く写る。演出の長さは動画ではなくログ（[LobbyArrival] / [Presentation]）で確かめる。
@@ -38,6 +39,8 @@ MAX_CLIP_TICKS = 900
 """1本の上限（30秒）。超えたら演出が終わらなかったとしてログに残す。"""
 DEADLINE_SECONDS = 3600
 STAGE_CLEAR_TICKS = 180
+# 捕獲演出（命中→データ化→潰れ→確定→余韻）を撮るフレーム数。
+BOAR_CAPTURE_TICKS = 120
 """ステージクリアの要求から撮るTick数（4秒：勝利ポーズ → 発光・収束 → 消失 → 後退の始め）。"""
 SHADER_WARMUP_SECONDS = 15.0
 """ホログラムMaterialをPlayerのMeshへ一時的に掛けて、Skeletal Mesh用のシェーダーのコンパイルを待つ実時間（秒）。"""
@@ -165,6 +168,41 @@ def capture_stage_clear(res):
     unreal.log_warning('[PlayerTransfer] captured stage_clear %d frames' % STAGE_CLEAR_TICKS)
 
 
+def capture_boar(res):
+    """開いているステージでPlayerに最も近いBoarを捕獲し（網の命中と同じ ABoarBase::Capture）、捕獲演出を BOAR_CAPTURE_TICKS 枚撮る。"""
+    out = os.path.join(OUT_DIR, 'boar_capture')
+    os.makedirs(out, exist_ok=True)
+    for f in os.listdir(out):
+        if f.endswith('.png'):
+            os.remove(os.path.join(out, f))
+    w = current_world()
+    pawn = unreal.GameplayStatics.get_player_pawn(w, 0)
+    boars = [b for b in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.BoarBase) if not b.is_captured()]
+    boar = min(boars, key=lambda b: (b.get_actor_location() - pawn.get_actor_location()).length())
+    # 捕獲のデータ化Material（残像Proxyに掛かる）は初回使用時にシェーダーが無く描かれないため、先にBoarのMeshへ掛けて温める。
+    pc = unreal.GameplayStatics.get_player_controller(w, 0)
+    presentation = pc.get_component_by_class(unreal.CapturePresentationComponent)
+    data_material = presentation.get_editor_property('data_material') if presentation else None
+    mesh = boar.get_component_by_class(unreal.SkeletalMeshComponent)
+    if data_material and mesh:
+        original = [mesh.get_material(i) for i in range(mesh.get_num_materials())]
+        for i in range(len(original)):
+            mesh.set_material(i, data_material)
+        until = time.monotonic() + SHADER_WARMUP_SECONDS
+        while time.monotonic() < until:
+            yield 1
+        for i, m in enumerate(original):
+            mesh.set_material(i, m)
+        unreal.log_warning('[PlayerTransfer] capture data shader warmed for %.0fs' % SHADER_WARMUP_SECONDS)
+    unreal.log_warning('[PlayerTransfer] capturing %s at %.0fcm' % (boar.get_name(), (boar.get_actor_location() - pawn.get_actor_location()).length()))
+    boar.capture()
+    for frame in range(BOAR_CAPTURE_TICKS):
+        unreal.SystemLibrary.execute_console_command(w, 'HighResShot %s filename=%s/f%04d.png' % (res, out.replace(os.sep, '/'), frame))
+        yield 0
+    yield 3
+    unreal.log_warning('[PlayerTransfer] captured boar_capture %d frames' % BOAR_CAPTURE_TICKS)
+
+
 def warm_hologram_shader(world):
     """輪郭形成MaterialをPlayerのMeshへ、実体化スキャンMaterialをOverlayへ一時的に掛け、実時間で待ってから元へ戻す
     （初回使用時のシェーダーコンパイルを済ませる）。"""
@@ -210,6 +248,9 @@ def run():
 
     if 'stage_clear' in clips:
         yield from capture_stage_clear(res)
+        return
+    if 'boar_capture' in clips:
+        yield from capture_boar(res)
         return
     if 'stage_to_lobby' in clips:
         yield from capture_clip('stage_to_lobby', world_named(STAGE), LOBBY, Style.RETURN_TO_LOBBY, 'BoarArrival=Stage',

@@ -14,6 +14,7 @@
 #include "Item/HealPickup.h"
 #include "Player/BoarPlayerCharacter.h"
 #include "Stage/StageRunData.h"
+#include "UObject/Script.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarHealPickupTest, "REBoarGetch.Spec.HealPickup",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -29,6 +30,9 @@ bool FBoarHealPickupTest::RunTest(const FString& Parameters)
 		return false;
 
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	// このWorldはActorを初期化しないため、AActor::ProcessEventが動的Delegate（被弾時の再判定）を実行しない。
+	// ゲーム中と同じく呼ばれるよう、Editorのスクリプト実行を許可する。
+	FEditorScriptExecutionGuard ScriptGuard;
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 

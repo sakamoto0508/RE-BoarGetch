@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "Presentation/BoarDataSquash.h"
 #include "Presentation/BoarPresentationDirector.h"
 #include "Presentation/StageClearPresentationCurves.h"
 #include "StageClearPresentationDirector.generated.h"
@@ -14,6 +15,7 @@ class UMeshComponent;
 class UNiagaraComponent;
 class UNiagaraSystem;
 class UPrimitiveComponent;
+class USceneComponent;
 class UStaticMeshComponent;
 class UBoarPlayerTransferProfile;
 
@@ -138,8 +140,9 @@ public:
 	void BeginGlow(float RampDuration = .25f);
 
 	/**
-	 * Duration秒でPlayerと網を消します。TransferProfileがあれば転送の共通演出（フラッシュ → 頭から足元へのスキャンで
-	 * グリッドの輪郭へ変わる → 輪郭が消える → 残留粒子）、無ければ同じ姿勢のProxyへデータ化Materialを掛けて下→上へ分解し、
+	 * Playerと網を消します。TransferProfileがあれば転送の共通演出（頭から足元へのスキャンでグリッドの輪郭が形成され、
+	 * 完成と同時に一気に潰れ → 圧縮されてデータの塊になり → 弾けて上空へ転送 → 残留粒子）で、長さは DA_PlayerTransfer の
+	 * Departure で決まり Duration は使いません。無ければDuration秒で、同じ姿勢のProxyへデータ化Materialを掛けて下→上へ分解し、
 	 * キューブ粒子を上昇させます。
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Stage Clear Presentation")
@@ -351,8 +354,15 @@ private:
 	void SpawnSharedTransferVFX(float GatherDuration);
 	/** 転送の共通Overlay（スキャン）を元Meshへ掛けます。既に掛けていれば何もしません。 */
 	void ApplySharedOverlay();
+	/** 転送の共通演出のフラッシュ・スキャンの時刻を、VFXの生成からScanStart秒後のスキャン開始に合わせて渡します。 */
+	void SetSharedTransferTimes(float ScanStart);
 	/** 転送の共通演出の消失を、分解の経過に合わせて進めます。 */
 	void UpdateSharedDissolve();
+	/** スキャンを終えた：元Meshを隠し、同じ姿勢のグリッドの輪郭（代理Mesh）へ切り替えます。 */
+	void BeginSharedGridOutline();
+	/** 代理Meshを潰れる中心の親へ付け替え、圧縮のVFXを出します。 */
+	void BeginSharedSquash();
+	void DestroySquashRoot();
 	FVector ComputeCameraLocation(float RetreatAlpha) const;
 	float EvaluateRetreat(float T) const;
 	void UpdateCamera(float RetreatAlpha);
@@ -427,6 +437,8 @@ private:
 	FVector MeshOriginalRelativeLocation = FVector::ZeroVector;
 	/** 転送の共通演出で、スキャンを終えて代理Mesh（グリッドの輪郭）へ切り替えたか。 */
 	bool bSharedProxiesCreated = false;
+	/** 転送の共通演出で、輪郭が潰れ始めたか。 */
+	bool bSquashStarted = false;
 	/** 分解の進行計算に使う代理メッシュの下端Z（cm）。 */
 	float DissolveMinZ = 0.f;
 	/** 分解の進行範囲に使う代理メッシュの高さ（cm）。 */
@@ -459,6 +471,14 @@ private:
 	/** データ化の高さや色を更新する動的マテリアル。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> DataMID;
+
+	/** 転送の共通演出で代理Meshをまとめて潰す親（潰れる中心に置く）。 */
+	UPROPERTY(Transient)
+	FBoarDataSquashRig SquashRig;
+
+	/** 転送の共通演出の圧縮・データ転送のVFX（Departure.CompressVFX）。自動破棄せず、DestroyParticles()でだけ破棄します。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UNiagaraComponent> CompressComponent;
 
 	/** DataFragmentVFXの生成物。自動破棄せず、DestroyParticles()でだけ破棄します。 */
 	UPROPERTY(Transient)

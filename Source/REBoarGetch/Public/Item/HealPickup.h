@@ -21,6 +21,7 @@ class REBOARGETCH_API AHealPickup : public AActor
 	GENERATED_BODY()
 
 	friend class FBoarHealPickupTest;
+	friend struct FHealPickupPresentationTestAccess;
 
 public:
 	/** 取得判定Collisionを生成し、接触Callbackを登録します。 */
@@ -33,6 +34,11 @@ public:
 	 */
 	static AHealPickup* SpawnDrop(UWorld* World, TSubclassOf<AHealPickup> PickupClass, const FVector& DropOrigin,
 		const AActor* IgnoredActor = nullptr);
+
+	/** SpawnDropのBlueprint・Python用の窓口（確認用の撮影やデバッグで捕獲を経ずに出すため）。挙動はSpawnDropと同じです。 */
+	UFUNCTION(BlueprintCallable, Category = "Pickup", meta = (WorldContext = "WorldContextObject", DisplayName = "Spawn Heal Pickup Drop"))
+	static AHealPickup* SpawnHealPickupDrop(const UObject* WorldContextObject, TSubclassOf<AHealPickup> PickupClass, FVector DropOrigin,
+		const AActor* IgnoredActor);
 
 protected:
 	/** 待機中のHP変化購読を解除します。 */

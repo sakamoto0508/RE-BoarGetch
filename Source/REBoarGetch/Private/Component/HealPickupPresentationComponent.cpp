@@ -6,6 +6,8 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
@@ -20,10 +22,27 @@ namespace HealPickupPresentation
 	/** 発光の倍率がこれ以上変わったときだけマテリアルへ渡す（毎フレームの更新を避ける）。 */
 	constexpr float GlowUpdateThreshold = 0.01f;
 
-	/** NS_HealPickupRestore（NS_CageRestoreRingの複製）のUser Parameter名。 */
+	/** NS_HealPickupRestore のUser Parameter名（ue_heal_restore_rings.py が作る）。 */
 	const FName ScaleParameter(TEXT("User.Scale"));
 	const FName RadiusParameter(TEXT("User.FrameHalfExtent"));
 	const FName BaseHeightParameter(TEXT("User.BaseHeight"));
+	const FName BodyHeightParameter(TEXT("User.FrameHeight"));
+	const FName RingStartParameter(TEXT("User.RingStart"));
+	const FName RingEndParameter(TEXT("User.RingEnd"));
+	const FName RingCountParameter(TEXT("User.RingCount"));
+	const FName RingStaggerParameter(TEXT("User.RingStagger"));
+	const FName RingRiseParameter(TEXT("User.RingRise"));
+	const FName RingNormalParameter(TEXT("User.RingNormal"));
+	const FName RingAxisParameter(TEXT("User.RingAxis"));
+
+	/** 取得したPawnを見ているカメラの、水平の向き（前）。分からなければ ZeroVector。 */
+	FVector GetViewForward2D(const AActor* Target)
+	{
+		const APawn* Pawn = Cast<APawn>(Target);
+		const APlayerController* Controller = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
+		const APlayerCameraManager* Camera = Controller ? Controller->PlayerCameraManager.Get() : nullptr;
+		return Camera ? Camera->GetCameraRotation().Vector().GetSafeNormal2D() : FVector::ZeroVector;
+	}
 	const FName DurationParameter(TEXT("User.Duration"));
 	const FName RingColorParameter(TEXT("User.RingColor"));
 	const FName SparkleCountParameter(TEXT("User.SparkleCount"));
@@ -206,6 +225,7 @@ FVector UHealPickupPresentationComponent::GetCollectTargetLocation()
 		const UCapsuleComponent* Capsule = Character ? Character->GetCapsuleComponent() : nullptr;
 		LastRestoreLocation = Target->GetActorLocation()
 			- FVector(0.f, 0.f, Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 0.f);
+		LastRestoreBodyHeight = Capsule ? Capsule->GetScaledCapsuleHalfHeight() * 2.f : 0.f;
 	}
 	return LastCollectTargetLocation;
 }
@@ -220,17 +240,48 @@ void UHealPickupPresentationComponent::SpawnRestoreEffect()
 		return;
 
 	using namespace HealPickupPresentation;
-	// VFXはこのActorの破棄後も残るよう、Worldの位置へ出してPoolへ返す。粒子の位置は出現時点で決まるWorld Space。
-	if (UNiagaraComponent* Effect = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
-		this, RestoreEffect, LastRestoreLocation, FRotator::ZeroRotator, FVector::OneVector, true, true, ENCPoolMethod::AutoRelease))
+	// 取得したActorのRootへ足元の高さで付けて出す（NiagaraはEngine.Owner.Positionを毎フレーム読むので、走っても足元に付いて行く）。
+	// このActorの破棄後も残るよう、このActorへは付けない。取得したActorが無ければ、最後に分かった足元のWorld位置へ出す。
+	// Poolは使わず、大きさ・本数を渡してから始める（取得1回につき1つで、寿命も1秒弱なので負担は小さい）。
+	UNiagaraComponent* Effect = nullptr;
+	const AActor* Target = CollectTarget.Get();
+	if (USceneComponent* TargetRoot = Target ? Target->GetRootComponent() : nullptr)
+	{
+		Effect = UNiagaraFunctionLibrary::SpawnSystemAttached(RestoreEffect, TargetRoot, NAME_None,
+			TargetRoot->GetComponentTransform().InverseTransformPosition(LastRestoreLocation), FRotator::ZeroRotator,
+			EAttachLocation::KeepRelativeOffset, true, false, ENCPoolMethod::None);
+	}
+	else
+	{
+		Effect = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+			this, RestoreEffect, LastRestoreLocation, FRotator::ZeroRotator, FVector::OneVector, true, false, ENCPoolMethod::None);
+	}
+	if (Effect)
 	{
 		Effect->SetVariableFloat(ScaleParameter, 1.f);
 		Effect->SetVariableFloat(RadiusParameter, RestoreRadius);
 		Effect->SetVariableFloat(BaseHeightParameter, 0.f);
 		Effect->SetVariableFloat(DurationParameter, RestoreDuration);
+		Effect->SetVariableFloat(BodyHeightParameter, LastRestoreBodyHeight > 0.f ? LastRestoreBodyHeight : RestoreFallbackBodyHeight);
+		Effect->SetVariableFloat(RingStartParameter, static_cast<float>(RestoreRingScaleRange.X));
+		Effect->SetVariableFloat(RingEndParameter, static_cast<float>(RestoreRingScaleRange.Y));
+		Effect->SetVariableInt(RingCountParameter, RestoreRingCount);
+		Effect->SetVariableFloat(RingStaggerParameter, RestoreRingStagger);
+		Effect->SetVariableFloat(RingRiseParameter, RestoreRingRise);
+
+		// リングの面：上向きをカメラ側へ傾ける。幅の向きはカメラの右（面に垂直）。カメラが分からなければ水平のまま。
+		const FVector ViewForward = GetViewForward2D(CollectTarget.Get());
+		const FVector RingNormal = ViewForward.IsNearlyZero()
+			? FVector::UpVector : (FVector::UpVector - ViewForward * RestoreRingTiltTowardCamera).GetSafeNormal();
+		const FVector RingAxis = ViewForward.IsNearlyZero()
+			? FVector::ForwardVector : FVector::CrossProduct(FVector::UpVector, ViewForward).GetSafeNormal();
+		Effect->SetVariableVec3(RingNormalParameter, RingNormal);
+		Effect->SetVariableVec3(RingAxisParameter, RingAxis);
 		Effect->SetVariableLinearColor(RingColorParameter, RestoreRingColor);
 		Effect->SetVariableInt(SparkleCountParameter, RestoreSparkleCount);
 		Effect->SetVariableLinearColor(SparkleColorParameter, RestoreSparkleColor);
+		// 大きさ・本数をそろえてから始める（Burstは最初の更新で出るため）。
+		Effect->Activate(true);
 	}
 }
 

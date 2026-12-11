@@ -70,29 +70,60 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HealPickup|Collect", meta = (Units = "cm"))
 	float CollectTargetHeight = 15.0f;
 
-	/** 吸い込み終わりに取得したActorの足元へ出す回復VFX（NS_HealPickupRestore）。未設定ならVFXだけを省きます。 */
+	/**
+	 * 吸い込み終わりに取得したActorの足元へ付けて出す回復VFX（NS_HealPickupRestore）。未設定ならVFXだけを省きます。
+	 * 体を囲む緑のリングが足元〜胸の高さに少しずつ遅れて現れ、四角い光の粒が昇ります。
+	 * Actorへ付けるので、取得したまま走り抜けてもリングと粒子は足元に付いて行きます。
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HealPickup|Restore")
 	TObjectPtr<UNiagaraSystem> RestoreEffect;
 
-	/** 回復VFXのリングと粒子の寿命（秒）。1回復なので短く控えめにします。NiagaraのUser.Durationへ渡します。 */
+	/** 回復VFX全体の長さ（秒）。最後のリングもこの時間内に消えます。NiagaraのUser.Durationへ渡します。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HealPickup|Restore", meta = (ClampMin = "0.05", Units = "s"))
-	float RestoreDuration = 0.35f;
+	float RestoreDuration = 0.9f;
 
-	/** 回復VFXの広がりの基準半径（cm）。リングと粒子の出る範囲です。NiagaraのUser.FrameHalfExtentへ渡します。 */
+	/** リングの半径（cm）。体より少し外側。光の粒もこの半径の0.6〜1.3倍に出ます。NiagaraのUser.FrameHalfExtentへ渡します。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HealPickup|Restore", meta = (ClampMin = "1.0", Units = "cm"))
-	float RestoreRadius = 34.0f;
+	float RestoreRadius = 46.0f;
 
-	/** 足元から立ち上る小さな光の粒の数。NiagaraのUser.SparkleCountへ渡します。 */
+	/** リングの半径の、出始めと消え際の倍率（RestoreRadiusに掛けます）。少し広がりながら消えます。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HealPickup|Restore", meta = (ClampMin = "0.1"))
+	FVector2D RestoreRingScaleRange = FVector2D(0.85, 1.1);
+
+	/** 体を囲むリングの本数。足元から胸の高さまで等間隔に並びます。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HealPickup|Restore", meta = (ClampMin = "1", ClampMax = "6"))
+	int32 RestoreRingCount = 3;
+
+	/** 下のリングから順に現れる遅れ（秒、リング1本ごと）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HealPickup|Restore", meta = (ClampMin = "0.0", Units = "s"))
+	float RestoreRingStagger = 0.08f;
+
+	/** 各リングが消えるまでに昇る高さ（cm）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HealPickup|Restore", meta = (ClampMin = "0.0", Units = "cm"))
+	float RestoreRingRise = 30.0f;
+
+	/**
+	 * リングの面を、上向きから出した瞬間のカメラ側へ傾ける量（0で水平、1で約45度）。
+	 * 胸の高さのリングも、低いカメラから線ではなく体を囲む輪に見えるようにします。
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HealPickup|Restore", meta = (ClampMin = "0.0", ClampMax = "2.0"))
+	float RestoreRingTiltTowardCamera = 0.4f;
+
+	/** 取得したActorの高さが分からない（Character以外）ときの体の高さ（cm）。リングの並ぶ範囲になります。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HealPickup|Restore", meta = (ClampMin = "1.0", Units = "cm"))
+	float RestoreFallbackBodyHeight = 170.0f;
+
+	/** 体の周りに現れて昇る、四角い光の粒の数。NiagaraのUser.SparkleCountへ渡します。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HealPickup|Restore", meta = (ClampMin = "0"))
-	int32 RestoreSparkleCount = 10;
+	int32 RestoreSparkleCount = 24;
 
-	/** 回復VFXのリングの色（Linear）。シアン寄りのグリーン。 */
+	/** リングの色（Linear）。シアン寄りのグリーン。明るさはM_HealPickupRingのEmissiveBoostと掛け合わさります。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HealPickup|Restore")
-	FLinearColor RestoreRingColor = FLinearColor(0.25f, 1.0f, 0.6f);
+	FLinearColor RestoreRingColor = FLinearColor(0.06f, 1.0f, 0.2f);
 
-	/** 回復VFXの光の粒の色（Linear）。 */
+	/** 光の粒の色（Linear）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HealPickup|Restore")
-	FLinearColor RestoreSparkleColor = FLinearColor(0.45f, 1.0f, 0.7f);
+	FLinearColor RestoreSparkleColor = FLinearColor(0.3f, 1.0f, 0.45f);
 
 protected:
 	virtual void BeginPlay() override;
@@ -147,6 +178,9 @@ private:
 
 	/** 対象が最後に有効だった時の足元（World、cm）。回復VFXの位置です。 */
 	FVector LastRestoreLocation = FVector::ZeroVector;
+
+	/** 最後に分かった取得したActorの体の高さ（cm）。0なら RestoreFallbackBodyHeight を使います。 */
+	float LastRestoreBodyHeight = 0.f;
 
 	/** 回復VFXを出したか（1回だけ出すため）。 */
 	bool bRestoreSpawned = false;

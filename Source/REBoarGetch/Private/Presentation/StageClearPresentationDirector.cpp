@@ -58,12 +58,6 @@ namespace StageClearPresentation
 	const FVector DissolveFallbackMax(40, 40, 110);
 
 
-	/**
-	 * 転送の共通演出で消えるときの、分解時間の中の割合。0～SharedScanShare でスキャン線が頭から足元へ下りて全身がグリッドの輪郭になり、
-	 * SharedGridFadeEnd までに輪郭のセルが消える（到着の 輪郭形成0.25秒・スキャン0.15秒 を逆にした順）。
-	 */
-	constexpr float SharedScanShare = .2f;
-	constexpr float SharedGridFadeEnd = .7f;
 
 	/** 0除算・極端に短い演出を避けるための各時間の下限（秒）。 */
 	constexpr float MinRampDuration = .01f;
@@ -581,7 +575,7 @@ void AStageClearPresentationDirector::SpawnSharedTransferVFX(float GatherDuratio
 	const ABoarPlayerCharacter* Player = GetPresentationPlayer();
 	const UCapsuleComponent* Capsule = Player ? Player->GetCapsuleComponent() : nullptr;
 	const float Radius = Capsule ? Capsule->GetScaledCapsuleRadius() : DefaultCapsuleRadius;
-	const float ScanDuration = DissolveDuration * SharedScanShare;
+	const FBoarPlayerTransferDeparture& D = TransferProfile->Departure;
 
 	// 終了はDestroyParticlesで決めるため、自動破棄・Poolは使わない（中断時に確実に消せるように）。
 	const FVector Foot(VictoryFocusPoint.X, VictoryFocusPoint.Y, DissolveMinZ + TransferProfile->VFXLift);
@@ -590,16 +584,27 @@ void AStageClearPresentationDirector::SpawnSharedTransferVFX(float GatherDuratio
 	if (!TransferComponent)
 		return;
 
-	// 消える側は輪郭の形成が無いため、収束の終わりとフラッシュを同じ時刻にする。残留は消失の後にVFXTailDuration秒続く。
+	// 収束の終わり（GatherDuration）で輪郭のスキャンが下り始め、データの塊が弾ける瞬間をフラッシュにする。残留はその後VFXTailDuration秒続く。
 	TransferComponent->SetVariableLinearColor(BoarPlayerTransferParam::Color, TransferProfile->Color);
 	TransferComponent->SetVariableLinearColor(BoarPlayerTransferParam::CoreColor, TransferProfile->CoreColor);
 	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::Radius, Radius * TransferProfile->VFXScale);
 	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::Height, DissolveHeight * TransferProfile->VFXScale);
-	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::FormTime, GatherDuration);
-	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::FlashTime, GatherDuration);
-	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::ScanDuration, ScanDuration);
-	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::TailDuration, DissolveDuration + TransferProfile->VFXTailDuration);
+	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::TailDuration, TransferProfile->VFXTailDuration);
+	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::ScanDuration, D.ScanDuration);
+	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::FlashScale, D.FlashScale);
+	SetSharedTransferTimes(GatherDuration);
 	TransferComponent->Activate(true);
+}
+
+void AStageClearPresentationDirector::SetSharedTransferTimes(float ScanStart)
+{
+	if (!IsValid(TransferComponent) || !TransferProfile)
+		return;
+
+	const FBoarPlayerTransferDeparture& D = TransferProfile->Departure;
+	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::FormTime, ScanStart);
+	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::ScanTime, ScanStart);
+	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::FlashTime, ScanStart + D.GetTotalDuration());
 }
 
 void AStageClearPresentationDirector::ApplySharedOverlay()
@@ -690,7 +695,8 @@ void AStageClearPresentationDirector::BeginDissolve(float Duration)
 
 	bDissolving = true;
 	DissolveAge = 0.f;
-	DissolveDuration = FMath::Max(MinDissolveDuration, Duration);
+	// 転送の共通演出では、長さは DA_PlayerTransfer の Departure（スキャン・潰れ・圧縮）で決まる。
+	DissolveDuration = FMath::Max(MinDissolveDuration, UsesSharedTransfer() ? TransferProfile->Departure.GetTotalDuration() : Duration);
 
 	const FBox Box = ComputeDissolveBounds();
 
@@ -703,8 +709,8 @@ void AStageClearPresentationDirector::BeginDissolve(float Duration)
 		}
 		else
 		{
-			TransferComponent->SetVariableFloat(BoarPlayerTransferParam::ScanDuration, DissolveDuration * SharedScanShare);
-			TransferComponent->SetVariableFloat(BoarPlayerTransferParam::TailDuration, DissolveDuration + TransferProfile->VFXTailDuration);
+			// 収束が予定（GlowRamp）より長く・短くなっても、スキャンとフラッシュを実際の分解開始に合わせる。
+			SetSharedTransferTimes(GlowAge);
 		}
 
 		// 頭から足元へスキャン線が下り、通った所からグリッドの輪郭へ変わる（線より上がグリッド）。
@@ -771,47 +777,109 @@ void AStageClearPresentationDirector::BeginDissolve(float Duration)
 
 void AStageClearPresentationDirector::UpdateSharedDissolve()
 {
-	using namespace StageClearPresentation;
+	const FBoarPlayerTransferDeparture& D = TransferProfile->Departure;
 
-	const float Alpha = FMath::Clamp(DissolveAge / DissolveDuration, 0.f, 1.f);
-	if (Alpha < SharedScanShare)
+	// 頭から足元へスキャン線が下り、通った所からグリッドの輪郭へ変わる。
+	if (DissolveAge < D.ScanDuration)
 	{
 		if (GlowMID)
-			GlowMID->SetScalarParameterValue(BoarPlayerTransferParam::ScanProgress, Alpha / SharedScanShare);
+			GlowMID->SetScalarParameterValue(BoarPlayerTransferParam::ScanProgress, DissolveAge / D.ScanDuration);
 		return;
 	}
 
-	// スキャンを終えた：元Meshを隠し、同じ姿勢のグリッドの輪郭へ切り替える。
+	// 輪郭が完成した：元Meshを隠し、同じ姿勢のグリッドの輪郭（代理Mesh）へ切り替える。
 	if (!bSharedProxiesCreated)
 	{
-		bSharedProxiesCreated = true;
-		if (TransferProfile->HologramMaterial)
-		{
-			DataMID = UMaterialInstanceDynamic::Create(TransferProfile->HologramMaterial, this);
-			DataMID->SetVectorParameterValue(BoarPlayerTransferParam::GlowColor, TransferProfile->Color);
-			DataMID->SetScalarParameterValue(BoarPlayerTransferParam::MinZ, DissolveMinZ);
-			DataMID->SetScalarParameterValue(BoarPlayerTransferParam::HeightRange, DissolveHeight);
-			DataMID->SetScalarParameterValue(BoarPlayerTransferParam::GlowAmount, 1.f);
-			DataMID->SetScalarParameterValue(BoarPlayerTransferParam::DissolveProgress, 1.f);
-			CreateDataProxies(DataMID);
-		}
-
-		for (FStageClearHiddenMesh& M : HiddenMeshes)
-		{
-			if (auto* Source = Cast<UMeshComponent>(M.Source.Get()))
-			{
-				Source->SetOverlayMaterial(M.OriginalOverlay);
-				Source->SetVisibility(false, false);
-			}
-		}
+		BeginSharedGridOutline();
 	}
 
-	// 輪郭のセルが消えていく（到着の輪郭形成の逆）。
+	const float SquashAge = DissolveAge - D.GetSquashStart();
+	if (SquashAge < 0.f)
+		return;
+
+	if (!bSquashStarted)
+	{
+		BeginSharedSquash();
+	}
+
+	// 縦に潰れ（横に膨らむ）、潰れきったら横にも縮んでデータの塊になる。進みはEaseで変換（Backは0～1の外へ出る）。
+	SquashRig.SetScale(FBoarDataSquashCurves::Squash(D.Shape, D.Squash, D.Compress, SquashAge));
+
+	// 圧縮が進むほど明るく（データの塊）。
 	if (DataMID)
 	{
-		const float FadeAlpha = (Alpha - SharedScanShare) / (SharedGridFadeEnd - SharedScanShare);
-		DataMID->SetScalarParameterValue(BoarPlayerTransferParam::DissolveProgress, 1.f - FMath::Clamp(FadeAlpha, 0.f, 1.f));
+		const float Total = FMath::Max(KINDA_SMALL_NUMBER, D.Squash.Duration + D.Compress.Duration);
+		DataMID->SetScalarParameterValue(BoarPlayerTransferParam::GlowAmount, FBoarDataSquashCurves::Glow(D.Shape, SquashAge / Total));
 	}
+}
+
+void AStageClearPresentationDirector::BeginSharedGridOutline()
+{
+	bSharedProxiesCreated = true;
+
+	if (TransferProfile->HologramMaterial)
+	{
+		DataMID = UMaterialInstanceDynamic::Create(TransferProfile->HologramMaterial, this);
+		DataMID->SetVectorParameterValue(BoarPlayerTransferParam::GlowColor, TransferProfile->Color);
+		DataMID->SetScalarParameterValue(BoarPlayerTransferParam::MinZ, DissolveMinZ);
+		DataMID->SetScalarParameterValue(BoarPlayerTransferParam::HeightRange, DissolveHeight);
+		DataMID->SetScalarParameterValue(BoarPlayerTransferParam::GlowAmount, 1.f);
+		DataMID->SetScalarParameterValue(BoarPlayerTransferParam::DissolveProgress, 1.f);
+		CreateDataProxies(DataMID);
+	}
+
+	for (FStageClearHiddenMesh& M : HiddenMeshes)
+	{
+		if (auto* Source = Cast<UMeshComponent>(M.Source.Get()))
+		{
+			Source->SetOverlayMaterial(M.OriginalOverlay);
+			Source->SetVisibility(false, false);
+		}
+	}
+}
+
+void AStageClearPresentationDirector::BeginSharedSquash()
+{
+	const FBoarPlayerTransferDeparture& D = TransferProfile->Departure;
+	const FVector Pivot(VictoryFocusPoint.X, VictoryFocusPoint.Y, DissolveMinZ + DissolveHeight * D.Shape.PivotHeight);
+	bSquashStarted = true;
+
+	// 代理Meshをまとめて潰すため、潰れる中心に置いた親へ付け替える（見た目の位置は変えない）。
+	TArray<UMeshComponent*> Proxies;
+	for (const FStageClearHiddenMesh& M : HiddenMeshes)
+	{
+		if (IsValid(M.DataProxy))
+		{
+			Proxies.Add(M.DataProxy);
+		}
+	}
+	SquashRig.Attach(Proxies, Pivot);
+
+	// 潰れ始めからデータの塊が弾けて上空へ送られるまでのVFX。終了はDestroyParticlesで決める。
+	if (D.CompressVFX && !IsValid(CompressComponent))
+	{
+		const ABoarPlayerCharacter* Player = GetPresentationPlayer();
+		const UCapsuleComponent* Capsule = Player ? Player->GetCapsuleComponent() : nullptr;
+		const float Radius = Capsule ? Capsule->GetScaledCapsuleRadius() : StageClearPresentation::DefaultCapsuleRadius;
+
+		CompressComponent = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, D.CompressVFX, Pivot, FRotator::ZeroRotator,
+			FVector::OneVector, false, false, ENCPoolMethod::None, true);
+		if (CompressComponent)
+		{
+			CompressComponent->SetVariableLinearColor(BoarPlayerTransferParam::Color, TransferProfile->Color);
+			CompressComponent->SetVariableLinearColor(BoarPlayerTransferParam::CoreColor, TransferProfile->CoreColor);
+			CompressComponent->SetVariableFloat(BoarPlayerTransferParam::Radius, Radius * TransferProfile->VFXScale);
+			CompressComponent->SetVariableFloat(BoarPlayerTransferParam::Height, DissolveHeight * TransferProfile->VFXScale);
+			CompressComponent->SetVariableFloat(BoarPlayerTransferParam::SquashDuration, D.Squash.Duration);
+			CompressComponent->SetVariableFloat(BoarPlayerTransferParam::BurstTime, D.Squash.Duration + D.Compress.Duration);
+			CompressComponent->SetVariableFloat(BoarPlayerTransferParam::TailDuration, TransferProfile->VFXTailDuration);
+			CompressComponent->Activate(true);
+		}
+	}
+
+	UE_LOG(LogREBoarGetch, Log, TEXT("[StageClear] 輪郭が潰れ始めました（潰れ%.2f秒 %s・圧縮%.2f秒 %s）"),
+		D.Squash.Duration, *UEnum::GetDisplayValueAsText(D.Squash.Ease).ToString(),
+		D.Compress.Duration, *UEnum::GetDisplayValueAsText(D.Compress.Ease).ToString());
 }
 
 void AStageClearPresentationDirector::FinishDissolve()
@@ -839,6 +907,8 @@ void AStageClearPresentationDirector::FinishDissolve()
 			M.DataProxy = nullptr;
 		}
 	}
+
+	DestroySquashRoot();
 
 	// 共通演出の残留粒子は消失の後も続ける（後退中の粒子フェードで片付ける）。
 	if (IsValid(TransferComponent) && !UsesSharedTransfer())
@@ -888,6 +958,18 @@ void AStageClearPresentationDirector::DestroyParticles()
 	}
 
 	TransferComponent = nullptr;
+
+	if (IsValid(CompressComponent))
+	{
+		CompressComponent->DestroyComponent();
+	}
+
+	CompressComponent = nullptr;
+}
+
+void AStageClearPresentationDirector::DestroySquashRoot()
+{
+	SquashRig.Release();
 }
 
 void AStageClearPresentationDirector::BeginScreenFadeOut(float Duration)
@@ -1015,6 +1097,7 @@ void AStageClearPresentationDirector::RestoreVisuals()
 	}
 
 	HiddenMeshes.Reset();
+	DestroySquashRoot();
 
 	if (ABoarPlayerCharacter* Player = GetPresentationPlayer())
 	{

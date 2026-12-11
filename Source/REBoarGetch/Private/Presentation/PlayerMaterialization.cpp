@@ -97,10 +97,19 @@ void FBoarPlayerMaterialization::BeginTransfer(UObject* Owner, const FVector& Fo
 	// 設定が下限未満・順序逆転でも、MeshとNiagaraが同じ輪郭形成・実体化の時刻（秒）を使うようにする。
 	const FStageIntroductionTransferTiming Timing = FStageIntroductionTimeline::ResolveTransferTiming(Profile->Timing);
 	const float ClampedDuration = FMath::Max(0.f, Duration);
-	const float FormTime = ClampedDuration * Timing.FormStart;
 	const float FlashTime = ClampedDuration * Timing.SolidifyStart;
 	const float ScanDuration = ClampedDuration - FlashTime;
 	const float TailDuration = ScanDuration + Profile->VFXTailDuration;
+
+	// 展開（データの塊→横へ広がる→縦に戻る）は実体化の時刻に終える。収まらなければ速めて、転送の開始から始める。
+	const float ExpandDuration = Profile->Arrival.GetDuration();
+	TransferDuration = ClampedDuration;
+	ExpandStart = FMath::Max(0.f, FlashTime - ExpandDuration);
+	ExpandSpeed = (ExpandDuration > FlashTime && FlashTime > KINDA_SMALL_NUMBER) ? ExpandDuration / FlashTime : 1.f;
+	ExpandPivot = FVector(Foot.X, Foot.Y, FormMinZ + FormHeight * Profile->Arrival.Shape.PivotHeight);
+	// 収束の光は展開の開始まで流れ込み、光柱もそこで引く（データが届く所を見せる）。
+	const float FormTime = ExpandStart;
+	SpawnExpandVFX(Owner, Radius, Height);
 
 	// 終了は所有者がDestroyVFXで決めるため、自動破棄・Poolは使わない（中断時に確実に消せるように）。
 	VFX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(Owner, Profile->TransferVFX, Foot + FVector(0, 0, Profile->VFXLift),
@@ -115,6 +124,7 @@ void FBoarPlayerMaterialization::BeginTransfer(UObject* Owner, const FVector& Fo
 	VFX->SetVariableFloat(BoarPlayerTransferParam::Height, Height * Profile->VFXScale);
 	VFX->SetVariableFloat(BoarPlayerTransferParam::FormTime, FormTime);
 	VFX->SetVariableFloat(BoarPlayerTransferParam::FlashTime, FlashTime);
+	VFX->SetVariableFloat(BoarPlayerTransferParam::ScanTime, FlashTime);
 	VFX->SetVariableFloat(BoarPlayerTransferParam::ScanDuration, ScanDuration);
 	VFX->SetVariableFloat(BoarPlayerTransferParam::TailDuration, TailDuration);
 	VFX->Activate(true);
@@ -127,11 +137,21 @@ bool FBoarPlayerMaterialization::Update(UObject* Owner, float Alpha)
 
 	const FStageIntroductionTransferSample Sample = FStageIntroductionTimeline::SampleTransfer(Profile->Timing, Alpha);
 
-	if (Sample.FormProgress > 0.f && !bFormStarted)
+	// データの塊が届いたら、グリッドの輪郭を塊の大きさから広げて元の大きさへ戻す。
+	const float ExpandAge = (FMath::Clamp(Alpha, 0.f, 1.f) * TransferDuration - ExpandStart) * ExpandSpeed;
+	if (ExpandAge >= 0.f && !bFormStarted && !bSolidifyStarted)
 		BeginForm(Owner);
 
-	if (HologramMID && !bSolidifyStarted)
-		HologramMID->SetScalarParameterValue(BoarPlayerTransferParam::DissolveProgress, Sample.FormProgress);
+	if (bFormStarted && !bSolidifyStarted)
+	{
+		const FBoarPlayerTransferArrival& A = Profile->Arrival;
+		ExpandRig.SetScale(FBoarDataSquashCurves::Expand(A.Shape, A.Decompress, A.Unsquash, ExpandAge));
+		if (HologramMID)
+		{
+			const float Remaining = 1.f - ExpandAge / FMath::Max(KINDA_SMALL_NUMBER, A.GetDuration());
+			HologramMID->SetScalarParameterValue(BoarPlayerTransferParam::GlowAmount, FBoarDataSquashCurves::Glow(A.Shape, Remaining));
+		}
+	}
 
 	bool bSolidifiedNow = false;
 	if (Sample.SolidifyAlpha > 0.f && !bSolidifyStarted)
@@ -174,8 +194,9 @@ void FBoarPlayerMaterialization::BeginForm(UObject* Owner)
 	HologramMID->SetVectorParameterValue(BoarPlayerTransferParam::GlowColor, Profile->Color);
 	HologramMID->SetScalarParameterValue(BoarPlayerTransferParam::MinZ, FormMinZ);
 	HologramMID->SetScalarParameterValue(BoarPlayerTransferParam::HeightRange, FormHeight);
-	HologramMID->SetScalarParameterValue(BoarPlayerTransferParam::DissolveProgress, 0.f);
-	HologramMID->SetScalarParameterValue(BoarPlayerTransferParam::GlowAmount, 1.f);
+	// 展開の間は全身がグリッドの輪郭（セルは全て点いた状態）で、明るさだけ塊から戻るにつれて落とす。
+	HologramMID->SetScalarParameterValue(BoarPlayerTransferParam::DissolveProgress, 1.f);
+	HologramMID->SetScalarParameterValue(BoarPlayerTransferParam::GlowAmount, Profile->Arrival.Shape.CompressedGlow);
 
 	for (FBoarMaterializingMesh& M : Meshes)
 	{
@@ -219,6 +240,37 @@ void FBoarPlayerMaterialization::BeginForm(UObject* Owner)
 
 		M.HologramProxy = Proxy;
 	}
+
+	// 代理Meshをまとめて広げるため、広がる中心の親へ付け替え、データの塊の大きさから始める。
+	TArray<UMeshComponent*> Proxies;
+	for (const FBoarMaterializingMesh& M : Meshes)
+	{
+		if (IsValid(M.HologramProxy))
+			Proxies.Add(M.HologramProxy);
+	}
+	ExpandRig.Attach(Proxies, ExpandPivot);
+	ExpandRig.SetScale(FVector(Profile->Arrival.Shape.CompressedSize));
+}
+
+void FBoarPlayerMaterialization::SpawnExpandVFX(UObject* Owner, float Radius, float Height)
+{
+	const FBoarPlayerTransferArrival& A = Profile->Arrival;
+	if (!A.ExpandVFX || !Owner)
+		return;
+
+	ExpandVFX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(Owner, A.ExpandVFX, ExpandPivot, FRotator::ZeroRotator, FVector::OneVector,
+		false, false, ENCPoolMethod::None, true);
+	if (!ExpandVFX)
+		return;
+
+	ExpandVFX->SetVariableLinearColor(BoarPlayerTransferParam::Color, Profile->Color);
+	ExpandVFX->SetVariableLinearColor(BoarPlayerTransferParam::CoreColor, Profile->CoreColor);
+	ExpandVFX->SetVariableFloat(BoarPlayerTransferParam::Radius, Radius * Profile->VFXScale);
+	ExpandVFX->SetVariableFloat(BoarPlayerTransferParam::Height, Height * Profile->VFXScale);
+	ExpandVFX->SetVariableFloat(BoarPlayerTransferParam::ArriveTime, ExpandStart);
+	ExpandVFX->SetVariableFloat(BoarPlayerTransferParam::ExpandDuration, A.GetDuration() / ExpandSpeed);
+	ExpandVFX->SetVariableFloat(BoarPlayerTransferParam::TailDuration, Profile->VFXTailDuration);
+	ExpandVFX->Activate(true);
 }
 
 void FBoarPlayerMaterialization::BeginSolidify(UObject* Owner)
@@ -254,6 +306,7 @@ void FBoarPlayerMaterialization::BeginSolidify(UObject* Owner)
 	}
 
 	HologramMID = nullptr;
+	ExpandRig.Release();
 }
 
 void FBoarPlayerMaterialization::RestoreVisuals()
@@ -272,6 +325,7 @@ void FBoarPlayerMaterialization::RestoreVisuals()
 	}
 
 	Meshes.Reset();
+	ExpandRig.Release();
 	HologramMID = nullptr;
 	GlowMID = nullptr;
 	AfterglowStart = 0.f;
@@ -283,4 +337,9 @@ void FBoarPlayerMaterialization::DestroyVFX()
 		VFX->DestroyComponent();
 
 	VFX = nullptr;
+
+	if (IsValid(ExpandVFX))
+		ExpandVFX->DestroyComponent();
+
+	ExpandVFX = nullptr;
 }

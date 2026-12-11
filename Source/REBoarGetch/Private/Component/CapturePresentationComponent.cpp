@@ -7,6 +7,7 @@
 #include "ACFCameraPreset.h"
 #include "Nodes/ACFCameraNode_SpiralOrbit.h"
 #include "Presentation/CaptureCameraPresentationData.h"
+#include "Presentation/PlayerTransferProfile.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
 #include "HAL/IConsoleManager.h"
@@ -26,6 +27,15 @@
 
 namespace CapturePresentation
 {
+	/**
+	 * プレイヤーの転送と同じ見た目で、転送VFXへ渡すBoarの半径（cm）。Boarは前後に長いため、長さだけで決めると
+	 * リング・フラッシュがプレイヤーよりずっと大きくなる。幅と長さの平均を使う。
+	 */
+	float GetTransferStyleRadius(const FVector& Extent)
+	{
+		return FMath::Max(1.f, static_cast<float>(Extent.X + Extent.Y) * .5f);
+	}
+
 	/** 複数体捕獲の強調が、最初の捕獲からこの秒数以内（同じフレームの複数Hit）なら通常のEffectを即座に置き換える。 */
 	constexpr float SameFrameMultiCaptureWindow = .05f;
 
@@ -192,7 +202,26 @@ bool UCapturePresentationComponent::PresentCapturedBoar(ABoarBase* Boar, bool bS
 		T.bOriginalVisible = T.Mesh->IsVisible();
 	}
 
-	if (T.Mesh.IsValid() && GlowMaterial)
+	// プレイヤーの転送と同じ見た目：プレイヤーのスキャンMaterialで全身を発光させ、データ化で頭から足元へスキャンする。
+	if (T.Mesh.IsValid() && SquashTransferProfile && SquashTransferProfile->GlowMaterial)
+	{
+		const FBoxSphereBounds Bounds = T.Mesh->Bounds;
+		T.CaptureMinZ = Bounds.Origin.Z - Bounds.BoxExtent.Z;
+		T.CaptureHeight = FMath::Max(1.f, Bounds.BoxExtent.Z * 2.f);
+		T.OriginalOverlay = T.Mesh->GetOverlayMaterial();
+		T.bTransferStyle = true;
+		T.Glow = UMaterialInstanceDynamic::Create(SquashTransferProfile->GlowMaterial, this);
+		T.Glow->SetVectorParameterValue(BoarPlayerTransferParam::GlowColor, SquashTransferProfile->CoreColor);
+		T.Glow->SetVectorParameterValue(BoarPlayerTransferParam::GridColor, SquashTransferProfile->Color);
+		T.Glow->SetScalarParameterValue(BoarPlayerTransferParam::MinZ, T.CaptureMinZ);
+		T.Glow->SetScalarParameterValue(BoarPlayerTransferParam::HeightRange, T.CaptureHeight);
+		T.Glow->SetScalarParameterValue(BoarPlayerTransferParam::ScanProgress, 1.f);
+		T.Glow->SetScalarParameterValue(BoarPlayerTransferParam::ScanReverse, 0.f);
+		T.Glow->SetScalarParameterValue(BoarPlayerTransferParam::GlowAmount,
+			FCaptureVisual::SampleGlow(0.f, MakeVisualTimeline(), MakeGlowSettings()).Amount);
+		T.Mesh->SetOverlayMaterial(T.Glow);
+	}
+	else if (T.Mesh.IsValid() && GlowMaterial)
 	{
 		const FBoxSphereBounds Bounds = T.Mesh->Bounds;
 		T.CaptureMinZ = Bounds.Origin.Z - Bounds.BoxExtent.Z;
@@ -814,7 +843,8 @@ void UCapturePresentationComponent::StartTeleport(FCaptureVisualTarget& T)
 {
 	T.bTeleportStarted = true;
 
-	if (!TeleportVFX || !T.Boar.IsValid())
+	const bool bPlayerVFX = T.bTransferStyle && SquashTransferProfile && SquashTransferProfile->TransferVFX;
+	if ((!TeleportVFX && !bPlayerVFX) || !T.Boar.IsValid())
 		return;
 
 	// 足元を原点に、Boarの大きさをUser Parameterで渡す。Actorには付けない（Boarが消えても位置が残る）。
@@ -824,6 +854,12 @@ void UCapturePresentationComponent::StartTeleport(FCaptureVisualTarget& T)
 		Bounds.Emplace(T.Mesh->Bounds.Origin, T.Mesh->Bounds.BoxExtent);
 	}
 	const FCaptureTeleportShape Shape = FCaptureVisual::GetTeleportShape(T.CaptureLocation, Bounds.GetPtrOrNull());
+
+	if (T.bTransferStyle && SquashTransferProfile->TransferVFX)
+	{
+		StartTransferStyleVFX(T, Shape);
+		return;
+	}
 
 	T.TeleportVFX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, TeleportVFX, Shape.Foot, FRotator::ZeroRotator,
 		FVector::OneVector, false, false);
@@ -902,6 +938,18 @@ void UCapturePresentationComponent::RestoreTarget(FCaptureVisualTarget& T, bool 
 		L.EndAge = FMath::Max(L.Age, GetTotalDuration() - GetTeleportStart() + TeleportTailDuration);
 		Lingering.Add(L);
 		T.TeleportVFX = nullptr;
+	}
+
+	// 潰れる転送のビーム・データ片も、確定後に上空へ抜けきるまで残す。
+	if (bKeepTeleportTail && !T.bRestored && IsValid(T.CompressVFX) && SquashTransferProfile)
+	{
+		const FBoarPlayerTransferDeparture Squash = *MakeSquashDeparture();
+		FCaptureLingeringVFX L;
+		L.VFX = T.CompressVFX;
+		L.Age = FMath::Max(0.f, T.Age - MakeVisualTimeline().DataStart - Squash.GetSquashStart());
+		L.EndAge = FMath::Max(L.Age, Squash.Squash.Duration + Squash.Compress.Duration + TeleportTailDuration);
+		Lingering.Add(L);
+		T.CompressVFX = nullptr;
 	}
 
 	if (!T.RestoreVisuals())
@@ -1010,6 +1058,11 @@ void UCapturePresentationComponent::StartDataConversion(FCaptureVisualTarget& T)
 {
 	T.bDataStarted = true;
 
+	// プレイヤーの転送と同じ見た目では、スキャンを終えてからグリッドの輪郭へ切り替える（UpdateTransferStyle）。
+	// 上昇するデータ片は潰れる転送のVFXが出すため、Data Fragment VFX は使わない。
+	if (T.bTransferStyle)
+		return;
+
 	ABoarBase* Boar = T.Boar.Get();
 	USkeletalMeshComponent* Source = T.Mesh.Get();
 	if (!Boar || !Source)
@@ -1062,6 +1115,144 @@ void UCapturePresentationComponent::StartDataConversion(FCaptureVisualTarget& T)
 	T.DataVFX->SetAgeUpdateMode(ENiagaraAgeUpdateMode::DesiredAge);
 	T.DataVFX->SetCanRenderWhileSeeking(true);
 	T.DataVFX->Activate(true);
+}
+
+TOptional<FBoarPlayerTransferDeparture> UCapturePresentationComponent::MakeSquashDeparture() const
+{
+	if (!SquashTransferProfile)
+		return {};
+
+	return SquashTransferProfile->Departure.FitTo(CaptureDissolveDuration + TransferFinishDuration);
+}
+
+void UCapturePresentationComponent::SpawnCompressVFX(FCaptureVisualTarget& T, const FBoarPlayerTransferDeparture& Squash)
+{
+	T.bSquashStarted = true;
+	if (!Squash.CompressVFX || !IsValid(T.DataMesh))
+		return;
+
+	const FVector Center = T.DataMesh->Bounds.Origin;
+	const FVector Pivot(Center.X, Center.Y, T.CaptureMinZ + T.CaptureHeight * Squash.Shape.PivotHeight);
+	T.CompressVFX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Squash.CompressVFX, Pivot, FRotator::ZeroRotator,
+		FVector::OneVector, false, false, ENCPoolMethod::None, true);
+	if (!T.CompressVFX)
+		return;
+
+	// プレイヤーの転送と同じSystemを、捕獲の色・Boarの大きさで出す。年齢はUpdateDataConversionから実時間で指定する。
+	const FVector Extent = T.DataMesh->Bounds.BoxExtent;
+	// プレイヤーの転送と同じ色にする（Squash Transfer Profile の Color / Core Color）。
+	T.CompressVFX->SetVariableLinearColor(BoarPlayerTransferParam::Color, SquashTransferProfile->Color);
+	T.CompressVFX->SetVariableLinearColor(BoarPlayerTransferParam::CoreColor, SquashTransferProfile->CoreColor);
+	T.CompressVFX->SetVariableFloat(BoarPlayerTransferParam::Radius, CapturePresentation::GetTransferStyleRadius(Extent));
+	T.CompressVFX->SetVariableFloat(BoarPlayerTransferParam::Height, T.CaptureHeight);
+	T.CompressVFX->SetVariableFloat(BoarPlayerTransferParam::SquashDuration, Squash.Squash.Duration);
+	T.CompressVFX->SetVariableFloat(BoarPlayerTransferParam::BurstTime, Squash.Squash.Duration + Squash.Compress.Duration);
+	T.CompressVFX->SetVariableFloat(BoarPlayerTransferParam::TailDuration, TeleportTailDuration);
+	T.CompressVFX->SetAgeUpdateMode(ENiagaraAgeUpdateMode::DesiredAge);
+	T.CompressVFX->SetCanRenderWhileSeeking(true);
+	T.CompressVFX->Activate(true);
+
+	UE_LOG(LogREBoarGetch, Log, TEXT("[Capture] %s の残像が潰れ始めました（潰れ%.2f秒・圧縮%.2f秒）"),
+		*GetNameSafe(T.Boar.Get()), Squash.Squash.Duration, Squash.Compress.Duration);
+}
+
+void UCapturePresentationComponent::UpdateTransferStyle(FCaptureVisualTarget& T, const FCaptureVisualTimeline& Timeline,
+	const FBoarPlayerTransferDeparture& Squash)
+{
+	const float DataAge = T.Age - Timeline.DataStart;
+
+	if (T.Glow && !IsValid(T.DataMesh))
+	{
+		if (DataAge < 0.f)
+		{
+			// 命中からデータ化まで：全身がプレイヤーと同じ発光で、エネルギーが集まるにつれて強くなる（命中フラッシュも同じ強さの曲線）。
+			T.Glow->SetScalarParameterValue(BoarPlayerTransferParam::GlowAmount,
+				FCaptureVisual::SampleGlow(T.Age, Timeline, MakeGlowSettings()).Amount);
+		}
+		else
+		{
+			// データ化：頭から足元へスキャン線が下り、通った所からグリッドの輪郭へ変わる（線より上がグリッド）。
+			T.Glow->SetScalarParameterValue(BoarPlayerTransferParam::ScanReverse, 1.f);
+			T.Glow->SetScalarParameterValue(BoarPlayerTransferParam::ScanProgress,
+				FMath::Clamp(DataAge / FMath::Max(KINDA_SMALL_NUMBER, Squash.ScanDuration), 0.f, 1.f));
+			T.Glow->SetScalarParameterValue(BoarPlayerTransferParam::GlowAmount, 1.f);
+		}
+	}
+
+	// スキャンを終えたら、同じ姿勢のグリッドの輪郭（代理Mesh）へ切り替える。この後、潰れて圧縮される。
+	if (T.bDataStarted && DataAge >= Squash.ScanDuration && !IsValid(T.DataMesh))
+	{
+		CreateFormProxy(T);
+	}
+}
+
+void UCapturePresentationComponent::CreateFormProxy(FCaptureVisualTarget& T)
+{
+	USkeletalMeshComponent* Source = T.Mesh.Get();
+	UMaterialInterface* Form = SquashTransferProfile ? SquashTransferProfile->HologramMaterial.Get() : nullptr;
+	if (!T.Boar.IsValid() || !Source || !Source->GetSkeletalMeshAsset() || !Form)
+		return;
+
+	USkeletalMeshComponent* Proxy = NewObject<USkeletalMeshComponent>(T.Boar.Get(), NAME_None, RF_Transient);
+	Proxy->SetMobility(EComponentMobility::Movable);
+	Proxy->SetupAttachment(Source->GetAttachParent() ? Source->GetAttachParent() : T.Boar->GetRootComponent());
+	Proxy->SetRelativeTransform(Source->GetRelativeTransform());
+	Proxy->SetSkeletalMeshAsset(Source->GetSkeletalMeshAsset());
+	Proxy->SetLeaderPoseComponent(Source);
+	Proxy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Proxy->SetGenerateOverlapEvents(false);
+	Proxy->SetCanEverAffectNavigation(false);
+	Proxy->SetCastShadow(false);
+
+	T.DataMaterial = UMaterialInstanceDynamic::Create(Form, this);
+	T.DataMaterial->SetVectorParameterValue(BoarPlayerTransferParam::GlowColor, SquashTransferProfile->Color);
+	T.DataMaterial->SetScalarParameterValue(BoarPlayerTransferParam::MinZ, T.CaptureMinZ);
+	T.DataMaterial->SetScalarParameterValue(BoarPlayerTransferParam::HeightRange, T.CaptureHeight);
+	T.DataMaterial->SetScalarParameterValue(BoarPlayerTransferParam::DissolveProgress, 1.f);
+	T.DataMaterial->SetScalarParameterValue(BoarPlayerTransferParam::GlowAmount, 1.f);
+
+	for (int32 Slot = 0; Slot < FMath::Max(1, Proxy->GetNumMaterials()); ++Slot)
+	{
+		Proxy->SetMaterial(Slot, T.DataMaterial);
+	}
+
+	Proxy->RegisterComponent();
+	T.DataMesh = Proxy;
+
+	// 元のMeshは隠し、発光のOverlayも元へ戻す（RestoreVisualsで表示は戻る）。
+	if (T.Glow && Source->GetOverlayMaterial() == T.Glow)
+	{
+		Source->SetOverlayMaterial(T.OriginalOverlay);
+	}
+	Source->SetVisibility(false, false);
+}
+
+void UCapturePresentationComponent::StartTransferStyleVFX(FCaptureVisualTarget& T, const FCaptureTeleportShape& Shape)
+{
+	const UBoarPlayerTransferProfile* Profile = SquashTransferProfile;
+	const FBoarPlayerTransferDeparture Squash = *MakeSquashDeparture();
+
+	T.TeleportVFX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Profile->TransferVFX, Shape.Foot + FVector(0, 0, Profile->VFXLift),
+		FRotator::ZeroRotator, FVector::OneVector, false, false, ENCPoolMethod::None, true);
+	if (!T.TeleportVFX)
+		return;
+
+	// Niagara内の時刻：0＝テレポート開始（エネルギー収束）、データ化の開始でスキャンが下り始め、データの塊が弾ける捕獲確定の瞬間がフラッシュ。
+	const float ScanStart = FMath::Max(0.f, MakeVisualTimeline().DataStart - GetTeleportStart());
+	T.TeleportVFX->SetVariableLinearColor(BoarPlayerTransferParam::Color, Profile->Color);
+	T.TeleportVFX->SetVariableLinearColor(BoarPlayerTransferParam::CoreColor, Profile->CoreColor);
+	const float Radius = IsValid(T.Mesh.Get()) ? CapturePresentation::GetTransferStyleRadius(T.Mesh->Bounds.BoxExtent) : Shape.Radius;
+	T.TeleportVFX->SetVariableFloat(BoarPlayerTransferParam::Radius, Radius * Profile->VFXScale);
+	T.TeleportVFX->SetVariableFloat(BoarPlayerTransferParam::Height, Shape.Height * Profile->VFXScale);
+	T.TeleportVFX->SetVariableFloat(BoarPlayerTransferParam::FormTime, ScanStart);
+	T.TeleportVFX->SetVariableFloat(BoarPlayerTransferParam::ScanTime, ScanStart);
+	T.TeleportVFX->SetVariableFloat(BoarPlayerTransferParam::FlashTime, ScanStart + Squash.GetTotalDuration());
+	T.TeleportVFX->SetVariableFloat(BoarPlayerTransferParam::ScanDuration, Squash.ScanDuration);
+	T.TeleportVFX->SetVariableFloat(BoarPlayerTransferParam::FlashScale, Squash.FlashScale);
+	T.TeleportVFX->SetVariableFloat(BoarPlayerTransferParam::TailDuration, TeleportTailDuration);
+	T.TeleportVFX->SetAgeUpdateMode(ENiagaraAgeUpdateMode::DesiredAge);
+	T.TeleportVFX->SetCanRenderWhileSeeking(true);
+	T.TeleportVFX->Activate(true);
 }
 
 void UCapturePresentationComponent::StartCageReception(const FVector& Location)
@@ -1229,7 +1420,18 @@ bool UCapturePresentationComponent::UpdateTarget(FCaptureVisualTarget& T, float 
 		StartDataConversion(T);
 	}
 
-	T.UpdateDataConversion(Timeline, TransferEndWidthScale, TransferRiseDistance);
+	const TOptional<FBoarPlayerTransferDeparture> Squash = MakeSquashDeparture();
+	if (Squash && T.bTransferStyle)
+	{
+		UpdateTransferStyle(T, Timeline, *Squash);
+	}
+
+	if (Squash && T.bDataStarted && !T.bSquashStarted && T.Age - Timeline.DataStart >= Squash->GetSquashStart())
+	{
+		SpawnCompressVFX(T, *Squash);
+	}
+
+	T.UpdateDataConversion(Timeline, TransferEndWidthScale, TransferRiseDistance, Squash.GetPtrOrNull());
 
 	return !T.Boar.IsValid() || !T.Boar->IsCaptured() || T.Age >= GetTotalDuration();
 }

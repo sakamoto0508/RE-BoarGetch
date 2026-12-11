@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "Presentation/BoarDataSquash.h"
+#include "Presentation/BoarEase.h"
 #include "Presentation/StageIntroductionTypes.h"
 #include "PlayerTransferProfile.generated.h"
 
@@ -20,7 +22,23 @@ namespace BoarPlayerTransferParam
 	inline const FName FormTime(TEXT("User.FormTime"));
 	inline const FName FlashTime(TEXT("User.FlashTime"));
 	inline const FName ScanDuration(TEXT("User.ScanDuration"));
+	/** スキャンのリングが下り始める時刻（到着ではFlashTimeと同じ。消える側は輪郭のスキャンの開始）。 */
+	inline const FName ScanTime(TEXT("User.ScanTime"));
 	inline const FName TailDuration(TEXT("User.TailDuration"));
+	/** フラッシュと拡がるリングの大きさの倍率（到着は1のまま。消える側は Departure.FlashScale）。 */
+	inline const FName FlashScale(TEXT("User.FlashScale"));
+
+	// ---- Niagara（NS_PlayerTransferCompress：消える側の圧縮とデータ転送） ----
+	/** 潰れ始めから、データの塊が弾けて上空へ送られるまでの秒数。 */
+	inline const FName BurstTime(TEXT("User.BurstTime"));
+	/** 潰れ始めから、横にも圧縮され始めるまでの秒数（＝縦に潰れる時間）。 */
+	inline const FName SquashDuration(TEXT("User.SquashDuration"));
+
+	// ---- Niagara（NS_PlayerTransferExpand：現れる側のデータ到着と展開） ----
+	/** 生成から、データの塊が届いて広がり始めるまでの秒数。 */
+	inline const FName ArriveTime(TEXT("User.ArriveTime"));
+	/** データの塊が広がって元の大きさに戻るまでの秒数。 */
+	inline const FName ExpandDuration(TEXT("User.ExpandDuration"));
 
 	// ---- Material ----
 	inline const FName GlowColor(TEXT("GlowColor"));
@@ -33,6 +51,84 @@ namespace BoarPlayerTransferParam
 	inline const FName MinZ(TEXT("CaptureMinZ"));
 	inline const FName HeightRange(TEXT("CaptureHeight"));
 }
+
+/**
+ * 消える側（ステージクリア・Boarの捕獲）の転送：グリッドの輪郭が頭から足元へのスキャンで形成され、完成した瞬間に一気に潰れて
+ * 圧縮され、データの塊になって上空へ送られる。時間とEaseはDOTweenと同じ考え方で調整します。
+ */
+USTRUCT(BlueprintType)
+struct REBOARGETCH_API FBoarPlayerTransferDeparture
+{
+	GENERATED_BODY()
+
+	/** 頭から足元へのスキャンでグリッドの輪郭が形成される時間（秒）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Departure", meta = (ClampMin = "0.01", Units = "s"))
+	float ScanDuration = .15f;
+
+	/** 輪郭が完成してから潰れ始めるまでの間（秒）。0で完成と同時に潰れます。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Departure", meta = (ClampMin = "0", Units = "s"))
+	float SquashDelay = 0.f;
+
+	/** 縦に潰れる時間とEase（InBack ならいったん少し伸びてから潰れる）。横はこの間に Bulge 倍まで膨らみます。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Departure")
+	FBoarTweenSettings Squash = FBoarTweenSettings(.18f, EBoarEase::InBack);
+
+	/** 潰れきった後、横にも縮んでデータの塊になる時間とEase。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Departure")
+	FBoarTweenSettings Compress = FBoarTweenSettings(.1f, EBoarEase::InCubic);
+
+	/** 潰れ・圧縮の大きさと、潰れていく中心の高さ。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Departure", meta = (ShowOnlyInnerProperties))
+	FBoarDataSquashShape Shape;
+
+	/** データの塊が弾ける瞬間のフラッシュと拡がるリング（NS_PlayerTransfer）の大きさの倍率。勝利カメラは近いので到着より小さくします。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Departure", meta = (ClampMin = "0"))
+	float FlashScale = .15f;
+
+	/** 潰れ・圧縮・データの塊・上空へのビームとデータ片（NS_PlayerTransferCompress、潰れる中心に出します）。未設定なら形だけ潰れます。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Departure")
+	TObjectPtr<UNiagaraSystem> CompressVFX;
+
+	/** スキャンの開始から、データの塊が弾けて消えるまでの秒数。 */
+	float GetTotalDuration() const { return ScanDuration + SquashDelay + Squash.Duration + Compress.Duration; }
+	/** スキャンの開始から、潰れ始めるまでの秒数。 */
+	float GetSquashStart() const { return ScanDuration + SquashDelay; }
+
+	/**
+	 * 決まった長さ（Window秒）に収めた設定を返します（Boarの捕獲のように、弾ける時刻がGameplayで決まっている場合）。
+	 * 長すぎるときは各区間を同じ割合で縮め、短いときは余りを潰れ始めるまでの間に足します。
+	 */
+	FBoarPlayerTransferDeparture FitTo(float Window) const;
+};
+
+/**
+ * 現れる側（ステージ開始・ロビー到着）の転送：消える側の逆。データの塊が届き、横へ広がり、縦に戻ってグリッドの輪郭になり、
+ * 頭から足元へのスキャンで実体化する。展開は実体化（フラッシュ）の時刻にちょうど終わるように始まります。
+ */
+USTRUCT(BlueprintType)
+struct REBOARGETCH_API FBoarPlayerTransferArrival
+{
+	GENERATED_BODY()
+
+	/** データの塊から横へ広がる（縦は潰れた高さまで戻る）時間とEase。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arrival")
+	FBoarTweenSettings Decompress = FBoarTweenSettings(.1f, EBoarEase::OutCubic);
+
+	/** 潰れた形から元の大きさへ戻る時間とEase（OutBack なら少し伸びてから戻る）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arrival")
+	FBoarTweenSettings Unsquash = FBoarTweenSettings(.15f, EBoarEase::OutBack);
+
+	/** データの塊・潰れた形の大きさと、広がる中心の高さ。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arrival", meta = (ShowOnlyInnerProperties))
+	FBoarDataSquashShape Shape;
+
+	/** 上空からのビーム・落ちてくるデータ片・データの塊・広がる体へ集まるデータ片（NS_PlayerTransferExpand、広がる中心に出します）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arrival")
+	TObjectPtr<UNiagaraSystem> ExpandVFX;
+
+	/** 展開（データの塊が届いてから元の大きさに戻るまで）の秒数。 */
+	float GetDuration() const { return Decompress.Duration + Unsquash.Duration; }
+};
 
 // ロビー到着（タイトル→ロビー、ステージ→ロビー）・ステージ開始演出の転送区間と、ステージクリアの転送（消える側）で、
 // 同じ見た目・音を使うための共有設定です。
@@ -81,6 +177,14 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Transfer|Material")
 	TObjectPtr<UMaterialInterface> GlowMaterial;
+
+	/** 消える側（ステージクリア・Boarの捕獲）の、輪郭の形成・潰れ・圧縮・データ転送。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Transfer|Departure", meta = (ShowOnlyInnerProperties))
+	FBoarPlayerTransferDeparture Departure;
+
+	/** 現れる側（ステージ開始・ロビー到着）の、データの到着・展開（消える側の逆）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Transfer|Arrival", meta = (ShowOnlyInnerProperties))
+	FBoarPlayerTransferArrival Arrival;
 
 	/** 転送区間の中の区切り（輪郭形成の開始・実体化＝フラッシュとスキャンの開始。区間の長さに対する割合）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Transfer|Timing")

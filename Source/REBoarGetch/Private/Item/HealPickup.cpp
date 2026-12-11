@@ -4,6 +4,7 @@
 #include "Component/HealPickupPresentationComponent.h"
 #include "Component/HealthComponent.h"
 #include "Components/SphereComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Player/BoarPlayerCharacter.h"
 
@@ -67,6 +68,13 @@ AHealPickup* AHealPickup::SpawnDrop(UWorld* World, TSubclassOf<AHealPickup> Pick
 		UE_LOG(LogREBoarGetch, Warning, TEXT("[HealPickup] %s の生成に失敗しました。"), *GetNameSafe(PickupClass));
 
 	return Pickup;
+}
+
+AHealPickup* AHealPickup::SpawnHealPickupDrop(const UObject* WorldContextObject, TSubclassOf<AHealPickup> PickupClass,
+	FVector DropOrigin, const AActor* IgnoredActor)
+{
+	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::LogAndReturnNull) : nullptr;
+	return SpawnDrop(World, PickupClass, DropOrigin, IgnoredActor);
 }
 
 void AHealPickup::OnPickupBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
