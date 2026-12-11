@@ -416,6 +416,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Timing", meta=(ClampMin="0", ClampMax="2", Units="s"))
 	float TeleportTailDuration = .85f;
 
+	/** プレイヤーと同じ転送（Squash Transfer Profile使用時）で、捕獲確定の後もOrbitカメラを残す秒数。転送後の残留（光の筋→光の点→光の玉→光の柱）が消えるまで捕獲地点を映します。DataAssetのOrbit＋待機がこれより長ければそちらを使います。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Timing", meta=(ClampMin="0", ClampMax="2", Units="s"))
+	float TransferResidualCameraHold = .8f;
+
 	// ---- Orbitカメラの注視点と安全確認 ----
 
 	/** 注視点の高さ（Boarの足元=0、頭頂=1）。命中時のBoundsから計算し、Focus Proxyに保持します（Boarが消えても注視点は動きません）。 */

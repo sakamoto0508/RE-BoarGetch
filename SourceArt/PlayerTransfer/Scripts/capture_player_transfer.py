@@ -41,6 +41,8 @@ DEADLINE_SECONDS = 3600
 STAGE_CLEAR_TICKS = 180
 # 捕獲演出（命中→データ化→潰れ→確定→余韻）を撮るフレーム数。
 BOAR_CAPTURE_TICKS = 120
+# 捕獲するBoarを置く、Playerの前方の距離（cm）。
+BOAR_CAPTURE_DISTANCE = 700.
 """ステージクリアの要求から撮るTick数（4秒：勝利ポーズ → 発光・収束 → 消失 → 後退の始め）。"""
 SHADER_WARMUP_SECONDS = 15.0
 """ホログラムMaterialをPlayerのMeshへ一時的に掛けて、Skeletal Mesh用のシェーダーのコンパイルを待つ実時間（秒）。"""
@@ -179,6 +181,17 @@ def capture_boar(res):
     pawn = unreal.GameplayStatics.get_player_pawn(w, 0)
     boars = [b for b in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.BoarBase) if not b.is_captured()]
     boar = min(boars, key=lambda b: (b.get_actor_location() - pawn.get_actor_location()).length())
+    # 茂みの陰で撮れないことがないよう、Playerの前方の開けた道（スタート地点の先）へ移してから捕獲する。
+    ahead = pawn.get_actor_location() + pawn.get_actor_forward_vector() * BOAR_CAPTURE_DISTANCE
+    hit = unreal.SystemLibrary.line_trace_single(w, ahead + unreal.Vector(0, 0, 2000), ahead - unreal.Vector(0, 0, 4000),
+                                                 unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [boar, pawn],
+                                                 unreal.DrawDebugTrace.NONE, True)
+    if hit:
+        ground = hit.to_tuple()[4]
+        half = boar.get_component_by_class(unreal.CapsuleComponent).get_scaled_capsule_half_height()
+        boar.teleport(unreal.Vector(ground.x, ground.y, ground.z + half + 2), boar.get_actor_rotation())
+        for _ in range(10):
+            yield 0
     # 捕獲のデータ化Material（残像Proxyに掛かる）は初回使用時にシェーダーが無く描かれないため、先にBoarのMeshへ掛けて温める。
     pc = unreal.GameplayStatics.get_player_controller(w, 0)
     presentation = pc.get_component_by_class(unreal.CapturePresentationComponent)

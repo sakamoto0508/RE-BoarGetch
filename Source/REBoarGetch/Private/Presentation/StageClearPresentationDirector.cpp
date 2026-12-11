@@ -71,7 +71,7 @@ namespace StageClearPresentation
 AStageClearPresentationDirector::AStageClearPresentationDirector()
 {
 	// 金・白・シアンの3色の星。
-	StarColors = {FLinearColor(1.f, .82f, .08f), FLinearColor(1.f, 1.f, 1.f), FLinearColor(.05f, .85f, 1.f)};
+	StarColors = {FLinearColor(1.f, .82f, .08f), FLinearColor(.35f, 1.f, .4f), FLinearColor(.05f, .85f, 1.f)};
 }
 
 void AStageClearPresentationDirector::BeginPlay()
@@ -592,6 +592,9 @@ void AStageClearPresentationDirector::SpawnSharedTransferVFX(float GatherDuratio
 	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::TailDuration, TransferProfile->VFXTailDuration);
 	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::ScanDuration, D.ScanDuration);
 	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::FlashScale, D.FlashScale);
+	// 消える側の残留（光の筋→光の点→光の玉→光の柱）はCompress VFXが出すため、到着用の火花・光の粒は出さない。
+	TransferComponent->SetVariableInt(BoarPlayerTransferParam::SparkCount, 0);
+	TransferComponent->SetVariableInt(BoarPlayerTransferParam::MoteCount, 0);
 	SetSharedTransferTimes(GatherDuration);
 	TransferComponent->Activate(true);
 }

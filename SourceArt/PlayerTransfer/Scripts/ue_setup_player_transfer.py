@@ -89,8 +89,10 @@ EMITTERS = [('GroundRing', 'SimpleSpriteBurst'), ('BaseDisc', 'SimpleSpriteBurst
             ('FlashRing', 'SimpleSpriteBurst'), ('ScanRing', 'SimpleSpriteBurst'), ('Sparks', 'OmnidirectionalBurst'),
             ('Motes', 'OmnidirectionalBurst')]
 # 圧縮しきった輪郭はそのまま弾ける（四角いデータの塊のSpriteは出さない）。
-COMPRESS_EMITTERS = [('Shed', 'Fountain'), ('Core', 'SimpleSpriteBurst'), ('Beam', 'SimpleSpriteBurst'),
-                     ('Packets', 'Fountain')]
+# 弾けた後の残留：縦の光の筋が昇る → 中心の光の点 → 膨らむ光の玉 → 上空へ伸びる細い光の柱。
+COMPRESS_EMITTERS = [('Shed', 'Fountain'), ('Streaks', 'Fountain'), ('Core', 'SimpleSpriteBurst'), ('Orb', 'SimpleSpriteBurst'),
+                     ('Beam', 'SimpleSpriteBurst'), ('BeamGlow', 'SimpleSpriteBurst'),
+                     ('Motes', 'Fountain')]
 # 現れる側の展開（消える側の逆）：上空からのビーム・降りてくるデータ片・データの塊・広がる体へ集まるデータ片。
 EXPAND_EMITTERS = [('BeamIn', 'SimpleSpriteBurst'), ('PacketsIn', 'Fountain'), ('Core', 'SimpleSpriteBurst'),
                    ('Settle', 'Fountain')]
@@ -254,7 +256,7 @@ float core = exp(-(dd * dd) / max(CoreWidth * CoreWidth, 1e-5));
 float halo = exp(-abs(dd) / max(GlowWidth, 1e-4)) + 0.35 * exp(-abs(dd) / max(GlowWidth * 3.0, 1e-4));
 float fill = saturate(1.0 - r / Radius) * InnerFill;
 float edge = saturate((1.0 - r) / 0.04);
-float3 col = lerp(C.rgb, float3(1.0, 1.0, 1.0), saturate(core * 1.2)) * (core * 2.0 + halo + fill) * Intensity;
+float3 col = lerp(C.rgb, float3(1.0, 1.0, 1.0), saturate(core * 1.2) * 0.2) * (core * 2.0 + halo + fill) * Intensity;
 float a = saturate(core + halo * 0.8 + fill) * edge * A;
 return float4(col, a);
 '''
@@ -262,10 +264,12 @@ return float4(col, a);
 
 def build_transfer_ring_material():
     """M_PlayerTransferRing を作る（既存なら残す。作り直すときは .uasset を消してから実行）。"""
+    # 既存のときは中身（ノード）だけを作り直す（アセットは消さない）。
     if E.does_asset_exist(M_TRANSFER_RING):
-        LOG.append('MATERIAL kept %s' % M_TRANSFER_RING)
-        return
-    mat = TOOLS.create_asset(M_TRANSFER_RING.split('/')[-1], VFX_DIR, unreal.Material, unreal.MaterialFactoryNew())
+        mat = unreal.load_asset(M_TRANSFER_RING)
+        ML.delete_all_material_expressions(mat)
+    else:
+        mat = TOOLS.create_asset(M_TRANSFER_RING.split('/')[-1], VFX_DIR, unreal.Material, unreal.MaterialFactoryNew())
     # Niagara Spriteの使用フラグが無いと既定Material（灰色）になる。
     mat.set_editor_property('used_with_niagara_sprites', True)
     mat.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT)
@@ -286,7 +290,7 @@ def build_transfer_ring_material():
     ML.connect_material_expressions(pc, '', node, 'C')
     ML.connect_material_expressions(pc, 'A', node, 'A')
     # 既定値：リングの半径（UV比）、白い芯の幅、シアンの光の広がり、内側の光の強さ、全体の明るさ。
-    for i, (n, v) in enumerate([('Radius', 0.72), ('CoreWidth', 0.035), ('GlowWidth', 0.06), ('InnerFill', 0.15), ('Intensity', 5.0)]):
+    for i, (n, v) in enumerate([('Radius', 0.72), ('CoreWidth', 0.035), ('GlowWidth', 0.06), ('InnerFill', 0.15), ('Intensity', 2.6)]):
         e = ML.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -900, 80 + i * 90)
         e.set_editor_property('parameter_name', n)
         e.set_editor_property('default_value', v)
@@ -489,6 +493,8 @@ def configure_system():
         uvar('User.SparkCount', INT, {'value': 40}, D + ': sparks thrown out at the flash'),
         uvar('User.MoteCount', INT, {'value': 46}, D + ': residual light particles at the flash'),
         uvar('User.MoteSize', FLOAT, {'value': 7.}, D + ': residual light particle size (cm)'),
+        uvar('User.SkyColor', COLOR, {'r': .2, 'g': .55, 'b': 1., 'a': 1.}, D + ': light blue (light pillar, converging streaks)'),
+        uvar('User.AccentColor', COLOR, {'r': .35, 'g': 1., 'b': .45, 'a': 1.}, D + ': light green (gathering light, sparks, residual light particles)'),
     ])
 
     for em, _ in EMITTERS:
@@ -523,7 +529,7 @@ def configure_system():
     spiral('Converge', '(User.Radius * User.ConvergeRadius * (0.75 + 0.5 * frac(%s * 5.71)))' % rnd, 'User.Radius * 0.12',
            '(User.Height * (0.05 + 0.9 * frac(%s * 3.17)))' % rnd, 'User.Height * 0.5', 1.6)
     update_color('Converge', 'saturate(Particles.NormalizedAge / 0.15) * (1.0 - saturate((Particles.NormalizedAge - 0.85) / 0.15))',
-                 'lerp(User.Color, User.CoreColor, Particles.NormalizedAge)')
+                 'lerp(User.Color, User.SkyColor, Particles.NormalizedAge)')
     renderer('Converge', MI_STREAK, 'VelocityAligned', 'FaceCamera')
 
     # --- Gather：足元のリングの縁から渦を巻きながら昇り、体の中心へ集まる光の粒（収束区間だけ）。
@@ -532,18 +538,18 @@ def configure_system():
     setin('Gather', 'EmitterUpdateScript', 'SpawnRate', 'SpawnRate', h('(Emitter.Age < User.FormTime * 0.9) ? User.GatherRate : 0.0'))
     setin('Gather', 'ParticleSpawnScript', 'InitializeParticle', 'Lifetime Min', f(.22))
     setin('Gather', 'ParticleSpawnScript', 'InitializeParticle', 'Lifetime Max', f(.32))
-    setin('Gather', 'ParticleSpawnScript', 'InitializeParticle', 'Color', h('lerp(User.Color, User.CoreColor, 0.3)'))
+    setin('Gather', 'ParticleSpawnScript', 'InitializeParticle', 'Color', h('User.Color'))
     setin('Gather', 'ParticleSpawnScript', 'InitializeParticle', 'Uniform Sprite Size Min', h('User.GatherSize * 0.5'))
     setin('Gather', 'ParticleSpawnScript', 'InitializeParticle', 'Uniform Sprite Size Max', h('User.GatherSize'))
     setin('Gather', 'ParticleSpawnScript', 'InitializeParticle', 'Sprite Rotation Mode', ROT_UNSET)
     spiral('Gather', '(User.Radius * User.RingSize * 0.5 * 0.72 * (0.9 + 0.2 * frac(%s * 7.13)))' % rnd, 'User.Radius * 0.2',
            '6.0', '(User.Height * (0.3 + 0.4 * frac(%s * 2.31)))' % rnd, 3.0)
     update_color('Gather', 'saturate(Particles.NormalizedAge / 0.1) * (1.0 - saturate((Particles.NormalizedAge - 0.8) / 0.2))',
-                 'lerp(User.Color, User.CoreColor, Particles.NormalizedAge)')
+                 'lerp(User.Color, User.AccentColor, Particles.NormalizedAge)')
     renderer('Gather', MI_GLOW)
 
     # --- Pillar：収束とともに強まる縦の光柱（Z軸に沿ってカメラを向く）。輪郭形成の間は保ち、スキャンの開始（到着ではフラッシュ）で消える。
-    single('Pillar', END, 'User.Height * 1.8', 'User.CoreColor', 'float3(0.0, 0.0, User.Height * 0.75)',
+    single('Pillar', END, 'User.Height * 1.8', 'lerp(User.Color, User.SkyColor, 0.5)', 'float3(0.0, 0.0, User.Height * 0.75)',
            'User.PillarOpacity * saturate(Emitter.Age / max(0.05, User.FormTime)) * '
            '(1.0 - saturate((Emitter.Age - User.ScanTime) / 0.12))',
            'lerp(0.6, 1.0, %s)' % RAMP)
@@ -553,7 +559,7 @@ def configure_system():
     # ================= FlashTime ～ +ScanDuration：転送フラッシュ・実体化 =================
     # --- Flash：実体化の瞬間の白～シアンの強い閃光。
     burst_at_flash('Flash', 1)
-    single('Flash', '0.28', 'User.Height * User.FlashSize * User.FlashScale', 'lerp(User.CoreColor, float4(1.0, 1.0, 1.0, 1.0), 0.6)',
+    single('Flash', '0.28', 'User.Height * User.FlashSize * User.FlashScale', 'lerp(User.Color, User.CoreColor, 0.35)',
            'float3(0.0, 0.0, User.Height * 0.5)',
            'User.FlashOpacity * (1.0 - Particles.NormalizedAge) * (1.0 - Particles.NormalizedAge)',
            'lerp(0.6, 1.3, sqrt(Particles.NormalizedAge))')
@@ -561,13 +567,13 @@ def configure_system():
 
     # --- FlashRing：フラッシュとともに足元から外へ大きく拡がるリング。
     burst_at_flash('FlashRing', 1)
-    single('FlashRing', '0.5', 'User.Radius * User.FlashRingSize * User.FlashScale', 'User.CoreColor', 'float3(0.0, 0.0, 8.0)',
+    single('FlashRing', '0.5', 'User.Radius * User.FlashRingSize * User.FlashScale', 'lerp(User.Color, User.AccentColor, 0.45)', 'float3(0.0, 0.0, 8.0)',
            '(1.0 - Particles.NormalizedAge)', 'lerp(0.2, 1.0, 1.0 - (1.0 - Particles.NormalizedAge) * (1.0 - Particles.NormalizedAge))')
     horizontal('FlashRing', M_TRANSFER_RING)
 
     # --- ScanRing：スキャン線に合わせて、頭から足元へ下りる水平のリング（Meshのスキャン線と同じ時刻・向き）。
     burst_at_flash('ScanRing', 1, 'User.ScanTime')
-    single('ScanRing', 'max(0.05, User.ScanDuration)', 'User.Radius * User.ScanRingSize', 'User.CoreColor',
+    single('ScanRing', 'max(0.05, User.ScanDuration)', 'User.Radius * User.ScanRingSize', 'User.Color',
            'float3(0.0, 0.0, User.Height)', '1.0', '1.0')
     set_parameters('ScanRing', 'ParticleUpdateScript', [
         ('Particles.Position', POSITION, {'x': 0, 'y': 0, 'z': 0},
@@ -579,7 +585,7 @@ def configure_system():
     setin('Sparks', 'EmitterUpdateScript', 'SpawnBurst_Instantaneous', 'Spawn Time', h(FT))
     setin('Sparks', 'ParticleSpawnScript', 'InitializeParticle', 'Lifetime Min', f(.25))
     setin('Sparks', 'ParticleSpawnScript', 'InitializeParticle', 'Lifetime Max', f(.45))
-    setin('Sparks', 'ParticleSpawnScript', 'InitializeParticle', 'Color', h('User.CoreColor'))
+    setin('Sparks', 'ParticleSpawnScript', 'InitializeParticle', 'Color', h('lerp(User.Color, User.AccentColor, 0.5)'))
     setin('Sparks', 'ParticleSpawnScript', 'InitializeParticle', 'Uniform Sprite Size Min', f(14.))
     setin('Sparks', 'ParticleSpawnScript', 'InitializeParticle', 'Uniform Sprite Size Max', f(26.))
     setin('Sparks', 'ParticleSpawnScript', 'InitializeParticle', 'Sprite Rotation Mode', ROT_UNSET)
@@ -598,7 +604,7 @@ def configure_system():
     setin('Motes', 'EmitterUpdateScript', 'SpawnBurst_Instantaneous', 'Spawn Time', h(FT))
     setin('Motes', 'ParticleSpawnScript', 'InitializeParticle', 'Lifetime Min', h('User.TailDuration * 0.7'))
     setin('Motes', 'ParticleSpawnScript', 'InitializeParticle', 'Lifetime Max', h('User.TailDuration'))
-    setin('Motes', 'ParticleSpawnScript', 'InitializeParticle', 'Color', h('lerp(User.Color, User.CoreColor, 0.5)'))
+    setin('Motes', 'ParticleSpawnScript', 'InitializeParticle', 'Color', h('lerp(User.Color, User.AccentColor, 0.6)'))
     setin('Motes', 'ParticleSpawnScript', 'InitializeParticle', 'Uniform Sprite Size Min', h('User.MoteSize * 0.5'))
     setin('Motes', 'ParticleSpawnScript', 'InitializeParticle', 'Uniform Sprite Size Max', h('User.MoteSize'))
     setin('Motes', 'ParticleSpawnScript', 'InitializeParticle', 'Sprite Rotation Mode', ROT_UNSET)
@@ -619,8 +625,13 @@ def configure_system():
 BURST = 'User.BurstTime'
 DC = 'Player transfer compress'
 VEC2 = '/Script/CoreUObject.Vector2f'
-# 白とシアンを粒ごとに振り分ける色。
-DATA_COLOR = 'lerp(User.Color, User.CoreColor, step(0.6, frac(Particles.MaterialRandom * 13.7)))'
+# シアンと水色を粒ごとに振り分ける色（水色は Color と CoreColor の中間）。
+DATA_COLOR = 'lerp(User.Color, lerp(User.Color, User.CoreColor, 0.5), step(0.6, frac(Particles.MaterialRandom * 13.7)))'
+
+
+# 光の筋の色：粒ごとにシアン・ライトブルー・ライトグリーンへ振り分ける（およそ 4:3:3）。
+STREAK_TINT = ('((frac(Particles.MaterialRandom * 31.7) < 0.4) ? User.Color.rgb : '
+               '((frac(Particles.MaterialRandom * 31.7) < 0.7) ? User.SkyColor.rgb : User.AccentColor.rgb))')
 
 
 def configure_compress():
@@ -634,13 +645,24 @@ def configure_compress():
         uvar('User.BurstTime', FLOAT, {'value': .28}, DC + ': seconds from squash start until the data block bursts upward (C++)'),
         uvar('User.TailDuration', FLOAT, {'value': .5}, DC + ': seconds the residual lasts after the burst (C++)'),
         uvar('User.ShedRate', FLOAT, {'value': 320.}, DC + ': data pieces per second peeling off while squashing'),
-        uvar('User.CoreSize', FLOAT, {'value': 1.6}, DC + ': burst glow diameter in player radii'),
-        uvar('User.BeamLength', FLOAT, {'value': 2600.}, DC + ': upward beam length (cm)'),
-        uvar('User.BeamWidth', FLOAT, {'value': 40.}, DC + ': upward beam width (cm)'),
-        uvar('User.BeamDuration', FLOAT, {'value': .35}, DC + ': seconds the upward beam lasts'),
-        uvar('User.PacketRate', FLOAT, {'value': 650.}, DC + ': data pieces per second sent upward after the burst'),
-        uvar('User.PacketDuration', FLOAT, {'value': .22}, DC + ': seconds data pieces keep being sent upward'),
-        uvar('User.PacketSize', FLOAT, {'value': 7.}, DC + ': data piece size (cm)'),
+        uvar('User.PacketSize', FLOAT, {'value': 7.}, DC + ': size of data pieces peeling off while squashing (cm)'),
+        uvar('User.StreakRate', FLOAT, {'value': 1600.}, DC + ': residual: vertical light streaks per second rising right after the burst'),
+        uvar('User.StreakDuration', FLOAT, {'value': .15}, DC + ': residual: seconds light streaks keep rising'),
+        uvar('User.StreakSize', FLOAT, {'value': 42.}, DC + ': residual: light streak size (cm)'),
+        uvar('User.CoreSize', FLOAT, {'value': .5}, DC + ': residual: bright point diameter in player radii'),
+        uvar('User.OrbDelay', FLOAT, {'value': .2}, DC + ': residual: seconds after the burst until the point swells into a glowing orb'),
+        uvar('User.OrbDuration', FLOAT, {'value': .2}, DC + ': residual: seconds the glowing orb lasts'),
+        uvar('User.OrbSize', FLOAT, {'value': 4.5}, DC + ': residual: glowing orb diameter in player radii'),
+        uvar('User.BeamDelay', FLOAT, {'value': .3}, DC + ': residual: seconds after the burst until the light column shoots up'),
+        uvar('User.BeamLength', FLOAT, {'value': 2600.}, DC + ': residual: light column length (cm)'),
+        uvar('User.BeamWidth', FLOAT, {'value': 50.}, DC + ': residual: light column width (cm)'),
+        uvar('User.BeamGlowWidth', FLOAT, {'value': 4.}, DC + ': residual: soft glow around the light column, in column widths'),
+        uvar('User.BeamDuration', FLOAT, {'value': .4}, DC + ': residual: seconds the light column lasts'),
+        uvar('User.SkyColor', COLOR, {'r': .25, 'g': .62, 'b': 1., 'a': 1.}, DC + ': residual: light blue (light column core, some light streaks)'),
+        uvar('User.AccentColor', COLOR, {'r': .4, 'g': 1., 'b': .45, 'a': 1.}, DC + ': residual: light green (light streaks, glowing orb rim, light motes)'),
+        uvar('User.GreenColor', COLOR, {'r': .06, 'g': .85, 'b': .3, 'a': 1.}, DC + ': residual: green (light motes)'),
+        uvar('User.MoteRate', FLOAT, {'value': 160.}, DC + ': residual: green light motes per second drifting up around the orb and column'),
+        uvar('User.MoteSize', FLOAT, {'value': 13.}, DC + ': residual: green light mote size (cm)'),
     ])
     for em, _ in COMPRESS_EMITTERS:
         setin(em, 'EmitterUpdateScript', 'EmitterState', 'Loop Behavior', LOOP_ONCE)
@@ -653,30 +675,88 @@ def configure_compress():
                   '(frac(%s * 5.3) - 0.5) * User.Height * 0.9 * (1.0 - saturate(Emitter.Age / max(0.02, User.SquashDuration))))' % (rnd, rnd, rnd),
                   'float3((frac(%s * 11.3) - 0.5) * 160.0, (frac(%s * 17.1) - 0.5) * 160.0, 600.0 + 1000.0 * frac(%s * 23.7))' % (rnd, rnd, rnd))
 
-    # --- Core：データの塊が弾ける瞬間の光。
-    burst_at_flash('Core', 1, BURST)
-    single('Core', '0.16', 'User.Radius * User.CoreSize', 'lerp(User.Color, User.CoreColor, 0.5)', 'float3(0.0, 0.0, 0.0)',
-           '(1.0 - Particles.NormalizedAge) * (1.0 - Particles.NormalizedAge)', 'lerp(0.5, 1.2, sqrt(Particles.NormalizedAge))')
+    # ---- 弾けた後の残留（参考動画の流れ） ----
+    # --- Streaks：弾けた瞬間、体のあった所から縦の細い光の筋が一斉に昇る。
+    for mn in ['GravityForce', 'Drag']:
+        call('SetModuleEnabled', {'moduleRef': ref('Streaks', 'ParticleUpdateScript', mn), 'bEnabled': False}, quiet=True)
+    setin('Streaks', 'EmitterUpdateScript', 'SpawnRate', 'SpawnRate',
+          h('(Emitter.Age >= %s && Emitter.Age < %s + User.StreakDuration) ? User.StreakRate : 0.0' % (BURST, BURST)))
+    setin('Streaks', 'ParticleSpawnScript', 'InitializeParticle', 'Lifetime Min', f(.2))
+    setin('Streaks', 'ParticleSpawnScript', 'InitializeParticle', 'Lifetime Max', f(.38))
+    setin('Streaks', 'ParticleSpawnScript', 'InitializeParticle', 'Uniform Sprite Size Min', h('User.StreakSize * 0.5'))
+    setin('Streaks', 'ParticleSpawnScript', 'InitializeParticle', 'Uniform Sprite Size Max', h('User.StreakSize'))
+    setin('Streaks', 'ParticleSpawnScript', 'InitializeParticle', 'Sprite Rotation Mode', ROT_UNSET)
+    set_parameters('Streaks', 'ParticleSpawnScript', [
+        ('Particles.Position', POSITION, {'x': 0, 'y': 0, 'z': 0},
+         'Engine.Owner.Position + float3((frac(%s * 3.7) - 0.5) * 1.6 * User.Radius, (frac(%s * 7.9) - 0.5) * 1.6 * User.Radius, '
+         '(frac(%s * 5.3) - 0.35) * User.Height * 0.8)' % (rnd, rnd, rnd)),
+        ('Particles.Velocity', VEC3, {'x': 0, 'y': 0, 'z': 0}, 'float3(0.0, 0.0, 700.0 + 1100.0 * frac(%s * 23.7))' % rnd)])
+    set_parameters('Streaks', 'ParticleUpdateScript', [
+        ('Particles.Color', COLOR, {'r': 1, 'g': 1, 'b': 1, 'a': 1},
+         'float4(lerp(float3(1.0, 1.0, 1.0), %s, 0.95 + 0.05 * saturate(Particles.NormalizedAge * 2.0)) * 1.1, '
+         '1.0 - Particles.NormalizedAge * Particles.NormalizedAge)' % STREAK_TINT)])
+    renderer('Streaks', MI_STREAK, 'VelocityAligned', 'FaceCamera')
+
+    # --- Core：光の筋が昇った後に、中心に残る小さく明るい光の点（光の玉が膨らむまで）。
+    burst_at_flash('Core', 1, '%s + User.StreakDuration * 0.5' % BURST)
+    single('Core', 'max(0.05, User.OrbDelay - User.StreakDuration * 0.5 + 0.04)', 'User.Radius * User.CoreSize', 'lerp(User.Color, User.CoreColor, 0.3) * float4(2.0, 2.0, 2.0, 1.0)',
+           'float3(0.0, 0.0, 0.0)', '1.0 - saturate((Particles.NormalizedAge - 0.75) / 0.25)', 'lerp(0.6, 1.0, saturate(Particles.NormalizedAge / 0.3))')
     renderer('Core', MI_GLOW)
 
-    # --- Beam：弾けた所から上空へ一気に伸び、細くなって消える光の筋（Z軸に沿ってカメラを向く）。
-    burst_at_flash('Beam', 1, BURST)
-    single('Beam', 'User.BeamDuration', 'User.BeamWidth', 'lerp(User.CoreColor, float4(1.0, 1.0, 1.0, 1.0), 0.6) * float4(3.0, 3.0, 3.0, 1.0)', 'float3(0.0, 0.0, 0.0)',
-           '1.0 - saturate((Particles.NormalizedAge - 0.5) / 0.5)', '1.0')
-    grow = 'saturate(Particles.NormalizedAge / 0.25)'
+    # --- Orb：光の点が柔らかい光の玉に膨らみ、薄れて消える（芯は白、縁はシアン）。
+    burst_at_flash('Orb', 1, '%s + User.OrbDelay' % BURST)
+    single('Orb', 'User.OrbDuration', 'User.Radius * User.OrbSize',
+           'lerp(User.Color, User.AccentColor, 0.15 + 0.6 * Particles.NormalizedAge) * float4(1.1, 1.1, 1.1, 1.0)', 'float3(0.0, 0.0, 0.0)',
+           'saturate(Particles.NormalizedAge / 0.15) * (1.0 - Particles.NormalizedAge * Particles.NormalizedAge)',
+           'lerp(0.3, 1.0, sqrt(Particles.NormalizedAge))')
+    renderer('Orb', MI_GLOW)
+
+    # --- Beam：光の玉から上空へ一気に伸びる、細く鋭い光の柱（芯は白）。細くなりながら消える（Z軸に沿ってカメラを向く）。
+    burst_at_flash('Beam', 1, '%s + User.BeamDelay' % BURST)
+    single('Beam', 'User.BeamDuration', 'User.BeamWidth', 'lerp(User.SkyColor, User.Color, 0.3) * float4(1.6, 1.6, 1.6, 1.0)', 'float3(0.0, 0.0, 0.0)',
+           '1.0 - saturate((Particles.NormalizedAge - 0.45) / 0.55)', '1.0')
+    grow = 'saturate(Particles.NormalizedAge / 0.2)'
     set_parameters('Beam', 'ParticleUpdateScript', [
         ('Particles.SpriteSize', VEC2, {'x': 16, 'y': 100},
-         'float2(User.BeamWidth * (1.0 - 0.7 * Particles.NormalizedAge), max(1.0, User.BeamLength * %s))' % grow),
+         'float2(User.BeamWidth * (1.0 - 0.75 * Particles.NormalizedAge), max(1.0, User.BeamLength * %s))' % grow),
         ('Particles.Position', POSITION, {'x': 0, 'y': 0, 'z': 0},
          'Engine.Owner.Position + float3(0.0, 0.0, User.BeamLength * %s * 0.5)' % grow)])
     set_parameters('Beam', 'ParticleSpawnScript', [('Particles.SpriteAlignment', VEC3, {'x': 0, 'y': 0, 'z': 1}, 'float3(0.0, 0.0, 1.0)')])
     renderer('Beam', MI_STREAK, 'CustomAlignment', 'FaceCamera')
 
-    # --- Packets：弾けた後、ビームに沿って上空へ送られるデータ片。
-    fountain_data('Packets', '(Emitter.Age >= %s && Emitter.Age < %s + User.PacketDuration) ? User.PacketRate : 0.0' % (BURST, BURST),
-                  '0.25', '0.45',
-                  'float3((frac(%s * 3.7) - 0.5) * 14.0, (frac(%s * 7.9) - 0.5) * 14.0, (frac(%s * 5.3) - 0.5) * 10.0)' % (rnd, rnd, rnd),
-                  'float3((frac(%s * 11.3) - 0.5) * 120.0, (frac(%s * 17.1) - 0.5) * 120.0, 1800.0 + 2200.0 * frac(%s * 23.7))' % (rnd, rnd, rnd))
+    # --- BeamGlow：光の柱を包む柔らかいシアンの光（柱と同じ時刻・長さ）。
+    burst_at_flash('BeamGlow', 1, '%s + User.BeamDelay' % BURST)
+    single('BeamGlow', 'User.BeamDuration', 'User.BeamWidth', 'lerp(User.Color, User.SkyColor, 0.5) * float4(1.2, 1.2, 1.2, 1.0)', 'float3(0.0, 0.0, 0.0)',
+           '1.0 - saturate((Particles.NormalizedAge - 0.35) / 0.65)', '1.0')
+    set_parameters('BeamGlow', 'ParticleUpdateScript', [
+        ('Particles.SpriteSize', VEC2, {'x': 16, 'y': 100},
+         'float2(User.BeamWidth * User.BeamGlowWidth * (1.0 - 0.6 * Particles.NormalizedAge), max(1.0, User.BeamLength * %s))' % grow),
+        ('Particles.Position', POSITION, {'x': 0, 'y': 0, 'z': 0},
+         'Engine.Owner.Position + float3(0.0, 0.0, User.BeamLength * %s * 0.5)' % grow)])
+    set_parameters('BeamGlow', 'ParticleSpawnScript', [('Particles.SpriteAlignment', VEC3, {'x': 0, 'y': 0, 'z': 1}, 'float3(0.0, 0.0, 1.0)')])
+    renderer('BeamGlow', MI_PILLAR, 'CustomAlignment', 'FaceCamera')
+
+    # --- Motes：光の玉が膨らんでから柱が消えるまで、周りから緑・ライトグリーンの丸い光の粒がゆっくり昇る（残留期間内で消える）。
+    for mn in ['GravityForce', 'Drag']:
+        call('SetModuleEnabled', {'moduleRef': ref('Motes', 'ParticleUpdateScript', mn), 'bEnabled': False}, quiet=True)
+    setin('Motes', 'EmitterUpdateScript', 'SpawnRate', 'SpawnRate',
+          h('(Emitter.Age >= %s + User.OrbDelay && Emitter.Age < %s + User.OrbDelay + 0.25) ? User.MoteRate : 0.0' % (BURST, BURST)))
+    setin('Motes', 'ParticleSpawnScript', 'InitializeParticle', 'Lifetime Min', f(.25))
+    setin('Motes', 'ParticleSpawnScript', 'InitializeParticle', 'Lifetime Max', f(.4))
+    setin('Motes', 'ParticleSpawnScript', 'InitializeParticle', 'Uniform Sprite Size Min', h('User.MoteSize * 0.5'))
+    setin('Motes', 'ParticleSpawnScript', 'InitializeParticle', 'Uniform Sprite Size Max', h('User.MoteSize'))
+    ma = '(%s * 6.2832)' % rnd
+    set_parameters('Motes', 'ParticleSpawnScript', [
+        ('Particles.Position', POSITION, {'x': 0, 'y': 0, 'z': 0},
+         'Engine.Owner.Position + float3(cos(%s), sin(%s), 0.0) * User.Radius * (0.6 + 1.4 * frac(%s * 7.9)) '
+         '+ float3(0.0, 0.0, (frac(%s * 5.3) - 0.4) * User.Height * 0.6)' % (ma, ma, rnd, rnd)),
+        ('Particles.Velocity', VEC3, {'x': 0, 'y': 0, 'z': 0},
+         'float3(cos(%s), sin(%s), 0.0) * 60.0 + float3(0.0, 0.0, 120.0 + 260.0 * frac(%s * 23.7))' % (ma, ma, rnd))])
+    set_parameters('Motes', 'ParticleUpdateScript', [
+        ('Particles.Color', COLOR, {'r': .3, 'g': 1, 'b': .4, 'a': 1},
+         'float4(lerp(User.GreenColor.rgb, User.AccentColor.rgb, frac(%s * 13.1)) * 2.0, '
+         'saturate(Particles.NormalizedAge / 0.15) * (1.0 - Particles.NormalizedAge))' % rnd)])
+    renderer('Motes', MI_GLOW)
 
 
 # ---------------------------------------------------------------- 現れる側：データの到着と展開
@@ -712,7 +792,7 @@ def configure_expand():
     # --- BeamIn：上空から一気に降りてきて、届いた所で細くなって消える光の筋（Z軸に沿ってカメラを向く）。
     burst_at_flash('BeamIn', 1, 'max(0.0, %s - %s)' % (ARRIVE, lead))
     single('BeamIn', 'max(0.05, %s) + 0.15' % lead, 'User.BeamWidth',
-           'lerp(User.CoreColor, float4(1.0, 1.0, 1.0, 1.0), 0.6) * float4(3.0, 3.0, 3.0, 1.0)', 'float3(0.0, 0.0, 0.0)',
+           'lerp(User.Color, User.CoreColor, 0.3) * float4(2.2, 2.2, 2.2, 1.0)', 'float3(0.0, 0.0, 0.0)',
            '1.0 - saturate((Particles.NormalizedAge - 0.6) / 0.4)', '1.0')
     down = 'saturate(Particles.Age / max(0.03, %s))' % lead
     set_parameters('BeamIn', 'ParticleUpdateScript', [
@@ -860,7 +940,59 @@ def update_color(em, alpha, color):
     setin(em, 'ParticleUpdateScript', sc, 'Color', h(color))
 
 
+# 共有の光Material（捕獲のテレポート・命中の星と共通）。白い芯を弱めて、粒子の色（シアン・水色・緑）がそのまま見えるようにする。
+GLOW_TONE = {MI_GLOW: {'CoreWhite': .08, 'Intensity': 1.3}, MI_STREAK: {'CoreWhite': .06, 'Intensity': 1.5},
+             MI_PILLAR: {'CoreWhite': .08, 'Intensity': 1.1},
+             '/Game/REBoarGetch/Art/VFX/Capture/MI_CaptureTeleport_Ribbon': {'CoreWhite': .08, 'Intensity': 1.6}}
+
+
+def tone_glow_materials():
+    for path, values in GLOW_TONE.items():
+        mi = unreal.load_asset(path)
+        for k, v in values.items():
+            ML.set_material_instance_scalar_parameter_value(mi, k, v)
+        E.save_asset(path, only_if_is_dirty=False)
+        LOG.append('MI tone %s %s' % (path, values))
+
+
+# 勝利ポーズの星（M_StageClearStar）。発光を強くしすぎると星の色（黄・ライトグリーン・シアン）が白く飛ぶため、抑えた値で作り直す。
+STAR_MATERIAL = '/Game/REBoarGetch/Art/VFX/StageClear/M_StageClearStar'
+STAR_TEXTURE = '/Game/REBoarGetch/Art/VFX/StageClear/T_StageClearStar'
+STAR_EMISSIVE = 1.6
+
+
+def tone_star_material():
+    """星のMaterialを同じ構成（星テクスチャ × 粒子の色 × EmissiveStrength、不透明度＝テクスチャA × 粒子A）で作り直す。"""
+    mat = unreal.load_asset(STAR_MATERIAL)
+    tex = unreal.load_asset(STAR_TEXTURE)
+    if mat is None or tex is None:
+        raise SetupError('star material or texture not found')
+    ML.delete_all_material_expressions(mat)
+    sample = ML.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -700, 0)
+    sample.set_editor_property('texture', tex)
+    pc = ML.create_material_expression(mat, unreal.MaterialExpressionParticleColor, -700, 300)
+    strength = ML.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -700, 500)
+    strength.set_editor_property('parameter_name', 'EmissiveStrength')
+    strength.set_editor_property('default_value', STAR_EMISSIVE)
+    col = ML.create_material_expression(mat, unreal.MaterialExpressionMultiply, -400, 50)
+    ML.connect_material_expressions(sample, 'RGB', col, 'A')
+    ML.connect_material_expressions(pc, 'RGB', col, 'B')
+    emi = ML.create_material_expression(mat, unreal.MaterialExpressionMultiply, -200, 50)
+    ML.connect_material_expressions(col, '', emi, 'A')
+    ML.connect_material_expressions(strength, '', emi, 'B')
+    ML.connect_material_property(emi, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    op = ML.create_material_expression(mat, unreal.MaterialExpressionMultiply, -400, 300)
+    ML.connect_material_expressions(sample, 'A', op, 'A')
+    ML.connect_material_expressions(pc, 'A', op, 'B')
+    ML.connect_material_property(op, '', unreal.MaterialProperty.MP_OPACITY)
+    ML.recompile_material(mat)
+    E.save_asset(STAR_MATERIAL, only_if_is_dirty=False)
+    LOG.append('MATERIAL star EmissiveStrength %.2f' % STAR_EMISSIVE)
+
+
 def vfx():
+    tone_star_material()
+    tone_glow_materials()
     build_ring_mi()
     build_transfer_ring_material()
     build_form_materials()
@@ -963,6 +1095,13 @@ def wire_stage_clear(profile):
     bp = load(STAGE_CLEAR_BP)
     cdo = unreal.get_default_object(bp.generated_class())
     cdo.set_editor_property('transfer_profile', profile)
+    # 勝利ポーズの星：白い星をライトグリーンにし、黄・ライトグリーン・シアンの3色にする（白っぽさを減らす）。
+    stars = list(cdo.get_editor_property('star_colors'))
+    for i, c in enumerate(stars):
+        if c.r > .9 and c.g > .9 and c.b > .9:
+            stars[i] = unreal.LinearColor(0.35, 1.0, 0.4, 1.0)
+    cdo.set_editor_property('star_colors', stars)
+    rep['star_colors'] = [str(c) for c in stars]
     unreal.BlueprintEditorLibrary.compile_blueprint(bp)
     save(bp)
     rep['stage_clear_director'] = str(cdo.get_editor_property('transfer_profile'))
@@ -988,6 +1127,8 @@ def wire_capture(profile):
         if comp is None:
             raise SetupError('CapturePresentation component not found in ' + path)
         comp.set_editor_property('squash_transfer_profile', profile)
+        # 命中の星も淡い白ではなく、はっきりしたシアンにする。
+        comp.set_editor_property('impact_color', unreal.LinearColor(0.05, 0.75, 1.0, 1.0))
         unreal.BlueprintEditorLibrary.compile_blueprint(bp)
         save(bp)
         rep['capture'][path] = str(comp.get_editor_property('squash_transfer_profile'))

@@ -27,6 +27,9 @@ namespace BoarPlayerTransferParam
 	inline const FName TailDuration(TEXT("User.TailDuration"));
 	/** フラッシュと拡がるリングの大きさの倍率（到着は1のまま。消える側は Departure.FlashScale）。 */
 	inline const FName FlashScale(TEXT("User.FlashScale"));
+	/** フラッシュで飛び散る火花・昇る光の粒の数（int）。消える側は残留をCompress VFXが出すため0にする。 */
+	inline const FName SparkCount(TEXT("User.SparkCount"));
+	inline const FName MoteCount(TEXT("User.MoteCount"));
 
 	// ---- Niagara（NS_PlayerTransferCompress：消える側の圧縮とデータ転送） ----
 	/** 潰れ始めから、データの塊が弾けて上空へ送られるまでの秒数。 */

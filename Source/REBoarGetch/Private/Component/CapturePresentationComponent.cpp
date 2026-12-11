@@ -579,6 +579,14 @@ UACFCameraSequence* UCapturePresentationComponent::ResolveFocusSequence()
 	{
 		if (UACFCameraSequence* Built = CameraPresentation->BuildSequence(this))
 		{
+			// プレイヤーと同じ転送では、捕獲確定の後に残留（光の筋→光の柱）が続くため、消えるまでカメラを残す。
+			// 組み立てたSequenceはこの捕獲専用（Transient）なので書き換えてよい。
+			if (SquashTransferProfile && SquashTransferProfile->GlowMaterial && !Built->Shots.IsEmpty())
+			{
+				float& ShotDuration = Built->Shots[0].Duration;
+				ShotDuration = FMath::Max(ShotDuration, GetTotalDuration() + TransferResidualCameraHold);
+			}
+
 			return Built;
 		}
 	}
@@ -1249,6 +1257,9 @@ void UCapturePresentationComponent::StartTransferStyleVFX(FCaptureVisualTarget& 
 	T.TeleportVFX->SetVariableFloat(BoarPlayerTransferParam::FlashTime, ScanStart + Squash.GetTotalDuration());
 	T.TeleportVFX->SetVariableFloat(BoarPlayerTransferParam::ScanDuration, Squash.ScanDuration);
 	T.TeleportVFX->SetVariableFloat(BoarPlayerTransferParam::FlashScale, Squash.FlashScale);
+	// 消える側の残留（光の筋→光の点→光の玉→光の柱）はCompress VFXが出すため、到着用の火花・光の粒は出さない。
+	T.TeleportVFX->SetVariableInt(BoarPlayerTransferParam::SparkCount, 0);
+	T.TeleportVFX->SetVariableInt(BoarPlayerTransferParam::MoteCount, 0);
 	T.TeleportVFX->SetVariableFloat(BoarPlayerTransferParam::TailDuration, TeleportTailDuration);
 	T.TeleportVFX->SetAgeUpdateMode(ENiagaraAgeUpdateMode::DesiredAge);
 	T.TeleportVFX->SetCanRenderWhileSeeking(true);
