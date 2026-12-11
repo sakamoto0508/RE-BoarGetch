@@ -248,6 +248,20 @@ def phase_at(segments, t, anim_len):
     raise ValueError('no animation at %.3f' % t)
 
 
+def anim_event_times(segments, key, event_time, anim_len):
+    """アニメーション key の位相 event_time（秒）を通過する時刻を、区間の再生速度とループを含めてすべて返す。
+    足音などAnimNotifyの時刻を、Sequence上の時刻へ置き換えるのに使う。区間の終端ちょうどは次の区間に任せる。"""
+    out = []
+    for k, t0, t1, rate, offset in segments:
+        if k != key or rate <= 0.0:
+            continue
+        t = t0 + ((event_time - offset) % anim_len) / rate
+        while t < t1 - 1e-6:
+            out.append(t)
+            t += anim_len / rate
+    return out
+
+
 def lerp_speed_rate(avg_speed, key):
     """平均の移動速度から、足が滑らない再生速度を求める。"""
     return avg_speed / FOOT_SPEED[key]

@@ -17,6 +17,8 @@
 import json
 import math
 import os
+import random
+import re
 import sys
 import time
 import traceback
@@ -48,8 +50,12 @@ ICON_MATERIAL = '/Game/UI/World/DiscoveryIcon/MI_BoarDiscoveryIcon'
 ICON_DISTANCE_CURVE = '/Game/UI/World/DiscoveryIcon/C_BoarDiscoveryIconDistanceScale'
 NS_FOOTSTEP_DUST = '/Game/REBoarGetch/Art/VFX/Common/NS_FootstepDust'
 NS_BRAKE_DUST = '/Game/REBoarGetch/Art/VFX/Boar/NS_BoarBrakeDust'
-SE_DISCOVERED = '/Game/InportAssets/Audio/SE/soundshelfstudio-ui-enemy-detected-alert-535381'
-SE_NET_SWING = '/Game/InportAssets/Audio/SE/Motion-Swish02-1'
+# SEは音源を直接持たず、ゲーム中の設定から読む（ゲーム側で音源・音量を差し替えればタイトルにも反映される）。
+GAME_PLAYER_BP = '/Game/BP/Player/BP_PlayerCharacter'
+GAME_NET_GADGET_BP = '/Game/BP/Gadget/BP_NetGadget'
+GAME_BOAR_DATA_ASSET = '/Game/DataAssets/Boar/DA_BoarDataAsset'
+GAME_AUDIO_INI = 'Config/DefaultGame.ini'
+"""音源ごとの音量（Project Settings > REBoarGetch Audio > Sound Volumes）の保存先。PythonからはこのSettingsを読めないのでiniを読む。"""
 
 # ---------------------------------------------------------------- 値
 
@@ -64,14 +70,13 @@ NET_SCALE = 0.63
 """網の大きさ（BP_NetGadgetのmushitoriamiと同じ）。"""
 MESH_YAW = -90.0
 """キャラクターMeshの前方はローカル+Yなので、Actorの+Xへ向けるための回転（BP_PlayerCharacter・BP_NormalBoarと同じ）。"""
-NET_SWING_HAND_BONE = 'hand_r'
-"""網を振る瞬間（手が最も速い時刻）を探す骨。見つからないときは NET_SWING_IMPACT_FALLBACK を使う。"""
-NET_SWING_IMPACT_FALLBACK = 0.35
-NET_SWING_SEARCH_RATIO = 0.7
-"""手の速さの最大を探す範囲（振りアニメーションの先頭からの割合。後半の戻し動作を除く）。"""
+TITLE_BOAR_ARCHETYPE = unreal.BoarArchetype.NORMAL
+"""演出のイノシシ（3体ともノーマル）のSEを読むDA_BoarDataAssetの種別。"""
 
-SE_VOLUME = {SE_DISCOVERED: 0.6, SE_NET_SWING: 2.19}
-"""SEの音量。Config/DefaultGame.iniのSoundVolumesと同じ値（ゲーム中と同じ聞こえ方にする）。"""
+SE_BOAR_KEY = 'BoarHero'
+"""イノシシのSEを鳴らす1体。3体分を鳴らすと、同じ音が少しずつずれて重なり、聞き分けにくく音も割れるため。"""
+SE_VARIATION_SEED = 1208
+"""足音のピッチの揺らぎ（ゲームと同じ範囲）の乱数の種。再実行しても同じ揺らぎにする。"""
 
 ROTOR_MESH_KEYWORD = 'WindmillRotor'
 """風車の羽根のStatic Mesh名に含まれる語。"""
@@ -408,14 +413,16 @@ def ensure_sequence(path):
 class SeqWriter:
     """1本のLevel Sequenceへキーを書く。時刻は秒で受け取り、表示フレーム（C.FPS）へ丸める。"""
 
-    def __init__(self, seq, length):
-        self.seq, self.length = seq, length
+    def __init__(self, seq, length, loop=False):
+        self.seq, self.length, self.loop = seq, length, loop
         self.frames = int(round(length * C.FPS))
         tr = seq.get_tick_resolution()
         self.ticks_per_sec = tr.numerator / tr.denominator
         self.ticks_per_frame = self.ticks_per_sec / C.FPS
         self.keys = 0
         self.bindings = {}
+        self.audio_rows = {}
+        """Audio Trackの表示名 → (Track, 行ごとの鳴り終わりフレーム)。"""
         seq.set_playback_start(0)
         seq.set_playback_end(self.frames)
 
@@ -521,18 +528,43 @@ class SeqWriter:
         sec.set_section_end_behavior(unreal.NiagaraSystemSpawnSectionEndBehavior.SET_SYSTEM_INACTIVE)
         sec.set_age_update_mode(unreal.NiagaraAgeUpdateMode.TICK_DELTA_TIME)
 
-    def sound(self, sound_path, t):
-        snd = unreal.load_asset(sound_path)
-        track = self.seq.add_track(unreal.MovieSceneAudioTrack)
-        track.set_display_name(snd.get_name())
-        sec = track.add_section()
+    def sound(self, track_name, snd, t, volume, pitch=1.0, active=True):
+        """snd を t 秒から1回鳴らす区間を、表示名 track_name のAudio Track（2D）へ足す。
+        Trackは音の種類ごとに分け、Sequencerで種類ごとに音量を調整・聞き比べできるようにする。
+        ループでは終わりをはみ出す分を、先頭より前から始まる区間としてもう1つ置く（継ぎ目で音が途切れない）。"""
+        length = max(1, int(math.ceil(snd.get_editor_property('duration') / pitch * C.FPS)))
         f0 = self.f(t)
-        sec.set_range(f0, min(f0 + max(1, int(math.ceil(snd.get_editor_property("duration") * C.FPS))), self.frames))
+        starts = [f0]
+        if self.loop and f0 + length > self.frames:
+            starts.append(f0 - self.frames)
+        for start in starts:
+            self._audio_section(track_name, snd, start, start + length, volume, pitch, active)
+
+    def _audio_section(self, track_name, snd, f0, f1, volume, pitch, active):
+        if track_name not in self.audio_rows:
+            track = self.seq.add_track(unreal.MovieSceneAudioTrack)
+            track.set_display_name(track_name)
+            self.audio_rows[track_name] = (track, [])
+        track, row_ends = self.audio_rows[track_name]
+        # 前の音が鳴り終わる前に次が始まるときは別の行に置く。同じ行で区間が重なると、Sequencer上で後ろの区間が隠れて調整できない。
+        row = next((i for i, end in enumerate(row_ends) if end <= f0), len(row_ends))
+        if row == len(row_ends):
+            row_ends.append(f1)
+        else:
+            row_ends[row] = f1
+        sec = track.add_section()
+        sec.set_row_index(row)
+        sec.set_range(f0, min(f1, self.frames))
         sec.set_sound(snd)
+        # 区間の長さは音の長さに合わせてあるので、繰り返し再生はしない。
+        sec.set_editor_property('looping', False)
+        sec.set_is_active(active)
         for ch in sec.get_all_channels():
-            if 'Volume' in str(ch.channel_name):
-                ch.set_default(SE_VOLUME.get(sound_path, 1.0))
-        return sec
+            name = str(ch.channel_name)
+            if 'Volume' in name:
+                ch.set_default(volume)
+            elif 'Pitch' in name:
+                ch.set_default(pitch)
 
     def camera_cuts(self, cuts):
         track = self.seq.add_track(unreal.MovieSceneCameraCutTrack)
@@ -673,26 +705,167 @@ def write_icon(w, boar):
         w.keys += 5
 
 
-def net_swing_impact(anim):
-    """網を振るアニメーションで右手が最も速く動く時刻（秒）。網を振る音をここに合わせる。"""
-    try:
-        length = anim.get_play_length()
-        n = int(length * C.FPS * NET_SWING_SEARCH_RATIO)
-        prev, best, best_t = None, -1.0, NET_SWING_IMPACT_FALLBACK
-        opts = unreal.AnimPoseEvaluationOptions()
-        for i in range(n + 1):
-            t = i / C.FPS
-            pose = unreal.AnimPoseExtensions.get_anim_pose_at_time(anim, t, opts)
-            p = unreal.AnimPoseExtensions.get_bone_pose(pose, NET_SWING_HAND_BONE, unreal.AnimPoseSpaces.WORLD).translation
-            if prev is not None:
-                v = (p - prev).length()
-                if v > best:
-                    best, best_t = v, t - 0.5 / C.FPS
-            prev = p
-        return best_t
-    except Exception as e:  # 骨が無いなど
-        warn('網を振る瞬間を求められません（%s）。%.2f秒を使います' % (e, NET_SWING_IMPACT_FALLBACK))
-        return NET_SWING_IMPACT_FALLBACK
+class GameSe:
+    """ゲーム中で鳴らしているSE1種類と、ゲームと同じ鳴らし方。
+    volume は音源ごとの音量（Sound Volumes）と鳴らす側の音量倍率を掛けた値。オプションのMaster・SE音量は含まない。
+    volume_range / pitch_range は1回ごとに掛ける揺らぎ（最小, 最大）。min_interval_per_foot（秒）と min_speed（cm/s）は足音の間引き条件。"""
+
+    def __init__(self, sound, volume, volume_range=(1.0, 1.0), pitch_range=(1.0, 1.0), min_interval_per_foot=0.0, min_speed=0.0):
+        self.sound, self.volume = sound, volume
+        self.volume_range, self.pitch_range = volume_range, pitch_range
+        self.min_interval_per_foot, self.min_speed = min_interval_per_foot, min_speed
+
+
+def game_sound_volumes():
+    """音源パス → Sound Volumesの音量。ゲームはここに登録した倍率を、その音源のすべての再生に掛けている（未登録は1.0）。"""
+    out = {}
+    with open(os.path.join(PROJECT_DIR, GAME_AUDIO_INI), encoding='utf-8-sig') as fp:
+        for line in fp:
+            m = re.match(r'\+SoundVolumes=\(Sound="([^"]+)",Volume=([0-9.]+)', line.strip())
+            if m:
+                out[m.group(1)] = float(m.group(2))
+    return out
+
+
+def class_defaults(bp_path):
+    bp = unreal.load_asset(bp_path)
+    if bp is None:
+        raise RuntimeError('SEを読むBlueprintがありません: %s' % bp_path)
+    return unreal.get_default_object(bp.generated_class())
+
+
+def interval(value):
+    return (value.get_editor_property('min'), value.get_editor_property('max'))
+
+
+def load_game_se():
+    """タイトルムービーに置くSEを、ゲーム中に鳴らしている設定（Player BP・網のBP・DA_BoarDataAsset）から読む。
+    ゲームで未設定のSEはゲームと同じく鳴らさない（None）。"""
+    gains = game_sound_volumes()
+
+    def se(sound, volume=1.0, **kw):
+        if sound is None:
+            return None
+        return GameSe(sound, volume * gains.get(sound.get_path_name(), 1.0), **kw)
+
+    player = class_defaults(GAME_PLAYER_BP).get_editor_property('player_audio')
+    net = class_defaults(GAME_NET_GADGET_BP)
+    archetypes = unreal.load_asset(GAME_BOAR_DATA_ASSET).get_editor_property('archetype_settings')
+    boar = next((v for k, v in archetypes.items() if k == TITLE_BOAR_ARCHETYPE), None)
+    if boar is None:
+        raise RuntimeError('%s に %s の設定がありません' % (GAME_BOAR_DATA_ASSET, TITLE_BOAR_ARCHETYPE))
+    boar = boar.get_editor_property('audio')
+    p, b = player.get_editor_property, boar.get_editor_property
+    return {
+        'PlayerFootstep': se(p('footstep'), p('footstep_volume'), volume_range=interval(p('footstep_volume_variation')),
+                             pitch_range=interval(p('footstep_pitch_variation')),
+                             min_interval_per_foot=p('footstep_min_interval_per_foot'), min_speed=p('footstep_min_speed')),
+        'PlayerDashStart': se(p('dash_start')),
+        'NetSwing': se(net.get_editor_property('use_sound'), net.get_editor_property('use_sound_volume')),
+        'BoarFootstep': se(b('footstep'), b('footstep_volume'), volume_range=interval(b('footstep_volume_variation')),
+                           pitch_range=interval(b('footstep_pitch_variation'))),
+        'BoarAlert': se(b('alert')),
+        'BoarEscapeStart': se(b('escape_start')),
+        'BoarPivotStart': se(b('pivot_start')),
+    }
+
+
+def footstep_notifies(anim_assets):
+    """アニメーション論理名 → [(位相 秒, 足の骨, 音量倍率)]。ゲームで足音を鳴らすAnimNotify_BoarFootstepだけを拾う。"""
+    out = {}
+    for key, anim in anim_assets.items():
+        out[key] = []
+        for e in unreal.AnimationLibrary.get_animation_notify_events(anim):
+            n = e.get_editor_property('notify')
+            if isinstance(n, unreal.AnimNotify_BoarFootstep):
+                out[key].append((unreal.AnimationLibrary.get_anim_notify_event_trigger_time(e),
+                                 str(n.get_editor_property('foot_bone')), n.get_editor_property('volume_multiplier')))
+    return out
+
+
+def anim_starts(actor, keys, after=None):
+    """actor のアニメーションが keys のどれかに切り替わった時刻。after を渡すと、直前のアニメーションが after のときだけ。"""
+    out, prev = [], None
+    for key, t0, _t1, _rate, _offset in actor.anims:
+        if key in keys and key != prev and (after is None or prev in after):
+            out.append(t0)
+        prev = key
+    return out
+
+
+def ground_speed(actor, t):
+    dt = 0.5 / C.FPS
+    (a, _), (b, _) = actor.pose(max(0.0, t - dt)), actor.pose(t + dt)
+    return math.hypot(b[0] - a[0], b[1] - a[1]) / (t + dt - max(0.0, t - dt))
+
+
+def saved_sound_mix(path):
+    """既存のSequenceで調整されたSEの音量と有効・無効を、Track名（SEの種類）ごとに読む。再ビルドしても調整を残すため。
+    音量はTrack内の区間の中央値（区間をまとめて選んで1つの値にした場合はその値）。区間が全部無効ならそのSEは無効のまま。
+    Trackのミュート（目のアイコン）はPythonから読めないので残らない。"""
+    if not EAS.does_asset_exist(path) or not check_owned(path):
+        return {}
+    out = {}
+    for track in unreal.load_asset(path).find_tracks_by_type(unreal.MovieSceneAudioTrack):
+        volumes, active = [], False
+        for sec in track.get_sections():
+            active = active or sec.is_active()
+            volumes += [ch.get_default() for ch in sec.get_all_channels() if 'Volume' in str(ch.channel_name)]
+        if volumes:
+            volumes.sort()
+            out[str(track.get_display_name())] = {'volume': volumes[len(volumes) // 2], 'active': active}
+    return out
+
+
+def write_sound_effects(w, choreo, game_se, notifies, anim_len, saved_mix, stats_key):
+    """ゲームと同じきっかけ（AnimNotifyの足音、状態が切り替わる瞬間）の時刻にSEを置く。
+    イベントの時刻はアニメーション区間から求めるので、振り付けを変えてもSEが付いてくる。
+    音量はSEの種類ごとに1つの値にする（Sequencerで種類ごとにまとめて調整できるように、足音の音量の揺らぎは付けない）。
+    saved_mix にある種類は、Sequencerで調整された音量と有効・無効を引き継ぐ。無い種類はゲーム中と同じ音量で置く。"""
+    rng = random.Random(SE_VARIATION_SEED)
+    stats = {}
+
+    def put(cue, t, notify_volume=1.0):
+        se = game_se.get(cue)
+        if se is None:
+            return
+        mix = saved_mix.get(cue, {'volume': se.volume * sum(se.volume_range) / 2.0, 'active': True})
+        w.sound(cue, se.sound, t, mix['volume'] * notify_volume, rng.uniform(*se.pitch_range), mix['active'])
+        stats[cue] = stats.get(cue, 0) + 1
+
+    for key, actor in choreo.items():
+        player = key == 'Player'
+        if not player and key != SE_BOAR_KEY:
+            continue
+
+        def visible(t):
+            return not any(h0 <= t < h1 for h0, h1 in actor.hidden)
+
+        cue = 'PlayerFootstep' if player else 'BoarFootstep'
+        rule = game_se.get(cue) or GameSe(None, 0.0)
+        steps = [(t, bone, vol) for anim_key, events in notifies.items() for phase, bone, vol in events
+                 for t in C.anim_event_times(actor.anims, anim_key, phase, anim_len[anim_key])]
+        last_by_foot = {}
+        for t, bone, vol in sorted(steps):
+            # ゲームと同じ間引き：止まりかけの足音と、同じ足の短すぎる間隔の足音は鳴らさない。
+            if not visible(t) or ground_speed(actor, t) < rule.min_speed or t - last_by_foot.get(bone, -1e9) < rule.min_interval_per_foot:
+                continue
+            last_by_foot[bone] = t
+            put(cue, t, vol)
+
+        if player:
+            events = [('PlayerDashStart', anim_starts(actor, ('player_run',), after=('player_idle',))),
+                      ('NetSwing', anim_starts(actor, ('player_swing',)))]
+        else:
+            events = [('BoarAlert', anim_starts(actor, ('boar_alert',))),
+                      ('BoarEscapeStart', anim_starts(actor, ('boar_turn_l', 'boar_turn_r'))),
+                      ('BoarPivotStart', anim_starts(actor, ('boar_brace',)))]
+        for event_cue, times in events:
+            for t in times:
+                if visible(t):
+                    put(event_cue, t)
+    REPORT[stats_key] = {'sections': stats, 'kept_from_sequencer': saved_mix,
+                         'missing': sorted(k for k, v in game_se.items() if v is None)}
 
 
 def set_playback(seq_actor, seq, auto_play, loop):
@@ -732,8 +905,10 @@ def build():
     loop = C.build_loop(anim_len)
     intro, cut06, cam5 = C.build_intro(anim_len, loop)
     shots, loop_cam = C.camera_shots(intro, cut06, cam5)
-    impact = net_swing_impact(anim_assets['player_swing'])
-    REPORT.update(anim_len=anim_len, cut06=cut06, net_swing_impact=impact)
+    game_se = load_game_se()
+    notifies = footstep_notifies(anim_assets)
+    REPORT.update(anim_len=anim_len, cut06=cut06, footstep_notifies=notifies,
+                  game_se={k: (v.sound.get_path_name(), round(v.volume, 3)) if v else None for k, v in game_se.items()})
 
     chars, net, cams, seq_actors = place_actors([s[0] for s in shots])
     rotor = find_rotor()
@@ -743,6 +918,7 @@ def build():
     yield 2
 
     # ---- イントロ
+    intro_mix = saved_sound_mix(LS_INTRO)
     seq = ensure_sequence(LS_INTRO)
     w = SeqWriter(seq, C.INTRO_LENGTH)
     hard = [C.CHARGE_START, cut06]
@@ -755,21 +931,21 @@ def build():
         w.transform(cams[name], camera_samples(pose, range(f0, f1 + 1), ground), f0, f1 + 1)
         cuts.append((cams[name], t0, t1))
     w.camera_cuts(cuts)
-    w.sound(SE_DISCOVERED, C.T_ALERT)
-    w.sound(SE_NET_SWING, C.T_SWING + impact)
+    write_sound_effects(w, intro, game_se, notifies, anim_len, intro_mix, 'intro_sound')
     seq.add_marked_frame(unreal.MovieSceneMarkedFrame(frame_number=unreal.FrameNumber(int(round(cut06 * w.ticks_per_sec))), label='LogoIn'))
     REPORT['intro'] = {'frames': w.frames, 'keys': w.keys, 'bindings': len(seq.get_bindings())}
     yield 2
 
     # ---- 背景ループ
+    loop_mix = saved_sound_mix(LS_LOOP)
     seq_loop = ensure_sequence(LS_LOOP)
-    wl = SeqWriter(seq_loop, C.LOOP_LENGTH)
+    wl = SeqWriter(seq_loop, C.LOOP_LENGTH, loop=True)
     write_characters(wl, loop, chars, anim_assets, ground, [], 'loop_characters')
     write_rotor(wl, rotor, start_roll if rotor else 0.0, ROTOR_SPEED * C.LOOP_LENGTH)
     title_cam = cams['CUT06_Title']
     wl.transform(title_cam, camera_samples(loop_cam, range(wl.frames + 1), ground))
     wl.camera_cuts([(title_cam, 0.0, C.LOOP_LENGTH)])
-    wl.sound(SE_NET_SWING, C.LOOP_SWING_TIME + impact)
+    write_sound_effects(wl, loop, game_se, notifies, anim_len, loop_mix, 'loop_sound')
     REPORT['loop'] = {'frames': wl.frames, 'keys': wl.keys, 'bindings': len(seq_loop.get_bindings())}
 
     # イントロはタイトルのControllerが準備を終えてから先頭から再生するので、Auto Playにしない。
@@ -782,7 +958,7 @@ def build():
         EAS.save_loaded_asset(s, False)
     unreal.EditorLoadingAndSavingUtils.save_packages([world.get_outermost()], False)
     REPORT['seconds'] = round(time.monotonic() - t_start, 1)
-    log('COMPLETE build %s' % json.dumps({k: REPORT[k] for k in ('intro', 'loop', 'ground', 'seconds')}))
+    log('COMPLETE build %s' % json.dumps({k: REPORT[k] for k in ('intro', 'loop', 'intro_sound', 'loop_sound', 'ground', 'seconds')}))
 
 
 # ---------------------------------------------------------------- Slate Tickで少しずつ進める
