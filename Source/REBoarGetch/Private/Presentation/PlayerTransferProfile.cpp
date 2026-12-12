@@ -1,5 +1,7 @@
 #include "Presentation/PlayerTransferProfile.h"
 
+#include "NiagaraComponent.h"
+
 FBoarPlayerTransferDeparture FBoarPlayerTransferDeparture::FitTo(float Window) const
 {
 	FBoarPlayerTransferDeparture Fitted = *this;
@@ -28,4 +30,14 @@ FBoarPlayerTransferDeparture FBoarPlayerTransferDeparture::FitTo(float Window) c
 	}
 
 	return Fitted;
+}
+
+void UBoarPlayerTransferProfile::ApplyColors(UNiagaraComponent& VFX) const
+{
+	VFX.SetVariableLinearColor(BoarPlayerTransferParam::Color, Color);
+	VFX.SetVariableLinearColor(BoarPlayerTransferParam::CoreColor, CoreColor);
+	VFX.SetVariableLinearColor(BoarPlayerTransferParam::DeepColor, DeepColor);
+	VFX.SetVariableLinearColor(BoarPlayerTransferParam::SkyColor, SkyColor);
+	VFX.SetVariableLinearColor(BoarPlayerTransferParam::GreenColor, GreenColor);
+	VFX.SetVariableLinearColor(BoarPlayerTransferParam::LightGreenColor, LightGreenColor);
 }

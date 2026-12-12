@@ -585,16 +585,14 @@ void AStageClearPresentationDirector::SpawnSharedTransferVFX(float GatherDuratio
 		return;
 
 	// 収束の終わり（GatherDuration）で輪郭のスキャンが下り始め、データの塊が弾ける瞬間をフラッシュにする。残留はその後VFXTailDuration秒続く。
-	TransferComponent->SetVariableLinearColor(BoarPlayerTransferParam::Color, TransferProfile->Color);
-	TransferComponent->SetVariableLinearColor(BoarPlayerTransferParam::CoreColor, TransferProfile->CoreColor);
+	TransferProfile->ApplyColors(*TransferComponent);
 	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::Radius, Radius * TransferProfile->VFXScale);
 	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::Height, DissolveHeight * TransferProfile->VFXScale);
 	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::TailDuration, TransferProfile->VFXTailDuration);
 	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::ScanDuration, D.ScanDuration);
 	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::FlashScale, D.FlashScale);
-	// 消える側の残留（光の筋→光の点→光の玉→光の柱）はCompress VFXが出すため、到着用の火花・光の粒は出さない。
-	TransferComponent->SetVariableInt(BoarPlayerTransferParam::SparkCount, 0);
-	TransferComponent->SetVariableInt(BoarPlayerTransferParam::MoteCount, 0);
+	TransferComponent->SetVariableInt(BoarPlayerTransferParam::SparkCount, D.SparkCount);
+	TransferComponent->SetVariableInt(BoarPlayerTransferParam::MoteCount, D.MoteCount);
 	SetSharedTransferTimes(GatherDuration);
 	TransferComponent->Activate(true);
 }
@@ -869,8 +867,7 @@ void AStageClearPresentationDirector::BeginSharedSquash()
 			FVector::OneVector, false, false, ENCPoolMethod::None, true);
 		if (CompressComponent)
 		{
-			CompressComponent->SetVariableLinearColor(BoarPlayerTransferParam::Color, TransferProfile->Color);
-			CompressComponent->SetVariableLinearColor(BoarPlayerTransferParam::CoreColor, TransferProfile->CoreColor);
+			TransferProfile->ApplyColors(*CompressComponent);
 			CompressComponent->SetVariableFloat(BoarPlayerTransferParam::Radius, Radius * TransferProfile->VFXScale);
 			CompressComponent->SetVariableFloat(BoarPlayerTransferParam::Height, DissolveHeight * TransferProfile->VFXScale);
 			CompressComponent->SetVariableFloat(BoarPlayerTransferParam::SquashDuration, D.Squash.Duration);

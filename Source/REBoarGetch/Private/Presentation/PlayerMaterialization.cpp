@@ -118,8 +118,7 @@ void FBoarPlayerMaterialization::BeginTransfer(UObject* Owner, const FVector& Fo
 		return;
 
 	// 最初のBurstから設定を使えるよう、Activateより先にNiagaraへ値を渡す。
-	VFX->SetVariableLinearColor(BoarPlayerTransferParam::Color, Profile->Color);
-	VFX->SetVariableLinearColor(BoarPlayerTransferParam::CoreColor, Profile->CoreColor);
+	Profile->ApplyColors(*VFX);
 	VFX->SetVariableFloat(BoarPlayerTransferParam::Radius, Radius * Profile->VFXScale);
 	VFX->SetVariableFloat(BoarPlayerTransferParam::Height, Height * Profile->VFXScale);
 	VFX->SetVariableFloat(BoarPlayerTransferParam::FormTime, FormTime);
@@ -263,8 +262,7 @@ void FBoarPlayerMaterialization::SpawnExpandVFX(UObject* Owner, float Radius, fl
 	if (!ExpandVFX)
 		return;
 
-	ExpandVFX->SetVariableLinearColor(BoarPlayerTransferParam::Color, Profile->Color);
-	ExpandVFX->SetVariableLinearColor(BoarPlayerTransferParam::CoreColor, Profile->CoreColor);
+	Profile->ApplyColors(*ExpandVFX);
 	ExpandVFX->SetVariableFloat(BoarPlayerTransferParam::Radius, Radius * Profile->VFXScale);
 	ExpandVFX->SetVariableFloat(BoarPlayerTransferParam::Height, Height * Profile->VFXScale);
 	ExpandVFX->SetVariableFloat(BoarPlayerTransferParam::ArriveTime, ExpandStart);

@@ -1148,9 +1148,8 @@ void UCapturePresentationComponent::SpawnCompressVFX(FCaptureVisualTarget& T, co
 
 	// プレイヤーの転送と同じSystemを、捕獲の色・Boarの大きさで出す。年齢はUpdateDataConversionから実時間で指定する。
 	const FVector Extent = T.DataMesh->Bounds.BoxExtent;
-	// プレイヤーの転送と同じ色にする（Squash Transfer Profile の Color / Core Color）。
-	T.CompressVFX->SetVariableLinearColor(BoarPlayerTransferParam::Color, SquashTransferProfile->Color);
-	T.CompressVFX->SetVariableLinearColor(BoarPlayerTransferParam::CoreColor, SquashTransferProfile->CoreColor);
+	// プレイヤーの転送と同じ色にする（Squash Transfer Profile の色）。
+	SquashTransferProfile->ApplyColors(*T.CompressVFX);
 	T.CompressVFX->SetVariableFloat(BoarPlayerTransferParam::Radius, CapturePresentation::GetTransferStyleRadius(Extent));
 	T.CompressVFX->SetVariableFloat(BoarPlayerTransferParam::Height, T.CaptureHeight);
 	T.CompressVFX->SetVariableFloat(BoarPlayerTransferParam::SquashDuration, Squash.Squash.Duration);
@@ -1247,8 +1246,7 @@ void UCapturePresentationComponent::StartTransferStyleVFX(FCaptureVisualTarget& 
 
 	// Niagara内の時刻：0＝テレポート開始（エネルギー収束）、データ化の開始でスキャンが下り始め、データの塊が弾ける捕獲確定の瞬間がフラッシュ。
 	const float ScanStart = FMath::Max(0.f, MakeVisualTimeline().DataStart - GetTeleportStart());
-	T.TeleportVFX->SetVariableLinearColor(BoarPlayerTransferParam::Color, Profile->Color);
-	T.TeleportVFX->SetVariableLinearColor(BoarPlayerTransferParam::CoreColor, Profile->CoreColor);
+	Profile->ApplyColors(*T.TeleportVFX);
 	const float Radius = IsValid(T.Mesh.Get()) ? CapturePresentation::GetTransferStyleRadius(T.Mesh->Bounds.BoxExtent) : Shape.Radius;
 	T.TeleportVFX->SetVariableFloat(BoarPlayerTransferParam::Radius, Radius * Profile->VFXScale);
 	T.TeleportVFX->SetVariableFloat(BoarPlayerTransferParam::Height, Shape.Height * Profile->VFXScale);
@@ -1257,9 +1255,8 @@ void UCapturePresentationComponent::StartTransferStyleVFX(FCaptureVisualTarget& 
 	T.TeleportVFX->SetVariableFloat(BoarPlayerTransferParam::FlashTime, ScanStart + Squash.GetTotalDuration());
 	T.TeleportVFX->SetVariableFloat(BoarPlayerTransferParam::ScanDuration, Squash.ScanDuration);
 	T.TeleportVFX->SetVariableFloat(BoarPlayerTransferParam::FlashScale, Squash.FlashScale);
-	// 消える側の残留（光の筋→光の点→光の玉→光の柱）はCompress VFXが出すため、到着用の火花・光の粒は出さない。
-	T.TeleportVFX->SetVariableInt(BoarPlayerTransferParam::SparkCount, 0);
-	T.TeleportVFX->SetVariableInt(BoarPlayerTransferParam::MoteCount, 0);
+	T.TeleportVFX->SetVariableInt(BoarPlayerTransferParam::SparkCount, Squash.SparkCount);
+	T.TeleportVFX->SetVariableInt(BoarPlayerTransferParam::MoteCount, Squash.MoteCount);
 	T.TeleportVFX->SetVariableFloat(BoarPlayerTransferParam::TailDuration, TeleportTailDuration);
 	T.TeleportVFX->SetAgeUpdateMode(ENiagaraAgeUpdateMode::DesiredAge);
 	T.TeleportVFX->SetCanRenderWhileSeeking(true);

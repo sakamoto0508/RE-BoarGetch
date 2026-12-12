@@ -8,6 +8,7 @@
 #include "PlayerTransferProfile.generated.h"
 
 class UMaterialInterface;
+class UNiagaraComponent;
 class UNiagaraSystem;
 class USoundBase;
 
@@ -17,6 +18,11 @@ namespace BoarPlayerTransferParam
 	// ---- Niagara（User Parameter） ----
 	inline const FName Color(TEXT("User.Color"));
 	inline const FName CoreColor(TEXT("User.CoreColor"));
+	/** 色のメリハリ用の色（Profileの同名の色。転送の各Niagaraへ同じ値を渡す）。 */
+	inline const FName DeepColor(TEXT("User.DeepColor"));
+	inline const FName SkyColor(TEXT("User.SkyColor"));
+	inline const FName GreenColor(TEXT("User.GreenColor"));
+	inline const FName LightGreenColor(TEXT("User.LightGreenColor"));
 	inline const FName Radius(TEXT("User.Radius"));
 	inline const FName Height(TEXT("User.Height"));
 	inline const FName FormTime(TEXT("User.FormTime"));
@@ -27,7 +33,7 @@ namespace BoarPlayerTransferParam
 	inline const FName TailDuration(TEXT("User.TailDuration"));
 	/** フラッシュと拡がるリングの大きさの倍率（到着は1のまま。消える側は Departure.FlashScale）。 */
 	inline const FName FlashScale(TEXT("User.FlashScale"));
-	/** フラッシュで飛び散る火花・昇る光の粒の数（int）。消える側は残留をCompress VFXが出すため0にする。 */
+	/** フラッシュで飛び散る火花・昇る光の粒の数（int）。消える側は Departure.SparkCount / MoteCount を渡す。 */
 	inline const FName SparkCount(TEXT("User.SparkCount"));
 	inline const FName MoteCount(TEXT("User.MoteCount"));
 
@@ -91,6 +97,14 @@ struct REBOARGETCH_API FBoarPlayerTransferDeparture
 	/** 潰れ・圧縮・データの塊・上空へのビームとデータ片（NS_PlayerTransferCompress、潰れる中心に出します）。未設定なら形だけ潰れます。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Departure")
 	TObjectPtr<UNiagaraSystem> CompressVFX;
+
+	/** 消える側で共通VFX（NS_PlayerTransfer）が弾けた瞬間に飛ばす火花の数。消えた後の残留はCompress VFXが出すため既定は0。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Departure", meta = (ClampMin = "0"))
+	int32 SparkCount = 0;
+
+	/** 消える側で共通VFX（NS_PlayerTransfer）が弾けた瞬間に出す、昇る光の粒の数。既定は0（残留はCompress VFX）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Departure", meta = (ClampMin = "0"))
+	int32 MoteCount = 0;
 
 	/** スキャンの開始から、データの塊が弾けて消えるまでの秒数。 */
 	float GetTotalDuration() const { return ScanDuration + SquashDelay + Squash.Duration + Compress.Duration; }
@@ -169,6 +183,22 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Transfer|VFX")
 	FLinearColor CoreColor = FLinearColor(.75f, 1.f, 1.f);
 
+	/** 濃い水色。光柱の芯・拡がるリング・光の筋の一部など、色を締める所に使います。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Transfer|VFX")
+	FLinearColor DeepColor = FLinearColor(0.f, .35f, 1.f);
+
+	/** 水色。光の筋・データ片の一部に使います。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Transfer|VFX")
+	FLinearColor SkyColor = FLinearColor(.3f, .75f, 1.f);
+
+	/** 緑。光の粒・光の筋の一部に使います。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Transfer|VFX")
+	FLinearColor GreenColor = FLinearColor(.05f, .8f, .3f);
+
+	/** ライトグリーン。光の玉・光の柱を包む光、スキャンのリングなどに使います。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Transfer|VFX")
+	FLinearColor LightGreenColor = FLinearColor(.45f, 1.f, .5f);
+
 	// ---- Material ----
 	/** グリッド状に現れる発光した輪郭（M_PlayerTransferForm、同じ姿勢の代理Meshへ掛けます）。未設定なら形成を省き、実体化から始めます。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Transfer|Material")
@@ -201,4 +231,7 @@ public:
 	/** 実体化（フラッシュ）の瞬間に鳴らすSE。未設定なら鳴らしません。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Transfer|Audio")
 	TObjectPtr<USoundBase> MaterializeSound;
+
+	/** このProfileの色（Color・CoreColor・DeepColor・SkyColor・GreenColor・LightGreenColor）を転送のNiagaraのUser Parameterへ渡します。 */
+	void ApplyColors(UNiagaraComponent& VFX) const;
 };
