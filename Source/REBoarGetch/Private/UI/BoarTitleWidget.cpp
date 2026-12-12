@@ -3,6 +3,7 @@
 #include "Animation/WidgetAnimation.h"
 #include "Components/Button.h"
 #include "Components/Widget.h"
+#include "UI/BoarCRTFeedbackLibrary.h"
 
 namespace
 {
@@ -24,6 +25,7 @@ void UBoarTitleWidget::NativeConstruct()
 	if (OptionsButton)
 	{
 		OptionsButton->OnClicked.AddUniqueDynamic(this, &UBoarTitleWidget::HandleOptionsButtonClicked);
+		OptionsButton->OnHovered.AddUniqueDynamic(this, &UBoarTitleWidget::HandleOptionsButtonHovered);
 		if (!bPressStartShown)
 			OptionsButton->SetVisibility(ESlateVisibility::Hidden);
 	}
@@ -47,7 +49,10 @@ void UBoarTitleWidget::NativeConstruct()
 void UBoarTitleWidget::NativeDestruct()
 {
 	if (OptionsButton)
+	{
 		OptionsButton->OnClicked.RemoveDynamic(this, &UBoarTitleWidget::HandleOptionsButtonClicked);
+		OptionsButton->OnHovered.RemoveDynamic(this, &UBoarTitleWidget::HandleOptionsButtonHovered);
+	}
 
 	UnbindAllFromAnimationFinished(LogoEntrance);
 	UnbindAllFromAnimationFinished(PressStartReveal);
@@ -140,7 +145,13 @@ void UBoarTitleWidget::PlayPressStartAccepted()
 		PressStartText->SetVisibility(ESlateVisibility::Hidden);
 }
 
+void UBoarTitleWidget::HandleOptionsButtonHovered()
+{
+	UBoarCRTFeedbackLibrary::PlayCRTFeedback(this, CRTFeedbackTags::Select);
+}
+
 void UBoarTitleWidget::HandleOptionsButtonClicked()
 {
+	UBoarCRTFeedbackLibrary::PlayCRTFeedback(this, CRTFeedbackTags::Select);
 	OnOptionsButtonClicked.Broadcast();
 }

@@ -47,7 +47,7 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UWidget> LogoImage;
 
-	/** PRESS STARTの文字。入力を受け付けられる段階まで非表示にする。 */
+	/** PRESS STARTの文字（または文字を含むグループ）。入力を受け付けられる段階まで非表示にする。 */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UWidget> PressStartText;
 
@@ -80,6 +80,10 @@ private:
 
 	UFUNCTION()
 	void HandleOptionsButtonClicked();
+
+	/** オプションボタンへカーソルが乗ったとき、CRT共通の選択の発光を再生する。 */
+	UFUNCTION()
+	void HandleOptionsButtonHovered();
 
 	UFUNCTION()
 	void HandlePressStartRevealFinished();

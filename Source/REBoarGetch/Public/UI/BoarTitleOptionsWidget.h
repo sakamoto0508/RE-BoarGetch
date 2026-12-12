@@ -4,6 +4,7 @@
 #include "UI/BoarSettingsWidget.h"
 #include "BoarTitleOptionsWidget.generated.h"
 
+class UBoarCRTScreen;
 class UButton;
 class UWidgetAnimation;
 
@@ -38,6 +39,10 @@ protected:
 	/** セーブリセットの項目。 */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> ResetButton;
+
+	/** パネルを包むCRT Screen。開くたびに共通の「表示開始」の信号演出を再生する。未設定ならAnimationだけで開く。 */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UBoarCRTScreen> PanelScreen;
 
 	/** パネルが開くAnimation。閉じるときは逆再生する。未設定なら瞬時に切り替える。 */
 	UPROPERTY(Transient, meta = (BindWidgetAnimOptional))

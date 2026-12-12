@@ -2,6 +2,8 @@
 
 #include "Animation/WidgetAnimation.h"
 #include "Components/Button.h"
+#include "UI/BoarCRTFeedbackLibrary.h"
+#include "UI/BoarCRTScreen.h"
 
 void UBoarTitleOptionsWidget::NativeConstruct()
 {
@@ -42,6 +44,10 @@ void UBoarTitleOptionsWidget::OpenPanel()
 	if (PanelReveal)
 		PlayAnimationForward(PanelReveal);
 
+	// Screenの自動再生は最初に作られたときだけなので、開き直したときも再生されるようここから送る。操作は待たせない。
+	if (PanelScreen)
+		PanelScreen->PlaySignalWhenVisible(EBoarCRTSignal::Transition);
+
 	FocusInitialChoice();
 }
 
@@ -49,6 +55,9 @@ void UBoarTitleOptionsWidget::ClosePanel()
 {
 	SaveVolumes();
 	bPanelOpen = false;
+
+	// 開いた直後に閉じても、信号演出や発光を次に開くときまで残さない。
+	UBoarCRTFeedbackLibrary::StopCRTFeedback(this);
 	if (!PanelReveal)
 	{
 		SetVisibility(ESlateVisibility::Collapsed);

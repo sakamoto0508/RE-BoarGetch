@@ -46,6 +46,8 @@ PRESS_START_OUTLINE = 4         # フチの太さ（px）
 PRESS_START_OUTLINE_COLOR = (0.016, 0.030, 0.147, 1.0)
 PRESS_START_SHADOW_OFFSET = (0, 4)
 PRESS_START_SHADOW_COLOR = (0.0, 0.005, 0.03, 0.75)
+# 背景の3D画面にはRetroRenderの走査線が掛かるが、UMGには掛からない。UI共通の走査線・ノイズをロゴと文字の形の中だけに重ね、背景には二重に掛けない。
+TITLE_CRT_INTENSITY = 0.8       # UI共通のCRTの強さに掛ける倍率（オプションパネルと同じ）
 
 # ---- UMG Animation（(秒, 値) のKey列、Cubic補間）
 # ロゴ：勢いよく拡大 → 目標を少し超える → 軽く戻って弾む → 等倍（約0.5秒）
@@ -80,6 +82,38 @@ def reparent(bp, class_path):
         raise C.SetupError('reparent failed: ' + bp.get_path_name())
 
 
+def canvas_group(wbp, name):
+    """絵とCRT Overlayをまとめ、1つのAnimationで一緒に動かすための入れ物。C++はこの名前で表示を切り替える。"""
+    old = L.find_blueprint_widget(wbp, name)
+    if old is not None and not isinstance(old, unreal.Overlay) and not L.remove_widget(wbp, name):
+        raise C.SetupError('remove failed: ' + name)
+    group = C.widget(wbp, unreal.Overlay, name, CANVAS, var=True)
+    group.set_visibility(unreal.SlateVisibility.HIT_TEST_INVISIBLE)
+    group.set_editor_property('render_transform_pivot', unreal.Vector2D(0.5, 0.5))
+    return group
+
+
+def fill_slot(w):
+    slot = w.get_editor_property('slot')
+    slot.set_editor_property('horizontal_alignment', unreal.HorizontalAlignment.H_ALIGN_FILL)
+    slot.set_editor_property('vertical_alignment', unreal.VerticalAlignment.V_ALIGN_FILL)
+
+
+def press_start_text(wbp, cls, name):
+    press = C.widget(wbp, cls, name, 'PressStartText')
+    C.text(wbp, name, PRESS_START_TEXT, PRESS_START_SIZE, PRESS_START_COLOR, 'dela', C.CENTER, shadow=False)
+    font = press.get_editor_property('font')
+    font.set_editor_property('letter_spacing', PRESS_START_LETTER_SPACING)
+    outline = font.get_editor_property('outline_settings')
+    outline.set_editor_property('outline_size', PRESS_START_OUTLINE)
+    outline.set_editor_property('outline_color', unreal.LinearColor(*PRESS_START_OUTLINE_COLOR))
+    font.set_editor_property('outline_settings', outline)
+    press.set_editor_property('font', font)
+    press.set_visibility(unreal.SlateVisibility.HIT_TEST_INVISIBLE)
+    fill_slot(press)
+    return press
+
+
 def setup_widget():
     wbp = unreal.load_asset(WBP_TITLE)
     reparent(wbp, '/Script/REBoarGetch.BoarTitleWidget')
@@ -88,29 +122,25 @@ def setup_widget():
         if L.find_blueprint_widget(wbp, name) is not None and not L.remove_widget(wbp, name):
             raise C.SetupError('remove failed: ' + name)
 
-    logo = C.widget(wbp, unreal.Image, 'LogoImage', CANVAS, var=True)
-    C.set_brush(logo, unreal.load_asset(LOGO_TEXTURE), LOGO_SIZE)
+    canvas_group(wbp, 'LogoImage')
+    logo_texture = unreal.load_asset(LOGO_TEXTURE)
+    logo = C.widget(wbp, unreal.Image, 'LogoArt', 'LogoImage')
+    C.set_brush(logo, logo_texture, LOGO_SIZE)
+    logo.set_visibility(unreal.SlateVisibility.HIT_TEST_INVISIBLE)
+    fill_slot(logo)
+    fill_slot(C.overlay(wbp, 'LogoCRTOverlay', 'LogoImage', None, None, mask=logo_texture, intensity=TITLE_CRT_INTENSITY))
     C.anchors(wbp, 'LogoImage', LOGO_ANCHOR, LOGO_ANCHOR, (0.5, 0.5))
     C.layout(wbp, 'LogoImage', (0, 0), LOGO_SIZE)
-    logo.set_visibility(unreal.SlateVisibility.HIT_TEST_INVISIBLE)
-    logo.set_editor_property('render_transform_pivot', unreal.Vector2D(0.5, 0.5))
 
-    press = C.widget(wbp, unreal.TextBlock, 'PressStartText', CANVAS, var=True)
-    C.text(wbp, 'PressStartText', PRESS_START_TEXT, PRESS_START_SIZE, PRESS_START_COLOR, 'dela', C.CENTER, shadow=False)
-    font = press.get_editor_property('font')
-    font.set_editor_property('letter_spacing', PRESS_START_LETTER_SPACING)
-    outline = font.get_editor_property('outline_settings')
-    outline.set_editor_property('outline_size', PRESS_START_OUTLINE)
-    outline.set_editor_property('outline_color', unreal.LinearColor(*PRESS_START_OUTLINE_COLOR))
-    font.set_editor_property('outline_settings', outline)
-    press.set_editor_property('font', font)
+    canvas_group(wbp, 'PressStartText')
+    press = press_start_text(wbp, unreal.TextBlock, 'PressStartLabel')
     press.set_shadow_offset(unreal.Vector2D(*PRESS_START_SHADOW_OFFSET))
     press.set_shadow_color_and_opacity(unreal.LinearColor(*PRESS_START_SHADOW_COLOR))
+    # 同じ文字・フォントを重ね、文字の形の中だけに走査線を描く。
+    press_start_text(wbp, unreal.BoarCRTText, 'PressStartCRTText').set_editor_property('intensity_scale', TITLE_CRT_INTENSITY)
     C.anchors(wbp, 'PressStartText', PRESS_START_ANCHOR, PRESS_START_ANCHOR, (0.5, 0.5))
     if not L.set_canvas_slot_layout(wbp, 'PressStartText', unreal.Vector2D(0, 0), unreal.Vector2D(0, 0), True):
         raise C.SetupError('layout failed: PressStartText')
-    press.set_visibility(unreal.SlateVisibility.HIT_TEST_INVISIBLE)
-    press.set_editor_property('render_transform_pivot', unreal.Vector2D(0.5, 0.5))
 
     # 画面全体は入力もFocusも受けない（開始入力はControllerが受ける）。右上のオプションボタン（setup_title_options.py）だけはクリックを受ける。
     root = L.find_blueprint_widget(wbp, 'TitleSafeZone')

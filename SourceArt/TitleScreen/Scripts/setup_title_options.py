@@ -21,6 +21,7 @@ import crt_common as C  # noqa: E402
 
 L = unreal.BoarUIAuthoringLibrary
 V = unreal.SlateVisibility
+SIGNAL = unreal.BoarCRTSignal
 H = unreal.HorizontalAlignment
 VA = unreal.VerticalAlignment
 
@@ -54,6 +55,12 @@ ICON_SIZE = 26
 # ---- 開閉Animation（(秒, 値) のKey列）。閉じるときは逆再生する。ボタンのある右上を支点に広がる。
 REVEAL_OPACITY = [(0.0, 0.0), (0.14, 1.0)]
 REVEAL_SCALE = [(0.0, 0.88), (0.14, 1.0)]
+
+# ---- CRT（共通のOverlay・信号演出・発光に掛ける倍率。強さそのものは Project Settings > Boar CRT UI）
+PANEL_CRT_INTENSITY = 0.8
+PANEL_SIGNAL_DURATION, PANEL_SIGNAL_DISTORTION = 0.45, 0.4  # 何度も開くので短く、文字が読めるよう弱く
+NOTICE_SIGNAL_DURATION, NOTICE_SIGNAL_DISTORTION = 0.6, 0.6  # 確認・失敗のダイアログ
+SUCCESS_SIGNAL_DURATION = 2.4   # 成功は信号を乱さず、金色の光の走査を見せる
 
 # ---- ダイアログ
 DIALOG = (760, 500)
@@ -125,6 +132,16 @@ def danger_entry(wbp, entry):
     e.set_editor_property('normal_label_opacity', 1.0)
 
 
+def tagged_glow(wbp, name, parent, material, mask, tag, duration, padding=(0, 0, 0, 0), box_margin=None):
+    """C++が送るタグに合わせて光る、共通の発光。"""
+    g = C.glow(wbp, name, parent, None, None, C.DST + '/' + material, duration_scale=duration, mask=tex(mask))
+    C.set_brush(g, unreal.load_asset(C.DST + '/' + material), (96, 96), box_margin=box_margin)
+    g.set_editor_property('feedback_tags', [tag])
+    g.set_editor_property('feedback_signal', SIGNAL.FOCUS)
+    slot_fill(g, padding)
+    return g
+
+
 def frame_row(wbp, content, entry, y, height):
     """contentを施設共通の枠（選択中はアンバー）で包む。"""
     if L.find_blueprint_widget(wbp, entry) is None:
@@ -144,6 +161,12 @@ def setup_title_button():
     button.set_editor_property('is_focusable', False)
     C.anchors(wbp, 'OptionsButton', (1, 0), (1, 0), (1, 0))
     C.layout(wbp, 'OptionsButton', (-EDGE_RIGHT, BUTTON_TOP), size)
+    content = C.widget(wbp, unreal.Overlay, 'OptionsButtonCRT', 'OptionsButton')
+    content.set_visibility(V.HIT_TEST_INVISIBLE)
+    slot_fill(content)
+    slot_fill(C.overlay(wbp, 'OptionsButtonCRTOverlay', 'OptionsButtonCRT', None, None, mask=tex('T_CRT_OptionsButton'), intensity=PANEL_CRT_INTENSITY))
+    tagged_glow(wbp, 'OptionsButtonGlow', 'OptionsButtonCRT', 'MI_UI_CRT_Glow_MenuFocus', 'T_CRT_OptionsButtonSelected', 'Select', 1.0)
+    L.set_child_order(wbp, 'OptionsButton', 99)
     # 開始入力はControllerが受けるので、ボタン以外はこれまでどおり入力を通す。
     C.find(wbp, 'TitleSafeZone').set_visibility(V.SELF_HIT_TEST_INVISIBLE)
     C.compile_and_save(wbp)
@@ -182,6 +205,9 @@ def volume_row(wbp, key, caption, icon_texture, y):
     slider.set_editor_property('requires_controller_lock', False)
     slider.set_editor_property('is_focusable', True)
 
+    # 動かした行だけを光らせる（共用の設定画面のC++が「Change.BGM」「Change.SE」を送る）。
+    tagged_glow(wbp, key + 'ChangeGlow', track, 'MI_UI_CRT_Glow_SSScan', 'T_CRT_ListGlowMask', 'Change.' + key, 0.7, (-12, -12, -12, -12), 0.4)
+
     icon(wbp, key + 'Icon', 'OptionsPanel', icon_texture, ICON_SIZE, LABEL, (ROW_X + 30, y + 20))
     label(wbp, key + 'Label', 'OptionsPanel', caption, 18, WHITE, 'ExtraBold', C.LEFT, (ROW_X + 66, y + 19), (140, 30))
     label(wbp, 'Text_%sValue' % key, 'OptionsPanel', '100', 20, WHITE, 'dela', C.RIGHT, (ROW_X + 210, y + 17), (106, 34))
@@ -209,8 +235,10 @@ def setup_options():
     C.widget(wbp, unreal.SafeZone, 'SafeArea', None).set_visibility(V.SELF_HIT_TEST_INVISIBLE)
     C.widget(wbp, unreal.CanvasPanel, 'ScreenCanvas', 'SafeArea').set_visibility(V.SELF_HIT_TEST_INVISIBLE)
     panel = C.widget(wbp, unreal.CanvasPanel, 'OptionsPanel', 'ScreenCanvas')
-    C.anchors(wbp, 'OptionsPanel', (1, 0), (1, 0), (1, 0))
-    C.layout(wbp, 'OptionsPanel', (-EDGE_RIGHT, PANEL_TOP), PANEL)
+    # 開くときの信号演出のため、パネルを共通のCRT Screenで包む。通常時は子を直接描くので、Render Targetは使わない。
+    C.screen(wbp, 'OptionsPanel', 'PanelScreen', duration=PANEL_SIGNAL_DURATION, distortion=PANEL_SIGNAL_DISTORTION)
+    C.anchors(wbp, 'PanelScreen', (1, 0), (1, 0), (1, 0))
+    C.layout(wbp, 'PanelScreen', (-EDGE_RIGHT, PANEL_TOP), PANEL)
     panel.set_editor_property('render_transform_pivot', unreal.Vector2D(1.0, 0.0))
     # 背景はクリックを受け止め、パネルの隙間を押してもゲーム画面へFocusが移らないようにする。
     back = C.widget(wbp, unreal.Image, 'PanelBack', 'OptionsPanel', (0, 0), PANEL)
@@ -220,7 +248,7 @@ def setup_options():
     for row in VOLUME_ROWS:
         volume_row(wbp, *row)
     reset_row(wbp)
-    C.overlay(wbp, 'OptionsCRTOverlay', 'OptionsPanel', (0, 0), PANEL, mask=tex('T_CRT_TerminalPanel'), intensity=0.8)
+    C.overlay(wbp, 'OptionsCRTOverlay', 'OptionsPanel', (0, 0), PANEL, mask=tex('T_CRT_TerminalPanel'), intensity=PANEL_CRT_INTENSITY)
     for key, _caption, _icon, y in VOLUME_ROWS:
         frame_row(wbp, key + 'Track', key + 'Entry', y, VOLUME_ROW_HEIGHT)
     frame_row(wbp, 'ResetButton', 'ResetEntry', RESET_TOP, RESET_HEIGHT)
@@ -239,8 +267,8 @@ def setup_options():
 
 
 # ---------------------------------------------------------------- 確認・結果のダイアログ
-def setup_dialog(name, heading, detail, detail_color, icon_texture, icon_color, decline, confirm=None):
-    """declineは初期フォーカスになる否定側のボタン。confirmが無ければ、そのボタンだけの通知にする。"""
+def setup_dialog(name, heading, detail, detail_color, icon_texture, icon_color, decline, confirm=None, success=False):
+    """declineは初期フォーカスになる否定側のボタン。confirmが無ければ、そのボタンだけの通知にする。successは成功の演出にする。"""
     wbp = C.duplicate(W + 'WBP_LobbyExitConfirmation_CRT', W + name)
     backdrop = C.widget(wbp, unreal.Image, 'Backdrop', 'ScreenCanvas')
     C.anchors(wbp, 'Backdrop', (0, 0), (1, 1))
@@ -271,6 +299,13 @@ def setup_dialog(name, heading, detail, detail_color, icon_texture, icon_color, 
             raise C.SetupError('remove failed: YesEntry')
     C.text(wbp, 'Guide', '選択して決定 / 戻る操作で%s' % ('キャンセル' if confirm else '閉じる'), 15, LABEL, 'Medium', C.CENTER, shadow=False,
            pos=(64, 404), box=(DIALOG[0] - 128, 28))
+    # 信号演出に合わせた発光。注意・失敗は印だけを赤く、成功はパネル全体に金色の光を通す。
+    if success:
+        C.glow(wbp, 'NoticeGlow', 'ConfirmationPanel', (0, 0), DIALOG, C.DST + '/MI_UI_CRT_Glow_Unlock', with_screen=True, mask=tex('T_CRT_TerminalPanel'))
+        C.screen(wbp, 'ConfirmationPanel', 'ConfirmScreen', show=SIGNAL.FOCUS, duration=SUCCESS_SIGNAL_DURATION, distortion=0.0)
+    else:
+        C.glow(wbp, 'NoticeGlow', 'ConfirmationPanel', (62, 52), (52, 52), C.DST + '/MI_UI_CRT_Glow_Warning', with_screen=True, mask=tex(icon_texture))
+        C.screen(wbp, 'ConfirmationPanel', 'ConfirmScreen', show=SIGNAL.WARNING, duration=NOTICE_SIGNAL_DURATION, distortion=NOTICE_SIGNAL_DISTORTION)
     L.set_child_order(wbp, 'ConfirmCRTOverlay', 99)
     C.compile_and_save(wbp)
     if confirm is None:
@@ -294,7 +329,7 @@ def main():
     setup_title_button()
     setup_options()
     setup_dialog('WBP_SaveResetConfirm', '本当にセーブデータを削除しますか？', '削除したデータは元に戻せません。', DANGER, 'T_CRT_IconWarning', DANGER, 'キャンセル', '削除する')
-    setup_dialog('WBP_SaveResetSucceeded', 'セーブデータを削除しました', '初めて遊ぶときの状態に戻りました。', LABEL, 'T_CRT_IconCheck', CYAN, 'OK')
+    setup_dialog('WBP_SaveResetSucceeded', 'セーブデータを削除しました', '初めて遊ぶときの状態に戻りました。', LABEL, 'T_CRT_IconCheck', CYAN, 'OK', success=True)
     setup_dialog('WBP_SaveResetFailed', 'セーブデータを削除できませんでした', 'データは変更されていません。', DANGER, 'T_CRT_IconWarning', DANGER, 'OK')
     setup_controller()
     unreal.log_warning('[TitleOptions] COMPLETE setup')

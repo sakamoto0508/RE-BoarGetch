@@ -5,7 +5,7 @@
 
 旧画面 WBP_LobbyStageSelect は変更しません（比較用）。ステージ入口のBP（BP_StageEntrance_Stage01 / _Redesign）は新画面を開き、
 旧画面は DefaultGame.ini の LegacyScreenClasses から Boar.UI.LegacyScreens 1 で開けます。
-中央のジオラマ（Carousel*）にはCRTの加工を掛けません。Retainerはヘッダーと情報パネルの小さな範囲だけです。
+ジオラマ（Carousel*）は背景と同じ1枚のOverlayで覆い、走査線を統一します（形を歪ませる信号演出は掛けません）。Retainerはヘッダーと情報パネルの小さな範囲だけです。
 結果は Saved/Verification/CRTUI/setup_stageselect_result.json。
 """
 import json
@@ -52,12 +52,12 @@ def centered(wbp, name, pos, size):
 def build():
     wbp = C.duplicate(W + 'WBP_LobbyStageSelect', W + 'WBP_LobbyStageSelect_CRT')
 
-    # 1) 背景の走査線：タイル画像（T_GameOver_CRTTile）をやめ、物理ピクセルに揃う共通Overlayへ。ジオラマより奥に置き、ジオラマは覆わない。
+    # 1) 背景とジオラマの走査線：タイル画像（T_GameOver_CRTTile）をやめ、物理ピクセルに揃う共通Overlayへ。
+    #    ジオラマの直後に1枚だけ置き、背景・枠・台座・ジオラマを同じ画面の映像に見せる。ヘッダーと情報パネルは自分のOverlayを持つので、その奥に置く。
     C.find(wbp, 'BackdropGrid').set_visibility(unreal.SlateVisibility.COLLAPSED)
-    C.overlay(wbp, 'BackdropCRTOverlay', 'StageSelectRoot', (0, 0), (0, 0), intensity=0.9)
+    C.overlay(wbp, 'BackdropCRTOverlay', 'StageSelectRoot', (0, 0), (0, 0), intensity=0.7)  # 主役のジオラマが暗くならないよう、パネル（0.9）より弱く
     C.anchors(wbp, 'BackdropCRTOverlay', (0, 0), (1, 1))
     C.layout(wbp, 'BackdropCRTOverlay', (0, 0), (0, 0))
-    C.L.set_child_order(wbp, 'BackdropCRTOverlay', 2)
 
     # 2) 文字：数字・ステージ番号はDela Gothic One、小さな日本語ラベルは読みやすいM PLUS 1pへ。
     C.text(wbp, 'StageName', None, 19, WHITE, 'ExtraBold', C.CENTER, shadow=True)
@@ -98,7 +98,11 @@ def build():
            mask=tex('T_SS_Pedestal'))
     centered(wbp, 'PedestalGlow', (-540, -70), (1080, 340))
     # 台座の光はジオラマ（Carousel*）より奥、台座画像（背景・Overlay・枠・ヘッダー・ドームの次）の直後に置く。
-    C.L.set_child_order(wbp, 'PedestalGlow', 7)
+    # 前回の実行でOverlayがどこにあっても同じ番号になるよう、先にOverlayを末尾へ外してから数える。
+    C.L.set_child_order(wbp, 'BackdropCRTOverlay', 99)
+    C.L.set_child_order(wbp, 'PedestalGlow', 6)
+    # 背景(0)・旧タイル(1)・枠・ヘッダー画像・ドーム・台座(2～5)・台座の光(6)・ジオラマ3枚(7～9)の直後。
+    C.L.set_child_order(wbp, 'BackdropCRTOverlay', 10)
 
     C.compile_and_save(wbp)
     d = C.cdo(wbp)
