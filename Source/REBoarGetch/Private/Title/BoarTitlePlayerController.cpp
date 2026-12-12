@@ -289,9 +289,6 @@ void ABoarTitlePlayerController::BeginLobbyTransition()
 		return;
 	}
 
-	if (Audio)
-		Audio->PlayUISound(this, EBoarUISound::Confirm);
-
 	if (TitleWidget)
 		TitleWidget->PlayPressStartAccepted();
 

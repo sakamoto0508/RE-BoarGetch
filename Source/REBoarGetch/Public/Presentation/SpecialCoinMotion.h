@@ -22,6 +22,25 @@ struct REBOARGETCH_API FSpecialCoinIdleMotion
 	float BobPeriod = 1.75f;
 };
 
+/** 待機中にコインの面を光の帯が走り抜ける「反射」のタイミングです。時間はゲーム時間（秒）。 */
+USTRUCT(BlueprintType)
+struct REBOARGETCH_API FSpecialCoinShineMotion
+{
+	GENERATED_BODY()
+
+	/** 光の帯が面の端から端まで走り抜ける時間（秒）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpecialCoin", meta = (ClampMin = "0.05", Units = "s"))
+	float SweepDuration = 0.5f;
+
+	/** 面がカメラの正面を向く瞬間に、帯がどこまで進んでいるか（0～1）。0.5で面の中央です。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpecialCoin", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float FacingRatio = 0.6f;
+
+	/** ふちの星を出す時点の、帯の進み具合（0～1）。帯がふちへ抜けるのに合わせます。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpecialCoin", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float FlareRatio = 0.75f;
+};
+
 /** 取得演出（拡大・発光→上昇→縮小）の時間配分と大きさです。時間は取得成立からのゲーム時間（秒）。 */
 USTRUCT(BlueprintType)
 struct REBOARGETCH_API FSpecialCoinCollectTimeline
@@ -87,6 +106,19 @@ struct REBOARGETCH_API FSpecialCoinMotion
 
 	/** 位相から基準位置への上下Offset（cm、上が正）を返します。 */
 	static float GetBobOffset(const FSpecialCoinIdleState& State, const FSpecialCoinIdleMotion& Motion);
+
+	/**
+	 * 表裏どちらかの面がカメラの正面を向くまでに、あと何度回るかを返します（degree、0以上180未満）。
+	 * FaceYaw・ToCameraYawは同じ座標系のYaw（degree）。SpinDegreesPerSecondは回転の向き（符号）だけを使います。
+	 */
+	static float GetDegreesUntilFacing(float FaceYaw, float ToCameraYaw, float SpinDegreesPerSecond);
+
+	/**
+	 * 直前と今の「正面までの残り角度」から、反射を始めるフレームかを返します。
+	 * 正面を向いた時に帯がFacingRatioまで進むよう、その分だけ手前の角度をまたいだ時だけtrueです。回転が止まっていれば始まりません。
+	 */
+	static bool ShouldStartShine(float PreviousDegrees, float CurrentDegrees, float SpinDegreesPerSecond,
+	                             const FSpecialCoinShineMotion& Motion);
 
 	/**
 	 * 取得成立からElapsed秒の見た目を返します。

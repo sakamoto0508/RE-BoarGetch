@@ -9,6 +9,7 @@ class UAudioComponent;
 class USceneComponent;
 class USoundAttenuation;
 class USoundBase;
+struct FActorsInitializedParams;
 
 // @brief ゲーム全体のBGMと共通SEを一元管理するGameInstance Subsystemです。
 // GameInstanceと同じ寿命を持つため、Level遷移中もBGM再生状態と各音量設定を保持します。

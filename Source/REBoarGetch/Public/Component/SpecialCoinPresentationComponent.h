@@ -2,11 +2,11 @@
 
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
-#include "Engine/TimerHandle.h"
 #include "Presentation/SpecialCoinMotion.h"
 #include "SpecialCoinPresentationComponent.generated.h"
 
 class ASpecialCoin;
+class UNiagaraComponent;
 class UNiagaraSystem;
 class USoundBase;
 
@@ -14,7 +14,7 @@ class USoundBase;
  * 特別コインの見た目の回転・浮遊・きらめきと取得演出を担当します（演出のみ）。
  * 見た目のMeshを子にするSceneComponentで、自身の相対Transformだけを動かします。取得判定（ASpecialCoin::CollectTrigger）は動かしません。
  * 取得の成否・重複防止・記録はASpecialCoinが確定し、このComponentはその後の通知を受けて見た目を変え、最後にActorを非表示にします。
- * 表示中だけTickし、Pause中はTick・Timerとも止まります。
+ * 表示中だけTickし、Pause中は止まります。
  */
 UCLASS(ClassGroup = (Presentation), meta = (BlueprintSpawnableComponent))
 class REBOARGETCH_API USpecialCoinPresentationComponent : public USceneComponent
@@ -32,27 +32,39 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpecialCoin|Idle")
 	FSpecialCoinIdleMotion IdleMotion;
 
-	/** 待機中に時々出す小さな星（NS_SpecialCoinTwinkle）。未設定ならきらめきだけを省きます。 */
+	/** 待機中ずっとコインのまわりでまたたく星（NS_SpecialCoinSparkle）。量・大きさ・範囲はNiagaraのUser Parameterで調整します。未設定なら星だけを省きます。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpecialCoin|Idle")
+	TObjectPtr<UNiagaraSystem> SparkleEffect;
+
+	/** 反射の帯が抜けるふちで光る星（NS_SpecialCoinShineFlare）。未設定なら帯だけが走ります。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpecialCoin|Idle")
 	TObjectPtr<UNiagaraSystem> TwinkleEffect;
 
-	/** きらめきの星の色（NiagaraのUser.Colorへ渡す、Linear）。白金色。 */
+	/** 待機中の星のふちの色（NiagaraのUser.Colorへ渡す、Linear）。明るい背景でも形が残る濃い金色。中心の白はMaterial側で決めます。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpecialCoin|Idle")
-	FLinearColor TwinkleColor = FLinearColor(1.f, 0.93f, 0.7f);
+	FLinearColor TwinkleColor = FLinearColor(1.f, 0.3f, 0.f);
 
-	/** きらめきの間隔の最短（秒、ゲーム時間）。毎回この範囲から選び、複数のコインが同時に光らないようにします。 */
+	/** 反射の帯の速さと、ふちの星を出すタイミング。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpecialCoin|Idle")
+	FSpecialCoinShineMotion ShineMotion;
+
+	/** 反射の帯の位置（0～1）を渡すCustom Primitive Dataの番号。次の番号には帯の向き（-1／1、0で帯なし）を渡します。M_SpecialCoin の ShinePosition／ShineSide と一致させます。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpecialCoin|Idle", meta = (ClampMin = "0"))
+	int32 ShinePrimitiveDataIndex = 1;
+
+	/** 反射の間隔の最短（秒、ゲーム時間）。毎回この範囲から選び、その後に面がカメラを向いた時に光らせます。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpecialCoin|Idle", meta = (ClampMin = "0.1", Units = "s"))
 	float TwinkleIntervalMin = 2.0f;
 
-	/** きらめきの間隔の最長（秒、ゲーム時間）。最短より短い場合は最短を使います。 */
+	/** 反射の間隔の最長（秒、ゲーム時間）。最短より短い場合は最短を使います。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpecialCoin|Idle", meta = (ClampMin = "0.1", Units = "s"))
 	float TwinkleIntervalMax = 3.0f;
 
-	/** きらめきを出す位置の、コイン中心からの半径（このComponentのローカルYZ平面＝コインの面、cm）。金色の外周に合わせます。 */
+	/** ふちの星を出す位置の、コイン中心からの半径（等倍のコインでのcm。実際はコインの拡大率が掛かります）。金色の外周に合わせます。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpecialCoin|Idle", meta = (ClampMin = "0.0", Units = "cm"))
 	float TwinkleRadius = 21.0f;
 
-	/** きらめきを面から手前へ浮かせる距離（ローカルX、表裏のどちらかを毎回選ぶ、cm）。Meshに埋もれないようにします。 */
+	/** ふちの星をカメラ側へ浮かせる距離（等倍のコインでのcm。実際はコインの拡大率が掛かります）。Meshに埋もれないようにします。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpecialCoin|Idle", meta = (ClampMin = "0.0", Units = "cm"))
 	float TwinkleSurfaceOffset = 7.0f;
 
@@ -94,13 +106,22 @@ private:
 	/** 子のMeshへ発光の強さを渡します。値が変わったときだけRender Stateを更新します。 */
 	void ApplyGlow(float Glow);
 
-	/** 次のきらめきを予約します。取得演出中・非表示中は予約しません。 */
-	void ScheduleTwinkle();
+	/** 待機中の星を出し始めます。取得・EndPlayまで出続けます。 */
+	void StartSparkle();
 
-	/** きらめきを1回出し、次を予約します。 */
-	void SpawnTwinkle();
+	/** 待機中の反射を進めます。面がカメラを向くのに合わせて帯を走らせ、ふちで星を1回出します。カメラが無ければ何もしません。 */
+	void UpdateShine(float DeltaTime);
 
-	/** 取得演出を終え、Actorを非表示にしてTick・Timerを止めます。何度呼んでも安全です。 */
+	/** 反射の帯が抜けるふち（カメラから見て右上）に星を出します。ToCameraは水平の単位ベクトル（World）。 */
+	void SpawnShineFlare(const FVector& ToCamera);
+
+	/** 走っている反射を終え、次までの待ち時間を決めます。 */
+	void ResetShine();
+
+	/** 子のMeshへ反射の帯の位置（0～1）と向き（-1／1、0で帯なし）を渡します。 */
+	void ApplyShine(float Position, float Side);
+
+	/** 取得演出を終え、Actorを非表示にしてTickを止めます。何度呼んでも安全です。 */
 	void FinishCollect();
 
 	/** 購読中の所有コイン。所有Actorより先に消えることはないが、EndPlayの順序に依存しないよう弱参照で持ちます。 */
@@ -109,8 +130,21 @@ private:
 	/** OnCollectPresentationRequestedの購読Handle。EndPlayで解除します。 */
 	FDelegateHandle CollectRequestedHandle;
 
-	/** きらめきの予約。取得・EndPlayで解除します。 */
-	FTimerHandle TwinkleTimer;
+	/** 待機中の星。このComponentに付き、取得時に発生だけを止めます（出ている粒は自然に消える）。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UNiagaraComponent> SparkleComponent;
+
+	/** 次の反射を始められるまでの残り時間（秒）。Tickでだけ減るので、Pause中は止まります。 */
+	float ShineCooldown = 0.f;
+
+	/** 反射を始めてからの経過時間（秒）。負なら反射していません。 */
+	float ShineElapsed = -1.f;
+
+	/** 直前のTickでの、面がカメラの正面を向くまでの残り角度（degree）。 */
+	float PreviousDegreesUntilFacing = 0.f;
+
+	/** 今の反射で、ふちの星を出したか（1回だけ出すため）。 */
+	bool bShineFlareSpawned = false;
 
 	/** BeginPlay時の相対Transform（回転・浮遊・取得演出の基準）。 */
 	FTransform BaseRelativeTransform;

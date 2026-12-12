@@ -5,6 +5,9 @@ namespace SpecialCoinMotion
 	/** 1回転の角度（degree）。 */
 	constexpr float FullTurnDegrees = 360.f;
 
+	/** 表裏が入れ替わる角度（degree）。どちらの面も同じ見た目なので、半回転ごとに正面を向く。 */
+	constexpr float HalfTurnDegrees = 180.f;
+
 	/** 止まる側へ減速する補間。拡大・上昇の勢いを最初に出す。 */
 	float EaseOut(float Alpha)
 	{
@@ -45,6 +48,22 @@ FSpecialCoinIdleState FSpecialCoinMotion::Advance(const FSpecialCoinIdleState& S
 float FSpecialCoinMotion::GetBobOffset(const FSpecialCoinIdleState& State, const FSpecialCoinIdleMotion& Motion)
 {
 	return Motion.BobAmplitude * FMath::Sin(UE_TWO_PI * State.BobPhase);
+}
+
+float FSpecialCoinMotion::GetDegreesUntilFacing(float FaceYaw, float ToCameraYaw, float SpinDegreesPerSecond)
+{
+	using namespace SpecialCoinMotion;
+	const float Direction = SpinDegreesPerSecond < 0.f ? -1.f : 1.f;
+	const float Remaining = FMath::Fmod((ToCameraYaw - FaceYaw) * Direction, HalfTurnDegrees);
+	return Remaining < 0.f ? Remaining + HalfTurnDegrees : Remaining;
+}
+
+bool FSpecialCoinMotion::ShouldStartShine(float PreviousDegrees, float CurrentDegrees, float SpinDegreesPerSecond,
+                                          const FSpecialCoinShineMotion& Motion)
+{
+	// 範囲内かどうかではなく「またいだか」で判定する。待ち時間が正面の直前に明けても、途中から光って星だけが横向きで残ることがない。
+	const float LeadDegrees = FMath::Abs(SpinDegreesPerSecond) * Motion.SweepDuration * Motion.FacingRatio;
+	return PreviousDegrees > LeadDegrees && CurrentDegrees <= LeadDegrees;
 }
 
 FSpecialCoinCollectPose FSpecialCoinMotion::EvaluateCollect(float Elapsed, const FSpecialCoinCollectTimeline& Timeline)
