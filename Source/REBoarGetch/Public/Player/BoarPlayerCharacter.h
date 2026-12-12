@@ -129,6 +129,7 @@ private:
 	friend class FBoarGameplayRegressionTest;
 	friend class FBoarNetStunInterruptTest;
 	friend class FBoarPlayerStunLockTest;
+	friend class FCaptureCameraInputLockTest;
 	/** ステージ開始時のキャラクター初期化を済ませたか。 */
 	bool bStageInitialized = false;
 
@@ -391,6 +392,9 @@ private:
 	 */
 	void RefreshOrientRotationToMovement();
 
+	/** 接触ダメージを拒否するか。被弾後の無敵時間に加え、操作できない捕獲カメラ中も拒否します。 */
+	bool IsInvincible() const;
+
 	/** 無敵状態を有効にし、終了Timerをゲーム時間の秒数で設定または置き換えます。呼び出し側で期間を決定します。 */
 	void StartInvincibility(float DurationSeconds);
 
@@ -606,7 +610,7 @@ private:
 	void BroadcastStaminaChanged(bool bForce = false);
 	/** 被弾による操作制限の正本。着地待ちと回復時間の計測中を含み、FinishStunで解除します。 */
 	bool bIsStunned = false;
-	/** 接触ダメージを拒否する無敵状態の正本。Stunと独立し、対応する終了Timerで解除します。 */
+	/** 被弾後・起き上がり後の無敵時間の正本。Stunと独立し、対応する終了Timerで解除します。 */
 	bool bIsInvincible = false;
 	/** HP0でダウンした状態です。Stun終了Timer等で通常状態へ戻さないためのガードです。 */
 	bool bIsDowned = false;

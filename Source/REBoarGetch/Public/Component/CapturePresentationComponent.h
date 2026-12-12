@@ -116,14 +116,14 @@ struct FCaptureVisualTarget
 
 	/** 現在の経過時間で、この個体のOverlayと捕獲リングを更新します。 */
 	void UpdateGlowAndRing(const FCaptureVisualTimeline& Timeline, const FCaptureGlowSettings& GlowSettings,
-		const FLinearColor& CaptureColor, float VFXScale);
+	                       const FLinearColor& CaptureColor, float VFXScale);
 
 	/**
 	 * データ化開始後の残像と粒子を更新します。RiseDistanceはcmです。
 	 * Squashを渡すと、残像は上昇・細くする代わりにその設定（データ化～転送完了の長さに収めたもの）で潰れて圧縮されます。
 	 */
 	void UpdateDataConversion(const FCaptureVisualTimeline& Timeline, float EndWidthScale, float RiseDistance,
-		const FBoarPlayerTransferDeparture* Squash = nullptr);
+	                          const FBoarPlayerTransferDeparture* Squash = nullptr);
 
 	/** 初回だけメッシュを復元して生成物を破棄します。余韻に残すVFXは呼び出し前に引き渡します。 */
 	bool RestoreVisuals();
@@ -177,6 +177,7 @@ UCLASS(ClassGroup=(Presentation), meta=(BlueprintSpawnableComponent))
 class REBOARGETCH_API UCapturePresentationComponent : public UActorComponent
 {
 	friend class FBoarStageEndRegressionTest;
+	friend class FCaptureCameraInputLockTest;
 
 	GENERATED_BODY()
 
@@ -204,25 +205,33 @@ public:
 	// ---- タイミング・局所減速 ----
 	// Hit Stop／Slowは、捕獲地点の周囲にいる未捕獲Boarだけを減速します。World全体の時間（Global Time Dilation）、
 	// Player、AI（StateTree）、Timer、Stage進行、Cage、UI・SE・VFXの時間は変えません。
+	
+	/** 捕獲Orbitカメラを再生中か（通常カメラへ戻り始めたらfalse）。 */
+	bool IsFocusCameraActive() const { return ActiveFocus.IsValid(); }
 
 	/** 網が当たった直後に周囲のBoarを止めて見せる長さ（実時間・秒）。推奨0.08～0.12秒。Net 1回につき1回だけ適用します。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Local Slow", meta=(ClampMin="0", ClampMax="0.12", Units="s"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Local Slow",
+		meta=(ClampMin="0", ClampMax="0.12", Units="s"))
 	float HitStopDuration = .1f;
 
 	/** Hit Stop後に周囲のBoarをゆっくり動かす長さ（実時間・秒）。足元リングとシアン発光を見せる時間です。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Local Slow", meta=(ClampMin="0", ClampMax="0.6", Units="s"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Local Slow",
+		meta=(ClampMin="0", ClampMax="0.6", Units="s"))
 	float SlowDuration = .27f;
 
 	/** 減速させるBoarの範囲（捕獲地点からの半径）。捕獲されたBoar自身とPlayerは対象外です。0なら周囲のBoarを減速しません。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Local Slow", meta=(ClampMin="0", ClampMax="5000", Units="cm"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Local Slow",
+		meta=(ClampMin="0", ClampMax="5000", Units="cm"))
 	float LocalSlowRadius = 1500.f;
 
 	/** Hit Stop中の周囲Boarのアニメーション再生倍率（MeshのGlobalAnimRateScale）。0に近いほど止まって見えます。初期値0.01。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Local Slow", meta=(ClampMin="0.001", ClampMax="1"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Local Slow",
+		meta=(ClampMin="0.001", ClampMax="1"))
 	float HitStopAnimRate = .01f;
 
 	/** Slow中の周囲Boarのアニメーション再生倍率（MeshのGlobalAnimRateScale）。初期値0.3。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Local Slow", meta=(ClampMin="0.01", ClampMax="1"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Local Slow",
+		meta=(ClampMin="0.01", ClampMax="1"))
 	float SlowAnimRate = .3f;
 
 	/** ONなら移動の時間倍率にアニメーション再生倍率と同じ値を使います。ABPは実際の速度から足の再生速度を合わせるため、同じ値にすると足と移動がずれません。 */
@@ -230,33 +239,40 @@ public:
 	bool bMatchMovementToAnimation = true;
 
 	/** Hit Stop中の周囲Boarの移動時間倍率（移動・加速・旋回）。MaxWalkSpeedは変えません。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Local Slow", meta=(ClampMin="0.001", ClampMax="1", EditCondition="!bMatchMovementToAnimation"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Local Slow",
+		meta=(ClampMin="0.001", ClampMax="1", EditCondition="!bMatchMovementToAnimation"))
 	float HitStopMoveScale = .01f;
 
 	/** Slow中の周囲Boarの移動時間倍率（移動・加速・旋回）。MaxWalkSpeedは変えません。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Local Slow", meta=(ClampMin="0.01", ClampMax="1", EditCondition="!bMatchMovementToAnimation"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Local Slow",
+		meta=(ClampMin="0.01", ClampMax="1", EditCondition="!bMatchMovementToAnimation"))
 	float SlowMoveScale = .3f;
 
 	/** Boarが下から上へデータ化される長さ（実時間・秒）。長くするとScanと分解をゆっくり見せられます。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Timing", meta=(ClampMin="0.05", ClampMax="0.7", Units="s"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Timing",
+		meta=(ClampMin="0.05", ClampMax="0.7", Units="s"))
 	float CaptureDissolveDuration = .3f;
 
 	/** データ化後、Boarの残像と破片が上昇して消えるまでの長さ（実時間・秒）。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Timing", meta=(ClampMin="0.05", ClampMax="0.4", Units="s"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Timing",
+		meta=(ClampMin="0.05", ClampMax="0.4", Units="s"))
 	float TransferFinishDuration = .18f;
 
 	/** Cageへ収容した直後のシアン受信エフェクトの長さ（実時間・秒）。捕獲地点の演出時間には含まれません。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Timing", meta=(ClampMin="0.05", ClampMax="0.5", Units="s"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Timing",
+		meta=(ClampMin="0.05", ClampMax="0.5", Units="s"))
 	float CageReceptionDuration = .18f;
 
 	// ---- カメラ（ACFが無いときのFOV Punch In） ----
 
 	/** 捕獲時に一時的に狭める視野角（度）。大きいほどPunch Inが強くなります。位置やCamera Actorは切り替えません。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Camera", meta=(ClampMin="0", ClampMax="20", Units="deg"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Camera",
+		meta=(ClampMin="0", ClampMax="20", Units="deg"))
 	float CameraZoomAmount = 12.f;
 
 	/** Punch Inして元の視野角へ戻るまでの時間（実時間・秒）。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Camera", meta=(ClampMin="0.01", ClampMax="1", Units="s"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Camera",
+		meta=(ClampMin="0.01", ClampMax="1", Units="s"))
 	float CameraDuration = .38f;
 
 	// ---- VFX・Material ----
@@ -317,7 +333,8 @@ public:
 	TObjectPtr<UBoarPlayerTransferProfile> SquashTransferProfile;
 
 	/** 転送完了時にBoarのデータ残像が上へ移動する距離（cm）。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Visual", meta=(ClampMin="0", ClampMax="250", Units="cm"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Visual",
+		meta=(ClampMin="0", ClampMax="250", Units="cm"))
 	float TransferRiseDistance = 105.f;
 
 	// ---- 効果音（網の命中・転送・確定・複数体の4音は「Capture Sounds」カテゴリ） ----
@@ -327,11 +344,13 @@ public:
 	TObjectPtr<USoundBase> OrbitSound;
 
 	/** Orbit Soundの音量倍率（共通のSE音量に掛けます）。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Audio", meta=(ClampMin="0", ClampMax="2"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Audio",
+		meta=(ClampMin="0", ClampMax="2"))
 	float OrbitSoundVolume = 1.f;
 
 	/** Orbitの終わりに向けてOrbit Soundを消すフェードアウトの長さ（秒）。Orbitの終わりちょうどで無音になります。Orbitが中断されたときはすぐに止めます。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Audio", meta=(ClampMin="0", ClampMax="2", Units=s))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Audio",
+		meta=(ClampMin="0", ClampMax="2", Units=s))
 	float OrbitSoundFadeOutTime = .25f;
 
 	/** 網の命中時に再生する小さなCamera Shake。Net 1回につき1回だけ再生します。振幅・周波数・Blend時間はBP_CaptureSuccessCameraShakeのClass Defaults（Root Shake Pattern）で調整します。未設定なら揺れません。 */
@@ -349,15 +368,18 @@ public:
 	FLinearColor ImpactColor = FLinearColor(1.f, .92f, .45f);
 
 	/** 命中インパクトのScale。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Visual|Impact", meta=(ClampMin="0.01", ClampMax="5"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Visual|Impact",
+		meta=(ClampMin="0.01", ClampMax="5"))
 	float ImpactVFXScale = .6f;
 
 	/** 命中インパクトを出す高さ（Boarの足元=0、頭頂=1）。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Visual|Impact", meta=(ClampMin="0", ClampMax="1"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Visual|Impact",
+		meta=(ClampMin="0", ClampMax="1"))
 	float ImpactHeightRatio = .6f;
 
 	/** 命中直後にBoarを白く光らせる長さ（実時間・秒）。その後はGlow Start Colorからの通常の発光へ移ります。0で無効。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Visual|Impact", meta=(ClampMin="0", ClampMax="0.3", Units="s"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Visual|Impact",
+		meta=(ClampMin="0", ClampMax="0.3", Units="s"))
 	float HitFlashDuration = .08f;
 
 	/** 命中直後のフラッシュの色。 */
@@ -365,13 +387,15 @@ public:
 	FLinearColor HitFlashColor = FLinearColor(1.f, 1.f, 1.f);
 
 	/** 命中直後のフラッシュの強さ（Glow MaterialのGlowAmount）。通常の発光の最大は1です。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Visual|Impact", meta=(ClampMin="0", ClampMax="5"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Visual|Impact",
+		meta=(ClampMin="0", ClampMax="5"))
 	float HitFlashGlowAmount = 2.2f;
 
 	// ---- 転送（吸い込み） ----
 
 	/** 転送完了時のデータ残像の横方向の大きさ（元=1）。上昇しながら細く吸い込まれて消えます。1で縮めません。元のBoarのMeshは変更しません。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Visual", meta=(ClampMin="0.05", ClampMax="1"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Visual",
+		meta=(ClampMin="0.05", ClampMax="1"))
 	float TransferEndWidthScale = .35f;
 
 	// ---- ACFカメラ演出。ACFの通常カメラが出ている間だけ使い、出ていなければ従来のFOV Punch In（FollowCamera）へ戻します。 ----
@@ -409,21 +433,25 @@ public:
 	TObjectPtr<UNiagaraSystem> TeleportVFX;
 
 	/** データ化（Dissolve）が始まる何秒前からテレポート光を出すか。Boarが螺旋の光に包まれてから消え始めます。捕獲確定・Cage収容の時刻は変わりません。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Timing", meta=(ClampMin="0", ClampMax="0.6", Units="s"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Timing",
+		meta=(ClampMin="0", ClampMax="0.6", Units="s"))
 	float TeleportLeadTime = .3f;
 
 	/** 捕獲確定（Boar消失）の後、光柱が弱まり光粒子が上空へ抜けて消えるまで残す長さ（User.TailDuration）。Gameplayの時刻には影響しません。Clear・GameOver・Retry・中断では即座に消します。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Timing", meta=(ClampMin="0", ClampMax="2", Units="s"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Timing",
+		meta=(ClampMin="0", ClampMax="2", Units="s"))
 	float TeleportTailDuration = .85f;
 
 	/** プレイヤーと同じ転送（Squash Transfer Profile使用時）で、捕獲確定の後もOrbitカメラを残す秒数。転送後の残留（光の筋→光の点→光の玉→光の柱）が消えるまで捕獲地点を映します。DataAssetのOrbit＋待機がこれより長ければそちらを使います。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Timing", meta=(ClampMin="0", ClampMax="2", Units="s"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Timing",
+		meta=(ClampMin="0", ClampMax="2", Units="s"))
 	float TransferResidualCameraHold = .8f;
 
 	// ---- Orbitカメラの注視点と安全確認 ----
 
 	/** 注視点の高さ（Boarの足元=0、頭頂=1）。命中時のBoundsから計算し、Focus Proxyに保持します（Boarが消えても注視点は動きません）。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Camera|Focus", meta=(ClampMin="0", ClampMax="1"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Camera|Focus",
+		meta=(ClampMin="0", ClampMax="1"))
 	float FocusHeightRatio = .5f;
 
 	/** ONなら、同じNetで複数体を捕獲したとき、注視点を捕獲したBoar群の中心へ移します（Orbitは1つのまま。Spiral OrbitのFocus Damping Timeで滑らかに移動）。 */
@@ -431,15 +459,18 @@ public:
 	bool bFocusOnGroupCenter = true;
 
 	/** Orbit開始前に、螺旋の軌道上を何点調べて壁・地形を確認するか。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Camera|Focus", meta=(ClampMin="4", ClampMax="64"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Camera|Focus",
+		meta=(ClampMin="4", ClampMax="64"))
 	int32 OrbitProbeSamples = 16;
 
 	/** 調べた点のうち、この割合を超えて塞がっていたらOrbitを省略し、通常カメラ（＋Camera Effect）のままにします。塞がりが少ない場合はOrbitを再生し、ACFのCollisionが半径を縮めて壁の内側へ入らないようにします。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Camera|Focus", meta=(ClampMin="0", ClampMax="1"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Camera|Focus",
+		meta=(ClampMin="0", ClampMax="1"))
 	float OrbitMaxBlockedFraction = .4f;
 
 	/** 注視点からカメラ位置までの距離のうち、この割合より手前で何かに当たる点を「塞がっている」とみなします。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Camera|Focus", meta=(ClampMin="0.1", ClampMax="1"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Camera|Focus",
+		meta=(ClampMin="0.1", ClampMax="1"))
 	float OrbitMinClearanceRatio = .55f;
 
 	/** テレポート光の外周色（User.Color）。シアン～淡い青。 */
@@ -451,13 +482,15 @@ public:
 	FLinearColor TeleportCoreColor = FLinearColor(.72f, .9f, 1.f);
 
 	/** テレポート光の大きさの倍率。Boarの大きさ（User.Radius・User.Height）にこの倍率を掛けて渡します。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Visual|Teleport", meta=(ClampMin="0.1", ClampMax="5"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Visual|Teleport",
+		meta=(ClampMin="0.1", ClampMax="5"))
 	float TeleportVFXScale = 1.f;
 
 	// ---- 複数体捕獲 ----
 
 	/** 1回のNetで何体以上捕獲したら複数体の強調（確定音をMulti Capture Confirm Soundにする・Multi Capture Camera Effect）を出すか。強調はNet 1回につき1回だけです。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Multi Capture", meta=(ClampMin="2", ClampMax="10"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Multi Capture",
+		meta=(ClampMin="2", ClampMax="10"))
 	int32 MultiCaptureThreshold = 2;
 
 protected:
@@ -567,7 +600,8 @@ private:
 	/** 潰れる転送で、残像が潰れ始めたときに潰れる中心へCompress VFXを出します。 */
 	void SpawnCompressVFX(FCaptureVisualTarget& T, const FBoarPlayerTransferDeparture& Squash);
 	/** プレイヤーの転送と同じ見た目：発光（収束）→頭から足元へのスキャン→グリッドの輪郭への切り替えを進めます。 */
-	void UpdateTransferStyle(FCaptureVisualTarget& T, const FCaptureVisualTimeline& Timeline, const FBoarPlayerTransferDeparture& Squash);
+	void UpdateTransferStyle(FCaptureVisualTarget& T, const FCaptureVisualTimeline& Timeline,
+	                         const FBoarPlayerTransferDeparture& Squash);
 	/** 元のMeshを隠し、同じ姿勢のグリッドの輪郭（Profile.HologramMaterial の代理Mesh）へ切り替えます。 */
 	void CreateFormProxy(FCaptureVisualTarget& T);
 	/** プレイヤーの転送VFX（Profile.TransferVFX）を、テレポート光の代わりに足元へ出します。 */

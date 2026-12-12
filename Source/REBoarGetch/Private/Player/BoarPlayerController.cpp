@@ -644,7 +644,7 @@ void ABoarPlayerController::JumpStarted()
 void ABoarPlayerController::JumpCompleted()
 {
 	// ボタンを離したことだけを通知し、CharacterMovementのJump保持を終了する。
-	if (!CanProcessGameplayInput())
+	if (!CanProcessInputRelease())
 		return;
 
 	if (ABoarPlayerCharacter* PlayerCharacter = GetBoarCharacter())
@@ -669,7 +669,7 @@ void ABoarPlayerController::GadgetStarted()
 void ABoarPlayerController::GadgetCompleted()
 {
 	// Canceledもこの関数へBindされるため、フォーカス喪失時にも押下状態を終了できる。
-	if (!CanProcessGameplayInput())
+	if (!CanProcessInputRelease())
 		return;
 
 	if (ABoarPlayerCharacter* PlayerCharacter = GetBoarCharacter())
@@ -694,7 +694,7 @@ void ABoarPlayerController::DashStarted()
 void ABoarPlayerController::DashCompleted()
 {
 	// Completed/Canceledの両方から呼ばれ、Dash速度が残らないよう必ず終了通知する。
-	if (!CanProcessGameplayInput())
+	if (!CanProcessInputRelease())
 		return;
 
 	if (ABoarPlayerCharacter* PlayerCharacter = GetBoarCharacter())
@@ -715,7 +715,7 @@ void ABoarPlayerController::GadgetModifierStarted()
 void ABoarPlayerController::GadgetModifierCompleted()
 {
 	// Canceled時にもfalseへ戻し、フォーカス復帰後に選択モードが残るのを防ぐ。
-	if (!CanProcessGameplayInput())
+	if (!CanProcessInputRelease())
 		return;
 
 	bIsGadgetModifierHeld = false;
@@ -763,7 +763,18 @@ ABoarPlayerCharacter* ABoarPlayerController::GetBoarCharacter() const
 	return Cast<ABoarPlayerCharacter>(GetPawn());
 }
 
+bool ABoarPlayerController::IsCaptureCameraActive() const
+{
+	return CapturePresentation && CapturePresentation->IsFocusCameraActive();
+}
+
 bool ABoarPlayerController::CanProcessGameplayInput() const
+{
+	// 捕獲カメラ中はPlayerが画面の中心にいないため操作させない。秒数ではなくカメラの再生状態を見て、演出の長さとずれないようにする。
+	return CanProcessInputRelease() && !IsCaptureCameraActive();
+}
+
+bool ABoarPlayerController::CanProcessInputRelease() const
 {
 	return !bGameplayInputBlocked && (!UIFlow || !UIFlow->BlocksGameplayInput()) && !bLevelTransitionRequested;
 }

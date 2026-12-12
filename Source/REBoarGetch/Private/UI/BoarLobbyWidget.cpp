@@ -371,8 +371,6 @@ void UBoarLobbyWidget::StepStage(int32 Direction)
 	const bool bStepped = Presenter->RequestStep(Direction, bUseCarousel);
 	if (bStepped)
 	{
-		PlayStageSelectSound(this, EBoarUISound::Select);
-
 		// チャンネル切替の演出は選択の結果を表すだけで、選択や入力を待たせない。
 		// 連打したときはScreen側が最短間隔で受け付けを絞り、乱れを積み重ねない。
 		PlayCRTSignals(ChannelSignalScreenNames, EBoarCRTSignal::Transition, false);

@@ -1,4 +1,5 @@
 #include "Player/BoarPlayerCharacter.h"
+#include "Player/BoarPlayerController.h"
 #include "REBoarGetch.h"
 #include "Audio/BoarAudioManagerSubsystem.h"
 #include "Engine/GameInstance.h"
@@ -700,7 +701,7 @@ void ABoarPlayerCharacter::HandleBoarContact(AActor* OtherActor)
 	// 攻撃（突進）中のイノシシに当たったときだけ被弾する。逃走・徘徊中などにぶつかっただけではスタンしない。
 	if (!Boar->IsPlayerAttackHitActive())
 		return;
-	if (!FPlayerActionRules::CanReceiveBoarContact(MakeActionStatus(), bIsInvincible))
+	if (!FPlayerActionRules::CanReceiveBoarContact(MakeActionStatus(), IsInvincible()))
 		return;
 
 	// 命中情報は被弾が成立する前の位置・移動状態から確定する（Gadget中断やノックバックで変わる前）。
@@ -1066,6 +1067,13 @@ void ABoarPlayerCharacter::RefreshOrientRotationToMovement()
 	// ガジェット使用中の被弾（BeginStun内のEndGadgetUse）でも、固定中の値を「本来の値」として覚え込まない。
 	const bool bGadgetLocksFacing = bIsGadgetInUse && !bGadgetUseAllowsMovement;
 	Move->bOrientRotationToMovement = !bIsStunned && !bGadgetLocksFacing;
+}
+
+bool ABoarPlayerCharacter::IsInvincible() const
+{
+	// 捕獲カメラ中は回避操作ができないので、カメラの再生状態をそのまま見る（Timerを持たず、中断時に無敵が残らない）。
+	const ABoarPlayerController* PC = Cast<ABoarPlayerController>(Controller);
+	return bIsInvincible || (PC && PC->IsCaptureCameraActive());
 }
 
 void ABoarPlayerCharacter::StartInvincibility(float DurationSeconds)

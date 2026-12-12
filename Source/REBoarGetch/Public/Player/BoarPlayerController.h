@@ -85,6 +85,9 @@ public:
 	void HandleClearSaveRecovered();
 	/** 終了演出からUIまでゲーム入力を遮断します（Stage進行による入力禁止。メニュー表示による禁止はUIFlowが管理します）。 */
 	void SetStageInputBlocked(bool bBlocked);
+
+	/** 捕獲Orbitカメラの再生中か。この間はGameplay入力を受け付けず、Playerは接触ダメージを受けません。 */
+	bool IsCaptureCameraActive() const;
 	/** ローカルメニューの入力状態を管理するUIFlow。ステージ選択画面などActor側のUIもここへ入力管理を委ねます。 */
 	class UBoarUIFlowComponent* GetUIFlow() const { return UIFlow; }
 	/**	 ステージクリア失敗時に操作を停止し、ゲームオーバー画面を表示します。 */
@@ -161,6 +164,7 @@ private:
 	/** LobbyLevel未設定の報告済みフラグです。 */
 	mutable bool bLobbyLevelFallbackReported = false;
 	friend class UBoarUIFlowComponent;
+	friend class FCaptureCameraInputLockTest;
 
 	/** 画面遷移とメニューの入力モードを担当するコンポーネント。 */
 	UPROPERTY(Transient)
@@ -248,7 +252,10 @@ private:
 
 	/** 任意入力の連打による複数OpenLevel要求を防ぎます。 */
 	bool bLevelTransitionRequested = false;
+	/** Gameplay入力を新しく受け付けられるか。 */
 	bool CanProcessGameplayInput() const;
+	/** ボタンを離した通知を処理できるか。捕獲カメラ中も処理し、ダッシュなどの押下状態を残しません。 */
+	bool CanProcessInputRelease() const;
 	void AddOwnedMappingContext(UInputMappingContext* Context, int32 Priority);
 	void RemoveOwnedMappingContext(UInputMappingContext* Context);
 
