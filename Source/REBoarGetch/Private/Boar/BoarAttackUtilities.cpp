@@ -1,6 +1,7 @@
 #include "Boar/BoarAttackUtilities.h"
 
 #include "Boar/BoarBase.h"
+#include "Boar/BoarChargeAttackExecutor.h"
 
 #include "AIController.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -58,7 +59,8 @@ void FBoarAttackUtilities::SaveAndStopMovement(ABoarBase& Boar, FBoarAttackMovem
 void FBoarAttackUtilities::PlayTelegraph(ABoarBase& Boar)
 {
 	Boar.OnAttackTelegraphStarted(Boar.GetAttackTelegraphDuration(), Boar.GetAttackTelegraphPlayRate());
-	Boar.PlayAttackTelegraphSound();
+	if (IsValid(&Boar) && !Boar.IsCaptured())
+		Boar.PlayAttackTelegraphSound();
 }
 
 void FBoarAttackUtilities::StartCharge(ABoarBase& Boar, const FVector& ChargeDirection, FBoarAttackMovementSnapshot& Snapshot)
@@ -73,7 +75,8 @@ void FBoarAttackUtilities::StartCharge(ABoarBase& Boar, const FVector& ChargeDir
 
 	Boar.BeginChargeHitTracking();
 	Boar.OnChargeStarted();
-	Boar.PlayBoarSound(Boar.GetAudioSettings().ChargeStart);
+	if (IsValid(&Boar) && Boar.IsPlayerAttackHitActive())
+		Boar.PlayBoarSound(Boar.GetAudioSettings().ChargeStart);
 }
 
 void FBoarAttackUtilities::StartRetreat(ABoarBase& Boar, FBoarAttackMovementSnapshot& Snapshot)
@@ -94,7 +97,8 @@ void FBoarAttackUtilities::StartRetreat(ABoarBase& Boar, FBoarAttackMovementSnap
 
 	// 突進アニメーションを突進終了に合わせて終了させる。
 	Boar.OnChargeAttackFinished();
-	Boar.PlayBoarSound(Boar.GetAudioSettings().ChargeEnd);
+	if (IsValid(&Boar))
+		Boar.PlayBoarSound(Boar.GetAudioSettings().ChargeEnd);
 }
 
 void FBoarAttackUtilities::RestoreRotation(ABoarBase& Boar, const FBoarAttackMovementSnapshot& Snapshot)
@@ -129,4 +133,77 @@ void FBoarAttackUtilities::RestoreAfterAttack(ABoarBase& Boar, FBoarAttackMoveme
 	Boar.EndChargeHitTracking();
 	RestoreRotation(Boar, Snapshot);
 	StopAndRestoreSpeed(Boar, Snapshot);
+}
+
+void FBoarAttackUtilities::BeginAttack(ABoarBase& Boar, FBoarChargeAttackExecutor& Attack, FBoarAttackMovementSnapshot& Movement)
+{
+	Attack.Begin(Boar.GetActorForwardVector());
+	SaveAndStopMovement(Boar, Movement);
+	if (IsValid(&Boar) && Attack.IsActive() && !Boar.IsCaptured())
+		PlayTelegraph(Boar);
+}
+
+EBoarAttackStep FBoarAttackUtilities::TickAttack(ABoarBase& Boar, FBoarChargeAttackExecutor& Attack,
+	FBoarAttackMovementSnapshot& Movement, float DeltaTime, const FVector& ToTarget, bool bTargetEnded)
+{
+	const float Step = Attack.AdvanceTime(DeltaTime);
+	switch (Attack.GetPhase())
+	{
+	case EBoarChargeAttackPhase::Telegraph:
+		TurnTowards(Boar, ToTarget, Step);
+		if (Attack.TryStartCharge(ToTarget, Boar.GetAttackTelegraphDuration()))
+			StartCharge(Boar, Attack.GetChargeDirection(), Movement);
+		break;
+
+	case EBoarChargeAttackPhase::Charge:
+		if (Attack.TryStartRetreat(Boar.HasChargeBlockingHit(), bTargetEnded, Boar.GetChargeMaxDuration(), Boar.GetActorLocation()))
+		{
+			// 通知からExitStateへ再入しても再通知しないよう、後退への遷移を先に確定する。
+			StartRetreat(Boar, Movement);
+			return EBoarAttackStep::RetreatStarted;
+		}
+		Boar.AddMovementInput(Attack.GetChargeDirection());
+		break;
+
+	case EBoarChargeAttackPhase::Retreat:
+	{
+		const FVector Facing = Attack.GetFacing(ToTarget);
+		TurnTowards(Boar, Facing, Step);
+		if (Attack.TryStartRecovery(Boar.GetActorLocation(), Boar.GetAttackRetreatDistance(), Boar.GetAttackRetreatSpeed()))
+		{
+			RestoreRotation(Boar, Movement);
+			StopAndRestoreSpeed(Boar, Movement);
+		}
+		else
+		{
+			Boar.AddMovementInput(-Facing);
+		}
+		break;
+	}
+
+	case EBoarChargeAttackPhase::Recovery:
+		TurnTowards(Boar, ToTarget, Step);
+		if (Attack.IsRecoveryComplete(Boar.GetAttackRecoveryDuration()))
+		{
+			FinishAttack(&Boar, Attack, Movement);
+			return EBoarAttackStep::Completed;
+		}
+		break;
+	}
+	return EBoarAttackStep::Running;
+}
+
+bool FBoarAttackUtilities::FinishAttack(ABoarBase* Boar, FBoarChargeAttackExecutor& Attack, FBoarAttackMovementSnapshot& Movement)
+{
+	const EBoarAttackCleanup Cleanup = Attack.Finish();
+	if (Cleanup == EBoarAttackCleanup::None || !IsValid(Boar))
+		return false;
+
+	RestoreAfterAttack(*Boar, Movement);
+	if (Cleanup == EBoarAttackCleanup::RestoreAndNotify)
+	{
+		Boar->OnChargeAttackFinished();
+		return true;
+	}
+	return false;
 }

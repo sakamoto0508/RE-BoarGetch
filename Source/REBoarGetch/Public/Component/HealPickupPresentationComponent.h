@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Components/SceneComponent.h"
+#include "Component/PickupPresentationComponentBase.h"
 #include "Presentation/HealPickupMotion.h"
 #include "HealPickupPresentationComponent.generated.h"
 
@@ -17,7 +17,7 @@ class USoundBase;
  * 吸い込みを終えたら所有ActorをDestroyします。表示中だけTickし、Pause中はTickも止まります。
  */
 UCLASS(ClassGroup = (Presentation), meta = (BlueprintSpawnableComponent))
-class REBOARGETCH_API UHealPickupPresentationComponent : public USceneComponent
+class REBOARGETCH_API UHealPickupPresentationComponent : public UPickupPresentationComponentBase
 {
 	GENERATED_BODY()
 
@@ -36,7 +36,7 @@ public:
 
 	/** 吸い込みの途中か。 */
 	UFUNCTION(BlueprintPure, Category = "HealPickup")
-	bool IsPlayingCollect() const { return bPlayingCollect; }
+	bool IsPlayingCollect() const { return Phase == EPhase::Collect; }
 
 	/** 出現時のポンと飛び出す動き。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HealPickup|Appear")
@@ -134,9 +134,6 @@ private:
 	/** Automation Test（HealPickupTests.cpp）がTickを直接進めて演出を確かめるためだけに内部を開きます。 */
 	friend struct FHealPickupPresentationTestAccess;
 
-	/** 演出の段階。 */
-	enum class EPhase : uint8 { Appear, Idle, Collect, Finished };
-
 	/** 相対Transformと発光を当てます。BeginPlay時の相対Transformに対するOffsetなので位置はずれません。 */
 	void ApplyRelativePose(float Offset, float Scale, float GlowScale);
 
@@ -151,12 +148,6 @@ private:
 
 	/** 吸い込みを終え、回復VFXを出して所有ActorをDestroyします。何度呼んでも安全です。 */
 	void FinishCollect();
-
-	/** 現在の段階。 */
-	EPhase Phase = EPhase::Appear;
-
-	/** BeginPlay時の相対Transform（出現・浮遊・回転の基準）。 */
-	FTransform BaseRelativeTransform;
 
 	/** 待機中の位相。出現中も回転だけは進めます。 */
 	FHealPickupIdleState IdleState;
@@ -184,9 +175,6 @@ private:
 
 	/** 回復VFXを出したか（1回だけ出すため）。 */
 	bool bRestoreSpawned = false;
-
-	/** 吸い込みの途中か。 */
-	bool bPlayingCollect = false;
 
 	/** 子Meshの発光スロットの動的マテリアル。子Meshが持つので、ここでは寿命を延ばしません。 */
 	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> GlowMaterials;

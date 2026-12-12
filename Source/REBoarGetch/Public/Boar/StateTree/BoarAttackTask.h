@@ -2,26 +2,13 @@
 
 #include "CoreMinimal.h"
 #include "Boar/BoarAttackUtilities.h"
+#include "Boar/BoarChargeAttackExecutor.h"
 #include "StateTreeTaskBase.h"
 #include "BoarStateTreeTypes.h"
 #include "BoarAttackTask.generated.h"
 
 class ACage;
 class APawn;
-
-/** 檻への突進攻撃を構成する進行フェーズです。 */
-UENUM()
-enum class EBoarChargeAttackPhase : uint8
-{
-	/** 攻撃前に停止し、プレイヤーへ突進を予告するフェーズです。 */
-	Telegraph,
-	/** 固定した方向へ高速移動し、檻との接触時にダメージを与えるフェーズです。 */
-	Charge,
-	/** 攻撃後に開始地点付近へ戻り、次の行動へ移れる状態にするフェーズです。 */
-	Retreat,
-	/** プレイヤーへの突進・後退後、その場で短く硬直するフェーズです。 */
-	Recovery
-};
 
 /** 檻攻撃タスクが外部から受け取る入力データです。 */
 USTRUCT()
@@ -37,26 +24,11 @@ struct FBoarAttackTaskInstanceData
 	UPROPERTY(EditAnywhere, Category = "Input")
 	TObjectPtr<ACage> TargetCage;
 
-	/** 現在の突進攻撃フェーズです。 */
-	EBoarChargeAttackPhase Phase = EBoarChargeAttackPhase::Telegraph;
+	/** この個体の攻撃進行。StateTreeの入力バインドには公開しません。 */
+	FBoarChargeAttackExecutor Attack;
 
-	/** 現在フェーズの経過時間です。 */
-	float PhaseElapsedTime = 0.0f;
-
-	/** 突進開始時に固定した直線方向です。 */
-	FVector ChargeDirection = FVector::ForwardVector;
-
-	/** 後退開始位置です。 */
-	FVector RetreatStartLocation = FVector::ZeroVector;
-
-	/** タスク開始前の移動設定（速度・自動回転）の控えです。 */
+	/** 攻撃中だけ所有する速度と自動回転の控え。 */
 	FBoarAttackMovementSnapshot SavedMovement;
-
-	/** 突進終了通知を送信済みかです。 */
-	bool bChargeFinishedNotified = false;
-
-	/** 終了処理の重複実行を防ぎます。 */
-	bool bCleanupCompleted = true;
 };
 
 /** 予兆・直線突進・後退・硬直の順で檻への攻撃を制御するStateTreeタスクです。プレイヤー攻撃（Attack Player）と同じ流れで、後退中も檻の方を向き続けます。 */
@@ -95,9 +67,7 @@ struct FStateTreeBoarAttackTask : public FStateTreeTaskCommonBase
 		const FStateTreeTransitionResult& Transition) const override;
 
 private:
-	/** 突進を終了して後退へ移ります。 */
-	void BeginRetreat(FInstanceDataType& InstanceData, class ABoarBase* Boar) const;
-
-	/** タスク終了時の共通復元処理です。 */
-	void FinishAttack(FInstanceDataType& InstanceData, class ABoarBase* Boar) const;
+	friend class FBoarCageAttackTest;
+	/** 檻の表面に届いた突進だけ、同期通知より先に命中を確定します。 */
+	static bool TryHitCage(FInstanceDataType& Data, class ABoarBase& Boar, ACage& Cage);
 };

@@ -12,7 +12,10 @@ class UButton;
 /** 設定画面終了時に、TitleまたはPauseへの復帰を呼び出し元に委ねる通知。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnBoarSettingsClosed);
 
-/** Title/Pause共用。親画面への復帰と入力モードは呼び出し元が管理します。 */
+/**
+ * Title/Pause共用。親画面への復帰と入力モードは呼び出し元が管理します。
+ * 音量の適用と保存はUBoarAudioManagerSubsystemが行い、この画面は値の受け渡しと、保存するタイミング（操作の確定時）の通知だけを担当します。
+ */
 UCLASS(Abstract, Blueprintable)
 class REBOARGETCH_API UBoarSettingsWidget : public UUserWidget
 {
@@ -33,6 +36,10 @@ protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
 	virtual void NativeTick(const FGeometry& Geometry, float DeltaTime) override;
+
+	/** 確定した音量の保存をAudioSubsystemへ依頼する。変わっていなければ何も書かれない。 */
+	UFUNCTION()
+	void SaveVolumes();
 
 	/** WBPでBGM音量スライダーを探すWidget名。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Settings|Bindings")

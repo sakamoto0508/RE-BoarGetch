@@ -16,12 +16,6 @@
 
 namespace HealPickupPresentation
 {
-	/** 縮小し切ったときのScaleの下限。0のTransformは向きが求まらず警告の元になるため、見えない大きさで止める。 */
-	constexpr float MinVisibleScale = 0.001f;
-
-	/** 発光の倍率がこれ以上変わったときだけマテリアルへ渡す（毎フレームの更新を避ける）。 */
-	constexpr float GlowUpdateThreshold = 0.01f;
-
 	/** NS_HealPickupRestore のUser Parameter名（ue_heal_restore_rings.py が作る）。 */
 	const FName ScaleParameter(TEXT("User.Scale"));
 	const FName RadiusParameter(TEXT("User.FrameHalfExtent"));
@@ -52,15 +46,12 @@ namespace HealPickupPresentation
 UHealPickupPresentationComponent::UHealPickupPresentationComponent()
 {
 	// 出現・待機・吸い込みの間だけ動かす。所有Actorが消えればTickも終わる。
-	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.bStartWithTickEnabled = true;
-	SetCanEverAffectNavigation(false);
 }
 
 void UHealPickupPresentationComponent::BeginPlay()
 {
 	Super::BeginPlay();
-	BaseRelativeTransform = GetRelativeTransform();
 
 	// 複数出ても揃って回らないよう、回転の初期角だけばらす（見た目だけの乱数）。
 	// 上下・発光の位相は0から始め、出現の終点と浮遊の始点を一致させる。
@@ -101,8 +92,6 @@ void UHealPickupPresentationComponent::BeginPlay()
 void UHealPickupPresentationComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	// Stage終了・Level遷移で吸い込みの途中に消える時は、回復VFXを新しく出さない（回復自体は取得時に確定済み）。
-	Phase = EPhase::Finished;
-	bPlayingCollect = false;
 	GlowMaterials.Reset();
 	BaseGlowValues.Reset();
 	Super::EndPlay(EndPlayReason);
@@ -150,7 +139,7 @@ void UHealPickupPresentationComponent::TickComponent(float DeltaTime, ELevelTick
 		const FQuat Spin(FVector::UpVector, FMath::DegreesToRadians(IdleState.SpinDegrees));
 		SetRelativeRotation(Spin * BaseRelativeTransform.GetRotation());
 		SetRelativeScale3D(BaseRelativeTransform.GetScale3D()
-			* FMath::Max(CollectStartScale * Pose.Scale, HealPickupPresentation::MinVisibleScale));
+			* FMath::Max(CollectStartScale * Pose.Scale, MinVisibleScale));
 		ApplyGlow(Pose.GlowScale);
 		break;
 	}
@@ -171,9 +160,9 @@ bool UHealPickupPresentationComponent::BeginCollect(AActor* Target)
 	GetCollectTargetLocation();
 
 	// Tickが動かない状況（Componentの登録解除中など）では吸い込みを進められないため、回復VFXだけ出して破棄は呼び出し側に任せる。
-	if (!IsRegistered() || !PrimaryComponentTick.IsTickFunctionRegistered())
+	if (!StartCollectPlayback())
 	{
-		Phase = EPhase::Finished;
+		StopPlayback();
 		SpawnRestoreEffect();
 		return false;
 	}
@@ -181,30 +170,21 @@ bool UHealPickupPresentationComponent::BeginCollect(AActor* Target)
 	// 出現の途中で取られても、その時の位置・大きさから吸い込みを始めて見た目を跳ねさせない。
 	CollectStartLocation = GetComponentLocation();
 	CollectStartScale = GetRelativeScale3D().X / FMath::Max(BaseRelativeTransform.GetScale3D().X, UE_KINDA_SMALL_NUMBER);
-	Phase = EPhase::Collect;
 	PhaseElapsed = 0.f;
-	bPlayingCollect = true;
-	SetComponentTickEnabled(true);
 	return true;
 }
 
 void UHealPickupPresentationComponent::ApplyRelativePose(float Offset, float Scale, float GlowScale)
 {
-	const FQuat Spin(FVector::UpVector, FMath::DegreesToRadians(IdleState.SpinDegrees));
-	FTransform Pose = BaseRelativeTransform;
-	Pose.SetRotation(Spin * BaseRelativeTransform.GetRotation());
-	Pose.AddToTranslation(FVector(0.f, 0.f, Offset));
-	Pose.SetScale3D(BaseRelativeTransform.GetScale3D() * FMath::Max(Scale, HealPickupPresentation::MinVisibleScale));
-	SetRelativeTransform(Pose);
+	ApplyVisualPose(IdleState.SpinDegrees, Offset, Scale);
 	ApplyGlow(GlowScale);
 }
 
 void UHealPickupPresentationComponent::ApplyGlow(float GlowScale)
 {
-	if (FMath::Abs(GlowScale - AppliedGlowScale) < HealPickupPresentation::GlowUpdateThreshold)
+	if (!UpdateGlowValue(GlowScale, AppliedGlowScale))
 		return;
 
-	AppliedGlowScale = GlowScale;
 	for (int32 Index = 0; Index < GlowMaterials.Num(); ++Index)
 	{
 		if (UMaterialInstanceDynamic* Material = GlowMaterials[Index].Get())
@@ -290,11 +270,9 @@ void UHealPickupPresentationComponent::FinishCollect()
 	if (Phase == EPhase::Finished)
 		return;
 
-	Phase = EPhase::Finished;
-	bPlayingCollect = false;
+	StopPlayback();
 	GetCollectTargetLocation();
 	SpawnRestoreEffect();
-	SetComponentTickEnabled(false);
 	if (AActor* Owner = GetOwner())
 	{
 		Owner->Destroy();

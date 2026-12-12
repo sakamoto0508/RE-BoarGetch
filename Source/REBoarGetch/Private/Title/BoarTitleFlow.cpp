@@ -63,3 +63,26 @@ void FBoarTitleFlow::CancelTransition()
 	if (State == EBoarTitleState::Transitioning)
 		State = EBoarTitleState::WaitingForInput;
 }
+
+bool FBoarTitleFlow::OpenOptions() { return Advance(EBoarTitleState::WaitingForInput, EBoarTitleState::Options); }
+bool FBoarTitleFlow::CloseOptions() { return Advance(EBoarTitleState::Options, EBoarTitleState::WaitingForInput); }
+bool FBoarTitleFlow::OpenResetConfirm() { return Advance(EBoarTitleState::Options, EBoarTitleState::ResetConfirm); }
+bool FBoarTitleFlow::CancelResetConfirm() { return Advance(EBoarTitleState::ResetConfirm, EBoarTitleState::Options); }
+bool FBoarTitleFlow::BeginReset() { return Advance(EBoarTitleState::ResetConfirm, EBoarTitleState::Resetting); }
+bool FBoarTitleFlow::FinishReset() { return Advance(EBoarTitleState::Resetting, EBoarTitleState::ResetResult); }
+bool FBoarTitleFlow::CloseResetResult() { return Advance(EBoarTitleState::ResetResult, EBoarTitleState::Options); }
+
+bool FBoarTitleFlow::IsOptionsActive() const
+{
+	return State == EBoarTitleState::Options || State == EBoarTitleState::ResetConfirm
+		|| State == EBoarTitleState::Resetting || State == EBoarTitleState::ResetResult;
+}
+
+bool FBoarTitleFlow::Advance(EBoarTitleState From, EBoarTitleState To)
+{
+	if (State != From)
+		return false;
+
+	State = To;
+	return true;
+}

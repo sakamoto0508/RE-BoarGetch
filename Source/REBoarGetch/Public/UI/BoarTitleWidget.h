@@ -4,12 +4,14 @@
 #include "Blueprint/UserWidget.h"
 #include "BoarTitleWidget.generated.h"
 
+class UButton;
 class UWidget;
 class UWidgetAnimation;
 
 /**
  * タイトルロゴとPRESS STARTを表示し、登場・明滅・決定時のUMG Animationを再生する。
- * 配置・見た目・Animationの時間はWBP_Titleで調整する。入力は受け取らず（PlayerControllerが担当）、進行の判断もしない。
+ * 配置・見た目・Animationの時間はWBP_Titleで調整する。開始入力は受け取らず（PlayerControllerが担当）、進行の判断もしない。
+ * 右上のオプションボタンは、押されたことを通知するだけで、パネルの開閉はPlayerControllerが行う。
  */
 UCLASS(Abstract)
 class REBOARGETCH_API UBoarTitleWidget : public UUserWidget
@@ -21,16 +23,20 @@ public:
 	DECLARE_MULTICAST_DELEGATE(FOnLogoEntranceFinished);
 	FOnLogoEntranceFinished OnLogoEntranceFinished;
 
+	/** 右上のオプションボタン（三本線）が押されたときの通知。 */
+	DECLARE_MULTICAST_DELEGATE(FOnOptionsButtonClicked);
+	FOnOptionsButtonClicked OnOptionsButtonClicked;
+
 	/**
 	 * ロゴを表示し、登場Animationを再生する。2回目以降は何もしない。
 	 * 再生後（またはAnimation未設定なら即時）にOnLogoEntranceFinishedを1回だけ通知する。
 	 */
 	void PlayLogoEntrance();
 
-	/** PRESS STARTを表示し、出現Animationの後に明滅を繰り返す。2回目以降は何もしない。 */
+	/** PRESS STARTとオプションボタンを表示し、出現Animationの後に明滅を繰り返す。2回目以降は何もしない。 */
 	void ShowPressStart();
 
-	/** 開始入力を受け付けた表示へ切り替える。明滅を止め、決定Animationを再生する。PRESS STARTの非表示中は何もしない。 */
+	/** 開始入力を受け付けた表示へ切り替える。明滅を止めて決定Animationを再生し、オプションボタンを押せなくする。PRESS STARTの非表示中は何もしない。 */
 	void PlayPressStartAccepted();
 
 protected:
@@ -44,6 +50,13 @@ protected:
 	/** PRESS STARTの文字。入力を受け付けられる段階まで非表示にする。 */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UWidget> PressStartText;
+
+	/**
+	 * オプションボタン。入力を受け付けられる段階まで非表示にする。
+	 * 決定キーを取られるとPRESS STARTが押せなくなるため、WBPでFocusを受けない設定にしておく。
+	 */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> OptionsButton;
 
 	/** ロゴが拡大しながら現れ、目標サイズを少し超えて戻るAnimation。 */
 	UPROPERTY(Transient, meta = (BindWidgetAnimOptional))
@@ -64,6 +77,9 @@ protected:
 private:
 	UFUNCTION()
 	void HandleLogoEntranceFinished();
+
+	UFUNCTION()
+	void HandleOptionsButtonClicked();
 
 	UFUNCTION()
 	void HandlePressStartRevealFinished();

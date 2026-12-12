@@ -10,6 +10,9 @@
 
 namespace
 {
+	/** BPで上書きできる取得半径（cm）。 */
+	constexpr float DefaultPickupRadius = 80.f;
+
 	/** 吸い込み演出の長さに足す、破棄の安全策の余裕（秒、ゲーム時間）。通常は演出の終わりに先にDestroyされる。 */
 	constexpr float CollectPresentationLifeSpanMargin = 0.5f;
 }
@@ -21,7 +24,7 @@ AHealPickup::AHealPickup()
 	PickupCollision = CreateDefaultSubobject<USphereComponent>(TEXT("PickupCollision"));
 	SetRootComponent(PickupCollision);
 	// 既定の取得範囲（半径cm）。BP／配置側で調整する。
-	PickupCollision->SetSphereRadius(80.0f);
+	PickupCollision->SetSphereRadius(DefaultPickupRadius);
 	PickupCollision->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	PickupCollision->SetCollisionObjectType(ECC_WorldDynamic);
 	PickupCollision->SetCollisionResponseToAllChannels(ECR_Ignore);
@@ -80,19 +83,7 @@ AHealPickup* AHealPickup::SpawnHealPickupDrop(const UObject* WorldContextObject,
 void AHealPickup::OnPickupBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
 	UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
-	(void)OverlappedComponent;
-	(void)OtherComp;
-	(void)OtherBodyIndex;
-	(void)bFromSweep;
-	(void)SweepResult;
-
-	ABoarPlayerCharacter* PlayerCharacter = Cast<ABoarPlayerCharacter>(OtherActor);
-	if (PlayerCharacter == nullptr || bCollected)
-		return;
-
-	// 満タン等で取れなかった時は、離れずにいる間のHP変化（被弾）で取り直せるようにする。毎フレームの判定はしない。
-	if (!TryCollect(PlayerCharacter))
-		BeginWaiting(PlayerCharacter);
+	AttemptPickup(OtherActor);
 }
 
 void AHealPickup::OnPickupEndOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
@@ -109,41 +100,75 @@ void AHealPickup::OnPickupEndOverlap(UPrimitiveComponent* OverlappedComponent, A
 
 void AHealPickup::OnWaitingHealthChanged(float CurrentHealth, float MaxHealth)
 {
-	(void)CurrentHealth;
 	(void)MaxHealth;
 
 	// HP通知の途中で呼ばれるため、ここでのHealはHealthComponentが通知後に適用する（CanHealは変化後のHPで判定済み）。
 	if (ABoarPlayerCharacter* Player = WaitingPlayer.Get())
-		TryCollect(Player);
+	{
+		if (CurrentHealth <= 0.f)
+			StopWaiting();
+		else
+			AttemptPickup(Player);
+	}
 }
 
-bool AHealPickup::TryCollect(ABoarPlayerCharacter* Player)
+bool AHealPickup::TryCommitPickup(ABoarPlayerCharacter& Player)
 {
-	UHealthComponent* Health = Player ? Player->GetHealthComponent() : nullptr;
-	if (bCollected || !Health || !Health->CanHeal())
+	UHealthComponent* Health = Player.GetHealthComponent();
+	if (!IsValid(Health) || HealAmount <= 0)
 		return false;
 
-	// 回復通知（HUD・購読先）から再入しても二重に回復しないよう、回復より先に取得済みにして判定を止める。
-	bCollected = true;
+	if (!Health->CanHeal())
+	{
+		// 接触中の被弾で取り直せるようにする。再入で弾かれた要求はここまで来ない。
+		BeginWaiting(&Player);
+		return false;
+	}
+
 	StopWaiting();
+	return true;
+}
+
+void AHealPickup::DisablePickupCollision()
+{
 	PickupCollision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+}
+
+void AHealPickup::OnPickupSucceeded(ABoarPlayerCharacter& Player)
+{
+	// HP通知中の再入でも従来どおり、取得と判定停止が確定した状態で回復を要求する。
+	UHealthComponent* Health = IsValid(&Player) ? Player.GetHealthComponent() : nullptr;
+	if (!IsValid(Health))
+	{
+		Destroy();
+		return;
+	}
 
 	Health->Heal(static_cast<float>(HealAmount));
+	if (!IsValid(this) || IsActorBeingDestroyed())
+		return;
+	if (!IsValid(&Player))
+	{
+		Destroy();
+		return;
+	}
+
 	// SEはPlayer側（AudioManager）で鳴らし、このActorのDestroyで途切れないようにする。
-	Player->PlayPlayerSound(PickupSound);
-	ReceiveCollected(Player);
+	Player.PlayPlayerSound(PickupSound);
+	ReceiveCollected(&Player);
+	if (!IsValid(this) || IsActorBeingDestroyed())
+		return;
 
 	// 回復は上で確定済み。見た目はプレイヤーへ吸い込まれてから消え、演出Componentが終わりにDestroyする。
 	// 演出が無い・進められない時はその場で消す。Tickが止まったままでも残り続けないよう寿命も付ける。
 	UHealPickupPresentationComponent* Presentation = FindComponentByClass<UHealPickupPresentationComponent>();
-	if (Presentation && Presentation->BeginCollect(Player))
+	if (IsValid(Presentation) && Presentation->BeginCollect(&Player))
 	{
 		SetLifeSpan(Presentation->GetCollectDuration() + CollectPresentationLifeSpanMargin);
-		return true;
+		return;
 	}
 
 	Destroy();
-	return true;
 }
 
 void AHealPickup::BeginWaiting(ABoarPlayerCharacter* Player)

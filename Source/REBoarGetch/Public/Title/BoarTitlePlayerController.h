@@ -10,13 +10,17 @@ class ALevelSequenceActor;
 class ULevelSequence;
 class ULevelSequencePlayer;
 class UMovieSceneSequencePlayer;
+class UBoarConfirmationWidget;
+class UBoarTitleOptionsWidget;
 class UBoarTitleWidget;
+enum class EBoarUISound : uint8;
 class USoundBase;
 
 /**
- * タイトル画面の進行（イントロ→ロゴ→PRESS START→Lobby遷移）と開始入力を担当する。
+ * タイトル画面の進行（イントロ→ロゴ→PRESS START→Lobby遷移）、開始入力、オプションパネルの開閉を担当する。
  * 状態の判定はFBoarTitleFlow、表示とUI AnimationはUBoarTitleWidget、カメラ・キャラクターの演出はMapに置いたLevel Sequence、
- * Level遷移の演出はUBoarLevelTransitionLibrary（ACF）、音はUBoarAudioManagerSubsystemへ委ねる。
+ * Level遷移の演出はUBoarLevelTransitionLibrary（ACF）、音はUBoarAudioManagerSubsystem、セーブの初期化はUBoarGameInstanceへ委ねる。
+ * 入力モード・マウスカーソル・Focusの切り替えはこのControllerだけが行う。
  * Pawnを持たず、本編のInput Mapping Context・HUD・Gameplay入力は一切登録しない。
  */
 UCLASS()
@@ -27,7 +31,10 @@ class REBOARGETCH_API ABoarTitlePlayerController : public APlayerController
 public:
 	ABoarTitlePlayerController();
 
-	/** 決定キーを押した瞬間だけをタイトルの進行へ渡し、決定キーの入力はすべてここで消費する。他のキーは親へ渡す。 */
+	/**
+	 * 決定キーを押した瞬間だけをタイトルの進行へ渡し、決定キーの入力はすべてここで消費する。
+	 * オプション表示中は、Widgetが処理しなかったキーだけがここへ届く。戻る操作を処理し、開始入力には使わずにすべて消費する。
+	 */
 	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
 
 	/** 現在の進行段階（検証・デバッグ表示用。進行の判断には使わない）。 */
@@ -69,6 +76,26 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "Title|Input")
 	TArray<FKey> AdditionalStartKeys;
 
+	/** 入力待ちでオプションパネルを開き、表示中は閉じるキー。マウスでは右上のボタンを使う。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Title|Input")
+	TArray<FKey> OptionsKeys;
+
+	/** 右上のボタンの下に開くオプションパネル（WBP_TitleOptions）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Title|Options")
+	TSubclassOf<UBoarTitleOptionsWidget> OptionsWidgetClass;
+
+	/** セーブリセットの確認ダイアログ。否定側が初期フォーカスになる。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Title|Options")
+	TSubclassOf<UBoarConfirmationWidget> ResetConfirmWidgetClass;
+
+	/** セーブリセットが完了したことを知らせるダイアログ。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Title|Options")
+	TSubclassOf<UBoarConfirmationWidget> ResetSucceededWidgetClass;
+
+	/** セーブリセットに失敗し、データが元のままであることを知らせるダイアログ。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Title|Options")
+	TSubclassOf<UBoarConfirmationWidget> ResetFailedWidgetClass;
+
 	/** ロゴ登場時のSE（任意）。未設定なら鳴らさない。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Title|Audio")
 	TObjectPtr<USoundBase> LogoEntranceSound;
@@ -80,6 +107,14 @@ private:
 	/** 表示中のタイトルWidget。このControllerが生成し、EndPlayで外す。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UBoarTitleWidget> TitleWidget;
+
+	/** オプションパネル。最初に開くときに生成し、閉じても破棄せずEndPlayで外す。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UBoarTitleOptionsWidget> OptionsWidget;
+
+	/** 表示中の確認・結果ダイアログ。同時には1つだけで、閉じるときに外す。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UBoarConfirmationWidget> DialogWidget;
 
 	/** イントロを再生するMap上のActor。Levelが所有し、Controllerは参照だけを持つ。 */
 	UPROPERTY(Transient)
@@ -147,6 +182,44 @@ private:
 	 * 遷移先が無効なら遷移せず入力待ちへ戻し、操作不能のまま止まらないようにする。
 	 */
 	void BeginLobbyTransition();
+
+	/** 入力待ち・オプション表示用に、マウスカーソルを出してWidgetとControllerの両方で入力を受ける。 */
+	void ApplyMenuInputMode();
+
+	/** 開始入力だけを受ける状態へ戻す（イントロ中・遷移中）。 */
+	void ApplyGameInputMode();
+
+	/** オプションボタン・キーの操作。閉じていれば開き、開いていれば閉じる。それ以外の状態では何もしない。 */
+	void ToggleOptions();
+
+	/** パネルを閉じて入力待ちへ戻す。 */
+	void CloseOptions();
+
+	/** パネルのセーブリセットが選ばれた。確認ダイアログを出すだけで、データには触れない。 */
+	void HandleResetRequested();
+
+	/** 確認ダイアログの回答。trueのときだけ初期化を1回実行し、結果を表示する。 */
+	UFUNCTION()
+	void HandleResetDecision(bool bConfirmed);
+
+	/** 結果ダイアログが閉じられた。 */
+	UFUNCTION()
+	void HandleResetResultClosed(bool bConfirmed);
+
+	/** ダイアログをパネルより前に表示し、背後のパネルを操作できなくする。生成できなければfalse。 */
+	bool ShowDialog(TSubclassOf<UBoarConfirmationWidget> DialogClass);
+
+	/** ダイアログを外す。 */
+	void RemoveDialog();
+
+	/** ダイアログからパネルへ操作を戻す。 */
+	void ReturnToOptions();
+
+	/** オプション表示中に、Widgetが処理しなかったキーを扱う。 */
+	void HandleOptionsKey(const FKey& Key);
+
+	/** UI共通SEを鳴らす。 */
+	void PlayUISound(EBoarUISound Sound);
 
 	/** 起動時の黒い覆いを外す（1回だけ）。 */
 	void RemoveStartupCover();

@@ -2,7 +2,9 @@
 
 #include "REBoarGetch.h"
 #include "Audio/BoarAudioManagerSubsystem.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Core/BoarGameInstance.h"
 #include "Engine/GameInstance.h"
 #include "EngineUtils.h"
 #include "LevelSequence.h"
@@ -13,8 +15,11 @@
 #include "Stage/BoarLevelTransitionLibrary.h"
 #include "Presentation/LobbyArrivalTypes.h"
 #include "TimerManager.h"
+#include "UI/BoarConfirmationWidget.h"
+#include "UI/BoarTitleOptionsWidget.h"
 #include "UI/BoarTitleWidget.h"
 #include "UI/BoarUIInput.h"
+#include "UI/BoarUILayers.h"
 
 namespace
 {
@@ -37,6 +42,7 @@ ABoarTitlePlayerController::ABoarTitlePlayerController()
 {
 	// タイトルはPRESS STARTの名前どおり、ゲームパッドのSTART（OPTIONS）でも開始できるようにする。
 	AdditionalStartKeys.Add(EKeys::Gamepad_Special_Right);
+	OptionsKeys = {EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_Special_Left, EKeys::M};
 }
 
 void ABoarTitlePlayerController::BeginPlay()
@@ -46,9 +52,8 @@ void ABoarTitlePlayerController::BeginPlay()
 	if (!IsLocalController())
 		return;
 
-	// 入力はControllerのInputKeyだけで受ける。WidgetへFocusを渡さないので、クリックやAlt+Tabでも受付先を失わない。
-	SetInputMode(FInputModeGameOnly());
-	SetShowMouseCursor(false);
+	// イントロ中の入力はControllerのInputKeyだけで受ける。WidgetへFocusを渡さないので、クリックやAlt+Tabでも受付先を失わない。
+	ApplyGameInputMode();
 
 	if (PlayerCameraManager)
 		PlayerCameraManager->SetManualCameraFade(FullyCovered, StartupCoverColor, false);
@@ -59,6 +64,7 @@ void ABoarTitlePlayerController::BeginPlay()
 		if (TitleWidget)
 		{
 			TitleWidget->OnLogoEntranceFinished.AddUObject(this, &ABoarTitlePlayerController::HandleLogoEntranceFinished);
+			TitleWidget->OnOptionsButtonClicked.AddUObject(this, &ABoarTitlePlayerController::ToggleOptions);
 			TitleWidget->AddToViewport();
 		}
 	}
@@ -82,9 +88,18 @@ void ABoarTitlePlayerController::EndPlay(const EEndPlayReason::Type EndPlayReaso
 			IntroPlayer->OnFinished.RemoveDynamic(this, &ABoarTitlePlayerController::HandleIntroFinished);
 	}
 
+	RemoveDialog();
+	if (OptionsWidget)
+	{
+		OptionsWidget->OnResetRequested.RemoveAll(this);
+		OptionsWidget->RemoveFromParent();
+		OptionsWidget = nullptr;
+	}
+
 	if (TitleWidget)
 	{
 		TitleWidget->OnLogoEntranceFinished.RemoveAll(this);
+		TitleWidget->OnOptionsButtonClicked.RemoveAll(this);
 		TitleWidget->RemoveFromParent();
 		TitleWidget = nullptr;
 	}
@@ -241,6 +256,9 @@ void ABoarTitlePlayerController::TryEnterWaitingForInput()
 
 	if (TitleWidget)
 		TitleWidget->ShowPressStart();
+
+	// 右上のボタンをマウスで押せるようにする。
+	ApplyMenuInputMode();
 }
 
 bool ABoarTitlePlayerController::IsStartKey(const FKey& Key) const
@@ -250,6 +268,23 @@ bool ABoarTitlePlayerController::IsStartKey(const FKey& Key) const
 
 bool ABoarTitlePlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
+	// オプション表示中のキーは、開始入力にも既定の操作にも渡さない。
+	if (Flow.IsOptionsActive())
+	{
+		if (Params.Event == IE_Pressed)
+			HandleOptionsKey(Params.Key);
+
+		return true;
+	}
+
+	if (OptionsKeys.Contains(Params.Key))
+	{
+		if (Params.Event == IE_Pressed)
+			ToggleOptions();
+
+		return true;
+	}
+
 	if (!IsStartKey(Params.Key))
 		return Super::InputKey(Params);
 
@@ -289,6 +324,8 @@ void ABoarTitlePlayerController::BeginLobbyTransition()
 		return;
 	}
 
+	ApplyGameInputMode();
+
 	if (TitleWidget)
 		TitleWidget->PlayPressStartAccepted();
 
@@ -297,6 +334,209 @@ void ABoarTitlePlayerController::BeginLobbyTransition()
 	// ロビー側でタイトルからの入場の転送演出を再生させる。
 	UBoarLevelTransitionLibrary::OpenLevelBySoftObjectPtrWithTransition(this, LobbyLevel, EBoarLevelTransitionStyle::Menu, true,
 		BoarLobbyArrival::MakeTravelOptions(ELobbyArrivalSource::Title));
+}
+
+void ABoarTitlePlayerController::ApplyMenuInputMode()
+{
+	FInputModeGameAndUI InputMode;
+	InputMode.SetHideCursorDuringCapture(false);
+	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	SetInputMode(InputMode);
+	SetShowMouseCursor(true);
+}
+
+void ABoarTitlePlayerController::ApplyGameInputMode()
+{
+	SetInputMode(FInputModeGameOnly());
+	SetShowMouseCursor(false);
+}
+
+void ABoarTitlePlayerController::ToggleOptions()
+{
+	if (Flow.GetState() == EBoarTitleState::Options)
+	{
+		CloseOptions();
+		return;
+	}
+
+	if (!OptionsWidgetClass)
+	{
+		UE_LOG(LogREBoarGetch, Error, TEXT("[Title] %s: OptionsWidgetClassが未設定のため、オプションを開けません。"), *GetNameSafe(GetClass()));
+		return;
+	}
+
+	if (!Flow.OpenOptions())
+		return;
+
+	if (!OptionsWidget)
+	{
+		OptionsWidget = CreateWidget<UBoarTitleOptionsWidget>(this, OptionsWidgetClass);
+		OptionsWidget->OnResetRequested.AddUObject(this, &ABoarTitlePlayerController::HandleResetRequested);
+		OptionsWidget->AddToViewport(BoarUILayer::Menu);
+	}
+
+	PlayUISound(EBoarUISound::Open);
+	OptionsWidget->OpenPanel();
+}
+
+void ABoarTitlePlayerController::CloseOptions()
+{
+	if (!Flow.CloseOptions())
+		return;
+
+	PlayUISound(EBoarUISound::Close);
+	if (OptionsWidget)
+		OptionsWidget->ClosePanel();
+
+	// 閉じたパネルにFocusが残ると、次の決定キーがPRESS STARTへ届かない。
+	UWidgetBlueprintLibrary::SetFocusToGameViewport();
+}
+
+void ABoarTitlePlayerController::HandleResetRequested()
+{
+	if (!Flow.OpenResetConfirm())
+		return;
+
+	if (!ShowDialog(ResetConfirmWidgetClass))
+	{
+		// 確認できないまま削除へ進ませない。
+		Flow.CancelResetConfirm();
+		PlayUISound(EBoarUISound::Reject);
+		return;
+	}
+
+	DialogWidget->OnDecision.AddUniqueDynamic(this, &ABoarTitlePlayerController::HandleResetDecision);
+	PlayUISound(EBoarUISound::Open);
+}
+
+void ABoarTitlePlayerController::HandleResetDecision(bool bConfirmed)
+{
+	if (!bConfirmed)
+	{
+		if (Flow.CancelResetConfirm())
+		{
+			PlayUISound(EBoarUISound::Cancel);
+			ReturnToOptions();
+		}
+		return;
+	}
+
+	if (!Flow.BeginReset())
+		return;
+
+	UBoarGameInstance* GameInstance = GetGameInstance<UBoarGameInstance>();
+	const bool bSucceeded = GameInstance && GameInstance->ResetProgress();
+	Flow.FinishReset();
+
+	PlayUISound(bSucceeded ? EBoarUISound::Confirm : EBoarUISound::Reject);
+	if (ShowDialog(bSucceeded ? ResetSucceededWidgetClass : ResetFailedWidgetClass))
+		DialogWidget->OnDecision.AddUniqueDynamic(this, &ABoarTitlePlayerController::HandleResetResultClosed);
+	else
+		HandleResetResultClosed(false);
+}
+
+void ABoarTitlePlayerController::HandleResetResultClosed(bool bConfirmed)
+{
+	(void)bConfirmed;
+
+	if (!Flow.CloseResetResult())
+		return;
+
+	PlayUISound(EBoarUISound::Close);
+	ReturnToOptions();
+}
+
+bool ABoarTitlePlayerController::ShowDialog(TSubclassOf<UBoarConfirmationWidget> DialogClass)
+{
+	RemoveDialog();
+	if (!DialogClass)
+	{
+		UE_LOG(LogREBoarGetch, Error, TEXT("[Title] %s: セーブリセットのダイアログのWidgetが未設定です。"), *GetNameSafe(GetClass()));
+		return false;
+	}
+
+	DialogWidget = CreateWidget<UBoarConfirmationWidget>(this, DialogClass);
+	if (!DialogWidget)
+		return false;
+
+	// マウスはダイアログの暗幕が遮る。ゲームパッドの移動で背後の項目へFocusが移らないよう、パネルも無効にする。
+	if (OptionsWidget)
+		OptionsWidget->SetIsEnabled(false);
+
+	DialogWidget->AddToViewport(BoarUILayer::Confirmation);
+	DialogWidget->FocusInitialChoice();
+	return true;
+}
+
+void ABoarTitlePlayerController::RemoveDialog()
+{
+	if (!DialogWidget)
+		return;
+
+	DialogWidget->OnDecision.RemoveAll(this);
+	DialogWidget->RemoveFromParent();
+	DialogWidget = nullptr;
+}
+
+void ABoarTitlePlayerController::ReturnToOptions()
+{
+	RemoveDialog();
+	if (!OptionsWidget)
+		return;
+
+	OptionsWidget->SetIsEnabled(true);
+	OptionsWidget->FocusResetChoice();
+}
+
+void ABoarTitlePlayerController::HandleOptionsKey(const FKey& Key)
+{
+	const bool bBack = BoarUIInput::IsBack(Key);
+	switch (Flow.GetState())
+	{
+	case EBoarTitleState::Options:
+		if (bBack || OptionsKeys.Contains(Key))
+		{
+			CloseOptions();
+			return;
+		}
+		break;
+	case EBoarTitleState::ResetConfirm:
+		if (bBack)
+		{
+			HandleResetDecision(false);
+			return;
+		}
+		break;
+	case EBoarTitleState::ResetResult:
+		if (bBack)
+		{
+			HandleResetResultClosed(false);
+			return;
+		}
+		break;
+	default:
+		return;
+	}
+
+	// 画面の何も無い場所をクリックするとFocusがゲーム画面へ移り、キー・ゲームパッドで操作できなくなる。次のキーで戻す。
+	if (Key.IsMouseButton())
+		return;
+
+	if (DialogWidget)
+	{
+		if (!DialogWidget->HasFocusedDescendants())
+			DialogWidget->FocusInitialChoice();
+	}
+	else if (OptionsWidget && !OptionsWidget->HasFocusedDescendants())
+	{
+		OptionsWidget->FocusInitialChoice();
+	}
+}
+
+void ABoarTitlePlayerController::PlayUISound(EBoarUISound Sound)
+{
+	if (UBoarAudioManagerSubsystem* Audio = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBoarAudioManagerSubsystem>() : nullptr)
+		Audio->PlayUISound(this, Sound);
 }
 
 void ABoarTitlePlayerController::RemoveStartupCover()

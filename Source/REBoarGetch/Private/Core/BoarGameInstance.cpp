@@ -34,10 +34,10 @@ void UBoarGameInstance::Init()
 		bSaveLoadFailed = !Progress;
 	}
 
-	if (!Progress)
-		Progress = NewObject<UBoarSaveGame>(this);
-
-	UpdateUnlockedGadgets(Progress);
+	if (Progress)
+		UpdateUnlockedGadgets(Progress);
+	else
+		Progress = CreateInitialProgress();
 
 	// 読めないセーブは同じ内容の退避コピーを確認できたときだけ新規の進行で上書きしてよい。
 	// 退避できなければ従来どおり保存を禁止し、元のファイルを守る。
@@ -136,6 +136,27 @@ bool UBoarGameInstance::SaveLastAttemptedStage(FName StageId)
 	UBoarSaveGame* Candidate = DuplicateObject<UBoarSaveGame>(Progress, this);
 	Candidate->LastAttemptedStageId = StageId;
 	return SaveCandidate(Candidate);
+}
+
+UBoarSaveGame* UBoarGameInstance::CreateInitialProgress()
+{
+	UBoarSaveGame* Initial = NewObject<UBoarSaveGame>(this);
+	UpdateUnlockedGadgets(Initial);
+	return Initial;
+}
+
+bool UBoarGameInstance::ResetProgress()
+{
+	// 先にファイルを消すと、新しい進行を書けなかったときに元の進行まで失う。
+	// 通常の保存と同じく、初期状態の候補で上書きできてから正本を差し替える。古い進行への参照が残らないので、次の保存で復活もしない。
+	if (!SaveCandidate(CreateInitialProgress()))
+		return false;
+
+	// Progressの外にある、前の進行を前提にした一時的な選択も捨てる。
+	ClearTestGadget();
+	OnArchiveDisplaysChanged.Broadcast();
+	UE_LOG(LogREBoarGetch, Log, TEXT("[Save] 進行データを初期状態に戻しました（スロット %s）。"), *SaveSlotName);
+	return true;
 }
 
 bool UBoarGameInstance::SaveGadgetLoadout(const TArray<FName>& Ids)

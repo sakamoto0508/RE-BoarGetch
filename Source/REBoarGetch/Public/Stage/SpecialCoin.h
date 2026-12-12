@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/Actor.h"
+#include "Item/PickupBase.h"
 #include "SpecialCoin.generated.h"
 
 class USphereComponent;
@@ -9,7 +9,7 @@ class UPrimitiveComponent;
 
 /** ステージIDとコインIDで取得状態を保存する特別コインの基底Actorです。 */
 UCLASS(Blueprintable)
-class REBOARGETCH_API ASpecialCoin : public AActor
+class REBOARGETCH_API ASpecialCoin : public APickupBase
 {
 	GENERATED_BODY()
 
@@ -31,7 +31,7 @@ public:
 
 	/** このActorで取得が成立済み、または保存済みで出現させていないか。 */
 	UFUNCTION(BlueprintPure, Category = "Coin")
-	bool IsCollected() const { return bCollected; }
+	bool IsCollected() const { return HasCollected(); }
 
 	/**
 	 * 取得成立の直後に1回だけ通知します（Gameplayの確定後。演出の成否は取得に影響しません）。
@@ -58,8 +58,8 @@ private:
 	void HandleTriggerBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp,
 	                               int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
 
-	/** 現在の挑戦でこのコインを取得済みか。保存済みコインはBeginPlayでtrueになります。 */
-	bool bCollected = false;
+	virtual bool TryCommitPickup(ABoarPlayerCharacter& Player) override;
+	virtual void OnPickupSucceeded(ABoarPlayerCharacter& Player) override;
 
 	/** 取得成立の演出通知。購読者（演出Component）がActorの非表示まで担当します。 */
 	FSimpleMulticastDelegate CollectPresentationRequested;

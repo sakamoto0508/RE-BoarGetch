@@ -7,6 +7,8 @@
 
 class USoundBase;
 class USoundAttenuation;
+class USoundClass;
+class USoundMix;
 class UWorld;
 
 /** Stage以外のLevel（Lobby・Gadget Lab・Archive等）のBGM設定です。Stage BGMはStageConfigで設定します。 */
@@ -176,6 +178,15 @@ public:
 	USoundBase* GetAmbienceSound(EBoarAmbienceType Type) const;
 	USoundAttenuation* GetDefaultWorldAttenuation() const { return DefaultWorldAttenuation.LoadSynchronous(); }
 	USoundAttenuation* GetDefaultAmbienceAttenuation() const { return DefaultAmbienceAttenuation.LoadSynchronous(); }
+
+	// ---- AudioManagerを通さずに鳴るSE（Level SequenceのAudio Track・画面遷移） ----
+	/** AudioManagerを通さずに鳴るSEへ付けるSound Classです。オプションのSE音量をこのClass全体へ掛けます。通して鳴らすSEに付けると二重に掛かるため付けません。 */
+	UPROPERTY(Config, EditAnywhere, Category = "Direct Sound Effect")
+	TSoftObjectPtr<USoundClass> DirectSoundEffectClass;
+
+	/** DirectSoundEffectClassの音量を実行時に上書きするためのSound Mixです。 */
+	UPROPERTY(Config, EditAnywhere, Category = "Direct Sound Effect")
+	TSoftObjectPtr<USoundMix> DirectSoundEffectMix;
 
 	// ---- Mix（音源ごとの音量） ----
 	/** 音源ごとの音量倍率です。InportAssets等のGit管理外の音源も、アセットを変えずにここで音量を揃えます。一覧に無い音源は1.0です。 */

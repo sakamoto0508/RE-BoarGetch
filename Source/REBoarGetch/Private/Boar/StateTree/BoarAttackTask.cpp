@@ -10,7 +10,7 @@ namespace BoarAttackCage
 	/** 檻への水平方向。檻が無効なら零ベクトルを返す。 */
 	FVector GetDirectionToCage(const ABoarBase* Boar, const ACage* Cage)
 	{
-		if (Cage == nullptr || Cage->GetIsCageDestroyed())
+		if (!IsValid(Cage) || Cage->GetIsCageDestroyed())
 			return FVector::ZeroVector;
 
 		return (Cage->GetActorLocation() - Boar->GetActorLocation()).GetSafeNormal2D();
@@ -26,175 +26,80 @@ EStateTreeRunStatus FStateTreeBoarAttackTask::EnterState(FStateTreeExecutionCont
 	ABoarBase* Boar = Cast<ABoarBase>(InstanceData.NPC.Get());
 	ACage* Cage = InstanceData.TargetCage.Get();
 
-	if (Cage == nullptr || Cage->GetIsCageDestroyed())
+	if (!IsValid(Cage) || Cage->GetIsCageDestroyed())
 		return EStateTreeRunStatus::Failed;
 
-	if (Boar == nullptr || Boar->IsCaptured())
+	if (!IsValid(Boar) || Boar->IsCaptured())
 		return EStateTreeRunStatus::Failed;
 
-	// 再利用されるインスタンスデータを攻撃開始時の予兆状態へ戻す。
-	InstanceData.Phase = EBoarChargeAttackPhase::Telegraph;
-	InstanceData.PhaseElapsedTime = 0.0f;
-	InstanceData.ChargeDirection = Boar->GetActorForwardVector().GetSafeNormal2D();
-	InstanceData.RetreatStartLocation = Boar->GetActorLocation();
-	InstanceData.bChargeFinishedNotified = false;
-	InstanceData.bCleanupCompleted = false;
-
-	// 攻撃終了時に必ず戻せるよう、変更前の速度と回転設定を保存してから移動を停止する。
-	FBoarAttackUtilities::SaveAndStopMovement(*Boar, InstanceData.SavedMovement);
-	FBoarAttackUtilities::PlayTelegraph(*Boar);
+	FBoarAttackUtilities::BeginAttack(*Boar, InstanceData.Attack, InstanceData.SavedMovement);
 	return EStateTreeRunStatus::Running;
 }
 
 EStateTreeRunStatus FStateTreeBoarAttackTask::Tick(
 	FStateTreeExecutionContext& Context, float DeltaTime) const
 {
-	FInstanceDataType& InstanceData = Context.GetInstanceData(*this);
-	ABoarBase* Boar = Cast<ABoarBase>(InstanceData.NPC.Get());
-	ACage* Cage = InstanceData.TargetCage.Get();
-	if (Boar == nullptr || Boar->IsCaptured())
+	FInstanceDataType& Data = Context.GetInstanceData(*this);
+	ABoarBase* Boar = Cast<ABoarBase>(Data.NPC.Get());
+	ACage* Cage = Data.TargetCage.Get();
+	if (!IsValid(Boar) || Boar->IsCaptured() || !Data.Attack.IsActive())
 	{
-		FinishAttack(InstanceData, Boar);
+		FBoarAttackUtilities::FinishAttack(Boar, Data.Attack, Data.SavedMovement);
 		return EStateTreeRunStatus::Failed;
 	}
 
-	const float SafeDeltaTime = FMath::Max(DeltaTime, 0.0f);
-	InstanceData.PhaseElapsedTime += SafeDeltaTime;
 	const FVector ToCage = BoarAttackCage::GetDirectionToCage(Boar, Cage);
-
-	switch (InstanceData.Phase)
+	const bool bLost = ToCage.IsNearlyZero();
+	const EBoarChargeAttackPhase Phase = Data.Attack.GetPhase();
+	// プレイヤーと違い、檻方向を決められない予兆は取りやめる。突進中なら後退する。
+	if (Phase == EBoarChargeAttackPhase::Telegraph && bLost)
 	{
-	case EBoarChargeAttackPhase::Telegraph:
-		// 突進前に檻が壊れた・消えた場合は攻撃を取りやめる。
-		if (ToCage.IsNearlyZero())
-		{
-			FinishAttack(InstanceData, Boar);
-			return EStateTreeRunStatus::Failed;
-		}
-
-		// 予兆中はその場に留まり、旋回速度の範囲で檻へ向き直る（瞬時に向きを変えない）。
-		FBoarAttackUtilities::TurnTowards(*Boar, ToCage, SafeDeltaTime);
-
-		if (InstanceData.PhaseElapsedTime < Boar->GetAttackTelegraphDuration())
-			return EStateTreeRunStatus::Running;
-
-		// 予兆終了時点の檻方向を突進方向として固定し、以後は追尾しない。
-		InstanceData.ChargeDirection = ToCage;
-		InstanceData.Phase = EBoarChargeAttackPhase::Charge;
-		InstanceData.PhaseElapsedTime = 0.0f;
-		FBoarAttackUtilities::StartCharge(*Boar, InstanceData.ChargeDirection, InstanceData.SavedMovement);
-		return EStateTreeRunStatus::Running;
-
-	case EBoarChargeAttackPhase::Charge:
-	{
-		// 檻のCollision表面までの距離で着弾を判定する。
-		bool bReachedCage = false;
-		FVector ClosestPointOnCage = Boar->GetActorLocation();
-		float DistanceToCage = -1.0f;
-		if (!ToCage.IsNearlyZero())
-		{
-			DistanceToCage = Cage->ActorGetDistanceToCollision(
-				Boar->GetActorLocation(), ECC_Pawn, ClosestPointOnCage);
-			bReachedCage = DistanceToCage >= 0.0f
-				&& DistanceToCage <= Boar->GetChargeImpactDistance();
-		}
-
-		// 未着弾なら固定方向へ進み続ける。壁・他のイノシシ等への接触や最大時間でも打ち切り、
-		// 何かに引っかかったまま突進し続けないようにする。
-		if (!bReachedCage && !ToCage.IsNearlyZero() && !Boar->HasChargeBlockingHit()
-			&& InstanceData.PhaseElapsedTime < Boar->GetChargeMaxDuration())
-		{
-			Boar->AddMovementInput(InstanceData.ChargeDirection, 1.0f);
-			return EStateTreeRunStatus::Running;
-		}
-
-		if (bReachedCage)
-		{
-			// 命中位置（檻のCollision表面）と突進方向を渡す。ダメージ量・判定は従来どおりで、命中VFXの位置と向きにだけ使う。
-			Cage->ApplyAttackDamage(Boar->GetCageAttackDamage(),
-				DistanceToCage > 0.0f ? ClosestPointOnCage : Boar->GetActorLocation(), InstanceData.ChargeDirection);
-		}
-
-		BeginRetreat(InstanceData, Boar);
-		return EStateTreeRunStatus::Running;
+		FBoarAttackUtilities::FinishAttack(Boar, Data.Attack, Data.SavedMovement);
+		return EStateTreeRunStatus::Failed;
 	}
 
-	case EBoarChargeAttackPhase::Retreat:
+	bool bHit = false;
+	if (Phase == EBoarChargeAttackPhase::Charge && !bLost)
 	{
-		// 檻の方を向いたまま、檻から離れる方向へ所定距離だけ後退する。
-		// 檻が壊れた場合は突進方向の逆へ下がる。
-		const FVector FaceDirection = ToCage.IsNearlyZero() ? InstanceData.ChargeDirection : ToCage;
-		FBoarAttackUtilities::TurnTowards(*Boar, FaceDirection, SafeDeltaTime);
-
-		// 壁などで後退できない場合に止まり続けないよう、想定時間を超えたら打ち切る。
-		const float RetreatTimeLimit = FBoarAttackUtilities::GetRetreatTimeLimit(
-			Boar->GetAttackRetreatDistance(), Boar->GetAttackRetreatSpeed());
-		if (FBoarAttackUtilities::ShouldKeepRetreating(InstanceData.RetreatStartLocation, Boar->GetActorLocation(),
-				Boar->GetAttackRetreatDistance(), InstanceData.PhaseElapsedTime, RetreatTimeLimit))
+		// HP通知・破壊によるStateTree停止後に古いInstanceDataへ書き戻さない。
+		const auto Ref = Context.GetInstanceDataStructRef(*this);
+		bHit = TryHitCage(Data, *Boar, *Cage);
+		if (bHit)
 		{
-			Boar->AddMovementInput(-FaceDirection, 1.0f);
-			return EStateTreeRunStatus::Running;
+			if (Ref.GetPtr() != &Data || !Data.Attack.IsActive())
+				return EStateTreeRunStatus::Failed;
+			if (!IsValid(Boar) || Boar->IsCaptured())
+			{
+				FBoarAttackUtilities::FinishAttack(Boar, Data.Attack, Data.SavedMovement);
+				return EStateTreeRunStatus::Failed;
+			}
 		}
-
-		FBoarAttackUtilities::RestoreRotation(*Boar, InstanceData.SavedMovement);
-		FBoarAttackUtilities::StopAndRestoreSpeed(*Boar, InstanceData.SavedMovement);
-
-		// 連続突進にならないよう必ず硬直を挟み、完了後はStateTreeへ判断を返す。
-		InstanceData.Phase = EBoarChargeAttackPhase::Recovery;
-		InstanceData.PhaseElapsedTime = 0.0f;
-		return EStateTreeRunStatus::Running;
 	}
 
-	case EBoarChargeAttackPhase::Recovery:
-		// 硬直中も檻の方を向かせ、終了時に檻が視野角内に残るようにする。
-		FBoarAttackUtilities::TurnTowards(*Boar, ToCage, SafeDeltaTime);
-
-		if (InstanceData.PhaseElapsedTime < Boar->GetAttackRecoveryDuration())
-			return EStateTreeRunStatus::Running;
-
-		FinishAttack(InstanceData, Boar);
-		return EStateTreeRunStatus::Succeeded;
-
-	default:
-		break;
-	}
-
-	FinishAttack(InstanceData, Boar);
-	return EStateTreeRunStatus::Failed;
+	// 硬直中も檻を視野に残すため、方向を渡し続ける。
+	const EBoarAttackStep Result = FBoarAttackUtilities::TickAttack(*Boar, Data.Attack, Data.SavedMovement,
+		DeltaTime, ToCage, bLost || bHit);
+	return Result == EBoarAttackStep::Completed ? EStateTreeRunStatus::Succeeded : EStateTreeRunStatus::Running;
 }
 
-void FStateTreeBoarAttackTask::ExitState(
-	FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const
+bool FStateTreeBoarAttackTask::TryHitCage(FInstanceDataType& Data, ABoarBase& Boar, ACage& Cage)
 {
-	(void)Transition;
-	FInstanceDataType& InstanceData = Context.GetInstanceData(*this);
-	FinishAttack(InstanceData, Cast<ABoarBase>(InstanceData.NPC.Get()));
+	// 中心距離では大きな檻に届かないため、Pawnが接触する表面までの距離で判定する。
+	const FVector Origin = Boar.GetActorLocation();
+	FVector ClosestPoint = Origin;
+	const float Distance = Cage.ActorGetDistanceToCollision(Origin, ECC_Pawn, ClosestPoint);
+	if (Distance < 0.f || Distance > Boar.GetChargeImpactDistance() || !Data.Attack.ClaimImpact())
+		return false;
+
+	// 破壊通知中にTaskが終了してもVFXへ渡す方向を失わないよう、値で控える。
+	const FVector Direction = Data.Attack.GetChargeDirection();
+	Cage.ApplyAttackDamage(Boar.GetCageAttackDamage(), Distance > 0.f ? ClosestPoint : Origin, Direction);
+	return true;
 }
 
-void FStateTreeBoarAttackTask::BeginRetreat(
-	FInstanceDataType& InstanceData, ABoarBase* Boar) const
+void FStateTreeBoarAttackTask::ExitState(FStateTreeExecutionContext& Context,
+	const FStateTreeTransitionResult& Transition) const
 {
-	InstanceData.Phase = EBoarChargeAttackPhase::Retreat;
-	InstanceData.PhaseElapsedTime = 0.0f;
-	InstanceData.bChargeFinishedNotified = true;
-	FBoarAttackUtilities::StartRetreat(*Boar, InstanceData.SavedMovement);
-	InstanceData.RetreatStartLocation = Boar->GetActorLocation();
-}
-
-void FStateTreeBoarAttackTask::FinishAttack(
-	FInstanceDataType& InstanceData, ABoarBase* Boar) const
-{
-	// Tick完了とExitStateの両方から呼ばれるため、復元処理は一度だけ実行する。
-	if (Boar == nullptr || InstanceData.bCleanupCompleted)
-		return;
-
-	InstanceData.bCleanupCompleted = true;
-	FBoarAttackUtilities::RestoreAfterAttack(*Boar, InstanceData.SavedMovement);
-
-	// 予兆中・突進中に中断された場合も、アニメーションを通常状態へ戻す。
-	if (!InstanceData.bChargeFinishedNotified)
-	{
-		InstanceData.bChargeFinishedNotified = true;
-		Boar->OnChargeAttackFinished();
-	}
+	FInstanceDataType& Data = Context.GetInstanceData(*this);
+	FBoarAttackUtilities::FinishAttack(Cast<ABoarBase>(Data.NPC.Get()), Data.Attack, Data.SavedMovement);
 }

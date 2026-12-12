@@ -41,6 +41,9 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Engine/Font.h"
 #include "Engine/FontFace.h"
+#include "Sound/SoundCue.h"
+#include "Sound/SoundNodeWavePlayer.h"
+#include "Sound/SoundWave.h"
 #include "Misc/FileHelper.h"
 #include "UObject/Package.h"
 #include "Blueprint/UserWidget.h"
@@ -368,7 +371,16 @@ bool UBoarUIAuthoringLibrary::WrapWidgetInUserWidget(UObject* Object, FName Widg
 		return false;
 
 	Target->Slot = nullptr;
+
+	// 新規作成したばかりの画面では、Wrapperの木が空のまま作られる。空の木にはSlotが見つからず中身が捨てられるので、木が無い状態に戻してから入れる。
+	if (Wrapper->WidgetTree && !Wrapper->WidgetTree->FindWidget(SlotName))
+		Wrapper->WidgetTree = nullptr;
+
 	Wrapper->SetContentForSlot(SlotName, Target);
+
+	if (Wrapper->GetContentForSlot(SlotName) != Target)
+		return false;
+
 	WBP->OnVariableAdded(WrapperName);
 	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(WBP);
 	return true;
@@ -990,6 +1002,37 @@ UFontFace* UBoarUIAuthoringLibrary::EnsureFontFaceFromFile(const FString& Packag
 	Face->InitializeFromBulkData(FontFilePath, EFontHinting::Default, Data.GetData(), Data.Num());
 	Face->MarkPackageDirty();
 	return Face;
+}
+
+USoundCue* UBoarUIAuthoringLibrary::EnsureSoundCue(const FString& PackagePath, USoundWave* Wave)
+{
+	if (PackagePath.IsEmpty() || !Wave)
+		return nullptr;
+
+	UPackage* Package = CreatePackage(*PackagePath);
+	const FString AssetName = FPackageName::GetLongPackageAssetName(PackagePath);
+	USoundCue* Cue = LoadObject<USoundCue>(Package, *AssetName, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Cue)
+	{
+		Cue = NewObject<USoundCue>(Package, *AssetName, RF_Public | RF_Standalone | RF_Transactional);
+		Cue->CreateGraph();
+	}
+
+	USoundNodeWavePlayer* Player = Cast<USoundNodeWavePlayer>(Cue->FirstNode);
+	if (!Player)
+	{
+		Player = Cue->ConstructSoundNode<USoundNodeWavePlayer>();
+		Cue->FirstNode = Player;
+		Cue->LinkGraphNodesFromSoundNodes();
+	}
+
+	Player->SetSoundWave(Wave);
+	// 既定の0.75倍のままだと、元の音源を直接鳴らしたときより小さくなる。
+	Cue->VolumeMultiplier = 1.0f;
+	Cue->PitchMultiplier = 1.0f;
+	Cue->PostEditChange();
+	Cue->MarkPackageDirty();
+	return Cue;
 }
 
 UFont* UBoarUIAuthoringLibrary::EnsureCompositeFont(const FString& PackagePath, const TArray<FName>& TypefaceNames,

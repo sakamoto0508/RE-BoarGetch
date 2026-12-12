@@ -2,8 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Boar/BoarAttackUtilities.h"
+#include "Boar/BoarChargeAttackExecutor.h"
 #include "StateTreeTaskBase.h"
-#include "Boar/StateTree/BoarAttackTask.h"
 #include "BoarAttackPlayerTask.generated.h"
 
 class ABoarBase;
@@ -23,26 +23,11 @@ struct FBoarAttackPlayerTaskInstanceData
 	UPROPERTY()
 	TObjectPtr<APawn> TargetPlayer;
 
-	/** 現在の突進攻撃フェーズです。Telegraph → Charge → Retreat と進み、認識の有無にかかわらずRecoveryを経て終了し、次の攻撃条件はStateTreeで再評価します。 */
-	EBoarChargeAttackPhase Phase = EBoarChargeAttackPhase::Telegraph;
+	/** この個体の攻撃進行。StateTreeの入力バインドには公開しません。 */
+	FBoarChargeAttackExecutor Attack;
 
-	/** 現在フェーズの経過時間です。 */
-	float PhaseElapsedTime = 0.0f;
-
-	/** 予兆終了時に固定した直線方向です。 */
-	FVector ChargeDirection = FVector::ForwardVector;
-
-	/** 後退開始位置です。 */
-	FVector RetreatStartLocation = FVector::ZeroVector;
-
-	/** タスク開始前の移動設定（速度・自動回転）の控えです。 */
+	/** 攻撃中だけ所有する速度と自動回転の控え。 */
 	FBoarAttackMovementSnapshot SavedMovement;
-
-	/** 突進終了通知を送信済みかです。 */
-	bool bChargeFinishedNotified = false;
-
-	/** 終了処理の重複実行を防ぎます。 */
-	bool bCleanupCompleted = true;
 };
 
 /** 予兆・直線突進・後退・硬直の順でプレイヤーへの攻撃を制御するStateTreeタスクです。 */
@@ -78,17 +63,7 @@ struct FStateTreeBoarAttackPlayerTask : public FStateTreeTaskCommonBase
 
 private:
 	friend class FBoarGameplayRegressionTest;
-	/** StateTreeの進行データを更新します。復元と状態遷移はこの処理へ集約します。 */
+	/** 最新の認識結果で後退方向を決め、終了または中断時にCooldownを管理します。 */
 	EStateTreeRunStatus TickAttack(FInstanceDataType& InstanceData, float DeltaTime) const;
-	/** 突進を終了して後退へ移ります。 */
-	void BeginRetreat(FInstanceDataType& InstanceData, ABoarBase* Boar) const;
-
-	/** 共通の開始条件を満たしたタスクの攻撃予兆を開始します。 */
-	void BeginTelegraph(FInstanceDataType& InstanceData, ABoarBase* Boar) const;
-
-	/** 後退終了後、対象の認識状態にかかわらず硬直へ移ります。 */
-	void BeginRecovery(FInstanceDataType& InstanceData, ABoarBase* Boar) const;
-
-	/** タスク終了時の共通復元処理です。 */
 	void FinishAttack(FInstanceDataType& InstanceData, ABoarBase* Boar) const;
 };

@@ -98,7 +98,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Audio")
 	void SetBGMVolume(float NewVolume);
 
-	/** @brief 今後再生するSEの音量を0～1で設定します。 */
+	/** @brief SE音量を0～1で設定し、再生中のループ・継続音と、このクラスを通さずに鳴るSEへ即時反映します（一回きりのSEは次の再生から）。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Audio")
 	void SetSoundEffectVolume(float NewVolume);
 
@@ -114,6 +114,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "REBoarGetch|Audio")
 	float GetSoundEffectVolume() const { return SoundEffectVolume; }
 
+	/**
+	 * 現在のBGM・SE音量をユーザー設定へ保存します（進行セーブとは別のファイル）。前回の保存から変わっていなければ書きません。
+	 * 音量を変えるたびには呼ばず、操作を確定したとき（スライダーを離した・画面を閉じた）に呼びます。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Audio")
+	void SaveVolumeSettings();
+
 	/** @brief 現在管理しているBGMアセットを返します。 */
 	UFUNCTION(BlueprintPure, Category = "REBoarGetch|Audio")
 	USoundBase* GetCurrentBGM() const { return CurrentBGM; }
@@ -122,7 +129,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "REBoarGetch|Audio")
 	bool IsBGMPlaying() const;
 
-	/** @brief Level初期化の通知を購読し、Stage以外のLevelのBGMを適用できるようにします。 */
+	/** @brief 保存済みの音量を復元し、Level初期化の通知を購読してStage以外のLevelのBGMを適用できるようにします。 */
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 
 	/** @brief Subsystem終了時にDelegateとBGM再生を安全に破棄します。 */
@@ -138,8 +145,20 @@ private:
 	/** 停止・自然終了・再生失敗の通知を購読し、音量更新の対象から外します。 */
 	void WatchManagedPlayback(UAudioComponent& Component);
 
-	/** @brief Master音量とBGM音量を合成し、再生中Componentへ適用します。 */
+	/** @brief Master音量とBGM音量を合成し、再生中Componentへ適用します。無音なら現在のBGMを一時停止します。 */
 	void ApplyBGMVolume();
+
+	/** Master・BGM・音源ごとの音量を合成した、BGMの最終音量です。 */
+	float MixBGMVolume(const USoundBase* BGM) const;
+
+	/**
+	 * このクラスを通さずに鳴るSE（Level SequenceのAudio Track・画面遷移）へMaster×SE音量を掛けます。
+	 * 再生側がComponentの音量を決めているため、それらのSEに付けた専用のSound Classを通して調整します。
+	 */
+	void ApplyDirectSoundEffectVolume();
+
+	/** ApplyDirectSoundEffectVolumeで有効化したSound Mixを、Audio Deviceから外します。 */
+	void ReleaseDirectSoundEffectMix();
 
 	/** @brief 登録済みSE ComponentへMaster×SE×個別倍率を再適用し、破棄済みの登録を除きます。 */
 	void ApplyManagedSoundEffectVolume();
@@ -181,7 +200,15 @@ private:
 
 #if WITH_DEV_AUTOMATION_TESTS
 	friend class FBoarManagedSoundEffectVolumeTest;
+	friend class FBoarAudioVolumePersistenceTest;
+	friend class FBoarMutedBGMTest;
 #endif
+
+	/** DirectSoundEffectMixをAudio Deviceへ積んだか。積みっぱなし・二重の追加を防ぎます。 */
+	bool bDirectSoundEffectMixActive = false;
+
+	/** 音量設定の保存先です。Initializeで決まり、空の間は保存しません。 */
+	FString VolumeConfigFile;
 
 	/** 現在再生対象として管理しているBGMアセットです。 */
 	UPROPERTY(Transient)

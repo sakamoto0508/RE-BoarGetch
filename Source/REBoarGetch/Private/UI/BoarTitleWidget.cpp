@@ -1,6 +1,7 @@
 #include "UI/BoarTitleWidget.h"
 
 #include "Animation/WidgetAnimation.h"
+#include "Components/Button.h"
 #include "Components/Widget.h"
 
 namespace
@@ -20,6 +21,13 @@ void UBoarTitleWidget::NativeConstruct()
 	if (PressStartText && !bPressStartShown)
 		PressStartText->SetVisibility(ESlateVisibility::Hidden);
 
+	if (OptionsButton)
+	{
+		OptionsButton->OnClicked.AddUniqueDynamic(this, &UBoarTitleWidget::HandleOptionsButtonClicked);
+		if (!bPressStartShown)
+			OptionsButton->SetVisibility(ESlateVisibility::Hidden);
+	}
+
 	// Animation完了の購読はWidgetの寿命に合わせ、NativeDestructで解除する。
 	if (LogoEntrance)
 	{
@@ -38,6 +46,9 @@ void UBoarTitleWidget::NativeConstruct()
 
 void UBoarTitleWidget::NativeDestruct()
 {
+	if (OptionsButton)
+		OptionsButton->OnClicked.RemoveDynamic(this, &UBoarTitleWidget::HandleOptionsButtonClicked);
+
 	UnbindAllFromAnimationFinished(LogoEntrance);
 	UnbindAllFromAnimationFinished(PressStartReveal);
 	Super::NativeDestruct();
@@ -80,6 +91,9 @@ void UBoarTitleWidget::ShowPressStart()
 	if (PressStartText)
 		PressStartText->SetVisibility(ESlateVisibility::HitTestInvisible);
 
+	if (OptionsButton)
+		OptionsButton->SetVisibility(ESlateVisibility::Visible);
+
 	if (PressStartReveal)
 	{
 		PlayAnimation(PressStartReveal);
@@ -109,6 +123,10 @@ void UBoarTitleWidget::PlayPressStartAccepted()
 
 	bPressStartAccepted = true;
 
+	// 遷移の演出中も見た目は残し、クリックだけを受けなくする。
+	if (OptionsButton)
+		OptionsButton->SetVisibility(ESlateVisibility::HitTestInvisible);
+
 	// 明滅・出現の途中の不透明度が決定Animationへ混ざらないよう、先に止める。
 	if (PressStartReveal)
 		StopAnimation(PressStartReveal);
@@ -120,4 +138,9 @@ void UBoarTitleWidget::PlayPressStartAccepted()
 		PlayAnimation(PressStartAccepted);
 	else if (PressStartText)
 		PressStartText->SetVisibility(ESlateVisibility::Hidden);
+}
+
+void UBoarTitleWidget::HandleOptionsButtonClicked()
+{
+	OnOptionsButtonClicked.Broadcast();
 }

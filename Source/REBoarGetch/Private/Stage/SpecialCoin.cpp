@@ -34,13 +34,12 @@ void ASpecialCoin::BeginPlay()
 	const UBoarSaveGame* Save = Instance ? Instance->GetProgress() : nullptr;
 	if (Save && Save->SpecialCoinIds.Contains(SpecialCoinId))
 	{
-		bCollected = true;
 		SetActorHiddenInGame(true);
-		SetActorEnableCollision(false);
+		MarkCollected();
 	}
 
 	Super::BeginPlay();
-	if (!bCollected)
+	if (!IsCollected())
 	{
 		CollectTrigger->OnComponentBeginOverlap.AddUniqueDynamic(this, &ASpecialCoin::HandleTriggerBeginOverlap);
 	}
@@ -55,15 +54,18 @@ void ASpecialCoin::HandleTriggerBeginOverlap(UPrimitiveComponent* OverlappedComp
 
 bool ASpecialCoin::TryCollect(AActor* Collector)
 {
-	// 演出を隠す前にRunへの登録を確定する。重複IDや終了後の取得を見た目側で判断しない。
+	return AttemptPickup(Collector);
+}
+
+bool ASpecialCoin::TryCommitPickup(ABoarPlayerCharacter& Player)
+{
+	// 重複IDや終了後の拒否はRunを所有するGameModeに任せる。
 	ABoarGameMode* Mode = GetWorld()->GetAuthGameMode<ABoarGameMode>();
-	if (bCollected || !Cast<ABoarPlayerCharacter>(Collector) || !Mode || !Mode->RecordSpecialCoin(SpecialCoinId))
-		return false;
+	return IsValid(Mode) && Mode->RecordSpecialCoin(SpecialCoinId);
+}
 
-	// 取得済みを通知より先に立てる。通知中に同じフレームの別Overlapが来ても、ここで弾かれて二重に記録・演出しない。
-	bCollected = true;
-	SetActorEnableCollision(false);
-
+void ASpecialCoin::OnPickupSucceeded(ABoarPlayerCharacter& Player)
+{
 	// 演出の担当がいれば消えるまで任せ、いなければ従来どおり即座に隠す（演出未設定でも取得の見た目が残らない）。
 	if (CollectPresentationRequested.IsBound())
 	{
@@ -73,6 +75,6 @@ bool ASpecialCoin::TryCollect(AActor* Collector)
 	{
 		SetActorHiddenInGame(true);
 	}
-	OnCoinCollected();
-	return true;
+	if (IsValid(this) && !IsActorBeingDestroyed())
+		OnCoinCollected();
 }
