@@ -60,15 +60,15 @@ protected:
 
 	/** 接地1回で生成する土煙の数です（左右の前脚それぞれで1回ずつ発生します）。初期値はNiagaraの既定値と同じです。 */
 	UPROPERTY(EditAnywhere, Category = "BrakeDust|Override", meta = (EditCondition = "bOverrideParameters", ClampMin = "0"))
-	int32 SpawnCount = 7;
+	int32 SpawnCount = 11;
 
 	/** 土煙の最大サイズの倍率（1でSM_BoarDustPuffの半径約10cm）です。初期値はNiagaraの既定値と同じです。 */
 	UPROPERTY(EditAnywhere, Category = "BrakeDust|Override", meta = (EditCondition = "bOverrideParameters", ClampMin = "0.0"))
-	float SizeScale = 0.9f;
+	float SizeScale = 1.3f;
 
 	/** 土煙の最長の表示時間（秒）です。最短はこの80%です。初期値はNiagaraの既定値と同じです。 */
 	UPROPERTY(EditAnywhere, Category = "BrakeDust|Override", meta = (EditCondition = "bOverrideParameters", ClampMin = "0.05", Units = "Seconds"))
-	float Lifetime = 0.5f;
+	float Lifetime = 0.65f;
 
 	/** 土煙の色（不透明Materialのためalphaは使いません）。初期値はNiagaraの既定値と同じ薄いクリーム色です。 */
 	UPROPERTY(EditAnywhere, Category = "BrakeDust|Override", meta = (EditCondition = "bOverrideParameters"))

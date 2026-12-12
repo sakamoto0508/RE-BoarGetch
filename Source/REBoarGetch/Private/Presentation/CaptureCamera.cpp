@@ -1,5 +1,7 @@
 #include "Presentation/CaptureCamera.h"
 
+#include "Camera/CameraComponent.h"
+
 namespace CaptureCamera
 {
 	/** 0除算を避けるための最小の長さ（秒）。 */
@@ -88,4 +90,39 @@ void FCaptureOrbitMeasure::AddCameraOffset(const FVector& Offset)
 	bHasSample = true;
 	MinHeight = FMath::Min(MinHeight, static_cast<float>(Offset.Z));
 	MaxHeight = FMath::Max(MaxHeight, static_cast<float>(Offset.Z));
+}
+
+void FCaptureCameraPunchIn::Begin(UCameraComponent* InCamera)
+{
+	Camera = InCamera;
+	bOwnCamera = Camera.IsValid();
+	if (bOwnCamera)
+	{
+		OriginalFOV = AppliedFOV = Camera->FieldOfView;
+	}
+}
+
+void FCaptureCameraPunchIn::Update(float ZoomAmount, float RealAge, float Duration)
+{
+	UCameraComponent* ActiveCamera = Camera.Get();
+	if (!ActiveCamera)
+		return;
+
+	ActiveCamera->SetFieldOfView(FCaptureCamera::GetPunchInFieldOfView(OriginalFOV, ZoomAmount, RealAge, Duration));
+	AppliedFOV = ActiveCamera->FieldOfView;
+	bOwnCamera = true;
+}
+
+void FCaptureCameraPunchIn::Restore()
+{
+	if (!bOwnCamera)
+		return;
+
+	bOwnCamera = false;
+
+	// 自分が設定したFOVのまま残っている場合だけ元へ戻す。
+	if (Camera.IsValid() && FMath::IsNearlyEqual(Camera->FieldOfView, AppliedFOV))
+	{
+		Camera->SetFieldOfView(OriginalFOV);
+	}
 }

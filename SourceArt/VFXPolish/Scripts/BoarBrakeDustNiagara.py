@@ -161,16 +161,17 @@ def uv(name, desc, t, default):
     return {'name': 'User.' + name, 'description': desc, 'type': {'classStructOrEnum': {'refPath': t}}, 'defaultValue': default}
 
 
-# Defaults: two front-foot notifies x 7 lumps = 14 per brace (spec 10-16). Reach ~ ForwardSpeed / Drag = 50 cm per foot,
-# so with the ~30 cm between the hooves the fan is roughly 100-130 cm across (spec 100-150 cm). Lifetime 0.40-0.50 s.
+# Defaults (made bigger so the brake reads clearly at gameplay camera distance): two front-foot notifies x 11 lumps = 22 per
+# brace. Reach ~ ForwardSpeed / Drag = 70 cm per foot, so with the ~30 cm between the hooves the fan is roughly 150-180 cm
+# across. Lumps up to ~13 cm radius, lifetime 0.52-0.65 s.
 USER_VARS = [
-    uv('SpawnCount', 'dust lumps per front-foot notify (two notifies per brace)', INT, i(7)),
-    uv('SizeScale', 'largest lump scale (1 = SM_BoarDustPuff at ~10 cm radius); smallest is 55 %', FLOAT, f(0.9)),
-    uv('Lifetime', 'longest lump lifetime (s); shortest is 80 %', FLOAT, f(0.5)),
-    uv('ForwardSpeed', 'initial speed along the ground in the fan (cm/s); drag stops it after ~ForwardSpeed/6 cm', FLOAT, f(300.0)),
-    uv('SpreadAngle', 'half angle of the fan around the brake direction (deg); 90 = full half circle', FLOAT, f(70.0)),
-    uv('VerticalSpeed', 'initial speed along the ground normal (cm/s); keeps the puffs low', FLOAT, f(70.0)),
-    uv('SpawnRadius', 'start distance from the hoof toward each lump direction (cm)', FLOAT, f(8.0)),
+    uv('SpawnCount', 'dust lumps per front-foot notify (two notifies per brace)', INT, i(11)),
+    uv('SizeScale', 'largest lump scale (1 = SM_BoarDustPuff at ~10 cm radius); smallest is 55 %', FLOAT, f(1.3)),
+    uv('Lifetime', 'longest lump lifetime (s); shortest is 80 %', FLOAT, f(0.65)),
+    uv('ForwardSpeed', 'initial speed along the ground in the fan (cm/s); drag stops it after ~ForwardSpeed/6 cm', FLOAT, f(420.0)),
+    uv('SpreadAngle', 'half angle of the fan around the brake direction (deg); 90 = full half circle', FLOAT, f(80.0)),
+    uv('VerticalSpeed', 'initial speed along the ground normal (cm/s); keeps the puffs low', FLOAT, f(100.0)),
+    uv('SpawnRadius', 'start distance from the hoof toward each lump direction (cm)', FLOAT, f(12.0)),
     uv('Spread', 'speed variation (0 = all the same, 1 = from 0 to full speed)', FLOAT, f(0.4)),
     uv('PopIn', 'fraction of the life spent growing from 0 to full size', FLOAT, f(0.12)),
     uv('ShrinkExponent', 'shrink curve exponent (higher = stays big longer, then shrinks faster)', FLOAT, f(1.6)),

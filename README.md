@@ -42,7 +42,7 @@
 2. `REBoarGetch.uproject`を開き、利用プラグインやプロジェクト依存アセットの有無を確認します。
 3. `.uproject`には`StateTree`、`GameplayStateTree`、`ModelContextProtocol`、`RetroRender`などのプラグイン指定があります。環境によってはプラグインの導入・無効化・修復が必要です。
 4. Editorで対象マップやBlueprintの参照を確認したうえでビルド・PIEを行ってください。
-5. BGM・SEの多くはGit管理外（`Content/InportAssets`）です。入手とImportの手順、確認スクリプトは[SourceArt/Audio/README.md](SourceArt/Audio/README.md)を参照してください。
+5. BGM・SEの多くはGit管理外（`Content/InportAssets`）です。必要な音源の一覧は[SourceArt/Audio/ExternalAudio.json](SourceArt/Audio/ExternalAudio.json)、揃っているかの確認は`node SourceArt/Audio/Scripts/check_external_audio.js`で行えます。
 
 
 ## 今後の改善項目

@@ -53,11 +53,8 @@ void BoarCaptureResolution::Resolve(UWorld* World, ABoarBase* Boar, FStageRunDat
 		Boar->ReleaseBoar();
 	}
 
-	// 回復アイテムは捕獲した場所で回収できるようにする。
-	if (HealPickupClass && FMath::FRand() <= HealItemDropChance)
-	{
-		// 地面へ埋まらないよう、捕獲地点から少し浮かせて出す（cm）。
-		constexpr float HealPickupSpawnHeight = 40.f;
-		World->SpawnActor<AHealPickup>(HealPickupClass, CaptureLocation + FVector(0, 0, HealPickupSpawnHeight), FRotator::ZeroRotator);
-	}
+	// 回復アイテムは捕獲した場所で回収できるようにする。檻へ移した後の座標ではなく、上で控えた捕獲地点を使う。
+	// FRandは[0, 1)なので「<」で比べる（確率0で出ず、1で必ず出る）。
+	if (HealPickupClass && FMath::FRand() < HealItemDropChance)
+		AHealPickup::SpawnDrop(World, HealPickupClass, CaptureLocation, Boar);
 }

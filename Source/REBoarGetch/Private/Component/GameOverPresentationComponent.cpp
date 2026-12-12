@@ -46,7 +46,8 @@ bool UGameOverPresentationComponent::StartPresentation()
 	StartRealTime = GetWorld()->GetRealTimeSeconds();
 	SetComponentTickEnabled(true);
 	UE_LOG(LogREBoarGetch, Log, TEXT("[GameOver] 演出開始（%s）"), *GetNameSafe(DirectorClass));
-	Director->BeginPresentation(PC, FSimpleDelegate::CreateUObject(this, &UGameOverPresentationComponent::Finish));
+	Director->BeginPresentation(PC, FSimpleDelegate::CreateUObject(
+		this, &UGameOverPresentationComponent::FinishFromDirector, TWeakObjectPtr<AGameOverPresentationDirector>(Director.Get())));
 	return true;
 }
 
@@ -61,6 +62,12 @@ void UGameOverPresentationComponent::TickComponent(float DeltaTime, ELevelTick T
 		UE_LOG(LogREBoarGetch, Warning, TEXT("[GameOver] 演出がタイムアウトしたかDirectorが失われたため、GameOver UIを表示します。"));
 		Finish();
 	}
+}
+
+void UGameOverPresentationComponent::FinishFromDirector(TWeakObjectPtr<AGameOverPresentationDirector> Source)
+{
+	if (Source.IsValid() && Source.Get() == Director)
+		Finish();
 }
 
 void UGameOverPresentationComponent::Finish()
@@ -80,7 +87,7 @@ void UGameOverPresentationComponent::Finish()
 void UGameOverPresentationComponent::NotifyGameOverUIShown()
 {
 	if (IsValid(Director))
-		Director->OnGameOverUIShown();
+		Director->HandleGameOverUIShown();
 }
 
 void UGameOverPresentationComponent::CancelPresentation()
@@ -88,11 +95,12 @@ void UGameOverPresentationComponent::CancelPresentation()
 	if (Phase == EGameOverPresentationPhase::Idle)
 		return;
 
-	SetComponentTickEnabled(false);
-
-	if (IsValid(Director))
-		Director->Destroy();
-
+	AGameOverPresentationDirector* CancelledDirector = Director;
+	// EndPlayの同期処理から完了が届いても無視できるよう、破棄の前に演出との関連を外します。
 	Director = nullptr;
 	Phase = EGameOverPresentationPhase::Idle;
+	SetComponentTickEnabled(false);
+
+	if (IsValid(CancelledDirector))
+		CancelledDirector->Destroy();
 }

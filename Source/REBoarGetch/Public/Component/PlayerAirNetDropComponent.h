@@ -49,6 +49,7 @@ class REBOARGETCH_API UPlayerAirNetDropComponent : public UActorComponent
 
 	friend class FBoarGameplayRegressionTest;
 	friend class FBoarNetStunInterruptTest;
+	friend class FBoarPlayerJumpDustTest;
 
 public:
 	UPlayerAirNetDropComponent();
@@ -155,51 +156,51 @@ private:
 	float BlendTime = 0.08f;
 
 	/** 予備動作の秒数です。予備動作Animationはこの秒数に合わせて再生速度を変えます。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.02"))
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop|Timing", meta = (AllowPrivateAccess = "true", ClampMin = "0.02", Units = "s"))
 	float AnticipationDuration = 0.12f;
 
 	/** 予備動作中の上昇速度の上限(cm/s)です。ジャンプ上昇中に発動しても上昇が続かないようにします。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop|Movement", meta = (AllowPrivateAccess = "true", ClampMin = "0.0", Units = "cm/s"))
 	float AnticipationMaxRiseSpeed = 120.0f;
 
 	/** 予備動作中の重力倍率（元のGravityScaleに乗算）です。小さいほど一瞬ためる感じが強くなります。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop|Movement", meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
 	float AnticipationGravityMultiplier = 0.35f;
 
 	/** 振り下ろしAnimationの再生速度です。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.1"))
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop|Animation", meta = (AllowPrivateAccess = "true", ClampMin = "0.1"))
 	float SwingPlayRate = 1.15f;
 
 	/** 急降下開始時の下向き初速(cm/s)です。すでにこれより速く落下している場合はその速度を維持します。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop|Movement", meta = (AllowPrivateAccess = "true", ClampMin = "0.0", Units = "cm/s"))
 	float InitialDownSpeed = 450.0f;
 
 	/** 急降下中の下向き加速度(cm/s^2)です。急降下中は通常重力の代わりにこの値で加速します。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop|Movement", meta = (AllowPrivateAccess = "true", ClampMin = "0.0", Units = "cm/s^2"))
 	float DownAcceleration = 1800.0f;
 
 	/** 急降下中の最大落下速度(cm/s)です。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop|Movement", meta = (AllowPrivateAccess = "true", ClampMin = "0.0", Units = "cm/s"))
 	float MaxFallSpeed = 1200.0f;
 
 	/** 急降下を続ける最大秒数（振り下ろし開始から）です。高所では経過後に引き戻して通常落下へ戻ります。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.05"))
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop|Timing", meta = (AllowPrivateAccess = "true", ClampMin = "0.05", Units = "s"))
 	float MaxDiveDuration = 0.65f;
 
 	/** 空中アミ捕獲中のAirControl倍率です（元のAirControlに乗算）。0で空中の操作入力を受け付けません。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop|Movement", meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
 	float HorizontalControlMultiplier = 0.4f;
 
 	/** 急降下開始時に水平速度へ掛ける倍率です。1で発動時の水平移動をそのまま維持します。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.0", ClampMax = "1.0"))
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop|Movement", meta = (AllowPrivateAccess = "true", ClampMin = "0.0", ClampMax = "1.0"))
 	float HorizontalVelocityScale = 0.75f;
 
 	/** 着地Animationを何秒で終えるかです。着地Animationはこの秒数に合わせて再生速度を変えます。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.05"))
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop|Timing", meta = (AllowPrivateAccess = "true", ClampMin = "0.05", Units = "s"))
 	float LandingRecoveryDuration = 0.35f;
 
 	/** 捕獲判定窓が閉じた後（引き戻し中）に着地した場合の、着地Animationの開始位置（秒）です。冒頭の叩き付けNotify(ON/OFF)より後ろから始め、閉じた判定窓を再び開かないようにします。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop", meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AirNetDrop|Timing", meta = (AllowPrivateAccess = "true", ClampMin = "0.0", Units = "s"))
 	float LandingSkipCaptureTime = 0.15f;
 
 	/** 現在の段階です。 */

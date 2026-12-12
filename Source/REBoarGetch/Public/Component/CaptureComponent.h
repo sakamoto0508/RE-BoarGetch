@@ -19,11 +19,11 @@ public:
 	/** Tickを使用しない捕獲状態管理Componentの初期状態を構築します。 */
 	UCaptureComponent();
 
-	/** 捕獲を実行します。 */
+	/** 所有Actorを捕獲状態にし、移動を停止して通知します。Capturerはnullptrでも可。進行停止中・捕獲済み・所有Actorなしではfalseを返します。 */
 	UFUNCTION(BlueprintCallable, Category="REBoarGetch|Capture")
 	bool Capture(AActor* Capturer);
 
-	/** 捕獲解除を実行します。 */
+	/** 捕獲を解除し、Characterの移動をWalkingへ戻して通知します。進行停止中・解放済み・所有Actorなしではfalseを返します。 */
 	UFUNCTION(BlueprintCallable, Category="REBoarGetch|Capture")
 	bool Release();
 

@@ -11,6 +11,7 @@
    the bed's CRT terminal moves from the bed centre to the far edge of the pad, facing the room centre.
    All new actors have no collision (like the other lobby props), so walking and navigation are unchanged.
    ue_apply_props.py later picks the final CRT spot on each pad; run it again after re-running this script.
+-HubFloorMaterialOnly rebuilds only the two materials and their instances (no meshes, no level changes).
 Writes Logs/ue_apply_floor.json."""
 import os, json, math, traceback, unreal
 
@@ -30,8 +31,12 @@ TILE_HLSL = r'''
 float2 p = WP.xy;
 float2 f = frac(p / Tile + 0.5) * Tile;
 float2 e = min(f, Tile - f);
-float seam = 1.0 - smoothstep(Seam * 0.5, Seam * 0.5 + 0.8, min(e.x, e.y));
-float plate = step(max(e.x, e.y), Plate * 0.5);
+// edges are softened over one screen pixel (fwidth, in cm), so the thin seams do not break up into crawling dots
+// at a distance; once a seam is thinner than a pixel it fades towards the floor colour instead of aliasing
+float aa = max(max(fwidth(p.x), fwidth(p.y)), 0.05);
+float seam = 1.0 - smoothstep(Seam * 0.5 - aa, Seam * 0.5 + aa, min(e.x, e.y));
+seam *= saturate(Seam / (2.0 * aa));
+float plate = 1.0 - smoothstep(Plate * 0.5 - aa, Plate * 0.5 + aa, max(e.x, e.y));
 float2 cell = floor(p / Tile + 0.5);
 float h = frac(sin(dot(cell, float2(12.9898, 78.233))) * 43758.5453);
 float3 c = Base * (0.975 + 0.04 * h);
@@ -179,6 +184,10 @@ def world_points(actor):
 
 try:
     tile_mi, beam_mi = build_materials()
+    if '-HubFloorMaterialOnly' in unreal.SystemLibrary.get_command_line():
+        for p in (MAT_DIR + '/M_HubFloor_Tile', MAT_DIR + '/MI_HubFloor_Tile', MAT_DIR + '/M_HubHolo_Beam', MAT_DIR + '/MI_HubHolo_Beam'):
+            assert eal.save_asset(p, only_if_is_dirty=False), 'save failed: ' + p
+        raise StopIteration
     mats = {k: unreal.load_asset(GATE_MATS + '/MI_HubGate_' + k) for k in ['White', 'Navy', 'Yellow', 'NeonBlue', 'PanelWhite']}
     mats['Holo'] = beam_mi
     rep['imports'] = {n: import_mesh(n, mats) for n in MESHES}
@@ -242,6 +251,9 @@ try:
                             'scale': [round(sx, 3), round(sy, 3)], 'crt': [round(cx + ux * reach), round(cy + uy * reach)]})
     assert unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
     rep['ok'] = True
+except StopIteration:
+    rep['ok'] = True
+    rep['material_only'] = True
 except Exception:
     rep['error'] = traceback.format_exc()
 open(os.path.join(ROOT, 'Logs', 'ue_apply_floor.json'), 'w').write(json.dumps(rep, indent=1, default=str))

@@ -9,6 +9,7 @@
 #include "Player/BoarPlayerController.h"
 #include "TimerManager.h"
 #include "Gadget/GadgetBase.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Player/BoarPlayerCharacter.h"
 #include "Boar/BoarBase.h"
 #include "Component/CaptureComponent.h"
@@ -144,6 +145,71 @@ bool FBoarStageInitializationTest::RunTest(const FString& Parameters)
 			++Count;
 
 		TestEqual(TEXT("Repeated StartPlay never respawns configured actors"), Count, 1);
+	}
+
+	{
+		FStartupWorld Fixture;
+		auto* Mode = Fixture.CreateStage();
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		auto* PC = Fixture.World->SpawnActor<ABoarPlayerController>(Spawn);
+		auto* Player = Fixture.World->SpawnActor<ABoarPlayerCharacter>(Spawn);
+		auto* ActiveBoar = Fixture.World->SpawnActor<ABoarBase>(Spawn);
+		auto* CapturedBoar = Fixture.World->SpawnActor<ABoarBase>(Spawn);
+		auto* Cage = Fixture.World->SpawnActor<ACage>(Spawn);
+		auto* StandaloneGadget = Fixture.World->SpawnActor<AGadgetBase>(Spawn);
+		Spawn.Owner = Player;
+		auto* OwnedGadget = Fixture.World->SpawnActor<AGadgetBase>(Spawn);
+		if (!TestTrue(TEXT("停止・再開の検証対象"), Mode && PC && Player && ActiveBoar
+			&& CapturedBoar && Cage && StandaloneGadget && OwnedGadget))
+			return false;
+
+		// Playingのまま物理停止だけを呼び、StageStateの拒否に隠れず各通知先への反映を検証する。
+		Mode->StageState = EBoarStageState::Playing;
+		PC->SetIgnoreMoveInput(true);
+		Player->StartDash();
+		TestTrue(TEXT("停止前はDash中"), Player->IsDashing());
+		auto* Capture = CapturedBoar->FindComponentByClass<UCaptureComponent>();
+		if (!TestTrue(TEXT("再開させない捕獲済みBoar"), Capture && Capture->Capture(nullptr)))
+			return false;
+
+		FTimerManager& Timers = Fixture.World->GetTimerManager();
+		++GFrameCounter;
+		Timers.Tick(0.f);
+		Cage->InitializeForStage();
+		Cage->ApplyDamage(Cage->GetMaxHP());
+		TestTrue(TEXT("檻の復旧を予約済み"), Cage->GetIsCageDestroyed() && Cage->GetRespawnRemainingSeconds() > 0.f);
+		OwnedGadget->Use(Player);
+		StandaloneGadget->Use(Player);
+		TestTrue(TEXT("両系統のCooldownが開始済み"), !OwnedGadget->CanUse() && !StandaloneGadget->CanUse());
+
+		Mode->SetStageActorsStopped(true);
+		Mode->SetStageActorsStopped(true);
+		TestTrue(TEXT("停止でControllerの視点入力を遮断"), PC->IsLookInputIgnored());
+		TestFalse(TEXT("停止でDashを解除"), Player->IsDashing());
+		TestFalse(TEXT("停止でActorへのダメージを無効化"), Player->CanBeDamaged());
+		TestTrue(TEXT("停止で両方の移動を無効化"), Player->GetCharacterMovement()->MovementMode == MOVE_None
+			&& ActiveBoar->GetCharacterMovement()->MovementMode == MOVE_None);
+
+		constexpr float TimerAdvanceSeconds = 10.f;
+		++GFrameCounter;
+		Timers.Tick(TimerAdvanceSeconds);
+		TestTrue(TEXT("停止中は檻の復旧と両系統のCooldownが進行しない"),
+			Cage->GetIsCageDestroyed() && !OwnedGadget->CanUse() && !StandaloneGadget->CanUse());
+
+		Mode->SetStageActorsStopped(false);
+		Mode->SetStageActorsStopped(false);
+		TestTrue(TEXT("再開でPlayerと未捕獲BoarをWalkingへ戻す"), Player->CanBeDamaged()
+			&& Player->GetCharacterMovement()->MovementMode == MOVE_Walking
+			&& ActiveBoar->GetCharacterMovement()->MovementMode == MOVE_Walking);
+		TestTrue(TEXT("捕獲済みBoarは再開しない"), CapturedBoar->IsCaptured()
+			&& CapturedBoar->GetCharacterMovement()->MovementMode == MOVE_None);
+		TestTrue(TEXT("外部の移動入力ロックは保持"), PC->IsMoveInputIgnored());
+		TestFalse(TEXT("Stageの視点入力ロックは重複解除でも残らない"), PC->IsLookInputIgnored());
+		++GFrameCounter;
+		Timers.Tick(TimerAdvanceSeconds);
+		TestTrue(TEXT("再開後は檻と両系統のCooldownが進む"),
+			!Cage->GetIsCageDestroyed() && OwnedGadget->CanUse() && StandaloneGadget->CanUse());
 	}
 
 	{

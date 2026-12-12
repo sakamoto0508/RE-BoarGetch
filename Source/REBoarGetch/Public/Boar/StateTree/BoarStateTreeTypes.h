@@ -62,16 +62,15 @@ struct FBoarStateTreeInstanceData
 	UPROPERTY(VisibleAnywhere, Category="Output")
 	bool bCanAttackCage = true;
 
-	/** 檻までの距離です。 */
+	/** Senseが記録する檻までの距離（cm）。認識対象が無ければBIG_NUMBERです。 */
 	UPROPERTY(VisibleAnywhere, Category="Output")
 	float DistanceToCage = BIG_NUMBER;
 
-	/** 認識中プレイヤーまでの距離です。 */
+	/** Senseが記録するプレイヤーまでの距離（cm）。認識対象が無ければBIG_NUMBERです。 */
 	UPROPERTY(VisibleAnywhere, Category="Output")
 	float DistanceToPlayer = BIG_NUMBER;
 
-	/** 檻攻撃判定のデバッグ表示を最後に行った時刻です。 */
-	/** 巡回地点です。 */
+	/** Patrolが選ぶ巡回先のワールド座標（cm）。 */
 	UPROPERTY(VisibleAnywhere, Category="Output")
 	FVector PatrolLocation = FVector::ZeroVector;
 

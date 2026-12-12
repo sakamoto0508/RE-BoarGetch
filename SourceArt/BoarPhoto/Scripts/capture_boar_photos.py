@@ -28,9 +28,9 @@ BP = '/Game/BP/Boar/BP_%sBoar'
 SHOTS = [
     dict(id='Stage01_Boar_001', level='/Game/Level/L_Stage01', bp='Normal', anim='Alert', t=0.30,
          spawn='Stage01_Spawn_002', offset=(0, 0), view=90, turn=-35, pitch=10, fov=38, lift=0.05),
-    dict(id='Stage01_Boar_002', level='/Game/Level/L_Stage01', bp='Blue', anim='Run', t=0.17,
+    dict(id='Stage01_Boar_002', level='/Game/Level/L_Stage01', bp='Normal', anim='Run', t=0.17,
          spawn='Stage01_Spawn_005', offset=(0, 0), view=0, turn=80, pitch=7, fov=38, lift=0.0),
-    dict(id='Stage01_Boar_003', level='/Game/Level/L_Stage01', bp='Red', anim='AttackTelegraph', t=0.70,
+    dict(id='Stage01_Boar_003', level='/Game/Level/L_Stage01', bp='Normal', anim='AttackTelegraph', t=0.70,
          spawn='Stage01_Spawn_001', offset=(0, 0), view=0, turn=-20, pitch=4, fov=38, lift=0.0),
     dict(id='Stage02_Boar_001', level='/Game/Level/L_Stage02', bp='Normal', anim='Walk', t=0.12,
          spawn='Stage02_Spawn_003', offset=(0, 0), view=0, turn=-60, pitch=14, fov=38, lift=0.05),

@@ -161,7 +161,7 @@ FText UBoarArchiveSelectionWidget::LabelFor(FName Id) const
 		return LOCTEXT("Empty", "EMPTY");
 
 	const UStageConfig* S;
-	const auto* D = Definition(UBoarGameInstance::ResolveStageCatalog(this, StageCatalog), Id, S);
+	const auto* D = Definition(UBoarGameInstance::GetStageCatalog(this), Id, S);
 	return D && !D->EncyclopediaName.IsEmpty() ? D->EncyclopediaName : FText::FromName(Id);
 }
 
@@ -170,7 +170,7 @@ void UBoarArchiveSelectionWidget::UpdatePortrait(UBoarLoadoutEntry* Entry, FName
 	if (auto* Card = Cast<UBoarArchiveCard>(Entry))
 	{
 		const UStageConfig* S;
-		const auto* D = Definition(UBoarGameInstance::ResolveStageCatalog(this, StageCatalog), Id, S);
+		const auto* D = Definition(UBoarGameInstance::GetStageCatalog(this), Id, S);
 		auto* Texture = D ? D->EncyclopediaPhoto.LoadSynchronous() : nullptr;
 		// 空き枠の「EMPTY」はカードの名前欄（LabelFor）が表示するので、写真欄には重ねて出さない。
 		Card->SetPortrait(Texture, Id.IsNone() ? FText::GetEmpty() : LOCTEXT("NoPhoto", "写真未登録"), Badge,
@@ -205,7 +205,7 @@ void UBoarArchiveSelectionWidget::RefreshDetail()
 {
 	const FName Id = Candidates.IsValidIndex(FocusedCandidate) ? Candidates[FocusedCandidate] : NAME_None;
 	const UStageConfig* S;
-	const auto* D = Definition(UBoarGameInstance::ResolveStageCatalog(this, StageCatalog), Id, S);
+	const auto* D = Definition(UBoarGameInstance::GetStageCatalog(this), Id, S);
 	FText Value = Id.IsNone() ? LOCTEXT("SelectPrompt", "ボアを選択してください") : LabelFor(Id);
 
 	if (D)

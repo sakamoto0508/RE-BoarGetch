@@ -1,5 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
+#include "Component/CapturePresentationComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Presentation/CaptureVisual.h"
 
 // FCaptureVisualはWorldもActorも使わないため、経過時間と調整値を渡して見た目のカーブだけを確かめる。
@@ -122,4 +124,34 @@ bool FCaptureVisualDataTeleportTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("小さすぎる高さは下限まで"), Small.Height, 30.f, Tolerance);
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCaptureVisualRestoreTest, "REBoarGetch.Spec.CaptureVisual.TargetRestore",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCaptureVisualRestoreTest::RunTest(const FString& Parameters)
+{
+	auto* FirstMesh = NewObject<USkeletalMeshComponent>();
+	auto* SecondMesh = NewObject<USkeletalMeshComponent>();
+	FirstMesh->SetVisibility(false);
+	SecondMesh->SetVisibility(false);
+
+	FCaptureVisualTarget First;
+	First.Mesh = FirstMesh;
+	FCaptureVisualTarget Second;
+	Second.Mesh = SecondMesh;
+
+	TestTrue(TEXT("最初の対象を復元する"), First.RestoreVisuals());
+	TestTrue(TEXT("元メッシュを表示する"), FirstMesh->IsVisible());
+	TestFalse(TEXT("もう一方の対象は変更しない"), SecondMesh->IsVisible());
+	FirstMesh->SetVisibility(false);
+	TestFalse(TEXT("同じ対象を再度復元しない"), First.RestoreVisuals());
+	TestFalse(TEXT("復元後の表示変更を保持する"), FirstMesh->IsVisible());
+	TestTrue(TEXT("もう一方の対象も個別に復元できる"), Second.RestoreVisuals());
+	TestTrue(TEXT("もう一方の元メッシュを表示する"), SecondMesh->IsVisible());
+
+	FCaptureVisualTarget Missing;
+	TestTrue(TEXT("元メッシュが無効でも後片付けできる"), Missing.RestoreVisuals());
+	return true;
+}
+
 #endif

@@ -1,8 +1,10 @@
 #include "Animation/AnimNotify_BoarFootstep.h"
 
 #include "Audio/BoarAudioManagerSubsystem.h"
+#include "Audio/BoarAudioTypes.h"
 #include "Boar/BoarBase.h"
 #include "Component/FootstepDustComponent.h"
+#include "Component/PlayerFootstepAudioComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/GameInstance.h"
@@ -32,37 +34,45 @@ void UAnimNotify_BoarFootstep::Notify(USkeletalMeshComponent* MeshComp, UAnimSeq
 	if (UFootstepDustComponent* Dust = Character->FindComponentByClass<UFootstepDustComponent>())
 		Dust->HandleFootstep(MeshComp, FootBone);
 
-	USoundBase* Sound = nullptr;
-	float Volume = 1.0f;
-	USoundAttenuation* Attenuation = nullptr;
-
-	if (const auto* Player = Cast<ABoarPlayerCharacter>(Character))
-	{
-		Sound = Player->GetPlayerAudio().Footstep;
-		Volume = Player->GetPlayerAudio().FootstepVolume;
-		Attenuation = Player->GetPlayerAudio().Attenuation;
-	}
-	else if (const auto* Boar = Cast<ABoarBase>(Character))
-	{
-		if (Boar->IsCaptured())
-			return;
-
-		Sound = Boar->GetAudioSettings().Footstep;
-		Volume = Boar->GetAudioSettings().FootstepVolume;
-		Attenuation = Boar->GetAudioSettings().Attenuation;
-	}
-
-	if (!Sound)
-		return;
-
 	FVector Location = Character->GetActorLocation();
 	if (!FootBone.IsNone() && MeshComp->DoesSocketExist(FootBone))
 		Location = MeshComp->GetSocketLocation(FootBone);
 	else if (const UCapsuleComponent* Capsule = Character->GetCapsuleComponent())
 		Location.Z -= Capsule->GetScaledCapsuleHalfHeight();
 
+	// Playerは接地面ごとの音選び・重複防止の状態を持つComponentへ任せる（Notifyはキャラクターごとの状態を持たない）。
+	if (Cast<ABoarPlayerCharacter>(Character))
+	{
+		if (UPlayerFootstepAudioComponent* FootstepAudio = Character->FindComponentByClass<UPlayerFootstepAudioComponent>())
+			FootstepAudio->HandleFootstep(FootBone, Location, VolumeMultiplier);
+		return;
+	}
+
+	const auto* Boar = Cast<ABoarBase>(Character);
+	if (!Boar || Boar->IsCaptured())
+		return;
+
+	const FBoarArchetypeAudioSettings& BoarAudio = Boar->GetAudioSettings();
+	if (!BoarAudio.Footstep)
+		return;
+
+	// 同じ音源の繰り返しが機械的に聞こえないよう、1歩ごとに音量とピッチを少し揺らす。全Boarで1つの乱数を共有し、Notifyは個体ごとの状態を持たない。
+	static FRandomStream VariationStream(FPlatformTime::Cycles());
+	const FBoarFootstepVariation Variation = MakeBoarFootstepVariation(BoarAudio, VolumeMultiplier, VariationStream);
+
 	if (auto* Audio = World->GetGameInstance()->GetSubsystem<UBoarAudioManagerSubsystem>())
-		Audio->PlayWorldSoundEffect(Character, Sound, Location, nullptr, Attenuation, Volume * VolumeMultiplier);
+		Audio->PlayWorldSoundEffect(Character, BoarAudio.Footstep, Location, nullptr, BoarAudio.Attenuation,
+			Variation.Volume, Variation.Pitch);
+}
+
+UAnimNotify_BoarFootstep::FBoarFootstepVariation UAnimNotify_BoarFootstep::MakeBoarFootstepVariation(
+	const FBoarArchetypeAudioSettings& Audio, float VolumeMultiplier, FRandomStream& Stream)
+{
+	FBoarFootstepVariation Result;
+	Result.Volume = Audio.FootstepVolume * VolumeMultiplier
+		* Stream.FRandRange(Audio.FootstepVolumeVariation.Min, Audio.FootstepVolumeVariation.Max);
+	Result.Pitch = Stream.FRandRange(Audio.FootstepPitchVariation.Min, Audio.FootstepPitchVariation.Max);
+	return Result;
 }
 
 FString UAnimNotify_BoarFootstep::GetNotifyName_Implementation() const

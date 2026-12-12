@@ -11,12 +11,6 @@
 #include "UI/BoarHUDWidget.h"
 #include "UI/BoarUILayers.h"
 
-TSubclassOf<UBoarHUDWidget> UBoarHUDPresenterComponent::ResolveHUDClass(TSubclassOf<UBoarHUDWidget> Normal,
-	TSubclassOf<UBoarHUDWidget> Legacy, bool bUseLegacy)
-{
-	return bUseLegacy && Legacy ? Legacy : Normal;
-}
-
 ESlateVisibility UBoarHUDPresenterComponent::GetHUDVisibility(bool bHidden)
 {
 	return bHidden ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible;
@@ -44,26 +38,6 @@ void UBoarHUDPresenterComponent::CreateHUD(TSubclassOf<UBoarHUDWidget> WidgetCla
 
 	// HUDがOnPossessより後に生成された場合にも対応できるよう、現在のPawnへここでも接続する。
 	BindCharacter(PlayerCharacter);
-}
-
-void UBoarHUDPresenterComponent::RecreateHUD(TSubclassOf<UBoarHUDWidget> WidgetClass, ABoarPlayerCharacter* PlayerCharacter)
-{
-	if (!HUDWidget)
-		return;
-
-	// Result表示中の非表示や演出中の透明度を、作り直したHUDへ引き継ぐ。
-	const ESlateVisibility PreviousVisibility = HUDWidget->GetVisibility();
-	const float PreviousOpacity = HUDWidget->GetRenderOpacity();
-	HUDWidget->RemoveFromParent();
-	HUDWidget = nullptr;
-
-	CreateHUD(WidgetClass, PlayerCharacter);
-
-	if (HUDWidget)
-	{
-		HUDWidget->SetVisibility(PreviousVisibility);
-		HUDWidget->SetRenderOpacity(PreviousOpacity);
-	}
 }
 
 void UBoarHUDPresenterComponent::SetHUDHidden(bool bHidden)

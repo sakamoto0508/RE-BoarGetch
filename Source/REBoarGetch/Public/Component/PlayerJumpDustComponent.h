@@ -4,6 +4,7 @@
 #include "Components/ActorComponent.h"
 #include "PlayerJumpDustComponent.generated.h"
 
+class ANetGadget;
 class UNiagaraSystem;
 
 /** 1回分のジャンプ・着地土煙の量・広がり・色です。値はそのままNS_PlayerJumpDustのUser Parameterへ渡します。 */
@@ -68,9 +69,11 @@ enum class EPlayerJumpDustKind : uint8
 	AirJump,
 	/** 空中から接地した瞬間の放射状の土煙。 */
 	Landing,
+	/** 空中アミの急降下から叩き付けて接地した瞬間の土煙（足元・網の先・棒の下の地面）。 */
+	AirNetSlam,
 };
 
-// ジャンプ成立・着地成立をPlayerCharacterから受け取り、足元に白い土煙を1回だけ出す演出専用Componentです。
+// ジャンプ成立・着地成立をPlayerCharacterから受け取り、足元に白い土煙を1回だけ出す演出専用Componentです（空中アミの叩き付けは網・棒の下にも出します）。
 // - 発生の可否（入力の拒否・回数上限・スタン等）はGameplay側で確定済みの通知だけを受けるため、このComponentは判定しません。
 // - Niagaraは位置を固定してSpawnし、Playerに追従させません。Pool（AutoRelease）に返るため参照は保持しません。
 // - Tick・Timer・Delegate購読を持たないため、Destroy・Level遷移時の解除処理は不要です。
@@ -94,6 +97,19 @@ public:
 	 * FallSpeed（接地直前の下向き速度、cm/s）がMinLandingFallSpeed未満なら出しません（小さな段差・初期配置の接地）。
 	 */
 	void HandleLanded(const FHitResult& Hit, float FallSpeed);
+
+	/**
+	 * 空中アミの急降下から接地した瞬間（ACharacter::Landed）に、HandleLandedの代わりに呼びます。落下速度に関係なく出します。
+	 * 足元にAirNetSlamFeet、網の先の真下の地面にAirNetSlamNet、棒に沿った真下の地面にAirNetSlamPoleを出します。
+	 * Netがnull（網を持っていない）なら足元だけです。真下AirNetSlamGroundSearchDistance以内に地面が無い位置（崖の外へ突き出た網など）には出しません。
+	 */
+	void HandleAirNetSlamLanded(const FHitResult& Hit, const ANetGadget* Net);
+
+	/**
+	 * 網の土煙を出す位置（地面を探す前、ワールド座標）を返します。先頭が網の先、続いて棒の上を網の先から根元へ等間隔にPolePuffCount点です。
+	 * 根元（手元）は足元の土煙と重なるため含めません。
+	 */
+	static TArray<FVector> MakeNetSlamDustPoints(const FVector& NetHandle, const FVector& NetHead, int32 PolePuffCount);
 
 	/** 落下速度から着地の土煙設定を決めます。MinLandingFallSpeed未満なら空を返します。 */
 	TOptional<FPlayerJumpDustSettings> ResolveLandingSettings(float FallSpeed) const;
@@ -137,9 +153,32 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Jump Dust|Landing")
 	FPlayerJumpDustSettings LandingFull;
 
+	/** 空中アミの叩き付けで足元に出す土煙です（通常の着地より大きく広く）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Jump Dust|Air Net Slam")
+	FPlayerJumpDustSettings AirNetSlamFeet;
+
+	/** 空中アミの叩き付けで網の先の真下に出す土煙です。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Jump Dust|Air Net Slam")
+	FPlayerJumpDustSettings AirNetSlamNet;
+
+	/** 空中アミの叩き付けで棒に沿って出す土煙（1か所分）です。足元と網の先をつなぐ程度に小さめにします。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Jump Dust|Air Net Slam")
+	FPlayerJumpDustSettings AirNetSlamPole;
+
+	/** 棒に沿って土煙を出す数です（網の先と根元の間を等分）。0なら棒からは出しません。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Jump Dust|Air Net Slam", meta = (ClampMin = "0", ClampMax = "8"))
+	int32 AirNetSlamPolePuffCount = 2;
+
+	/** 網・棒の位置から真下へ地面を探す距離（cm）。これより下にしか地面が無い位置には出しません。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Jump Dust|Air Net Slam", meta = (ClampMin = "1.0", Units = "cm"))
+	float AirNetSlamGroundSearchDistance = 150.0f;
+
 private:
 	/** 演出の有効化・Asset・ゲームWorld・ステージ進行中かを確認します。 */
 	bool CanSpawnDust() const;
+
+	/** Pointの真下AirNetSlamGroundSearchDistance以内の地面を探します。Owner（Player）と手に持った網は無視します。 */
+	bool FindGroundBelow(const FVector& Point, FHitResult& OutHit) const;
 
 	/** 接地面（法線SurfaceNormal、ワールド）上のLocationへ土煙を1回出します。 */
 	void SpawnDust(EPlayerJumpDustKind Kind, const FPlayerJumpDustSettings& Settings, const FVector& Location, const FVector& SurfaceNormal);
@@ -150,4 +189,6 @@ private:
 	int32 AirJumpDustCount = 0;
 	/** 着地の土煙の再生を要求した累計回数。 */
 	int32 LandingDustCount = 0;
+	/** 叩き付けの土煙の再生を要求した累計回数（足元・網・棒の1か所ごとに1回）。 */
+	int32 AirNetSlamDustCount = 0;
 };

@@ -21,6 +21,20 @@ struct FStageClearCameraLayout
 	float RetreatHeight = 0.f;
 };
 
+/**
+ * 通常カメラの位置から勝利カメラの開始位置への移動（注視点を中心に回り込む円弧）です。
+ * 位置は注視点からのオフセット（ワールド座標、cm）で持ち、水平の向き（Yaw）・水平距離・高さをそれぞれ補間します。
+ */
+struct FStageClearCameraApproach
+{
+	/** 回り込みの中心（勝利カメラの注視点、ワールド座標）。 */
+	FVector FocusPoint = FVector::ZeroVector;
+	/** 移動開始時のカメラの、注視点からのオフセット（cm）。 */
+	FVector StartOffset = FVector::ZeroVector;
+	/** 移動終了時（勝利カメラの開始位置）の、注視点からのオフセット（cm）。 */
+	FVector EndOffset = FVector::ZeroVector;
+};
+
 /** データ化（分解）の見た目です。 */
 struct FStageClearDissolveSample
 {
@@ -37,17 +51,20 @@ struct FStageClearDissolveSample
 struct REBOARGETCH_API FStageClearPresentationCurves
 {
 	/** 勝利カメラの向きの候補の数です。 */
-	static constexpr int32 CameraCandidateCount = 5;
+	static constexpr int32 CameraCandidateCount = 7;
 
 	//-------------------------------------------------
 	// 勝利カメラ
 	//-------------------------------------------------
 
-	/** 試す向き（プレイヤーの正面からのYaw）です。斜め前の片側→反対側→それぞれさらに外側→真正面の順。 */
+	/** 試す向き（プレイヤーの正面からのYaw）です。斜め前の片側→反対側→それぞれさらに外側→真正面→最後に両側の真横寄りの順。 */
 	static TStaticArray<float, CameraCandidateCount> GetCameraYawCandidates(float YawOffset);
 
-	/** 候補の向きの評価です。最終位置まで通る割合に、現在のカメラから開始位置までが通るなら加点します。 */
-	static float ScoreCameraCandidate(float ClearFraction, bool bBlendPathBlocked);
+	/**
+	 * 候補の向きの評価です。最終位置まで通る割合に、現在のカメラから開始位置までが通るなら加点します。
+	 * StartFractionは開始位置が経路上のどこか（割合）で、開始位置より手前で塞がれる向き（カメラが遮蔽物の中・向こうに置かれる）は大きく減点します。
+	 */
+	static float ScoreCameraCandidate(float ClearFraction, bool bBlendPathBlocked, float StartFraction = 0.f);
 
 	/** 今までの最良よりはっきり良い評価か（僅差なら先に試した向きを残す）です。 */
 	static bool IsBetterCameraScore(float Score, float BestScore);
@@ -60,6 +77,21 @@ struct REBOARGETCH_API FStageClearPresentationCurves
 
 	/** 経過割合から後退の進み具合です。CurveがあればCurve、無ければEase In-Out。 */
 	static float EvaluateRetreat(float T, const UCurveFloat* Curve, float EaseExponent);
+
+	/**
+	 * 回り込みの進み具合（0〜1）でのカメラ位置です。向きは近い側へ回り（最大180度）、水平距離と高さは直線補間します。
+	 * 直線補間と違い、開始と終了の間で注視点（プレイヤー）へ近づかないため、背後から正面へ回るときにプレイヤーの横をかすめません。
+	 */
+	static FVector GetApproachLocation(const FStageClearCameraApproach& Approach, float Alpha);
+
+	/**
+	 * StartからEndへの線分が、最初にいずれかの箱へ入る位置の割合（0〜1）です。どの箱にも入らなければ1。
+	 * Startを内側に含む箱は無視します（カメラ用の当たり判定を持たない檻など、Traceでは分からない遮蔽物に使います）。
+	 */
+	static float GetBoxBlockFraction(TArrayView<const FBox> Boxes, const FVector& Start, const FVector& End);
+
+	/** 経過割合（0〜1、範囲外はClamp）から回り込みの進み具合です（Ease In-Out）。 */
+	static float EvaluateApproach(float T, float EaseExponent);
 
 	//-------------------------------------------------
 	// 発光・分解・粒子

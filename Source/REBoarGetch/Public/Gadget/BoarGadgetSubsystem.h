@@ -7,6 +7,7 @@
 class AGadgetBase;
 class UBoarSaveGame;
 class UBoarGameInstance;
+/** 解放状況またはセッション内の試用選択が変わり、表示側で再取得できることを通知する。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnBoarGadgetProgressChanged);
 
 /** ガジェットの進行と、セッション中だけの試用選択を扱う。保存はGameInstance側でまとめて行う。 */

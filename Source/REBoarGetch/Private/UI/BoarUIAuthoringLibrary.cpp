@@ -16,6 +16,7 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "K2Node_CallFunction.h"
+#include "EdGraphSchema_K2.h"
 #include "Engine/LevelScriptBlueprint.h"
 #include "Serialization/ArchiveReplaceObjectRef.h"
 #include "Serialization/FindReferencersArchive.h"
@@ -446,7 +447,7 @@ int32 UBoarUIAuthoringLibrary::ReplaceObjectReferencesInAsset(UObject* Asset, UO
 
 	// Widget Treeの各Widgetなど、Asset本体以外のObjectにも参照があるため、Package内を順に置き換える。
 	TArray<UObject*> Objects;
-	GetObjectsWithPackage(Asset->GetOutermost(), Objects, true);
+	GetObjectsWithPackage(Asset->GetOutermost(), Objects, EGetObjectsFlags::IncludeNestedObjects);
 	int32 Count = 0;
 	for (UObject* Object : Objects)
 	{
@@ -517,6 +518,17 @@ bool UBoarUIAuthoringLibrary::DrawVerificationWidgetComponent(UWidgetComponent* 
 	Component->RequestRedraw();
 	Component->TickComponent(1.f / 60.f, LEVELTICK_All, nullptr);
 	return Component->GetUserWidgetObject() != nullptr || Component->GetSlateWidget().IsValid();
+}
+
+AActor* UBoarUIAuthoringLibrary::SpawnVerificationActor(const UObject* WorldContextObject, TSubclassOf<AActor> ActorClass, FTransform Transform)
+{
+	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::LogAndReturnNull) : nullptr;
+	if (!World || !ActorClass)
+		return nullptr;
+
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	return World->SpawnActor<AActor>(ActorClass, Transform, Spawn);
 }
 
 bool UBoarUIAuthoringLibrary::PreviewVerificationDiscoveryIcon(UBoarDiscoveryIconComponent* Component, float Elapsed)
@@ -1037,6 +1049,23 @@ bool UBoarUIAuthoringLibrary::SimulateKeyPress(FKey Key)
 	return bHandled;
 }
 
+bool UBoarUIAuthoringLibrary::SimulateKeyHold(FName KeyName, int32 RepeatCount)
+{
+	const FKey Key(KeyName);
+	if (!Key.IsValid() || !FSlateApplication::IsInitialized())
+		return false;
+
+	FSlateApplication& App = FSlateApplication::Get();
+	const uint32 UserIndex = App.GetUserIndexForKeyboard();
+	const FKeyEvent Press(Key, FModifierKeysState(), UserIndex, false, 0, 0);
+	const FKeyEvent Repeat(Key, FModifierKeysState(), UserIndex, true, 0, 0);
+	const bool bHandled = App.ProcessKeyDownEvent(Press);
+	for (int32 Index = 0; Index < RepeatCount; ++Index)
+		App.ProcessKeyDownEvent(Repeat);
+	App.ProcessKeyUpEvent(Press);
+	return bHandled;
+}
+
 bool UBoarUIAuthoringLibrary::RemoveWidget(UObject* Object, FName WidgetName)
 {
 	UWidgetBlueprint* WBP = Cast<UWidgetBlueprint>(Object);
@@ -1102,7 +1131,24 @@ FString UBoarUIAuthoringLibrary::DescribeBlueprintGraphs(UObject* Object)
 		if (Graph)
 			for (UEdGraphNode* Node : Graph->Nodes)
 				if (Node)
-					Out += FString::Printf(TEXT("%s: %s\n"), *Graph->GetName(), *Node->GetNodeTitle(ENodeTitleType::ListView).ToString());
+				{
+					Out += FString::Printf(TEXT("%s: %s"), *Graph->GetName(), *Node->GetNodeTitle(ENodeTitleType::ListView).ToString());
+
+					// 入力ピンの既定値（未接続のときだけ意味がある）を並べ、値を書き写せるようにする。
+					for (const UEdGraphPin* Pin : Node->Pins)
+					{
+						if (!Pin || Pin->Direction != EGPD_Input || Pin->PinType.PinCategory == UEdGraphSchema_K2::PC_Exec
+							|| Pin->PinName == UEdGraphSchema_K2::PN_Self)
+							continue;
+
+						const FString Value = !Pin->LinkedTo.IsEmpty() ? TEXT("<linked>")
+							: Pin->DefaultObject ? Pin->DefaultObject->GetName()
+							: Pin->DefaultValue;
+						if (!Value.IsEmpty())
+							Out += FString::Printf(TEXT(" [%s=%s]"), *Pin->PinName.ToString(), *Value);
+					}
+					Out += TEXT("\n");
+				}
 
 	return Out;
 }
@@ -1134,6 +1180,61 @@ int32 UBoarUIAuthoringLibrary::RetargetFunctionCalls(UObject* Object, FName OldF
 
 			// ReconstructNodeは同じ名前のピンの接続と既定値を新しいピンへ移します。
 			Call->ReconstructNode();
+			++Count;
+		}
+	}
+
+	if (Count > 0)
+		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+
+	return Count;
+}
+
+int32 UBoarUIAuthoringLibrary::RemoveFunctionCalls(UObject* Object, FName FunctionName)
+{
+	UBlueprint* BP = Cast<UBlueprint>(Object);
+	if (!BP)
+		return 0;
+
+	TArray<UEdGraph*> Graphs = BP->UbergraphPages;
+	Graphs.Append(BP->FunctionGraphs);
+	int32 Count = 0;
+
+	for (UEdGraph* Graph : Graphs)
+	{
+		if (!Graph)
+			continue;
+
+		// 削除でNodesが変わるため、対象を先に集める。
+		TArray<UK2Node_CallFunction*> Targets;
+		for (UEdGraphNode* Node : Graph->Nodes)
+			if (auto* Call = Cast<UK2Node_CallFunction>(Node); Call && Call->FunctionReference.GetMemberName() == FunctionName)
+				Targets.Add(Call);
+
+		for (UK2Node_CallFunction* Call : Targets)
+		{
+			UEdGraphPin* ExecIn = Call->GetExecPin();
+			UEdGraphPin* Then = Call->GetThenPin();
+
+			// 戻り値が他のノードで使われていれば、消すと処理が壊れるので残す。
+			bool bOutputUsed = false;
+			for (const UEdGraphPin* Pin : Call->Pins)
+				if (Pin && Pin->Direction == EGPD_Output && Pin != Then && !Pin->LinkedTo.IsEmpty())
+					bOutputUsed = true;
+			if (bOutputUsed)
+				continue;
+
+			const TArray<UEdGraphPin*> Sources = ExecIn ? ExecIn->LinkedTo : TArray<UEdGraphPin*>();
+			const TArray<UEdGraphPin*> Destinations = Then ? Then->LinkedTo : TArray<UEdGraphPin*>();
+
+			Graph->Modify();
+			Call->Modify();
+			Call->BreakAllNodeLinks();
+			for (UEdGraphPin* Source : Sources)
+				for (UEdGraphPin* Destination : Destinations)
+					Source->MakeLinkTo(Destination);
+
+			Graph->RemoveNode(Call);
 			++Count;
 		}
 	}
@@ -1506,7 +1607,8 @@ FString UBoarUIAuthoringLibrary::ClearBlueprintGraphs(UObject* Object)
 
 	for (UEdGraph* Graph : TArray<UEdGraph*>(BP->FunctionGraphs))
 	{
-		if (!Graph)
+		// Construction ScriptはActor BPが必ず持つグラフなので残す（ユーザーの処理は置いていない前提）。
+		if (!Graph || Graph->GetFName() == UEdGraphSchema_K2::FN_UserConstructionScript)
 			continue;
 
 		Out += FString::Printf(TEXT("function %s\n"), *Graph->GetName());
@@ -1726,6 +1828,87 @@ bool UBoarUIAuthoringLibrary::EnsureRevealAnimation(UObject* Object, FName Anima
 	OffsetY.AddCubicKey(FFrameNumber(0), StartOffsetY);
 	OffsetY.AddCubicKey(ToFrame(Scene, Duration * .6f), 0.f);
 	OffsetY.AddCubicKey(End, 0.f);
+
+	WBP->Animations.Add(Animation);
+
+	if (!bReplaced)
+		WBP->OnVariableAdded(AnimationName);
+
+	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(WBP);
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::EnsureKeyedAnimation(UObject* Object, FName AnimationName, FName WidgetName,
+                                                   const TArray<FVector2D>& OpacityKeys, const TArray<FVector2D>& ScaleKeys)
+{
+	UWidgetBlueprint* WBP = Cast<UWidgetBlueprint>(Object);
+	UWidget* Target = WBP && WBP->WidgetTree ? WBP->WidgetTree->FindWidget(WidgetName) : nullptr;
+	if (!Target || AnimationName.IsNone() || (OpacityKeys.IsEmpty() && ScaleKeys.IsEmpty()))
+		return false;
+
+	float Duration = 0.f;
+	for (const FVector2D& Key : OpacityKeys)
+		Duration = FMath::Max(Duration, static_cast<float>(Key.X));
+	for (const FVector2D& Key : ScaleKeys)
+		Duration = FMath::Max(Duration, static_cast<float>(Key.X));
+	if (Duration <= 0.f)
+		return false;
+
+	WBP->Modify();
+
+	// 作り直しでは変数名が登録済みなので、新規のときだけOnVariableAddedを呼びます（二重登録のensure回避）。
+	bool bReplaced = false;
+
+	for (int32 I = WBP->Animations.Num() - 1; I >= 0; --I)
+		if (WBP->Animations[I] && WBP->Animations[I]->GetFName() == AnimationName)
+		{
+			bReplaced = true;
+			UWidgetAnimation* Old = WBP->Animations[I];
+			WBP->Animations.RemoveAt(I);
+			Old->Rename(nullptr, GetTransientPackage(), REN_DontCreateRedirectors | REN_NonTransactional);
+		}
+	UWidgetAnimation* Animation = NewObject<UWidgetAnimation>(WBP, AnimationName, RF_Transactional);
+	Animation->SetDisplayLabel(AnimationName.ToString());
+	UMovieScene* Scene = NewObject<UMovieScene>(Animation, AnimationName, RF_Transactional);
+	Animation->MovieScene = Scene;
+	Scene->SetDisplayRate(FFrameRate(30, 1));
+	const FFrameNumber End = ToFrame(Scene, Duration);
+	Scene->SetPlaybackRange(TRange<FFrameNumber>(FFrameNumber(0), End));
+	Scene->GetEditorData().WorkStart = 0.0;
+	Scene->GetEditorData().WorkEnd = Duration;
+
+	const FGuid Guid = Scene->AddPossessable(WidgetName.ToString(), Target->GetClass());
+	FWidgetAnimationBinding Binding;
+	Binding.WidgetName = WidgetName;
+	Binding.AnimationGuid = Guid;
+	Binding.bIsRootWidget = false;
+	Animation->AnimationBindings.Add(Binding);
+
+	// 区間を終端の1フレーム先まで伸ばし、最後のKeyの値で終わらせます（排他的な終端で最後の値が評価されないのを防ぐ）。
+	const TRange<FFrameNumber> SectionRange(FFrameNumber(0), End + 1);
+
+	if (!OpacityKeys.IsEmpty())
+	{
+		UMovieSceneFloatTrack* Opacity = Scene->AddTrack<UMovieSceneFloatTrack>(Guid);
+		Opacity->SetPropertyNameAndPath(TEXT("RenderOpacity"), TEXT("RenderOpacity"));
+		auto* Section = CastChecked<UMovieSceneFloatSection>(Opacity->CreateNewSection());
+		Section->SetRange(SectionRange);
+		Opacity->AddSection(*Section);
+		for (const FVector2D& Key : OpacityKeys)
+			Section->GetChannel().AddCubicKey(ToFrame(Scene, Key.X), Key.Y);
+	}
+
+	if (!ScaleKeys.IsEmpty())
+	{
+		UMovieScene2DTransformTrack* Transform = Scene->AddTrack<UMovieScene2DTransformTrack>(Guid);
+		Transform->SetPropertyNameAndPath(TEXT("RenderTransform"), TEXT("RenderTransform"));
+		auto* Section = CastChecked<UMovieScene2DTransformSection>(Transform->CreateNewSection());
+		Section->SetRange(SectionRange);
+		Transform->AddSection(*Section);
+		for (int32 Axis = 0; Axis < 2; ++Axis)
+			for (const FVector2D& Key : ScaleKeys)
+				Section->Scale[Axis].AddCubicKey(ToFrame(Scene, Key.X), Key.Y);
+	}
 
 	WBP->Animations.Add(Animation);
 

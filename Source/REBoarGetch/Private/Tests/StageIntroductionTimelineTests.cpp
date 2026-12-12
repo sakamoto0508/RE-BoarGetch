@@ -108,7 +108,7 @@ bool FStageIntroductionDirectorHitchTest::RunTest(const FString& Parameters)
 	Director->SetIntroductionMode(EStageIntroductionMode::Retry);
 	Director->RetrySettings.TransferDuration = .05f;
 	Director->RetrySettings.CameraReturnDuration = .05f;
-	Director->TransferVFX = nullptr;
+	Director->TransferProfile = nullptr;
 	Director->TitleWidgetClass = nullptr;
 
 	int32 CompletionCount = 0;

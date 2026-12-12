@@ -151,6 +151,7 @@ private:
 	bool bStageInitializationComplete = false;
 	void HandleWorldTickEnd(UWorld* World, ELevelTick TickType, float DeltaSeconds);
 	void ResolveStageEnd();
+	/** Stageの停止・再開を入力→Player→Boar→Cage→Cooldownの順に通知します。実行方法と個別の状態は各通知先が所有します。 */
 	void SetStageActorsStopped(bool bStopped);
 	/** フレーム終端の終了判定の購読を解除するハンドル。 */
 	FDelegateHandle WorldTickEndHandle;

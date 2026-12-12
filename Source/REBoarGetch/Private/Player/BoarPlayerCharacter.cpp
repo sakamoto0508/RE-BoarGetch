@@ -1,4 +1,5 @@
 #include "Player/BoarPlayerCharacter.h"
+#include "Player/BoarPlayerController.h"
 #include "REBoarGetch.h"
 #include "Audio/BoarAudioManagerSubsystem.h"
 #include "Engine/GameInstance.h"
@@ -12,6 +13,7 @@
 #include "Component/PlayerHitReactionComponent.h"
 #include "Component/PlayerAirNetDropComponent.h"
 #include "Component/FootstepDustComponent.h"
+#include "Component/PlayerFootstepAudioComponent.h"
 #include "Component/PlayerJumpDustComponent.h"
 #include "Component/BoarPlayerMovementComponent.h"
 
@@ -62,6 +64,9 @@ ABoarPlayerCharacter::ABoarPlayerCharacter(const FObjectInitializer& ObjectIniti
 	FootstepDustComponent->FullStrength = FFootstepDustStrength(/*SpawnCount=*/6, /*SizeScale=*/0.62f, /*Lifetime=*/0.42f, /*KickSpeed=*/150.0f, /*KickUp=*/50.0f, /*StreakCount=*/0);
 	FootstepDustComponent->Spread = 0.6f;
 
+	// 接地面（Surface Type）ごとの足音。CharacterはComponentを持つだけで、選択・Trace・再生要求は担当Componentが行う。
+	FootstepAudioComponent = CreateDefaultSubobject<UPlayerFootstepAudioComponent>(TEXT("FootstepAudioComponent"));
+
 	// ジャンプ・二段ジャンプ・着地の土煙（演出のみ）。Characterは成立を通知するだけで、量・位置・Niagaraは担当Componentが決める。
 	JumpDustComponent = CreateDefaultSubobject<UPlayerJumpDustComponent>(TEXT("JumpDustComponent"));
 
@@ -97,6 +102,31 @@ int32 ABoarPlayerCharacter::ResolveJumpMaxCount(int32 Setting, int32 Limit)
 	return Limit > 0 ? FMath::Min(Base, Limit) : Base;
 }
 
+USoundBase* ABoarPlayerCharacter::SelectLandSound(const FBoarPlayerAudioSettings& Audio, float FallSpeed, bool bAirNetDropLanding)
+{
+	USoundBase* Hard = Audio.HardLand ? Audio.HardLand.Get() : Audio.Land.Get();
+	if (bAirNetDropLanding)
+		return Audio.AirNetSlamLand ? Audio.AirNetSlamLand.Get() : Hard;
+	if (FallSpeed < Audio.MinLandSpeed)
+		return nullptr;
+	return FallSpeed >= Audio.HardLandSpeed ? Hard : Audio.Land.Get();
+}
+
+float ABoarPlayerCharacter::SelectLandSoundLeadTime(const FBoarPlayerAudioSettings& Audio, bool bAirNetDropLanding)
+{
+	return bAirNetDropLanding ? Audio.AirNetSlamLandLeadTime : Audio.LandSoundLeadTime;
+}
+
+FVector ABoarPlayerCharacter::PredictFallLocation(const FVector& Location, const FVector& Velocity, float GravityZ, float LeadTime)
+{
+	return Location + Velocity * LeadTime + FVector(0.0f, 0.0f, 0.5f * GravityZ * LeadTime * LeadTime);
+}
+
+float ABoarPlayerCharacter::PredictImpactFallSpeed(float VelocityZ, float GravityZ, float TimeToImpact)
+{
+	return -(VelocityZ + GravityZ * TimeToImpact);
+}
+
 void ABoarPlayerCharacter::SetJumpCountLimit(int32 Limit)
 {
 	JumpMaxCount = ResolveJumpMaxCount(MaxJumpCountSetting, Limit);
@@ -119,6 +149,10 @@ void ABoarPlayerCharacter::PostInitializeComponents()
 void ABoarPlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// ストリーミング再開で同じActorに戻った場合も、EndPlayで解除した完了通知を接続する。
+	if (AirNetDropComponent && !AirNetDropComponent->OnFinished.IsBound())
+		AirNetDropComponent->OnFinished.BindUObject(this, &ABoarPlayerCharacter::HandleAirNetDropFinished);
 
 	// 購読済みの表示側へ初期値を確実に届ける。
 	BroadcastStaminaChanged(true);
@@ -161,11 +195,33 @@ bool ABoarPlayerCharacter::InitializeForPlay(const FBoarGadgetLoadoutContext& Co
 	return true;
 }
 
+void ABoarPlayerCharacter::SetStageStopped(bool bStopped)
+{
+	if (bStopped)
+	{
+		// 空中アミが保持した移動設定を戻してから移動を無効にする。
+		InterruptGadgetUse();
+		StopDash();
+		if (UCharacterMovementComponent* Move = GetCharacterMovement())
+		{
+			Move->StopMovementImmediately();
+			Move->DisableMovement();
+		}
+	}
+	else if (UCharacterMovementComponent* Move = GetCharacterMovement())
+	{
+		Move->SetMovementMode(MOVE_Walking);
+	}
+
+	SetCanBeDamaged(!bStopped);
+}
+
 void ABoarPlayerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
 	TickStamina(DeltaSeconds);
+	TickLandSoundPrediction();
 
 	if (IsAirNetDropActive())
 	{
@@ -203,7 +259,11 @@ void ABoarPlayerCharacter::OnMovementModeChanged(EMovementMode PrevMovementMode,
 
 void ABoarPlayerCharacter::Move(const FVector2D& Input)
 {
-	if (Controller == nullptr || bIsStunned)
+	if (!Controller)
+		return;
+
+	const bool bAirSteering = AirNetDropComponent && AirNetDropComponent->AllowsAirSteering();
+	if (!FPlayerActionRules::CanApplyMovementInput(MakeActionStatus(), bAirSteering))
 		return;
 
 	// カメラのYaw回転だけを使用し、上下のカメラ角度によって移動方向が傾かないようにする。
@@ -211,14 +271,6 @@ void ABoarPlayerCharacter::Move(const FVector2D& Input)
 	const FRotator YawRot(0.f, ControlRot.Yaw, 0.f);
 	const FVector Forward = FRotationMatrix(YawRot).GetUnitAxis(EAxis::X);
 	const FVector Right = FRotationMatrix(YawRot).GetUnitAxis(EAxis::Y);
-	const FVector DesiredDirection = Forward * Input.Y + Right * Input.X;
-
-	// 空中アミ捕獲の空中段階だけは、倍率を掛けたAirControlで操作を受け付ける（倍率0なら従来どおり入力無効）。
-	const bool bAirNetDropSteering = AirNetDropComponent && AirNetDropComponent->AllowsAirSteering() && !bIsDowned;
-	// 使用中の移動可否は使用開始時に保存したCanMoveWhileUsingに従う（アミ等は従来どおり拒否）。
-	if (!CanUseMovementActions() && !bAirNetDropSteering)
-		return;
-
 	if (!FMath::IsNearlyZero(Input.Y))
 	{
 		AddMovementInput(Forward, Input.Y);
@@ -298,9 +350,6 @@ void ABoarPlayerCharacter::StartGadgetUse()
 {
 	if (GadgetComponent && !IsActionLocked())
 	{
-		if (bIsGadgetInUse)
-			return;
-
 		AGadgetBase* CurrentGadget = GadgetComponent->GetCurrentGadget();
 		if (CurrentGadget == nullptr)
 			return;
@@ -416,9 +465,7 @@ bool ABoarPlayerCharacter::CanOpenNetCaptureWindow(const ANetGadget* Gadget, int
 	if (!IsValid(this) || !IsValid(Gadget) || GadgetComponent == nullptr)
 		return false;
 	// 中断済み（Stun・Downed・装備解除・Stage終了）の後に届いたNotifyでは開かない。
-	if (!bIsGadgetInUse || bIsStunned || bIsDowned)
-		return false;
-	if (!ABoarGameMode::IsStageProgressAllowed(this))
+	if (!bIsGadgetInUse || IsGameplayActionBlocked())
 		return false;
 	// Notifyの対象と現在使用中のガジェットが同じ網であること。
 	if (GadgetComponent->GetCurrentGadget() != Gadget)
@@ -598,23 +645,13 @@ void ABoarPlayerCharacter::TickStamina(float DeltaSeconds)
 			Mode = EPlayerStaminaTickMode::Hold;
 	}
 
-	if (Stamina.Tick(DeltaSeconds, Mode, MakeStaminaSettings()))
+	if (Stamina.Tick(DeltaSeconds, Mode, MakeStaminaSettings()) && bIsDashing)
 	{
-		EndDashByExhaustion();
+		// 再使用ロックは枯渇時に確定済み。速度は入力を離したときと同じ経路で通常移動へ戻す。
+		StopDash();
 	}
 
 	BroadcastStaminaChanged();
-}
-
-void ABoarPlayerCharacter::EndDashByExhaustion()
-{
-	// Dashの禁止（しきい値まで）はFPlayerStaminaが枯渇と同時に設定済み。ここではDashを止めるだけ。
-	if (!bIsDashing)
-		return;
-	// 急停止させず、Shiftを離したときと同じDash→Walkの速度遷移（CMCの既定の減速）に任せる。
-	bIsDashing = false;
-	ApplyGroundMoveSpeed();
-	UpdateGroundActionState(bHadMoveInput);
 }
 
 void ABoarPlayerCharacter::BroadcastStaminaChanged(bool bForce)
@@ -654,8 +691,7 @@ void ABoarPlayerCharacter::OnCapsuleHit(UPrimitiveComponent* HitComponent, AActo
 
 void ABoarPlayerCharacter::HandleBoarContact(AActor* OtherActor)
 {
-	// 無敵中・スタン中・ダウン中は追加ダメージを受けないComponentや接触相手が無効な場合も処理しない。
-	if (bIsInvincible || bIsStunned || bIsDowned || HealthComponent == nullptr || OtherActor == nullptr || OtherActor == this)
+	if (!HealthComponent || !OtherActor || OtherActor == this)
 		return;
 
 	// 捕獲後も演出・檻収容のためActorは残るが、接触ダメージの対象からは即時除外する。
@@ -665,7 +701,7 @@ void ABoarPlayerCharacter::HandleBoarContact(AActor* OtherActor)
 	// 攻撃（突進）中のイノシシに当たったときだけ被弾する。逃走・徘徊中などにぶつかっただけではスタンしない。
 	if (!Boar->IsPlayerAttackHitActive())
 		return;
-	if (!ABoarGameMode::IsStageProgressAllowed(this))
+	if (!FPlayerActionRules::CanReceiveBoarContact(MakeActionStatus(), IsInvincible()))
 		return;
 
 	// 命中情報は被弾が成立する前の位置・移動状態から確定する（Gadget中断やノックバックで変わる前）。
@@ -698,13 +734,8 @@ void ABoarPlayerCharacter::HandleBoarContact(AActor* OtherActor)
 		return;
 	}
 
-	// 多段ヒットを防ぐため、被弾後に短い無敵を付与する。Stun中は別途bIsStunnedで被弾を受け付けない。
-	bIsInvincible = true;
-
-	// 以前の無敵終了Timerが残っている場合は、新しい被弾時間を基準に再設定する。
-	GetWorldTimerManager().ClearTimer(InvincibleTimerHandle);
-	GetWorldTimerManager().SetTimer(InvincibleTimerHandle, this, &ABoarPlayerCharacter::EndInvincible,
-		FMath::Max(InvincibleDuration, KINDA_SMALL_NUMBER), false);
+	// 多段ヒットを防ぎ、Stunとは独立した時間で無敵を解除する。
+	StartInvincibility(FMath::Max(InvincibleDuration, KINDA_SMALL_NUMBER));
 
 	// Gameplayの結果（ダメージ成立・Stun開始）を確定してから演出へ通知する。
 	// 演出側の失敗・欠落はこの後のStun進行に影響しない。
@@ -778,8 +809,7 @@ void ABoarPlayerCharacter::BeginStun(const FBoarPlayerHitInfo& HitInfo)
 	}
 
 	// 連続してスタン処理が呼ばれた場合に備え、以前のTimerを破棄してから新しく設定する。
-	GetWorldTimerManager().ClearTimer(StunTimerHandle);
-	GetWorldTimerManager().ClearTimer(StunAirborneWaitTimerHandle);
+	ClearStunTimers();
 	const UCharacterMovementComponent* Move = GetCharacterMovement();
 	bStunAwaitingLanding = Move && Move->IsFalling();
 
@@ -789,19 +819,15 @@ void ABoarPlayerCharacter::BeginStun(const FBoarPlayerHitInfo& HitInfo)
 	if (!bIsStunned)
 		return; // 通知先が同期的にダウン等で打ち切った場合
 
-	if (bStunAwaitingLanding)
+	// 落ち続けても、待機上限でスタン時間の計測へ進む。
+	if (bStunAwaitingLanding && StunAirborneMaxWait > 0.0f)
 	{
-		// 着地を待つ。落ち続けても上限でスタン時間の計測へ進み、操作不能が残り続けないようにする。
-		if (StunAirborneMaxWait > 0.0f)
-			GetWorldTimerManager().SetTimer(StunAirborneWaitTimerHandle, this, &ABoarPlayerCharacter::StartStunRecovery,
-				StunAirborneMaxWait, false);
-		else
-			StartStunRecovery();
+		GetWorldTimerManager().SetTimer(StunAirborneWaitTimerHandle, this, &ABoarPlayerCharacter::StartStunRecovery,
+			StunAirborneMaxWait, false);
+		return;
 	}
-	else
-	{
-		StartStunRecovery();
-	}
+
+	StartStunRecovery();
 }
 
 void ABoarPlayerCharacter::StartStunRecovery()
@@ -824,24 +850,94 @@ void ABoarPlayerCharacter::StartStunRecovery()
 		EndStun();
 }
 
+void ABoarPlayerCharacter::TickLandSoundPrediction()
+{
+	const UCharacterMovementComponent* Move = GetCharacterMovement();
+	if (!Move || !Move->IsFalling())
+	{
+		// Landedを経ずに落下が終わった（移動無効化など）場合も、次の落下で先読みできるよう戻す。
+		bLandSoundPlayedThisFall = false;
+		return;
+	}
+
+	// 鳴らした後に上昇へ転じた（接地直前の二段ジャンプ等）場合は、実際の着地でもう一度鳴らせるよう戻す。
+	if (Move->Velocity.Z > 0.0f)
+	{
+		bLandSoundPlayedThisFall = false;
+		return;
+	}
+
+	const float LeadTime = SelectLandSoundLeadTime(PlayerAudio, IsAirNetDropActive());
+	// Landedと同じく、スタン・ダウン中の着地は尻もちの専用音に任せる。
+	if (bLandSoundPlayedThisFall || LeadTime <= 0.0f || bIsStunned || bIsDowned)
+		return;
+
+	const UCapsuleComponent* Capsule = GetCapsuleComponent();
+	UWorld* World = GetWorld();
+	if (!Capsule || !World)
+		return;
+
+	// 現在の落下速度と重力のままLeadTime秒進んだ位置までCapsuleを掃引し、歩ける床に当たれば接地が近いとみなす。
+	const float GravityZ = Move->GetGravityZ();
+	const FVector Start = GetActorLocation();
+	const FVector End = PredictFallLocation(Start, Move->Velocity, GravityZ, LeadTime);
+
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(PlayerLandSoundPrediction), false, this);
+	TArray<AActor*> AttachedActors;
+	GetAttachedActors(AttachedActors);
+	Params.AddIgnoredActors(AttachedActors);
+	FCollisionResponseParams ResponseParams;
+	Capsule->InitSweepCollisionParams(Params, ResponseParams);
+
+	FHitResult Hit;
+	if (!World->SweepSingleByChannel(Hit, Start, End, GetActorQuat(), Capsule->GetCollisionObjectType(),
+			Capsule->GetCollisionShape(), Params, ResponseParams) ||
+		Hit.bStartPenetrating || !Move->IsWalkable(Hit))
+		return;
+
+	// 掃引は直線で近似するため、当たった割合をそのまま接地までの時間とみなす。
+	const float FallSpeed = PredictImpactFallSpeed(Move->Velocity.Z, GravityZ, Hit.Time * LeadTime);
+	USoundBase* Sound = SelectLandSound(PlayerAudio, FallSpeed, IsAirNetDropActive());
+	if (!Sound)
+		return;
+
+	PlayPlayerSound(Sound);
+	bLandSoundPlayedThisFall = true;
+}
+
 void ABoarPlayerCharacter::Landed(const FHitResult& Hit)
 {
 	Super::Landed(Hit);
 
-	// 着地音は1回の着地で通常／強着地のどちらか一方だけ。被弾の尻もち（HitReaction）と空中アミの叩き付けは各専用音に任せる。
-	if (!bIsStunned && !bIsDowned && !IsAirNetDropActive())
+	// 先読み（TickLandSoundPrediction）で鳴らし済みなら、この着地では鳴らさない。次の落下に備えて戻す。
+	const bool bLandSoundAlreadyPlayed = bLandSoundPlayedThisFall;
+	bLandSoundPlayedThisFall = false;
+
+	if (!bIsStunned && !bIsDowned)
 	{
 		const float FallSpeed = -GetVelocity().Z;
-		if (FallSpeed >= PlayerAudio.MinLandSpeed)
-		{
-			const bool bHard = FallSpeed >= PlayerAudio.HardLandSpeed && PlayerAudio.HardLand;
-			PlayPlayerSound(bHard ? PlayerAudio.HardLand.Get() : PlayerAudio.Land.Get());
-		}
 
-		// 着地の土煙も着地音と同じ条件に揃え、尻もち・空中アミの叩き付けの専用演出と重ねない。
+		// 着地音は1回の着地で通常／強着地のどちらか一方だけ。空中アミの急降下からの着地は叩き付けの音（AirNetSlamLand、未設定ならHardLand）を鳴らす。
+		// 被弾の尻もち（HitReaction）は専用音に任せるため、スタン・ダウン中はここに来ない。
+		// 先読みで当たらなかった着地（真横からの段差への乗り上げ等）だけ、ここで接地の瞬間に鳴らす。
+		if (!bLandSoundAlreadyPlayed)
+			PlayPlayerSound(SelectLandSound(PlayerAudio, FallSpeed, IsAirNetDropActive()));
+
+		// 着地の土煙は尻もちの着地とは重ねない。空中アミの急降下からの着地は、通常の着地の代わりに叩き付けの土煙（足元・網・棒）を出す。
+		// Landedは移動モードがWalkingへ切り替わる前（空中アミの段階が急降下のまま）に、接地直前の速度で呼ばれる。
 		// LandedはCharacterMovementが落下→接地を確定したときだけ呼ばれるため、移動モードの切替（初期化・移動無効化）では出ない。
 		if (JumpDustComponent)
-			JumpDustComponent->HandleLanded(Hit, FallSpeed);
+		{
+			if (IsAirNetDropActive())
+			{
+				const ANetGadget* Net = GadgetComponent ? Cast<ANetGadget>(GadgetComponent->GetCurrentGadget()) : nullptr;
+				JumpDustComponent->HandleAirNetSlamLanded(Hit, Net);
+			}
+			else
+			{
+				JumpDustComponent->HandleLanded(Hit, FallSpeed);
+			}
+		}
 	}
 
 	if (!bIsStunned || !bStunAwaitingLanding)
@@ -881,6 +977,17 @@ void ABoarPlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (UWorld* World = GetWorld())
 		World->GetTimerManager().ClearTimer(InvincibleTimerHandle);
 
+	// 最後のStun通知後に購読を外し、Componentの終了中に接触・死亡・空中アミのコールバックが再入するのを防ぐ。
+	if (UCapsuleComponent* Capsule = GetCapsuleComponent())
+	{
+		Capsule->OnComponentBeginOverlap.RemoveDynamic(this, &ABoarPlayerCharacter::OnCapsuleBeginOverlap);
+		Capsule->OnComponentHit.RemoveDynamic(this, &ABoarPlayerCharacter::OnCapsuleHit);
+	}
+	if (HealthComponent)
+		HealthComponent->OnDeath.RemoveDynamic(this, &ABoarPlayerCharacter::OnDeath);
+	if (AirNetDropComponent && AirNetDropComponent->OnFinished.IsBoundToObject(this))
+		AirNetDropComponent->OnFinished.Unbind();
+
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -907,14 +1014,18 @@ void ABoarPlayerCharacter::EndStun()
 	FinishStun(false);
 }
 
-void ABoarPlayerCharacter::FinishStun(bool bInterrupted)
+void ABoarPlayerCharacter::ClearStunTimers()
 {
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(StunTimerHandle);
 		World->GetTimerManager().ClearTimer(StunAirborneWaitTimerHandle);
 	}
+}
 
+void ABoarPlayerCharacter::FinishStun(bool bInterrupted)
+{
+	ClearStunTimers();
 	bStunAwaitingLanding = false;
 	const bool bWasStunned = bIsStunned;
 	bIsStunned = false;
@@ -936,10 +1047,7 @@ void ABoarPlayerCharacter::FinishStun(bool bInterrupted)
 	FTimerManager& Timers = GetWorldTimerManager();
 	const float Remaining = Timers.IsTimerActive(InvincibleTimerHandle) ? Timers.GetTimerRemaining(InvincibleTimerHandle) : 0.0f;
 	if (PostStunInvincibleDuration > Remaining)
-	{
-		bIsInvincible = true;
-		Timers.SetTimer(InvincibleTimerHandle, this, &ABoarPlayerCharacter::EndInvincible, PostStunInvincibleDuration, false);
-	}
+		StartInvincibility(PostStunInvincibleDuration);
 
 	ApplyGroundMoveSpeed();
 
@@ -959,6 +1067,20 @@ void ABoarPlayerCharacter::RefreshOrientRotationToMovement()
 	// ガジェット使用中の被弾（BeginStun内のEndGadgetUse）でも、固定中の値を「本来の値」として覚え込まない。
 	const bool bGadgetLocksFacing = bIsGadgetInUse && !bGadgetUseAllowsMovement;
 	Move->bOrientRotationToMovement = !bIsStunned && !bGadgetLocksFacing;
+}
+
+bool ABoarPlayerCharacter::IsInvincible() const
+{
+	// 捕獲カメラ中は回避操作ができないので、カメラの再生状態をそのまま見る（Timerを持たず、中断時に無敵が残らない）。
+	const ABoarPlayerController* PC = Cast<ABoarPlayerController>(Controller);
+	return bIsInvincible || (PC && PC->IsCaptureCameraActive());
+}
+
+void ABoarPlayerCharacter::StartInvincibility(float DurationSeconds)
+{
+	bIsInvincible = true;
+	// 同じHandleへの設定で旧Timerを置き換え、以前の終了時刻から無敵が解除されないようにする。
+	GetWorldTimerManager().SetTimer(InvincibleTimerHandle, this, &ABoarPlayerCharacter::EndInvincible, DurationSeconds, false);
 }
 
 void ABoarPlayerCharacter::EndInvincible()

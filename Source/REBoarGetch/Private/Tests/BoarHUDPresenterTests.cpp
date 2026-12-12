@@ -6,26 +6,15 @@
 #include "UI/BoarHUDWidget.h"
 #include "UObject/Package.h"
 
-// UBoarHUDPresenterComponentのうち、HUD Classの選び方・表示状態と、通知の購読先の付け替えを確かめる。
+// UBoarHUDPresenterComponentのうち、HUDの表示状態と、通知の購読先の付け替えを確かめる。
 // HUD Widgetの生成と表示（Viewportへの追加）は、ローカルのPlayerControllerが要るためPIEで確かめる。
 
-// HUD Classの選び方と表示状態。
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarHUDPresenterClassTest, "REBoarGetch.Spec.HUDPresenter.ClassAndVisibility",
+// HUDの表示状態。
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarHUDPresenterClassTest, "REBoarGetch.Spec.HUDPresenter.Visibility",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FBoarHUDPresenterClassTest::RunTest(const FString& Parameters)
 {
-	// Classの区別だけを見るため、同じClassを新旧の両方に使う代わりにnullptrとの組み合わせで確かめる。
-	const TSubclassOf<UBoarHUDWidget> Normal = UBoarHUDWidget::StaticClass();
-
-	TestTrue(TEXT("通常は新HUD"), UBoarHUDPresenterComponent::ResolveHUDClass(Normal, Normal, false) == Normal);
-	TestTrue(TEXT("旧HUDを指定しても未設定なら新HUDのまま"),
-	         UBoarHUDPresenterComponent::ResolveHUDClass(Normal, nullptr, true) == Normal);
-	TestTrue(TEXT("旧HUDを指定し設定済みなら旧HUD"),
-	         UBoarHUDPresenterComponent::ResolveHUDClass(nullptr, Normal, true) == Normal);
-	TestTrue(TEXT("旧HUDを指定していなければ設定済みでも使わない"),
-	         UBoarHUDPresenterComponent::ResolveHUDClass(nullptr, Normal, false) == nullptr);
-
 	TestEqual(TEXT("表示中はゲーム入力を遮らない"), UBoarHUDPresenterComponent::GetHUDVisibility(false),
 	          ESlateVisibility::SelfHitTestInvisible);
 	TestEqual(TEXT("非表示は詰める"), UBoarHUDPresenterComponent::GetHUDVisibility(true), ESlateVisibility::Collapsed);

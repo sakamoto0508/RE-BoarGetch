@@ -44,6 +44,7 @@ struct FBoarLoadoutActionResult
 	bool bEquipped = false;
 };
 
+/** 表示側がPresenterの装備・候補データを読み直す契機を伝える通知。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnLoadoutViewChanged);
 
 /** Gadget Labでの操作の種類です。値は画面のモード切替行の並び順（0〜2）と同じです。 */

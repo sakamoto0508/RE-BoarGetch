@@ -12,7 +12,6 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
-#include "HAL/IConsoleManager.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "NiagaraComponent.h"
@@ -21,7 +20,6 @@
 #include "Presentation/BoarImpactShockwave.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
-#include "UObject/ConstructorHelpers.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogBoarHitReaction, Log, All);
 
@@ -35,12 +33,6 @@ namespace BoarHitReaction
 
 	/** Niagaraの色はUser Parameter「Color」で受けます（捕獲・Stage Clearの既存Systemと同じ規約）。 */
 	const FName ColorParameter(TEXT("Color"));
-
-	/** PIEで新旧の衝撃波を見比べるためのConsole Variableです。 */
-	TAutoConsoleVariable<int32> CVarUseLegacyImpactVFX(
-		TEXT("boar.HitVFX.UseLegacy"), -1,
-		TEXT("赤いBoarに当たったときの衝撃波: -1 = HitReactionComponentの設定（既定）、0 = 新しいインパクト、1 = 従来のリング。"),
-		ECVF_Default);
 }
 
 UPlayerHitReactionComponent::UPlayerHitReactionComponent()
@@ -48,35 +40,6 @@ UPlayerHitReactionComponent::UPlayerHitReactionComponent()
 	// Hit Flashのフェードと頭上VFXの追従のときだけTickする。
 	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.bStartWithTickEnabled = false;
-
-	// 既定のアセット。BP_PlayerCharacterのHitReactionComponentで差し替え・解除できる（AirNetDropと同じ方式）。
-	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> ImpactFinder(
-		TEXT("/Game/REBoarGetch/Art/VFX/Player/NS_PlayerHitImpact"));
-	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> LegacyImpactFinder(
-		TEXT("/Game/REBoarGetch/Art/VFX/Player/NS_PlayerHitShockwave"));
-	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> StunFinder(
-		TEXT("/Game/REBoarGetch/Art/VFX/Player/NS_PlayerStunOrbit"));
-	static ConstructorHelpers::FObjectFinder<USoundBase> ImpactSoundFinder(
-		TEXT("/Game/REBoarGetch/Art/Audio/Player/SFX_PlayerHit_Impact"));
-	static ConstructorHelpers::FObjectFinder<USoundBase> StunSoundFinder(
-		TEXT("/Game/REBoarGetch/Art/Audio/Player/SFX_PlayerStun_Dizzy"));
-	static ConstructorHelpers::FObjectFinder<USoundBase> SitSoundFinder(
-		TEXT("/Game/REBoarGetch/Art/Audio/GameOver/SFX_GameOver_BodyFall"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> FlashFinder(
-		TEXT("/Game/REBoarGetch/Art/VFX/Capture/M_CaptureGlow"));
-	static ConstructorHelpers::FObjectFinder<UACFCameraEffectPreset> CameraFinder(
-		TEXT("/Game/DataAssets/Camera/DA_PlayerHitCameraEffect"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> KnockdownFinder(
-		TEXT("/Game/Animation/Player/HitReaction/A_Player_HitKnockdown"));
-	ImpactVFX = ImpactFinder.Object;
-	LegacyImpactVFX = LegacyImpactFinder.Object;
-	StunVFX = StunFinder.Object;
-	ImpactSound = ImpactSoundFinder.Object;
-	StunSound = StunSoundFinder.Object;
-	SitImpactSound = SitSoundFinder.Object;
-	HitFlashMaterial = FlashFinder.Object;
-	HitCameraEffect = CameraFinder.Object;
-	KnockdownAnimation = KnockdownFinder.Object;
 }
 
 void UPlayerHitReactionComponent::BeginPlay()
@@ -204,9 +167,7 @@ void UPlayerHitReactionComponent::HandleStunEnded(bool bInterrupted)
 void UPlayerHitReactionComponent::PlayImpactVFX(const FBoarPlayerHitInfo& HitInfo)
 {
 	UWorld* World = GetWorld();
-	const int32 LegacyOverride = BoarHitReaction::CVarUseLegacyImpactVFX.GetValueOnGameThread();
-	const bool bLegacy = LegacyOverride >= 0 ? LegacyOverride != 0 : bUseLegacyImpactVFX;
-	UNiagaraSystem* System = bLegacy ? LegacyImpactVFX.Get() : ImpactVFX.Get();
+	UNiagaraSystem* System = ImpactVFX.Get();
 	if (!System || !World)
 		return;
 
@@ -229,18 +190,6 @@ void UPlayerHitReactionComponent::PlayImpactVFX(const FBoarPlayerHitInfo& HitInf
 		Direction = FVector::ForwardVector;
 
 	const FRotator Rotation = FRotationMatrix::MakeFromX(Direction).Rotator();
-
-	if (bLegacy)
-	{
-		if (UNiagaraComponent* VFX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
-			World, System, HitInfo.HitLocation, Rotation, FVector(ImpactVFXScale), true, true, ENCPoolMethod::AutoRelease))
-		{
-			VFX->SetVariableLinearColor(BoarHitReaction::ColorParameter, LegacyImpactVFXColor);
-			++ImpactVFXSpawnCount;
-		}
-
-		return;
-	}
 
 	// 衝撃波の向き・User Parameterの設定は檻への攻撃命中（UCageVisualComponent）と共通（BoarImpactShockwave）。
 	FBoarImpactShockwaveParams Params;

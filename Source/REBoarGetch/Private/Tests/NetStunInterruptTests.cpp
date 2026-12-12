@@ -241,6 +241,29 @@ bool FBoarNetStunInterruptTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("空中アミのStun後も開かない"), Net->IsCaptureWindowActive());
 	Player->EndStun();
 
+	// Stage停止でも、空中アミの終了を移動停止より先に行う。
+	Net = FreshNet();
+	if (!TestNotNull(TEXT("Stage停止の検証用Net"), Net))
+		return false;
+	UPlayerAirNetDropComponent* AirNet = Player->GetAirNetDropComponent();
+	Move->SetMovementMode(MOVE_Falling);
+	AirNet->SavedGravityScale = Move->GravityScale;
+	AirNet->SavedAirControl = Move->AirControl;
+	AirNet->bMovementOverridden = true;
+	Move->GravityScale *= .5f;
+	Move->AirControl *= .5f;
+	AirNet->Phase = EAirNetDropPhase::Swing;
+	Player->bIsGadgetInUse = true;
+	FireNotify(NotifyOn);
+	Player->SetStageStopped(true);
+	TestEqual(TEXT("Stage停止で重力倍率を復元する"), Move->GravityScale, AirNet->SavedGravityScale);
+	TestEqual(TEXT("Stage停止でAirControlを復元する"), Move->AirControl, AirNet->SavedAirControl);
+	TestTrue(TEXT("復元後に移動を停止する"), Move->MovementMode == MOVE_None);
+	TestTrue(TEXT("空中アミの段階は終了する"), Player->GetAirNetDropPhase() == EAirNetDropPhase::None);
+	FireNotify(NotifyOn);
+	TestFalse(TEXT("Stage停止後の古いNotifyでは捕獲判定を開かない"), Net->IsCaptureWindowActive());
+	Player->SetStageStopped(false);
+
 	// 6) Downed: 使用中にHP0となっても判定窓は残らず、以後も開かない。
 	Net = FreshNet();
 	if (!TestTrue(TEXT("Downed検証の使用開始"), StartGroundUse(Net)))

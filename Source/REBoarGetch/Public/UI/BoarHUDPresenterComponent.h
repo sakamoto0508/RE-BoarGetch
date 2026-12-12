@@ -26,10 +26,6 @@ public:
 	// 計算（Worldを使わない）
 	//-------------------------------------------------
 
-	/** 使うHUD Classです。比較用の旧HUDは、指定があり設定済みのときだけ使います。 */
-	static TSubclassOf<UBoarHUDWidget> ResolveHUDClass(TSubclassOf<UBoarHUDWidget> Normal, TSubclassOf<UBoarHUDWidget> Legacy,
-		bool bUseLegacy);
-
 	/** 表示中のHUDの見え方です。表示中もゲーム入力を遮らないようSelfHitTestInvisibleにします。 */
 	static ESlateVisibility GetHUDVisibility(bool bHidden);
 
@@ -42,9 +38,6 @@ public:
 	 * ローカルのPlayerControllerが持ち主のときだけ呼んでください。生成済み・Class未設定なら何もしません。
 	 */
 	void CreateHUD(TSubclassOf<UBoarHUDWidget> WidgetClass, ABoarPlayerCharacter* PlayerCharacter);
-
-	/** 表示中のHUDを破棄して作り直し、現在値を再送します。非表示・透明度は引き継ぎます。HUDが無ければ何もしません。 */
-	void RecreateHUD(TSubclassOf<UBoarHUDWidget> WidgetClass, ABoarPlayerCharacter* PlayerCharacter);
 
 	/** HUDを隠す・戻します。 */
 	void SetHUDHidden(bool bHidden);

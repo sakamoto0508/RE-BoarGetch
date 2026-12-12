@@ -32,8 +32,9 @@ struct REBOARGETCH_API FBoarAttackUtilities
 	/** CharacterMovementが無いときの旋回速度（度/秒）。CharacterMovementのRotation Rateの既定値と同じ。 */
 	static constexpr float FallbackTurnRate = 360.0f;
 
-	/** 後退の打ち切り：本来かかる時間のこの倍率＋余裕（秒）。壁などで後退できないときに止まり続けないためです。 */
+	/** 壁などで後退できないときに打ち切るため、所要時間の見積もりに掛ける倍率。 */
 	static constexpr float RetreatTimeScale = 1.5f;
+	/** 倍率を適用した後退の打ち切り時間に加える猶予（秒）。 */
 	static constexpr float RetreatTimeMargin = 0.2f;
 
 	//-------------------------------------------------

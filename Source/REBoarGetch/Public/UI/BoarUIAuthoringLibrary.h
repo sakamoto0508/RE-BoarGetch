@@ -172,6 +172,13 @@ public:
 	static bool PreviewVerificationDiscoveryIcon(class UBoarDiscoveryIconComponent* Component, float Elapsed);
 
 	/**
+	 * 検証用：-game の撮影中に、Pythonから任意のActor（撮影用のCameraActor等）をWorldへ出します。重なりは無視して必ず出します。
+	 * PythonにはゲームWorldへActorを出すAPIが無いため使います。Mapは保存しません。出せなければnullptr。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification", meta = (WorldContext = "WorldContextObject"))
+	static AActor* SpawnVerificationActor(const UObject* WorldContextObject, TSubclassOf<AActor> ActorClass, FTransform Transform);
+
+	/**
 	 * Curve FloatのKeyを、渡した(時刻, 値)の並びで丸ごと置き換えます（直線補間）。PythonからはRichCurveのKeyを編集できないため使います。
 	 * 保存はしません。Curveが無ければfalse。
 	 */
@@ -209,11 +216,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
 	static bool MoveWidget(UObject* WidgetBlueprint, FName WidgetName, FName NewParentPanelName);
 
-	/** Event Graph・関数グラフのノード名を列挙します（削除はしません）。 */
+	/** Event Graph・関数グラフのノード名を列挙します（未接続の入力ピンの値も添えます。削除はしません）。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
 	static FString DescribeBlueprintGraphs(UObject* Blueprint);
 
-	/** Event Graphの全ノードとユーザー関数グラフを削除し、削除したノード・関数を列挙して返します（処理をC++へ移した画面用）。 */
+	/** Event Graphの全ノードとユーザー関数グラフ（Construction Scriptは残す）を削除し、削除したノード・関数を列挙して返します（処理をC++へ移した画面用）。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
 	static FString ClearBlueprintGraphs(UObject* Blueprint);
 
@@ -223,6 +230,13 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
 	static int32 RetargetFunctionCalls(UObject* Blueprint, FName OldFunctionName, UClass* NewOwnerClass, FName NewFunctionName);
+
+	/**
+	 * 関数呼び出しノード（FunctionName）を削除し、前のノードの実行ピンを次のノードへつなぎ直します（処理をC++へ移した呼び出し用）。
+	 * 戻り値を使っているノードは消しません。削除したノードの数を返します。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
+	static int32 RemoveFunctionCalls(UObject* Blueprint, FName FunctionName);
 
 	/**
 	 * 配置済みActorを、その子クラス（BPなど）のActorへ置き換えます。名前・ラベル・フォルダ・Transform・アタッチ・
@@ -286,6 +300,14 @@ public:
 	static bool EnsureBlinkAnimation(UObject* WidgetBlueprint, FName AnimationName, FName WidgetName,
 		float Period, float OnDuration, float OffOpacity);
 
+	/**
+	 * 指定のKey列（X=秒、Y=値、Cubic補間）で不透明度と等倍拡大率を動かすアニメを作成（既存は作り直し）します。
+	 * 空のKey列のTrackは作りません。長さは両Key列の最後の時刻です。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
+	static bool EnsureKeyedAnimation(UObject* WidgetBlueprint, FName AnimationName, FName WidgetName,
+		const TArray<FVector2D>& OpacityKeys, const TArray<FVector2D>& ScaleKeys);
+
 	/** 検証用：Game Viewの次フレームをPNGで保存します（bShowUIでUMGを含めます）。要求中ならfalse。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
 	static bool RequestVerificationScreenshot(const FString& AbsolutePngPath, bool bShowUI);
@@ -306,6 +328,9 @@ public:
 	/** 検証用：キーの押下→離すをSlateへ送ります（フォーカス経路・PreviewKeyDownを通ります）。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
 	static bool SimulateKeyPress(FKey Key);
+	/** 検証用：キー名（例 "Enter"）のキーを押下→RepeatCount回のキーリピート→離す順でSlateへ送ります。0回なら単押し。Pythonから FKey を作れないため名前で受けます。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool SimulateKeyHold(FName KeyName, int32 RepeatCount);
 	/** 検証用：次回PIEを指定サイズの独立ウィンドウで開きます（設定ファイルには保存しません）。RestorePIEWindowで元に戻します。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
 	static void UsePIENewWindow(int32 Width, int32 Height);

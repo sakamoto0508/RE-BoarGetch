@@ -64,7 +64,10 @@ protected:
  virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
+ friend class FStagePresentationReentryTest;
  void Finish();
+ /** 現在のDirectorからの完了報告だけを受理します。 */
+ void FinishFromDirector(TWeakObjectPtr<AGameOverPresentationDirector> Source);
  /** 完了・中断処理の分岐に使う現在の演出段階。 */
  EGameOverPresentationPhase Phase = EGameOverPresentationPhase::Idle;
  /** 演出タイムアウトの起点となる実時刻（秒）。 */

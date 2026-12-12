@@ -54,6 +54,7 @@ struct FBoarStageSelectViewData
 	TSoftClassPtr<ABoarStagePreviewActor> PreviewActorClass;
 };
 
+/** 進行の更新後、ステージ選択の表示データを読み直す契機を伝える。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnStageSelectViewChanged);
 
 /** ステージ選択のルールと表示データを担当します。WidgetやプレビューActorは保持しません。 */

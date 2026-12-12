@@ -22,7 +22,7 @@ enum class EPlayerStaminaTickMode : uint8
 {
 	/** Dash移動が成立している：消費する。 */
 	Drain,
-	/** Dashの勢いを保ったまま空中にいる：消費も回復もしない（回復待ちも進めない）。 */
+	/** Dashの勢いを保って空中にいる間は残量を保持し、回復待ちを0へ戻す。 */
 	Hold,
 	/** それ以外：回復待ちを進め、待ち終えた分だけ回復する。 */
 	Regen,
@@ -50,11 +50,14 @@ public:
 	/** スタミナ切れでDashを禁止中（再使用しきい値まで未回復）か。 */
 	bool IsExhausted() const { return bExhausted; }
 
-	/** 最後に消費してからの経過秒数です（上限はRegenDelay+1秒）。 */
+	/** 回復待ちの累積時間（秒）。消費時と空中保持時に0へ戻ります。 */
 	float GetTimeSinceDrain() const { return TimeSinceDrain; }
 
 private:
+	/** Resetで最大値から始め、Dash消費と回復で増減するスタミナ残量。 */
 	float Current = 100.0f;
+	/** 回復開始の判定に使うゲーム時間（秒）。回復時はRegenDelayに猶予を足した値で打ち止めます。 */
 	float TimeSinceDrain = 0.0f;
+	/** 枯渇後、再開しきい値まで回復する間はDashの開始を禁止する。 */
 	bool bExhausted = false;
 };

@@ -67,21 +67,6 @@ struct FBoarCRTSignalPreset
 	float GlowIntensity = 0.f;
 };
 
-/** 新旧UI比較で、新しい画面Classの代わりに使う旧Class。 */
-USTRUCT(BlueprintType)
-struct FBoarLegacyScreenClass
-{
-	GENERATED_BODY()
-
-	/** 現在使われている（新しい）画面のWidget Class。 */
-	UPROPERTY(Config, EditAnywhere, Category = "Comparison")
-	TSoftClassPtr<UUserWidget> CurrentClass;
-
-	/** 比較用に残した旧画面のWidget Class。 */
-	UPROPERTY(Config, EditAnywhere, Category = "Comparison")
-	TSoftClassPtr<UUserWidget> LegacyClass;
-};
-
 /**
  * UIのCRT表現の共通設定（Project Settings > Game > Boar CRT UI。DefaultGame.iniに保存）。
  * 常時表示の質感はMaterial Instance、出来事ごとの信号演出はここのPresetで調整します。
@@ -115,17 +100,6 @@ public:
 	/** 強さの切り替え（コンソール変数・設定変更）を、表示中のCRT部品へ知らせます。 */
 	static FSimpleMulticastDelegate& OnLevelChanged();
 
-	/**
-	 * 画面を開くときに使うClassを返します。コンソール変数 Boar.UI.LegacyScreens が1で、LegacyScreenClassesに対応があれば旧Classを返します。
-	 * 対応が無い・読み込めない・型が合わない場合は渡したClassをそのまま返します。
-	 */
-	template <typename TWidget>
-	static TSubclassOf<TWidget> ResolveScreenClass(TSubclassOf<TWidget> CurrentClass)
-	{
-		UClass* Resolved = ResolveScreenClassInternal(CurrentClass);
-		return Resolved && Resolved->IsChildOf(TWidget::StaticClass()) ? TSubclassOf<TWidget>(Resolved) : CurrentClass;
-	}
-
 	/** コンソール変数で上書きしていないときのCRTの強さ。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Level")
 	EBoarCRTLevel DefaultLevel = EBoarCRTLevel::Weak;
@@ -154,10 +128,6 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Signal", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float MinSignalInterval = 0.12f;
 
-	/** 新旧UIの比較用：新しい画面Classと旧Classの対応（Boar.UI.LegacyScreens 1 のときに旧Classで開きます）。 */
-	UPROPERTY(Config, EditAnywhere, Category = "Comparison")
-	TArray<FBoarLegacyScreenClass> LegacyScreenClasses;
-
 	/** 選択・成功のPreset。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Signal")
 	FBoarCRTSignalPreset Focus;
@@ -170,11 +140,6 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Signal")
 	FBoarCRTSignalPreset Warning;
 
-private:
-	/** ResolveScreenClassの本体（型を問わない部分）。 */
-	static UClass* ResolveScreenClassInternal(UClass* CurrentClass);
-
-public:
 #if WITH_EDITOR
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
 #endif

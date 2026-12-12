@@ -39,6 +39,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Gadget|Net")
 	bool IsCaptureWindowActive() const { return bCaptureWindowActive; }
 
+	/** 網の先端（捕獲Sphereの中心、ワールド座標）を返します。棒の根元は手に付けたこのActorの位置です。 */
+	UFUNCTION(BlueprintPure, Category = "Gadget|Net")
+	FVector GetNetHeadLocation() const;
+
 	/**
 	 * 判定窓が開いている間、前回呼び出し時の位置から現在位置まで捕獲Sphereを掃引して捕獲します。
 	 * 空中アミ捕獲の急降下のように1フレームの移動量が大きい場合の取りこぼし対策です。

@@ -1,5 +1,4 @@
 #include "UI/BoarUIFlowComponent.h"
-#include "UI/BoarCRTSettings.h"
 #include "REBoarGetch.h"
 #include "UI/BoarUILayers.h"
 #include "Audio/BoarAudioManagerSubsystem.h"
@@ -228,7 +227,7 @@ void UBoarUIFlowComponent::OpenLoadoutMenu()
 		PC->bLevelTransitionRequested)
 		return;
 
-	LoadoutWidget = CreateWidget<UBoarLoadoutWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->LoadoutWidgetClass));
+	LoadoutWidget = CreateWidget<UBoarLoadoutWidget>(PC, PC->LoadoutWidgetClass);
 	if (!LoadoutWidget)
 		return;
 
@@ -260,7 +259,7 @@ void UBoarUIFlowComponent::OpenEncyclopedia(UUserWidget* ParentMenu, UWidget* Re
 	if (ParentMenu != SettingsWidget && !Cast<UBoarLobbyWidget>(ParentMenu))
 		return;
 
-	EncyclopediaWidget = CreateWidget<UBoarEncyclopediaWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->EncyclopediaWidgetClass));
+	EncyclopediaWidget = CreateWidget<UBoarEncyclopediaWidget>(PC, PC->EncyclopediaWidgetClass);
 	if (!EncyclopediaWidget)
 		return;
 
@@ -340,7 +339,7 @@ void UBoarUIFlowComponent::OpenSettingsMenu(UUserWidget* ParentMenu, UWidget* Re
 		PC->bLevelTransitionRequested)
 		return;
 
-	SettingsWidget = CreateWidget<UBoarSettingsWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->SettingsWidgetClass));
+	SettingsWidget = CreateWidget<UBoarSettingsWidget>(PC, PC->SettingsWidgetClass);
 	if (!SettingsWidget)
 		return;
 
@@ -425,7 +424,7 @@ void UBoarUIFlowComponent::OpenPauseMenu()
 		!Mode || !Mode->CanAdvanceStage() || UGameplayStatics::IsGamePaused(this))
 		return;
 
-	auto* Widget = CreateWidget<UBoarPauseWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->PauseWidgetClass));
+	auto* Widget = CreateWidget<UBoarPauseWidget>(PC, PC->PauseWidgetClass);
 	if (!Widget)
 		return;
 	if (!PC->SetPause(true))
@@ -481,7 +480,7 @@ void UBoarUIFlowComponent::LeaveStageFromPause()
 		PC->GetLobbyLevel().IsNull() || PC->bLevelTransitionRequested)
 		return;
 
-	LobbyExitConfirmation = CreateWidget<UBoarConfirmationWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->LobbyExitConfirmationClass));
+	LobbyExitConfirmation = CreateWidget<UBoarConfirmationWidget>(PC, PC->LobbyExitConfirmationClass);
 	if (!LobbyExitConfirmation)
 		return;
 
@@ -553,7 +552,7 @@ void UBoarUIFlowComponent::OpenFacilityMenu(bool bArchive)
 		if (!PC->EncyclopediaWidgetClass)
 			return;
 
-		EncyclopediaWidget = CreateWidget<UBoarEncyclopediaWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->EncyclopediaWidgetClass));
+		EncyclopediaWidget = CreateWidget<UBoarEncyclopediaWidget>(PC, PC->EncyclopediaWidgetClass);
 		if (!EncyclopediaWidget)
 			return;
 
@@ -565,7 +564,7 @@ void UBoarUIFlowComponent::OpenFacilityMenu(bool bArchive)
 		if (!PC->LoadoutWidgetClass)
 			return;
 
-		LoadoutWidget = CreateWidget<UBoarLoadoutWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->LoadoutWidgetClass));
+		LoadoutWidget = CreateWidget<UBoarLoadoutWidget>(PC, PC->LoadoutWidgetClass);
 		if (!LoadoutWidget)
 			return;
 
@@ -599,7 +598,7 @@ void UBoarUIFlowComponent::OpenArchiveDisplaySelection()
 	if (!PC->IsLocalController() || !Mode || !Mode->bArchive || !PC->CanProcessGameplayInput())
 		return;
 	if (PC->ArchiveSelectionWidgetClass)
-		ArchiveSelectionWidget = CreateWidget<UBoarArchiveSelectionWidget>(PC, UBoarCRTSettings::ResolveScreenClass(PC->ArchiveSelectionWidgetClass));
+		ArchiveSelectionWidget = CreateWidget<UBoarArchiveSelectionWidget>(PC, PC->ArchiveSelectionWidgetClass);
 
 	if (!ArchiveSelectionWidget)
 	{

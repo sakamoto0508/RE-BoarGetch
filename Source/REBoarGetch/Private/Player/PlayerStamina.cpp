@@ -1,5 +1,11 @@
 #include "Player/PlayerStamina.h"
 
+namespace
+{
+	/** 回復待ちを満たした状態を保持しつつ、積算時間の上限に使う余裕（秒）。 */
+	constexpr float RegenDelayCapMarginSeconds = 1.0f;
+}
+
 void FPlayerStamina::Reset(const FPlayerStaminaSettings& Settings)
 {
 	Current = Settings.MaxStamina;
@@ -33,7 +39,7 @@ bool FPlayerStamina::Tick(float DeltaSeconds, EPlayerStaminaTickMode Mode, const
 		break;
 	}
 	case EPlayerStaminaTickMode::Hold:
-		// Dashジャンプ連打で無償回復しないよう、回復待ちも進めない。
+		// Dashジャンプの着地後も回復待ちを最初から数え、連打による無償回復を防ぐ。
 		TimeSinceDrain = 0.0f;
 		break;
 	case EPlayerStaminaTickMode::Regen:
@@ -49,7 +55,7 @@ bool FPlayerStamina::Tick(float DeltaSeconds, EPlayerStaminaTickMode Mode, const
 			}
 
 			// 長時間放置しても値が際限なく増えないよう、遅延を超えた状態のまま上限を設ける。
-			TimeSinceDrain = FMath::Min(TimeSinceDrain, Settings.RegenDelay + 1.0f);
+			TimeSinceDrain = FMath::Min(TimeSinceDrain, Settings.RegenDelay + RegenDelayCapMarginSeconds);
 			break;
 		}
 	}

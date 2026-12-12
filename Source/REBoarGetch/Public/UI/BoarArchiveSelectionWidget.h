@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "BoarArchiveSelectionWidget.generated.h"
+/** 展示個体の選択画面から呼び出し元へ戻る際の通知。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnArchiveSelectionClosed);
 class UBoarLoadoutEntry;
 class UTextBlock;
@@ -18,9 +19,6 @@ public:
     UPROPERTY(BlueprintAssignable)
     FOnArchiveSelectionClosed OnClosed;
 
-    /** 旧設定です。GameInstanceのStageCatalogが未設定の間だけ使います。設定後は空にしてください。 */
-    UPROPERTY(EditDefaultsOnly,Category="Archive")
-    TArray<TObjectPtr<class UStageConfig>> StageCatalog;
 
     /** 展示枠と候補個体のカードに使うWidgetクラス。 */
     UPROPERTY(EditDefaultsOnly,Category="Archive")

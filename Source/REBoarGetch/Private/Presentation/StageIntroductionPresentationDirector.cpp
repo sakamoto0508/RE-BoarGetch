@@ -4,6 +4,7 @@
 #include "Core/BoarGameMode.h"
 #include "Player/BoarPlayerCharacter.h"
 #include "Player/BoarPlayerController.h"
+#include "Presentation/PlayerTransferProfile.h"
 #include "Presentation/StageIntroductionCameraRig.h"
 #include "Stage/StageConfig.h"
 #include "UI/BoarStageIntroductionTitleWidget.h"
@@ -16,22 +17,13 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
-#include "Components/SkeletalMeshComponent.h"
-#include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
-#include "Materials/MaterialInstanceDynamic.h"
-#include "NiagaraComponent.h"
-#include "NiagaraFunctionLibrary.h"
 
 namespace StageIntroductionPresentation
 {
-	/** CapsuleのサイズがとれないときのHalf Height・半径（cm）。 */
+	/** CapsuleのサイズがとれないときのHalf Height（cm）。 */
 	constexpr float DefaultCapsuleHalfHeight = 90.f;
-	constexpr float DefaultCapsuleRadius = 35.f;
-
-	/** Meshが無いときにホログラム・発光の範囲として使う高さ（cm）。 */
-	constexpr float FallbackFormHeight = 180.f;
 
 	/** Control Rotationの向きからプレイヤーの真後ろへ回す角度（度）。 */
 	constexpr float BehindYawOffset = 180.f;
@@ -39,18 +31,19 @@ namespace StageIntroductionPresentation
 
 AStageIntroductionPresentationDirector::AStageIntroductionPresentationDirector()
 {
-	// 全景0.8秒 → 特徴的な場所1.0秒（Rig側）→ 転送0.9秒 → TPS復帰0.7秒 ≒ 3.4秒。
+	// 転送はどのモードも0.7秒（収束0.3秒・輪郭形成0.25秒・フラッシュと実体化0.15秒）。残留はTPS復帰の間に引く。
+	// 全景0.8秒 → 特徴的な場所1.0秒（Rig側）→ 転送0.7秒 → TPS復帰0.7秒 ≒ 3.2秒。
 	FirstVisitSettings.bPlayOverview = true;
 	FirstVisitSettings.OverviewTimeScale = 1.f;
 	FirstVisitSettings.MaxLandmarkShots = 2;
-	FirstVisitSettings.TransferDuration = .9f;
+	FirstVisitSettings.TransferDuration = .7f;
 	FirstVisitSettings.CameraReturnDuration = .7f;
 
-	// 全景0.6秒 → 転送0.8秒 → TPS復帰0.6秒 ≒ 2.0秒。
+	// 全景0.6秒 → 転送0.7秒 → TPS復帰0.6秒 ≒ 1.9秒。
 	ReplaySettings.bPlayOverview = true;
 	ReplaySettings.OverviewTimeScale = .75f;
 	ReplaySettings.MaxLandmarkShots = 0;
-	ReplaySettings.TransferDuration = .8f;
+	ReplaySettings.TransferDuration = .7f;
 	ReplaySettings.CameraReturnDuration = .6f;
 
 	// 転送0.7秒 → TPS復帰0.5秒 ≒ 1.2秒。
@@ -67,12 +60,8 @@ void AStageIntroductionPresentationDirector::BeginPlay()
 
 	// 欠けた演出は個別に省き、Gameplayの開始は止めない。未設定を1回だけ知らせる。
 	TArray<FString> Missing;
-	if (!TransferVFX)
-		Missing.Add(TEXT("TransferVFX"));
-	if (!HologramMaterial)
-		Missing.Add(TEXT("HologramMaterial"));
-	if (!GlowMaterial)
-		Missing.Add(TEXT("GlowMaterial"));
+	if (!TransferProfile)
+		Missing.Add(TEXT("TransferProfile"));
 	if (!TitleWidgetClass)
 		Missing.Add(TEXT("TitleWidgetClass"));
 
@@ -86,8 +75,8 @@ void AStageIntroductionPresentationDirector::BeginPlay()
 void AStageIntroductionPresentationDirector::EndPlay(const EEndPlayReason::Type Reason)
 {
 	// 中断（Level遷移・PIE終了・タイムアウト）でも、Playerの見た目・カメラ・HUDを通常へ戻す。完了の通知はしない。
-	DestroyTransferVFX();
-	RestoreVisuals();
+	Materialization.DestroyVFX();
+	Materialization.RestoreVisuals();
 	RestoreCamera();
 	RestoreHUD();
 
@@ -149,7 +138,7 @@ void AStageIntroductionPresentationDirector::NativePresentationStarted()
 	Timeline = FStageIntroductionTimeline::Build(GetModeSettings(), Rig ? Rig->GetOverviewDuration() : 0.f,
 		Rig ? Rig->GetLandmarkDurations() : TArray<float>());
 
-	HidePlayer();
+	Materialization.HidePlayer(Player, TransferProfile);
 	SetPlayerHUDHidden(true);
 	bHUDHidden = true;
 
@@ -218,6 +207,9 @@ void AStageIntroductionPresentationDirector::TickPresentation(float RealDeltaSec
 	if (Phase == EStageIntroductionPhase::CameraReturn)
 	{
 		// PCMのブレンドはゲーム時間で進むため、実時間の終了に加えてブレンドの終了も待ってからカメラを片付ける。
+		// 実体化したMeshの発光を、TPS復帰の間に引いていく（残留区間）。
+		const float ReturnLength = ReturnEndTime - ReturnStartTime;
+		Materialization.UpdateAfterglow(ReturnLength > 0.f ? (TimelineTime - ReturnStartTime) / ReturnLength : 1.f);
 		if (TimelineTime >= ReturnEndTime && !IsReturnBlendActive())
 			CompleteIntroduction();
 		return;
@@ -277,10 +269,9 @@ void AStageIntroductionPresentationDirector::EnterSegment(const FStageIntroducti
 	}
 	else if (Segment.Phase == EStageIntroductionPhase::CameraReturn)
 	{
-		// 転送の最後のフレームを飛ばしても、通常の見た目で戻る。
-		if (bTransferStarted)
+		// 転送の最後のフレームを飛ばしても、実体化を終えてから戻る。残った発光はTPS復帰の間に引き、完了時に元の見た目へ戻す。
+		if (Materialization.HasTransferStarted())
 			UpdateTransfer(1.f);
-		RestoreVisuals();
 		BeginCameraReturn(Segment.Duration);
 		return;
 	}
@@ -354,6 +345,7 @@ FStageIntroductionCameraPose AStageIntroductionPresentationDirector::ComputeTran
 
 void AStageIntroductionPresentationDirector::BeginCameraReturn(float BlendTime)
 {
+	ReturnStartTime = TimelineTime;
 	ReturnEndTime = TimelineTime + BlendTime;
 
 	// 操作開始の時点でHUDが見えているよう、復帰のブレンドに合わせて戻す。
@@ -405,215 +397,22 @@ void AStageIntroductionPresentationDirector::RestoreCamera()
 
 // ---- 転送・実体化 ----
 
-void AStageIntroductionPresentationDirector::HidePlayer()
-{
-	HiddenMeshes.Reset();
-
-	ABoarPlayerCharacter* Player = GetPresentationPlayer();
-	if (!Player)
-		return;
-
-	// 網などの装備はMesh Socketへ子Actorとしてアタッチされている。孫Actorまで辿り、装備だけ先に見えないようにする。
-	TArray<AActor*> Actors = {Player};
-	for (int32 I = 0; I < Actors.Num(); ++I)
-	{
-		TArray<AActor*> Attached;
-		Actors[I]->GetAttachedActors(Attached, false);
-		for (AActor* A : Attached)
-			Actors.AddUnique(A);
-	}
-
-	FBox Bounds(ForceInit);
-	for (AActor* A : Actors)
-	{
-		TArray<UMeshComponent*> Meshes;
-		A->GetComponents<UMeshComponent>(Meshes);
-
-		for (UMeshComponent* Mesh : Meshes)
-		{
-			const bool bSupportedMesh = Cast<USkeletalMeshComponent>(Mesh) || Cast<UStaticMeshComponent>(Mesh);
-			if (!Mesh->IsRegistered() || !Mesh->IsVisible() || Mesh->bHiddenInGame || !bSupportedMesh)
-				continue;
-
-			FStageIntroductionHiddenMesh& Entry = HiddenMeshes.AddDefaulted_GetRef();
-			Entry.Source = Mesh;
-			Entry.bOriginalVisible = true;
-			Entry.OriginalOverlay = Mesh->GetOverlayMaterial();
-			Bounds += Mesh->Bounds.GetBox();
-			Mesh->SetVisibility(false, false);
-		}
-	}
-
-	// 形成は足元から頭（網の先端）までを0→1にする。
-	FormMinZ = Bounds.IsValid ? Bounds.Min.Z : PlayerFoot.Z;
-	FormHeight = Bounds.IsValid ? FMath::Max(1.f, Bounds.Max.Z - Bounds.Min.Z) : StageIntroductionPresentation::FallbackFormHeight;
-}
-
 void AStageIntroductionPresentationDirector::BeginTransfer(float Duration)
 {
-	using namespace StageIntroductionPresentation;
-
-	if (bTransferStarted)
+	if (Materialization.HasTransferStarted())
 		return;
 
-	bTransferStarted = true;
 	ApplyCameraPose(ComputeTransferCameraPose(0.f));
-	PlayPresentationSound(TransferSound);
-
-	if (TransferVFX)
-	{
-		const ABoarPlayerCharacter* Player = GetPresentationPlayer();
-		const UCapsuleComponent* Capsule = Player ? Player->GetCapsuleComponent() : nullptr;
-		const float Radius = Capsule ? Capsule->GetScaledCapsuleRadius() : DefaultCapsuleRadius;
-		const float Height = FMath::Max(FormHeight, 2.f * (Capsule ? Capsule->GetScaledCapsuleHalfHeight() : DefaultCapsuleHalfHeight));
-		// 設定が下限未満・順序逆転でも、MeshとNiagaraが同じ実体化時刻を使うようにする。
-		const float CommitTime = Duration * FStageIntroductionTimeline::ResolveTransferTiming(TransferTiming).SolidifyStart;
-
-		TransferComponent = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, TransferVFX,
-			PlayerFoot + FVector(0, 0, TransferVFXLift), FRotator::ZeroRotator, FVector::OneVector, true, false,
-			ENCPoolMethod::None, true);
-		if (TransferComponent)
-		{
-			// 最初のBurstから設定を使えるよう、Activateより先にNiagaraへ値を渡す。
-			TransferComponent->SetVariableLinearColor(TEXT("User.Color"), TransferColor);
-			TransferComponent->SetVariableLinearColor(TEXT("User.CoreColor"), TransferCoreColor);
-			TransferComponent->SetVariableFloat(TEXT("User.Radius"), Radius * TransferVFXScale);
-			TransferComponent->SetVariableFloat(TEXT("User.Height"), Height * TransferVFXScale);
-			TransferComponent->SetVariableFloat(TEXT("User.CommitTime"), CommitTime);
-			TransferComponent->SetVariableFloat(TEXT("User.TransferDuration"), CommitTime);
-			TransferComponent->SetVariableFloat(TEXT("User.TailDuration"), Duration - CommitTime + TransferVFXTailDuration);
-			TransferComponent->Activate(true);
-		}
-	}
+	if (TransferProfile)
+		PlayPresentationSound(TransferProfile->StartSound);
+	Materialization.BeginTransfer(this, PlayerFoot, Duration);
 }
 
 void AStageIntroductionPresentationDirector::UpdateTransfer(float Alpha)
 {
-	const FStageIntroductionTransferSample TransferSample = FStageIntroductionTimeline::SampleTransfer(TransferTiming, Alpha);
-
-	if (TransferSample.FormProgress > 0.f && !bFormStarted)
-		BeginForm();
-
-	if (HologramMID && !bSolidifyStarted)
-		HologramMID->SetScalarParameterValue(TEXT("DissolveProgress"), TransferSample.FormProgress);
-
-	if (TransferSample.SolidifyAlpha > 0.f && !bSolidifyStarted)
-		BeginSolidify();
-
-	if (GlowMID)
-		GlowMID->SetScalarParameterValue(TEXT("GlowAmount"), 1.f - TransferSample.SolidifyAlpha);
-}
-
-void AStageIntroductionPresentationDirector::BeginForm()
-{
-	bFormStarted = true;
-	if (!HologramMaterial)
-		return;
-
-	HologramMID = UMaterialInstanceDynamic::Create(HologramMaterial, this);
-	HologramMID->SetVectorParameterValue(TEXT("GlowColor"), TransferColor);
-	HologramMID->SetScalarParameterValue(TEXT("CaptureMinZ"), FormMinZ);
-	HologramMID->SetScalarParameterValue(TEXT("CaptureHeight"), FormHeight);
-	HologramMID->SetScalarParameterValue(TEXT("DissolveProgress"), 0.f);
-	HologramMID->SetScalarParameterValue(TEXT("GlowAmount"), 1.f);
-
-	for (FStageIntroductionHiddenMesh& M : HiddenMeshes)
-	{
-		UMeshComponent* Source = Cast<UMeshComponent>(M.Source.Get());
-		if (!Source)
-			continue;
-
-		// 元Mesh・元Materialは変えず、同じ姿勢の一時的な代理MeshへホログラムMaterialを掛ける。
-		UMeshComponent* Proxy = nullptr;
-		if (auto* Skel = Cast<USkeletalMeshComponent>(Source); Skel && Skel->GetSkeletalMeshAsset())
-		{
-			auto* P = NewObject<USkeletalMeshComponent>(Source->GetOwner(), NAME_None, RF_Transient);
-			P->SetSkeletalMeshAsset(Skel->GetSkeletalMeshAsset());
-			P->SetLeaderPoseComponent(Skel);
-			Proxy = P;
-		}
-		else if (auto* Static = Cast<UStaticMeshComponent>(Source); Static && Static->GetStaticMesh())
-		{
-			auto* P = NewObject<UStaticMeshComponent>(Source->GetOwner(), NAME_None, RF_Transient);
-			P->SetStaticMesh(Static->GetStaticMesh());
-			Proxy = P;
-		}
-
-		if (!Proxy)
-			continue;
-
-		Proxy->SetMobility(EComponentMobility::Movable);
-		Proxy->SetupAttachment(Source->GetAttachParent(), Source->GetAttachSocketName());
-		Proxy->SetRelativeTransform(Source->GetRelativeTransform());
-		Proxy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Proxy->SetGenerateOverlapEvents(false);
-		Proxy->SetCanEverAffectNavigation(false);
-		Proxy->SetCastShadow(false);
-
-		for (int32 Slot = 0; Slot < FMath::Max(1, Source->GetNumMaterials()); ++Slot)
-			Proxy->SetMaterial(Slot, HologramMID);
-
-		Proxy->RegisterComponent();
-		if (!Source->GetAttachParent())
-			Proxy->SetWorldTransform(Source->GetComponentTransform());
-
-		M.HologramProxy = Proxy;
-	}
-}
-
-void AStageIntroductionPresentationDirector::BeginSolidify()
-{
-	bSolidifyStarted = true;
-
-	if (GlowMaterial)
-	{
-		GlowMID = UMaterialInstanceDynamic::Create(GlowMaterial, this);
-		GlowMID->SetVectorParameterValue(TEXT("GlowColor"), TransferColor);
-		GlowMID->SetScalarParameterValue(TEXT("GlowAmount"), 1.f);
-	}
-
-	for (FStageIntroductionHiddenMesh& M : HiddenMeshes)
-	{
-		if (IsValid(M.HologramProxy))
-			M.HologramProxy->DestroyComponent();
-		M.HologramProxy = nullptr;
-
-		if (auto* Mesh = Cast<UMeshComponent>(M.Source.Get()))
-		{
-			Mesh->SetVisibility(M.bOriginalVisible, false);
-			if (GlowMID)
-				Mesh->SetOverlayMaterial(GlowMID);
-		}
-	}
-
-	HologramMID = nullptr;
-}
-
-void AStageIntroductionPresentationDirector::RestoreVisuals()
-{
-	for (FStageIntroductionHiddenMesh& M : HiddenMeshes)
-	{
-		if (IsValid(M.HologramProxy))
-			M.HologramProxy->DestroyComponent();
-
-		if (auto* Mesh = Cast<UMeshComponent>(M.Source.Get()))
-		{
-			Mesh->SetOverlayMaterial(M.OriginalOverlay);
-			Mesh->SetVisibility(M.bOriginalVisible, false);
-		}
-	}
-
-	HiddenMeshes.Reset();
-	HologramMID = nullptr;
-	GlowMID = nullptr;
-}
-
-void AStageIntroductionPresentationDirector::DestroyTransferVFX()
-{
-	if (IsValid(TransferComponent))
-		TransferComponent->DestroyComponent();
-
-	TransferComponent = nullptr;
+	// 実体化（フラッシュ）の瞬間だけSEを重ねる。音量・同時発音は既存のAudio Manager経路に任せる。
+	if (Materialization.Update(this, Alpha) && TransferProfile)
+		PlayPresentationSound(TransferProfile->MaterializeSound);
 }
 
 // ---- 完了 ----
@@ -649,8 +448,8 @@ bool AStageIntroductionPresentationDirector::RequestSkip()
 	UE_LOG(LogREBoarGetch, Log, TEXT("[StageIntro] スキップ（%.2f秒の時点）"), TimelineTime);
 
 	// 転送の途中でも、VFXを片付けてPlayerを通常の見た目へ戻してからTPSへ戻す。
-	DestroyTransferVFX();
-	RestoreVisuals();
+	Materialization.DestroyVFX();
+	Materialization.RestoreVisuals();
 
 	// 全景・特徴的な場所のカメラからでも、復帰はPlayerの近くからの短いブレンドにする。
 	ApplyCameraPose(ComputeTransferCameraPose(1.f));
@@ -664,9 +463,9 @@ void AStageIntroductionPresentationDirector::CompleteIntroduction()
 		return;
 
 	const bool bSkippedReturnSegment = Phase != EStageIntroductionPhase::CameraReturn;
-	RestoreVisuals();
+	Materialization.RestoreVisuals();
 	RestoreCamera();
-	DestroyTransferVFX();
+	Materialization.DestroyVFX();
 	RestoreHUD();
 	LingerAge = 0.f;
 

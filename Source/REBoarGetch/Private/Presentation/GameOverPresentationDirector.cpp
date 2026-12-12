@@ -44,9 +44,6 @@ namespace GameOverPresentation
 	/** ダウンアニメーションの再生速度の下限。 */
 	constexpr float MinDownPlayRate = .1f;
 
-	/** ダウン前に再生中のMontageを止めるBlend時間と、演出終了時にダウンMontageを止めるBlend時間（秒）。 */
-	constexpr float StopOtherMontagesBlend = .08f;
-	constexpr float StopDownMontageBlend = .1f;
 
 	/** ダウンMontageの終端からこの秒数手前で一時停止し、倒れた姿勢を保つ（終端まで行くとAnimBPへ戻るため）。 */
 	constexpr float DownHoldBeforeEnd = .04f;
@@ -103,6 +100,52 @@ UBoarGameOverEffectWidget* AGameOverPresentationDirector::EnsureEffectWidget()
 
 	EffectWidget->AddToViewport(BoarUILayer::Presentation);
 	return EffectWidget;
+}
+
+TArray<FBoarPresentationStep> AGameOverPresentationDirector::MakePresentationSteps()
+{
+	// 時刻は並べ替えに使うのでここで確定させる。各段階はDirector自身が保持して実行するため、thisを捕まえてよい。
+	const FGameOverPresentationTimeline& T = Timeline;
+	return {
+		// 倒された瞬間：衝撃音・赤フラッシュ・ヒットストップを同時に出し、近くのBoarを跳ね返してダウンを見せる。
+		{ TEXT("Impact"), 0.f, [this]
+		{
+			BeginRedFlash(Timeline.RedFlashPeakAlpha, Timeline.RedFlashDuration);
+			PlayPresentationSound(ImpactSound);
+			StopStageBGM(Timeline.StageBGMFadeOutTime);
+			BeginHitStop(Timeline.HitStopDuration, Timeline.HitStopTimeScale);
+			SettlePlayerOnGround();
+			KnockBackNearbyBoars(Timeline.KnockBackRadius, Timeline.KnockBackDistance, Timeline.KnockBackHopHeight,
+				Timeline.KnockBackDuration);
+		} },
+		{ TEXT("Noise"), T.NoiseTime, [this]
+		{
+			PlayNoiseBurst(Timeline.NoiseDuration, Timeline.NoiseIntensity);
+			PlayPresentationSound(NoiseSound);
+		} },
+		{ TEXT("DownAnimation"), T.DownAnimationTime, [this] { PlayDownAnimation(); } },
+		{ TEXT("GadgetGlowAndHUD"), T.GadgetGlowTime, [this]
+		{
+			BeginGadgetGlowDecay(Timeline.GadgetGlowDecayTime);
+			FadeOutHUD(Timeline.HUDFadeOutDuration);
+		} },
+		{ TEXT("Warning"), T.WarningTime, [this] { BeginWarning(Timeline.WarningFadeInTime); } },
+		{ TEXT("SystemDownSound"), T.SystemDownSoundTime, [this] { PlayPresentationSound(SystemDownSound); } },
+		{ TEXT("CameraPullBack"), T.CameraPullBackTime,
+			[this] { BeginCameraPullBack(Timeline.CameraPullBackDuration, Timeline.CameraRiseDuration); } },
+		{ TEXT("BodyFall"), T.BodyFallTime, [this]
+		{
+			PlayPresentationSound(BodyFallSound);
+			PlayNoiseBurst(Timeline.NoiseDuration, Timeline.BodyFallNoiseIntensity);
+		} },
+		{ TEXT("Finish"), T.FinishTime, [this] { FinishPresentation(); } },
+	};
+}
+
+void AGameOverPresentationDirector::HandleGameOverUIShown()
+{
+	SetWarningAlphaForUI(Timeline.WarningAlphaWithUI);
+	OnGameOverUIShown();
 }
 
 void AGameOverPresentationDirector::BeginRedFlash(float PeakAlpha, float Duration)
@@ -724,7 +767,7 @@ void AGameOverPresentationDirector::EndPlay(const EEndPlayReason::Type Reason)
 	EndHitStop();
 	RestoreGadgetGlow();
 
-	// SpringArm・FollowCameraを演出前の値へ戻す。
+	// ACFの出力抑制を解除する前に通常カメラを戻し、演出用のSpringArm・FOVを次の出力へ持ち越さない。
 	if (Arm.IsValid() && bCameraStarted)
 	{
 		Arm->TargetArmLength = OrigArmLength;
@@ -751,7 +794,7 @@ void AGameOverPresentationDirector::EndPlay(const EEndPlayReason::Type Reason)
 	if (ABoarPlayerCharacter* Player = GetPresentationPlayer(); Player && Player->GetMesh())
 	{
 		FPresentationMontage::Stop(*Player->GetMesh(), DownMontage, bSingleNode, bDownStarted,
-			GameOverPresentation::StopDownMontageBlend);
+			StopDownMontageBlend);
 	}
 
 	if (ABoarPlayerController* PC = GetPresentationController())

@@ -312,7 +312,7 @@ def wire():
     root_h = hs['CoinRoot'][0]
     vis_h, vis = add_comp(bp, root_h, unreal.SpecialCoinPresentationComponent, 'Visual')
     _, mesh = add_comp(bp, vis_h, unreal.StaticMeshComponent, 'CoinMesh')
-    vis.set_editor_property('twinkle_effect', unreal.load_asset(VFX + '/NS_SpecialCoinTwinkle'))
+    # 待機中の星・反射（sparkle_effect／twinkle_effect）は ue_setup_coin_sparkle.py の wire が設定する。
     vis.set_editor_property('collect_effect', unreal.load_asset(VFX + '/NS_SpecialCoinCollect'))
     # 専用の取得SEは未制作（仕様：無断で仮SEへ置き換えない）。CollectSoundは空のまま。
     mesh.set_editor_property('static_mesh', unreal.load_asset(ART + '/SM_SpecialCoin'))

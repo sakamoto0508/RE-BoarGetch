@@ -18,15 +18,6 @@ namespace
 			UBoarCRTSettings::OnLevelChanged().Broadcast();
 		}),
 		ECVF_Default);
-
-	/** 0=新しい画面, 1=比較用の旧画面（LegacyScreenClassesに対応があるものだけ）。次に開いた画面から反映します。 */
-	int32 GBoarUILegacyScreens = 0;
-
-	FAutoConsoleVariableRef CVarBoarUILegacyScreens(
-		TEXT("Boar.UI.LegacyScreens"),
-		GBoarUILegacyScreens,
-		TEXT("新旧UIの比較。0=新しい画面, 1=旧画面（Pause・Result・GameOverなど）。次に開いた画面から反映します。"),
-		ECVF_Default);
 }
 
 UBoarCRTSettings::UBoarCRTSettings()
@@ -110,23 +101,6 @@ const FBoarCRTSignalPreset& UBoarCRTSettings::GetSignalPreset(EBoarCRTSignal Sig
 	default:
 		return Focus;
 	}
-}
-
-UClass* UBoarCRTSettings::ResolveScreenClassInternal(UClass* CurrentClass)
-{
-	if (GBoarUILegacyScreens == 0 || !CurrentClass)
-		return CurrentClass;
-
-	for (const FBoarLegacyScreenClass& Entry : GetDefault<UBoarCRTSettings>()->LegacyScreenClasses)
-	{
-		if (Entry.CurrentClass.ToSoftObjectPath() == FSoftObjectPath(CurrentClass))
-		{
-			if (UClass* Legacy = Entry.LegacyClass.LoadSynchronous())
-				return Legacy;
-		}
-	}
-
-	return CurrentClass;
 }
 
 FSimpleMulticastDelegate& UBoarCRTSettings::OnLevelChanged()

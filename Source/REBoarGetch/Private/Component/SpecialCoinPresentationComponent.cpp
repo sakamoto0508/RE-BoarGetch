@@ -1,15 +1,16 @@
 #include "Component/SpecialCoinPresentationComponent.h"
 
 #include "Audio/BoarAudioManagerSubsystem.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Sound/SoundBase.h"
 #include "Stage/SpecialCoin.h"
-#include "TimerManager.h"
 
 namespace SpecialCoinPresentation
 {
@@ -19,8 +20,26 @@ namespace SpecialCoinPresentation
 	/** 発光の強さがこれ以上変わったときだけ子のMeshへ渡す（毎フレームのRender State更新を避ける）。 */
 	constexpr float GlowUpdateThreshold = 0.01f;
 
-	/** 星の色を受け取るNiagaraのUser Parameter名（NS_CaptureImpactから複製したSystemと共通）。 */
+	/** 星の色を受け取るNiagaraのUser Parameter名（コインの各Systemで共通）。 */
 	const FName ColorParameter(TEXT("User.Color"));
+
+	/** カメラへの向き（World、水平の単位ベクトル）を受け取るUser Parameter名。星をカメラから見た並びに置くために使う。 */
+	const FName ToCameraParameter(TEXT("User.ToCamera"));
+
+	/** ふちの星の半径・手前へ浮かせる距離（等倍でのcm）を受け取るUser Parameter名。 */
+	const FName RimRadiusParameter(TEXT("User.RimRadius"));
+	const FName SurfaceOffsetParameter(TEXT("User.SurfaceOffset"));
+
+	/** Locationから見たカメラの向き（水平の単位ベクトル）を返す。カメラが無い・真上にある場合はfalse。 */
+	bool FindDirectionToCamera(const UObject* WorldContext, const FVector& Location, FVector& OutDirection)
+	{
+		const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(WorldContext, 0);
+		if (Camera == nullptr)
+			return false;
+
+		OutDirection = (Camera->GetCameraLocation() - Location).GetSafeNormal2D();
+		return !OutDirection.IsZero();
+	}
 }
 
 USpecialCoinPresentationComponent::USpecialCoinPresentationComponent()
@@ -52,15 +71,17 @@ void USpecialCoinPresentationComponent::BeginPlay()
 		this, &USpecialCoinPresentationComponent::HandleCollectRequested);
 	ApplyPose(0.f, 1.f, 0.f);
 	SetComponentTickEnabled(true);
-	ScheduleTwinkle();
+	ResetShine();
+	StartSparkle();
 }
 
 void USpecialCoinPresentationComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	// Destroy・Retry・Level遷移でTimer・購読を残さない。所有コインが先にEndPlayしていても弱参照で安全に外す。
-	if (UWorld* World = GetWorld())
+	// Destroy・Retry・Level遷移で星・購読を残さない。所有コインが先にEndPlayしていても弱参照で安全に外す。
+	if (SparkleComponent)
 	{
-		World->GetTimerManager().ClearTimer(TwinkleTimer);
+		SparkleComponent->DestroyComponent();
+		SparkleComponent = nullptr;
 	}
 	if (ASpecialCoin* Coin = OwnerCoin.Get())
 	{
@@ -86,6 +107,7 @@ void USpecialCoinPresentationComponent::TickComponent(float DeltaTime, ELevelTic
 	{
 		IdleState = FSpecialCoinMotion::Advance(IdleState, DeltaTime, IdleMotion);
 		ApplyPose(FSpecialCoinMotion::GetBobOffset(IdleState, IdleMotion), 1.f, 0.f);
+		UpdateShine(DeltaTime);
 		return;
 	}
 
@@ -124,9 +146,11 @@ void USpecialCoinPresentationComponent::HandleCollectRequested()
 	bPlayingCollect = true;
 	CollectElapsed = 0.f;
 	CollectStartBob = FSpecialCoinMotion::GetBobOffset(IdleState, IdleMotion);
-	if (UWorld* World = GetWorld())
+	// 取得の発光と重ならないよう、反射は途中でも消す。星は発生だけを止め、出ている粒は取得の星に混ざって消える。
+	ResetShine();
+	if (SparkleComponent)
 	{
-		World->GetTimerManager().ClearTimer(TwinkleTimer);
+		SparkleComponent->Deactivate();
 	}
 
 	// SEは取得成立の瞬間に1回だけ。音量・Pause時の扱いはAudio Managerの方針に任せる。
@@ -176,32 +200,105 @@ void USpecialCoinPresentationComponent::ApplyGlow(float Glow)
 	}
 }
 
-void USpecialCoinPresentationComponent::ScheduleTwinkle()
+void USpecialCoinPresentationComponent::StartSparkle()
 {
-	UWorld* World = GetWorld();
-	if (!TwinkleEffect || bPlayingCollect || bCollectFinished || World == nullptr)
+	if (!SparkleEffect || SparkleComponent)
 		return;
 
-	const float Delay = FMath::FRandRange(TwinkleIntervalMin, FMath::Max(TwinkleIntervalMin, TwinkleIntervalMax));
-	World->GetTimerManager().SetTimer(TwinkleTimer, this, &USpecialCoinPresentationComponent::SpawnTwinkle, Delay, false);
+	SparkleComponent = UNiagaraFunctionLibrary::SpawnSystemAttached(
+		SparkleEffect, this, NAME_None, FVector::ZeroVector, FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, false);
+	if (SparkleComponent)
+	{
+		SparkleComponent->SetVariableLinearColor(SpecialCoinPresentation::ColorParameter, TwinkleColor);
+	}
 }
 
-void USpecialCoinPresentationComponent::SpawnTwinkle()
+void USpecialCoinPresentationComponent::UpdateShine(float DeltaTime)
 {
-	if (bPlayingCollect || bCollectFinished || !TwinkleEffect)
+	FVector ToCamera;
+	if (!SpecialCoinPresentation::FindDirectionToCamera(this, GetComponentLocation(), ToCamera))
 		return;
 
-	// コインの面（ローカルYZ平面）の外周上で、表裏どちらかの手前に出す。回転に付いて回るようComponentへAttachする。
-	const float Angle = FMath::FRandRange(0.f, UE_TWO_PI);
-	const float Side = FMath::RandBool() ? 1.f : -1.f;
-	const FVector Offset(Side * TwinkleSurfaceOffset, TwinkleRadius * FMath::Cos(Angle), TwinkleRadius * FMath::Sin(Angle));
-	if (UNiagaraComponent* Twinkle = UNiagaraFunctionLibrary::SpawnSystemAttached(
-		TwinkleEffect, this, NAME_None, Offset, FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, true, true,
+	if (SparkleComponent)
+	{
+		SparkleComponent->SetVariableVec3(SpecialCoinPresentation::ToCameraParameter, ToCamera);
+	}
+
+	const FVector Face = GetForwardVector();
+	const float DegreesUntilFacing = FSpecialCoinMotion::GetDegreesUntilFacing(
+		Face.Rotation().Yaw, ToCamera.Rotation().Yaw, IdleMotion.SpinDegreesPerSecond);
+	const bool bReachedStart = FSpecialCoinMotion::ShouldStartShine(
+		PreviousDegreesUntilFacing, DegreesUntilFacing, IdleMotion.SpinDegreesPerSecond, ShineMotion);
+	PreviousDegreesUntilFacing = DegreesUntilFacing;
+
+	if (ShineElapsed < 0.f)
+	{
+		ShineCooldown -= DeltaTime;
+		if (ShineCooldown > 0.f || !bReachedStart)
+			return;
+		ShineElapsed = 0.f;
+	}
+	else
+	{
+		ShineElapsed += DeltaTime;
+	}
+
+	const float Progress = ShineElapsed / FMath::Max(ShineMotion.SweepDuration, UE_KINDA_SMALL_NUMBER);
+	// 終了の判定より先に出す。FlareRatioが1でも、1フレームで帯が抜け切っても取りこぼさない。
+	if (!bShineFlareSpawned && Progress >= ShineMotion.FlareRatio)
+	{
+		bShineFlareSpawned = true;
+		SpawnShineFlare(ToCamera);
+	}
+	if (Progress >= 1.f)
+	{
+		ResetShine();
+		return;
+	}
+
+	// 帯はカメラから見て左下から右上へ走らせる。裏面が見えているときはMeshのY軸が左右逆になるので、向きを反転して渡す。
+	ApplyShine(Progress, FVector::DotProduct(Face, ToCamera) > 0.f ? -1.f : 1.f);
+}
+
+void USpecialCoinPresentationComponent::SpawnShineFlare(const FVector& ToCamera)
+{
+	if (!TwinkleEffect)
+		return;
+
+	// 星の並びはNiagara側がカメラへの向きから決める。コインの中心に付けるので、浮遊には付いて行き、回転では流れない。
+	if (UNiagaraComponent* Flare = UNiagaraFunctionLibrary::SpawnSystemAttached(
+		TwinkleEffect, this, NAME_None, FVector::ZeroVector, FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, true, true,
 		ENCPoolMethod::AutoRelease))
 	{
-		Twinkle->SetVariableLinearColor(SpecialCoinPresentation::ColorParameter, TwinkleColor);
+		Flare->SetVariableLinearColor(SpecialCoinPresentation::ColorParameter, TwinkleColor);
+		Flare->SetVariableVec3(SpecialCoinPresentation::ToCameraParameter, ToCamera);
+		Flare->SetVariableFloat(SpecialCoinPresentation::RimRadiusParameter, TwinkleRadius);
+		Flare->SetVariableFloat(SpecialCoinPresentation::SurfaceOffsetParameter, TwinkleSurfaceOffset);
 	}
-	ScheduleTwinkle();
+}
+
+void USpecialCoinPresentationComponent::ResetShine()
+{
+	if (ShineElapsed >= 0.f)
+	{
+		ApplyShine(0.f, 0.f);
+	}
+	ShineElapsed = -1.f;
+	bShineFlareSpawned = false;
+	ShineCooldown = FMath::FRandRange(TwinkleIntervalMin, FMath::Max(TwinkleIntervalMin, TwinkleIntervalMax));
+}
+
+void USpecialCoinPresentationComponent::ApplyShine(float Position, float Side)
+{
+	TArray<USceneComponent*> Children;
+	GetChildrenComponents(true, Children);
+	for (USceneComponent* Child : Children)
+	{
+		if (UPrimitiveComponent* Primitive = Cast<UPrimitiveComponent>(Child))
+		{
+			Primitive->SetCustomPrimitiveDataVector2(ShinePrimitiveDataIndex, FVector2D(Position, Side));
+		}
+	}
 }
 
 void USpecialCoinPresentationComponent::FinishCollect()
@@ -211,10 +308,6 @@ void USpecialCoinPresentationComponent::FinishCollect()
 
 	bCollectFinished = true;
 	bPlayingCollect = false;
-	if (UWorld* World = GetWorld())
-	{
-		World->GetTimerManager().ClearTimer(TwinkleTimer);
-	}
 	if (AActor* Owner = GetOwner())
 	{
 		Owner->SetActorHiddenInGame(true);

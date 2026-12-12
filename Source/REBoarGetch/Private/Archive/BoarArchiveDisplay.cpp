@@ -98,7 +98,7 @@ void ABoarArchiveDisplay::RefreshDisplay()
 	int32 Matches = 0;
 
 	if (!Id.IsNone())
-		for (const auto& Stage : UBoarGameInstance::ResolveStageCatalog(this, StageCatalog))
+		for (const auto& Stage : UBoarGameInstance::GetStageCatalog(this))
 			if (Stage)
 				for (const auto& Def : Stage->BoarSpawnDefinitions)
 					if (Def.BoarUniqueId == Id)

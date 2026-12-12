@@ -10,7 +10,6 @@
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
-#include "UObject/ConstructorHelpers.h"
 
 namespace FootstepDust
 {
@@ -21,10 +20,6 @@ namespace FootstepDust
 UFootstepDustComponent::UFootstepDustComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
-
-	// 既定のアセット。各BPのComponent（Details）で差し替え・解除できる。
-	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> DustFinder(TEXT("/Game/REBoarGetch/Art/VFX/Common/NS_FootstepDust"));
-	DustSystem = DustFinder.Object;
 }
 
 bool UFootstepDustComponent::IsAllowedForOwner() const
@@ -42,14 +37,14 @@ bool UFootstepDustComponent::IsAllowedForOwner() const
 			return false;
 	}
 
-	// Capture演出・クリア・GameOver・中断中は出さない（GameModeが無いテスト用Levelでは出す）。
+	// ステージの進行停止後に煙を足さない。GameModeを置かないテストLevelでは足音の通知から出せる。
 	return ABoarGameMode::IsStageProgressAllowed(this);
 }
 
 void UFootstepDustComponent::HandleFootstep(USkeletalMeshComponent* MeshComp, FName FootBone)
 {
 	UWorld* World = GetWorld();
-	ACharacter* Character = Cast<ACharacter>(GetOwner());
+	const ACharacter* Character = Cast<ACharacter>(GetOwner());
 	if (!MeshComp || !World || !World->IsGameWorld() || !Character || !IsAllowedForOwner())
 		return;
 

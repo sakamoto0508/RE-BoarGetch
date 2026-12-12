@@ -4,6 +4,8 @@
 #include "Stage/BoarLevelTransitionLibrary.h"
 #include "Stage/HubPortal.h"
 #include "Stage/StageEntrance.h"
+#include "Title/BoarTitlePlayerController.h"
+#include "GameFramework/GameModeBase.h"
 #include "Blueprint/UserWidget.h"
 #include "EdGraph/EdGraph.h"
 #include "Engine/Blueprint.h"
@@ -37,12 +39,32 @@ bool FLevelTransitionStyleTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Stage entrance uses the project setting by default"), Entrance->bOverrideTransition);
 	TestEqual(TEXT("Stage entrance override starts at ACF 30"), static_cast<int32>(Entrance->Transition.Effect), 30);
 
-	// タイトルのStartは、演出つきの関数でL_Lobbyを開く（素のOpenLevelは残さない）。
+	// タイトルは、専用Controller（BP_PC_Title）がLobbyをメニュー遷移の演出で開く。Widgetは表示だけで、素のOpenLevelを持たない。
+	const UBlueprint* TitleController = LoadObject<UBlueprint>(nullptr, TEXT("/Game/BP/Title/BP_PC_Title.BP_PC_Title"));
+	if (!TestNotNull(TEXT("BP_PC_Title loads"), TitleController) || !TestNotNull(TEXT("BP_PC_Title is compiled"), TitleController->GeneratedClass.Get()))
+		return false;
+
+	UClass* TitleControllerClass = TitleController->GeneratedClass;
+	TestTrue(TEXT("BP_PC_Title uses the title controller"), TitleControllerClass->IsChildOf(ABoarTitlePlayerController::StaticClass()));
+
+	const FSoftObjectProperty* LobbyProperty = FindFProperty<FSoftObjectProperty>(TitleControllerClass, TEXT("LobbyLevel"));
+	if (TestNotNull(TEXT("Title controller has LobbyLevel"), LobbyProperty))
+	{
+		const FSoftObjectPtr Lobby = LobbyProperty->GetPropertyValue_InContainer(TitleControllerClass->GetDefaultObject());
+		TestTrue(TEXT("Title opens L_Lobby"), Lobby.ToSoftObjectPath().ToString().Contains(TEXT("L_Lobby")));
+	}
+
+	const UBlueprint* TitleMode = LoadObject<UBlueprint>(nullptr, TEXT("/Game/BP/Title/BP_GM_Title.BP_GM_Title"));
+	const AGameModeBase* TitleModeDefaults = TitleMode && TitleMode->GeneratedClass ? Cast<AGameModeBase>(TitleMode->GeneratedClass->GetDefaultObject()) : nullptr;
+	if (TestNotNull(TEXT("BP_GM_Title loads"), TitleModeDefaults))
+	{
+		TestTrue(TEXT("BP_GM_Title spawns the title controller"), TitleModeDefaults->PlayerControllerClass && TitleModeDefaults->PlayerControllerClass->IsChildOf(ABoarTitlePlayerController::StaticClass()));
+		TestTrue(TEXT("BP_GM_Title spawns no pawn"), TitleModeDefaults->DefaultPawnClass == nullptr);
+	}
+
 	const UBlueprint* Title = LoadObject<UBlueprint>(nullptr, TEXT("/Game/BP/Widget/WBP_Title.WBP_Title"));
 	if (!TestNotNull(TEXT("WBP_Title loads"), Title))
 		return false;
-
-	int32 TransitionCalls = 0;
 
 	for (const UEdGraph* Graph : Title->UbergraphPages)
 	{
@@ -54,21 +76,10 @@ bool FLevelTransitionStyleTest::RunTest(const FString& Parameters)
 
 			const FName Name = Call->FunctionReference.GetMemberName();
 			TestFalse(TEXT("No plain OpenLevel in WBP_Title"), Name == TEXT("OpenLevel") || Name == TEXT("OpenLevelBySoftObjectPtr"));
-
-			if (Name != GET_FUNCTION_NAME_CHECKED(UBoarLevelTransitionLibrary, OpenLevelWithTransition))
-				continue;
-
-			++TransitionCalls;
-			const UEdGraphPin* Exec = Call->GetExecPin();
-			TestTrue(TEXT("Transition call is wired to Start"), Exec && Exec->LinkedTo.Num() > 0);
-			const UEdGraphPin* Level = Call->FindPin(TEXT("LevelName"));
-			TestTrue(TEXT("Transition opens L_Lobby"), Level && Level->DefaultValue.Contains(TEXT("L_Lobby")));
-			const UEdGraphPin* Style = Call->FindPin(TEXT("Style"));
-			TestTrue(TEXT("Title uses the Menu style"), Style && (Style->DefaultValue.IsEmpty() || Style->DefaultValue == TEXT("Menu")));
+			TestFalse(TEXT("WBP_Title does not travel by itself"), Name == GET_FUNCTION_NAME_CHECKED(UBoarLevelTransitionLibrary, OpenLevelWithTransition));
 		}
 	}
 
-	TestEqual(TEXT("WBP_Title has one transition call"), TransitionCalls, 1);
 	return true;
 }
 

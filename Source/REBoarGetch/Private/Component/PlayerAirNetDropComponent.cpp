@@ -8,7 +8,6 @@
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequenceBase.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "UObject/ConstructorHelpers.h"
 
 namespace PlayerAirNetDrop
 {
@@ -20,23 +19,6 @@ UPlayerAirNetDropComponent::UPlayerAirNetDropComponent()
 {
 	// CharacterのTickからTickDropを呼ぶため、自分ではTickしない。
 	PrimaryComponentTick.bCanEverTick = false;
-
-	// Animationの既定値。BP_PlayerCharacterのAirNetDropComponentで差し替え可能。
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> AirAnticipation(
-		TEXT("/Game/Animation/Player/AirNetDrop/A_Player_AirNetDrop_Anticipation"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> AirSwing(
-		TEXT("/Game/Animation/Player/AirNetDrop/A_Player_AirNetDrop_Swing"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> AirLoop(
-		TEXT("/Game/Animation/Player/AirNetDrop/A_Player_AirNetDrop_DropLoop"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> AirRecovery(
-		TEXT("/Game/Animation/Player/AirNetDrop/A_Player_AirNetDrop_Recovery"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> AirLand(
-		TEXT("/Game/Animation/Player/AirNetDrop/A_Player_AirNetDrop_Land"));
-	AnticipationAnimation = AirAnticipation.Object;
-	SwingAnimation = AirSwing.Object;
-	LoopAnimation = AirLoop.Object;
-	RecoveryAnimation = AirRecovery.Object;
-	LandAnimation = AirLand.Object;
 }
 
 ACharacter* UPlayerAirNetDropComponent::GetOwnerCharacter() const

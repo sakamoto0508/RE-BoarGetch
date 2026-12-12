@@ -23,17 +23,24 @@ EStateTreeRunStatus FStateTreeBoarSenseTask::Tick(FStateTreeExecutionContext& Co
 
 EStateTreeRunStatus FStateTreeBoarSenseTask::UpdateSense(FStateTreeExecutionContext& Context) const
 {
-	FInstanceDataType& InstanceData = Context.GetInstanceData(*this);
+	return UpdateSenseData(Context.GetInstanceData(*this));
+}
 
+EStateTreeRunStatus FStateTreeBoarSenseTask::UpdateSenseData(FInstanceDataType& InstanceData)
+{
 	// このStateTreeを実行しているイノシシを取得する。
 	ABoarBase* Boar = Cast<ABoarBase>(InstanceData.NPC.Get());
 
-	// イノシシを取得できなかった場合は認識情報を初期化して失敗終了する。
-	if (Boar == nullptr)
+	// 遷移条件は対象の有無や距離も個別に読むため、このタスクの全出力を失敗時に揃える。
+	if (!IsValid(Boar))
 	{
 		InstanceData.TargetPlayer = nullptr;
 		InstanceData.TargetCage = nullptr;
+		InstanceData.bHasTargetPlayer = false;
+		InstanceData.bHasTargetCage = false;
 		InstanceData.bHasTargetInSight = false;
+		InstanceData.DistanceToPlayer = BIG_NUMBER;
+		InstanceData.DistanceToCage = BIG_NUMBER;
 		InstanceData.bPreferCage = false;
 		InstanceData.bPreferPlayer = false;
 		InstanceData.bPreferEscape = false;

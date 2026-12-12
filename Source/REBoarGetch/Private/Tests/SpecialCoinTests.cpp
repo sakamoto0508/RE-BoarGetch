@@ -75,6 +75,48 @@ bool FSpecialCoinIdleMotionTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// 反射：表裏どちらの面でも正面までの残り角度が求まり、正面の手前で1回だけ始まり、正面を向いた時に帯がFacingRatioまで進んでいる。
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSpecialCoinShineTimingTest, "REBoarGetch.Spec.SpecialCoin.ShineTiming",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSpecialCoinShineTimingTest::RunTest(const FString& Parameters)
+{
+	using namespace SpecialCoinTests;
+	const FSpecialCoinIdleMotion Idle;
+	const FSpecialCoinShineMotion Shine;
+	const float Spin = Idle.SpinDegreesPerSecond;
+
+	TestEqual(TEXT("正面まで90度"), FSpecialCoinMotion::GetDegreesUntilFacing(0.f, 90.f, Spin), 90.f, Tolerance);
+	TestEqual(TEXT("裏面が向いていれば0度"), FSpecialCoinMotion::GetDegreesUntilFacing(10.f, 190.f, Spin), 0.f, Tolerance);
+	TestEqual(TEXT("通り過ぎたら次の面まで"), FSpecialCoinMotion::GetDegreesUntilFacing(100.f, 90.f, Spin), 170.f, Tolerance);
+	TestEqual(TEXT("逆回転"), FSpecialCoinMotion::GetDegreesUntilFacing(100.f, 90.f, -Spin), 10.f, Tolerance);
+
+	// 2回転（＝正面を4回）進め、始まる回数と、始まりから正面までの時間を確かめる。
+	for (const float Direction : {1.f, -1.f})
+	{
+		constexpr float CameraYaw = 37.f;
+		const float FrameDegrees = Spin * Direction * FrameTime;
+		float Yaw = CameraYaw + 90.f;
+		float Previous = FSpecialCoinMotion::GetDegreesUntilFacing(Yaw, CameraYaw, Spin * Direction);
+		int32 StartCount = 0;
+		for (int32 Frame = 0; Frame < FMath::RoundToInt(720.f / (Spin * FrameTime)); ++Frame)
+		{
+			Yaw += FrameDegrees;
+			const float Current = FSpecialCoinMotion::GetDegreesUntilFacing(Yaw, CameraYaw, Spin * Direction);
+			if (FSpecialCoinMotion::ShouldStartShine(Previous, Current, Spin * Direction, Shine))
+			{
+				++StartCount;
+				TestEqual(TEXT("正面を向いた時に帯がFacingRatioまで進む"), Current / Spin,
+					Shine.SweepDuration * Shine.FacingRatio, FrameTime + Tolerance);
+			}
+			Previous = Current;
+		}
+		TestEqual(TEXT("半回転ごとに1回だけ始まる"), StartCount, 4);
+	}
+	TestFalse(TEXT("回転が止まっていれば始まらない"), FSpecialCoinMotion::ShouldStartShine(50.f, 50.f, 0.f, Shine));
+	return true;
+}
+
 // 取得：既定値（0.10／0.30／0.50秒、1.0→1.3→0、上昇40cm）の各段階。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSpecialCoinCollectPhasesTest, "REBoarGetch.Spec.SpecialCoin.CollectPhases",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -152,7 +194,8 @@ bool FSpecialCoinPresentationLifecycleTest::RunTest(const FString& Parameters)
 
 	USpecialCoinPresentationComponent* Visual = NewObject<USpecialCoinPresentationComponent>(Coin, TEXT("Visual"));
 	Visual->SetupAttachment(Coin->GetRootComponent());
-	Visual->TwinkleEffect = nullptr;   // Niagaraを使わずに接続だけを確かめる
+	Visual->SparkleEffect = nullptr;   // Niagaraを使わずに接続だけを確かめる
+	Visual->TwinkleEffect = nullptr;
 	Visual->CollectEffect = nullptr;
 	Visual->CollectSound = nullptr;
 	Visual->RegisterComponent();

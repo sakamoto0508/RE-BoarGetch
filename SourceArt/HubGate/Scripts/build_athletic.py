@@ -26,6 +26,9 @@ import build_practice as P
 import build_archive_room as AR
 
 P.SEG.update({5: 'afgcd', 6: 'afgedc', 7: 'abc'})
+# Stacked faces (top markings over a top slab, a digit over its plate, the goal's ring and emblem) sit at least this
+# far apart: 1-4 mm gaps fought each other in the depth buffer at a distance and flickered.
+LIFT = 1.0
 
 
 def hull(name, pts_list):
@@ -70,10 +73,10 @@ def hazard_top(mb, x0, x1, y0, y1, z, k=10, seg=30):
 
 def number_plate(mb, n, face, hx, hy, zc, size):
     if face == '-Y':
-        G.box(mb, (0, -hy - 0.3, zc), (size * 0.9, 0.6, size * 1.25), 'Navy')
+        G.box(mb, (0, -hy - 0.5, zc), (size * 0.9, 1.0, size * 1.25), 'Navy')
     else:
-        G.box(mb, (-hx - 0.3, 0, zc), (0.6, size * 0.9, size * 1.25), 'Navy')
-    P.digit_on_face(mb, n, face, hx + 0.4, hy + 0.4, zc, size, 'Yellow')
+        G.box(mb, (-hx - 0.5, 0, zc), (1.0, size * 0.9, size * 1.25), 'Navy')
+    P.digit_on_face(mb, n, face, hx + 1.4, hy + 1.4, zc, size, 'Yellow')
 
 
 def block_body(mb, wx, wy, h, ribs=()):
@@ -82,7 +85,7 @@ def block_body(mb, wx, wy, h, ribs=()):
     P.cbox(mb, -hx + 4, hx - 4, -hy + 4, hy - 4, 0, 12, 'Navy', 6)
     P.cbox(mb, -hx, hx, -hy, hy, 12, h - 10, 'White', 10)
     P.cbox(mb, -hx - 2, hx + 2, -hy - 2, hy + 2, h - 10, h, 'Navy', 11)
-    hazard_top(mb, -hx, hx, -hy, hy, h + 0.3)
+    hazard_top(mb, -hx, hx, -hy, hy, h + LIFT)
     for (x0, x1, y0, y1) in ((-hx + 12, hx - 12, -hy - 0.8, -hy), (-hx + 12, hx - 12, hy, hy + 0.8),
                              (-hx - 0.8, -hx, -hy + 12, hy - 12), (hx, hx + 0.8, -hy + 12, hy - 12)):
         G.box(mb, ((x0 + x1) / 2, (y0 + y1) / 2, h - 18), (x1 - x0, y1 - y0, 5), 'NeonBlue')
@@ -100,7 +103,7 @@ def build_deck(name, wx, wy, h, n, faces=('-X', '-Y'), ribs=(), goal=False):
     for f in faces:
         number_plate(mb, n, f, hx, hy, zc, size)
     if goal:
-        zt = h + 0.3
+        zt = h + LIFT
         for sx in (-1, 1):
             for sy in (-1, 1):
                 cx, cy = sx * (hx - 8), sy * (hy - 8)
@@ -110,8 +113,8 @@ def build_deck(name, wx, wy, h, n, faces=('-X', '-Y'), ribs=(), goal=False):
         for i in range(24):
             a0, a1 = 2 * math.pi * i / 24, 2 * math.pi * (i + 1) / 24
             P.flat_top(mb, [(r0 * math.cos(a0), r0 * math.sin(a0)), (r1 * math.cos(a0), r1 * math.sin(a0)),
-                            (r1 * math.cos(a1), r1 * math.sin(a1)), (r0 * math.cos(a1), r0 * math.sin(a1))], zt + 0.1, 'White')
-        G.boar_icon(lambda pts, mat, layer: P.flat_top(mb, pts, zt + 0.25 + 0.15 * layer, mat), 0.95,
+                            (r1 * math.cos(a1), r1 * math.sin(a1)), (r0 * math.cos(a1), r0 * math.sin(a1))], zt + LIFT, 'White')
+        G.boar_icon(lambda pts, mat, layer: P.flat_top(mb, pts, zt + 2 * LIFT + LIFT * layer, mat), 0.95,
                     {'body': 'Yellow', 'snout': 'White', 'ear': 'Navy', 'eye': 'Navy', 'nostril': 'Navy', 'tusk': 'White'})
     ob = mb.finish()
     return ob, hull(name, [box_pts(-hx - 2, hx + 2, -hy - 2, hy + 2, 0, h)])
@@ -124,21 +127,21 @@ def build_post(h, n, r):
     ring(r + 6, 0, 14, 'Navy')
     ring(r, 14, h - 10, 'White')
     for k, z in enumerate(range(40, int(h) - 30, 40)):  # yellow / navy hazard bands
-        ring(r + 0.8, z, z + 14, 'Yellow' if k % 2 == 0 else 'Navy')
+        ring(r + 1.5, z, z + 14, 'Yellow' if k % 2 == 0 else 'Navy')
     ring(r + 3, h - 10, h, 'Navy')
     top = [(r * 0.98 * math.cos(2 * math.pi * k / 16), r * 0.98 * math.sin(2 * math.pi * k / 16)) for k in range(16)]
-    P.flat_top(mb, top, h + 0.3, 'BluePanel')
+    P.flat_top(mb, top, h + LIFT, 'BluePanel')
     for i in range(16):
         if i % 2:
             continue
         a0, a1 = 2 * math.pi * i / 16, 2 * math.pi * (i + 1) / 16
         r0, r1 = r * 0.80, r * 0.98
         P.flat_top(mb, [(r0 * math.cos(a0), r0 * math.sin(a0)), (r1 * math.cos(a0), r1 * math.sin(a0)),
-                        (r1 * math.cos(a1), r1 * math.sin(a1)), (r0 * math.cos(a1), r0 * math.sin(a1))], h + 0.5, 'Yellow')
+                        (r1 * math.cos(a1), r1 * math.sin(a1)), (r0 * math.cos(a1), r0 * math.sin(a1))], h + 2 * LIFT, 'Yellow')
     ring(r + 1.2, h - 22, h - 17, 'NeonBlue')
     # number plate facing -X (towards the start)
-    G.box(mb, (-r - 1.5, 0, 26 + 25), (0.6, 48, 50), 'Navy')
-    P.digit_on_face(mb, n, '-X', r + 1.4, r, 26 + 25, 40, 'Yellow')
+    G.box(mb, (-r - 1.5, 0, 26 + 25), (1.0, 48, 50), 'Navy')
+    P.digit_on_face(mb, n, '-X', r + 2.4, r, 26 + 25, 40, 'Yellow')
     ob = mb.finish()
     pts = [((r + 3) * math.cos(2 * math.pi * k / 16), (r + 3) * math.sin(2 * math.pi * k / 16), z) for k in range(16) for z in (0, h)]
     return ob, hull(name, [pts])
@@ -150,9 +153,9 @@ def build_beam(n, length, width, top):
     mb = G.MB(name)
     hl, hw, T = length / 2, width / 2, top
     P.cbox(mb, -hw, hw, -hl, hl, T - 16, T, 'Navy', 3)
-    P.flat_top(mb, [(-hw + 3, -hl), (hw - 3, -hl), (hw - 3, hl), (-hw + 3, hl)], T + 0.3, 'PanelWhite')
+    P.flat_top(mb, [(-hw + 3, -hl), (hw - 3, -hl), (hw - 3, hl), (-hw + 3, hl)], T + LIFT, 'PanelWhite')
     for s in (-1, 1):
-        P.flat_top(mb, [(s * hw - (5 if s > 0 else -5), -hl), (s * hw, -hl), (s * hw, hl), (s * hw - (5 if s > 0 else -5), hl)], T + 0.5, 'Yellow')
+        P.flat_top(mb, [(s * hw - (5 if s > 0 else -5), -hl), (s * hw, -hl), (s * hw, hl), (s * hw - (5 if s > 0 else -5), hl)], T + 2 * LIFT, 'Yellow')
         G.box(mb, (s * (hw + 0.4), 0, T - 8), (0.8, length - 16, 4), 'NeonBlue')
     legs = []
     for y in (-hl + 30, 0.0, hl - 30):
@@ -161,20 +164,20 @@ def build_beam(n, length, width, top):
         for k, z in enumerate(range(40, int(T) - 40, 40)):
             P.cbox(mb, -9.8, 9.8, y - 9.8, y + 9.8, z, z + 12, 'Yellow' if k % 2 == 0 else 'Navy', 3)
         legs.append(box_pts(-14, 14, y - 14, y + 14, 0, T - 16))
-    G.box(mb, (-hw - 0.3, 0, T - 40), (0.6, 46, 56), 'Navy')
-    P.digit_on_face(mb, n, '-X', hw + 0.6, hl, T - 40, 44, 'Yellow')
+    G.box(mb, (-hw - 0.5, 0, T - 40), (1.0, 46, 56), 'Navy')
+    P.digit_on_face(mb, n, '-X', hw + 1.4, hl, T - 40, 44, 'Yellow')
     ob = mb.finish()
     return ob, hull(name, [box_pts(-hw, hw, -hl, hl, T - 16, T)] + legs)
 
 
 def build_start_mat():
     mb = G.MB('SM_HubAthletic_StartMat')
-    P.flat_top(mb, [(-60, -60), (60, -60), (60, 60), (-60, 60)], 0.6, 'Navy')
-    P.flat_top(mb, [(-53, -53), (53, -53), (53, 53), (-53, 53)], 0.8, 'BluePanel')
+    P.flat_top(mb, [(-60, -60), (60, -60), (60, 60), (-60, 60)], LIFT, 'Navy')
+    P.flat_top(mb, [(-53, -53), (53, -53), (53, 53), (-53, 53)], 2 * LIFT, 'BluePanel')
     for i in range(3):  # chevrons pointing +X (towards step 1)
         x = -30 + i * 22
         for s in (-1, 1):
-            P.flat_top(mb, [(x + 12, 0), (x - 3, s * 30), (x - 12, s * 30), (x + 3, 0)], 1.0, 'Yellow')
+            P.flat_top(mb, [(x + 12, 0), (x - 3, s * 30), (x - 12, s * 30), (x + 3, 0)], 3 * LIFT, 'Yellow')
     return mb.finish(), []
 
 

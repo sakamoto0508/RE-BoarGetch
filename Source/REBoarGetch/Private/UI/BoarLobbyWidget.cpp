@@ -12,9 +12,7 @@
 #include "UI/BoarLoadoutEntry.h"
 #include "Components/ScrollBox.h"
 #include "Components/CanvasPanelSlot.h"
-#include "UI/BoarStagePreviewActor.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "UI/BoarCRTImage.h"
 #include "UI/BoarCRTScreen.h"
@@ -22,22 +20,15 @@
 
 namespace
 {
-	/** 未解放ステージの一覧項目の不透明度。 */
-	constexpr float LockedStageEntryOpacity = 0.45f;
 
-	/** カルーセルで中央以外（前・次）のカードの大きさ。 */
-	constexpr float CarouselSideCardScale = .72f;
 
-	/** ミニチュアの彩度：ロック中・次のカード／前のカード（中央は1）。 */
-	constexpr float DimmedCardSaturation = .18f;
-	constexpr float PreviousCardSaturation = .5f;
 
 	/** ミニチュアの色味：ロック中・次のカード／前のカード（中央は白のまま）。 */
 	const FLinearColor DimmedCardTint(.5f, .62f, .78f, 1);
 	const FLinearColor PreviousCardTint(.75f, .83f, .9f, 1);
 
-	/** ミニチュア撮影用Actorを置く画面外の位置（cm）。 */
-	const FVector PreviewActorSpawnLocation(0, 0, -100000);
+	/** カルーセルの左・中央・右を識別するWidget名の一部。 */
+	const TCHAR* const CarouselSlots[] = {TEXT("Previous"), TEXT("Current"), TEXT("Next")};
 
 	// BP側の任意名Widgetを解決します。未配置・未設定の場合はnullptrとして扱います。
 	template <typename TWidget>
@@ -380,8 +371,6 @@ void UBoarLobbyWidget::StepStage(int32 Direction)
 	const bool bStepped = Presenter->RequestStep(Direction, bUseCarousel);
 	if (bStepped)
 	{
-		PlayStageSelectSound(this, EBoarUISound::Select);
-
 		// チャンネル切替の演出は選択の結果を表すだけで、選択や入力を待たせない。
 		// 連打したときはScreen側が最短間隔で受け付けを絞り、乱れを積み重ねない。
 		PlayCRTSignals(ChannelSignalScreenNames, EBoarCRTSignal::Transition, false);
@@ -548,23 +537,11 @@ void UBoarLobbyWidget::UpdateActionHighlight()
 void UBoarLobbyWidget::RefreshCarousel()
 {
 	// 中央と左右のカードに必要なミニチュアだけを残し、範囲外のActorとMaterialを解放します。
-	for (auto It = PreviewActors.CreateIterator(); It; ++It)
+	Previews.Retain([this](FName StageId) { return Presenter->IsPreviewVisible(StageId); });
+
+	for (int32 I = 0; I < UE_ARRAY_COUNT(CarouselSlots); ++I)
 	{
-		if (!Presenter->IsPreviewVisible(It.Key()))
-		{
-			if (IsValid(It.Value()))
-				It.Value()->Destroy();
-
-			PreviewBrushes.Remove(It.Key());
-			It.RemoveCurrent();
-		}
-	}
-
-	const TCHAR* Names[] = {TEXT("Previous"), TEXT("Current"), TEXT("Next")};
-
-	for (int32 I = 0; I < 3; ++I)
-	{
-		const FString Prefix = FString(TEXT("Carousel")) + Names[I];
+		const FString Prefix = FString(TEXT("Carousel")) + CarouselSlots[I];
 		auto* Card = WidgetTree->FindWidget(FName(*Prefix));
 		const auto Stage = Presenter->GetCarouselStage(I - 1);
 
@@ -592,7 +569,8 @@ void UBoarLobbyWidget::RefreshCarousel()
 		if (auto* Lock = WidgetTree->FindWidget(FName(*(Prefix + TEXT("Lock"))))) Lock->SetVisibility(
 			Stage.bValid && !bUnlocked ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 		UTexture2D* Thumbnail = Stage.Thumbnail.LoadSynchronous();
-		UMaterialInstanceDynamic* Diorama = Stage.bValid ? GetDioramaBrush(Stage) : nullptr;
+		UMaterialInstanceDynamic* Diorama = Stage.bValid
+			? Previews.GetOrCreate(GetWorld(), *this, Stage.StageId, Stage.PreviewActorClass, PreviewMaterial) : nullptr;
 		if (Diorama) Diorama->SetScalarParameterValue(
 			TEXT("Saturation"), !bUnlocked || I == 2 ? DimmedCardSaturation : I == 0 ? PreviousCardSaturation : 1.f);
 		if (auto* Preview = ResolveLobbyWidget<UImage>(WidgetTree, FName(*(Prefix + TEXT("Image")))))
@@ -647,48 +625,19 @@ void UBoarLobbyWidget::RefreshCarousel()
 	UpdatePreviewTurntables();
 }
 
-UMaterialInstanceDynamic* UBoarLobbyWidget::GetDioramaBrush(const FBoarStageSelectViewData& Stage)
-{
-	if (!Stage.bValid || Stage.PreviewActorClass.IsNull() || !PreviewMaterial || !GetWorld())
-		return nullptr;
-	// 再描画のたびにActorやRenderTargetを作り直さないよう、StageId単位で再利用します。
-	if (auto* Existing = PreviewBrushes.Find(Stage.StageId))
-		return Existing->Get();
-
-	UClass* Class = Stage.PreviewActorClass.LoadSynchronous();
-	if (!Class)
-		return nullptr;
-	// ミニチュア撮影用の一時Actorを画面外に生成します。閉じる際はReleasePreviewsで破棄します。
-	FActorSpawnParameters Params;
-	Params.ObjectFlags |= RF_Transient;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	auto* Actor = GetWorld()->SpawnActor<ABoarStagePreviewActor>(Class, PreviewActorSpawnLocation, FRotator::ZeroRotator,
-		Params);
-	if (!Actor)
-		return nullptr;
-
-	UTextureRenderTarget2D* Target = Actor->CreatePreview();
-	if (!Target)
-	{
-		Actor->Destroy();
-		return nullptr;
-	}
-
-	auto* Brush = UMaterialInstanceDynamic::Create(PreviewMaterial, this);
-	Brush->SetTextureParameterValue(TEXT("PreviewTexture"), Target);
-	PreviewActors.Add(Stage.StageId, Actor);
-	PreviewBrushes.Add(Stage.StageId, Brush);
-	return Brush;
-}
-
 void UBoarLobbyWidget::ReleasePreviews()
 {
-	for (auto& Pair : PreviewActors)
-		if (IsValid(Pair.Value))
-			Pair.Value->Destroy();
-
-	PreviewActors.Empty();
-	PreviewBrushes.Empty();
+	// キャッシュを空にするだけではUImageのBrushに描画用MaterialとRender Targetが残る。
+	for (const TCHAR* SlotName : CarouselSlots)
+	{
+		const FName ImageName(*FString::Printf(TEXT("Carousel%sImage"), SlotName));
+		if (UImage* Image = ResolveLobbyWidget<UImage>(WidgetTree, ImageName);
+			Image && Previews.OwnsBrush(Image->GetBrush().GetResourceObject()))
+		{
+			Image->SetBrushFromMaterial(nullptr);
+		}
+	}
+	Previews.Release();
 }
 
 void UBoarLobbyWidget::AnimateDioramaSwitch(float DeltaTime)
@@ -730,7 +679,5 @@ void UBoarLobbyWidget::UpdatePreviewTurntables()
 {
 	// 回すのは中央に表示しているステージだけ。隣のカード用は撮影済みの画像を保ったまま止め、追加の撮影負荷を出さない。
 	const FName ShownStageId = Presenter && !DioramaSwitch.IsActive() ? Presenter->GetSelectedStage().StageId : NAME_None;
-	for (const auto& Pair : PreviewActors)
-		if (IsValid(Pair.Value))
-			Pair.Value->SetTurntableActive(!ShownStageId.IsNone() && Pair.Key == ShownStageId);
+	Previews.SetActiveStage(ShownStageId);
 }

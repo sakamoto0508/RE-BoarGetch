@@ -1,6 +1,8 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "Presentation/BoarDataSquash.h"
 #include "Presentation/BoarPresentationDirector.h"
+#include "Presentation/StageClearPresentationCurves.h"
 #include "StageClearPresentationDirector.generated.h"
 
 class ACameraActor;
@@ -13,7 +15,9 @@ class UMeshComponent;
 class UNiagaraComponent;
 class UNiagaraSystem;
 class UPrimitiveComponent;
+class USceneComponent;
 class UStaticMeshComponent;
+class UBoarPlayerTransferProfile;
 
 /** 消失演出中に一時的に置き換えたMeshの元状態です。 */
 USTRUCT()
@@ -39,10 +43,72 @@ struct FStageClearHiddenMesh
 	bool bOriginalHiddenInGame = false;
 };
 
-// Stage Clear勝利演出の部品群です。順序とタイミング（Montage開始・星・発光・分解・後退・暗転）、SE、BGMは
-// 派生BP（BP_StageClearPresentation）のEvent Graphで組み立てます。
-// このクラスは毎フレーム処理が必要な下位処理（勝利カメラの選定と後退、Montageの最終ポーズ保持、データ化Proxy、粒子）と、
-// Level遷移・中断時の見た目の復元だけを担当します。Player/網のActorはDestroyせず、Mesh表示とOverlayだけを一時変更します。
+/** ステージクリア演出の段取り（演出開始からの時刻と、各段階に渡す値）です。時刻はすべて演出開始からの秒数（実時間。Pause中は進まない）です。 */
+USTRUCT(BlueprintType)
+struct REBOARGETCH_API FStageClearPresentationTimeline
+{
+	GENERATED_BODY()
+
+	/** 演出開始（勝利カメラへの切り替え）でステージBGMを止めるフェード時間。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float StageBGMFadeOutTime = .45f;
+
+	/** 勝利ポーズ・バナー・ジングルの開始時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float VictoryPoseTime = .15f;
+
+	/** 勝利ポーズのジャンプ音の時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float VictoryJumpSoundTime = .35f;
+
+	/** 網の先端から星を出す時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float StarBurstTime = .55f;
+
+	/** 体が発光し始める時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float GlowTime = 1.25f;
+
+	/** 発光が最大になるまでの時間。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float GlowRampDuration = .25f;
+
+	/** データ化（分解）の開始時刻。最後まで進んだ瞬間に転送完了の音を鳴らします。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float DissolveTime = 1.5f;
+
+	/** データ化にかける時間。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float DissolveDuration = .75f;
+
+	/** カメラが後退し始める時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float CameraRetreatTime = 2.3f;
+
+	/** カメラの後退にかける時間。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float CameraRetreatDuration = 2.1f;
+
+	/** 後退の終盤で星と粒子を消す時間。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float ParticleFadeDuration = .7f;
+
+	/** 暗転の開始時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float ScreenFadeOutTime = 4.4f;
+
+	/** 暗転にかける時間。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float ScreenFadeOutDuration = .6f;
+
+	/** 演出を終えてResultへ進む時刻。 */
+	UPROPERTY(EditAnywhere, Category = "Timeline", meta = (ClampMin = "0", Units = "s"))
+	float FinishTime = 5.f;
+};
+
+// Stage Clear勝利演出です。順序とタイミングはTimelineの時刻でMakePresentationStepsが組み立て、実時間で進めます。
+// 毎フレーム処理が必要な下位処理（勝利カメラの選定・回り込み・後退、Montageの最終ポーズ保持、データ化Proxy、粒子）と、
+// Level遷移・中断時の見た目の復元もこのクラスが担当します。Player/網のActorはDestroyせず、Mesh表示とOverlayだけを一時変更します。
 /** ステージクリア演出の勝利ポーズ・カメラ・データ化を制御する。 */
 UCLASS(Abstract, Blueprintable)
 class REBOARGETCH_API AStageClearPresentationDirector : public ABoarPresentationDirector
@@ -50,7 +116,11 @@ class REBOARGETCH_API AStageClearPresentationDirector : public ABoarPresentation
 	GENERATED_BODY()
 
 public:
-	/** HUDを隠し、注視点を固定して遮蔽の少ない斜め前方へ勝利カメラを置き、通常カメラからBlendします。 */
+	/**
+	 * HUDを隠し、注視点を固定して遮蔽の少ない正面寄りの向きを選び、通常カメラの位置から注視点の周りを回り込んで
+	 * 勝利カメラの開始位置へCameraBlendTime秒で移動します（移動中もプレイヤーへ近づかず、向きは注視点へ寄せていきます）。
+	 * 二度目以降の呼び出しは何もしません。
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Stage Clear Presentation")
 	void BeginVictoryShot();
 
@@ -62,11 +132,19 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Stage Clear Presentation")
 	void SpawnStarBurst();
 
-	/** 身体と網へシアンOverlayを掛け、RampDuration秒で最大まで強めます（分解開始まで）。 */
+	/**
+	 * 身体と網へシアンOverlayを掛け、RampDuration秒で最大まで強めます（分解開始まで）。
+	 * TransferProfileがあれば転送の共通演出のエネルギー収束も始め、RampDuration秒後（＝分解の開始）をフラッシュの時刻にします。
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Stage Clear Presentation")
 	void BeginGlow(float RampDuration = .25f);
 
-	/** 同じ姿勢のProxyへデータ化Materialを掛けて下→上へ分解し、キューブ粒子を上昇させます。Duration秒で完全に消えます。 */
+	/**
+	 * Playerと網を消します。TransferProfileがあれば転送の共通演出（頭から足元へのスキャンでグリッドの輪郭が形成され、
+	 * 完成と同時に一気に潰れ → 圧縮されてデータの塊になり → 弾けて上空へ転送 → 残留粒子）で、長さは DA_PlayerTransfer の
+	 * Departure で決まり Duration は使いません。無ければDuration秒で、同じ姿勢のProxyへデータ化Materialを掛けて下→上へ分解し、
+	 * キューブ粒子を上昇させます。
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Stage Clear Presentation")
 	void BeginDissolve(float Duration = .75f);
 
@@ -102,13 +180,17 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|Camera")
 	float CameraHeight = 15.f;
 
-	/** プレイヤー正面から横へずらす角度（度）。 */
+	/** プレイヤー正面から横へずらす角度（度）。正の値はプレイヤーの右手側、負の値は左手側。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|Camera", meta = (ClampMin = "-90", ClampMax = "90"))
 	float CameraYawOffset = 28.f;
 
-	/** 勝利カメラへ切り替えるブレンド時間（秒）。 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|Camera", meta = (ClampMin = "0"))
+	/** 通常カメラの位置から勝利カメラの開始位置へ回り込む時間（秒、実時間）。0なら即座に切り替えます。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|Camera", meta = (ClampMin = "0", Units = "s"))
 	float CameraBlendTime = .5f;
+
+	/** 回り込みのEase In-Outの指数（1で等速、大きいほど出だしと到着がゆっくり）。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|Camera", meta = (ClampMin = "1"))
+	float CameraApproachEaseExponent = 2.f;
 
 	/** 勝利カメラ開始時のFOV（度）。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|Camera", meta = (ClampMin = "20", ClampMax = "120"))
@@ -188,9 +270,32 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|VFX")
 	TObjectPtr<UNiagaraSystem> TransferVFX;
 
+	/** 勝利Montageを停止するときのブレンド時間（秒）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Clear Presentation|Animation", meta = (ClampMin = "0", Units = "s"))
+	float StopMontageBlend = .1f;
+
+	/** 転送VFXをデータ化の下端から上にずらす距離（cm）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Clear Presentation|VFX", meta = (Units = "cm"))
+	float TransferVFXLift = 2.f;
+
+	/** 転送VFXの大きさの倍率。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Clear Presentation|VFX", meta = (ClampMin = "0"))
+	float TransferVFXScale = .7f;
+
+	/** 転送VFXの色パラメータに渡す不透明度（0〜1）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Clear Presentation|VFX", meta = (ClampMin = "0", ClampMax = "1"))
+	float TransferVFXAlpha = .85f;
+
 	/** データ化と転送VFXに適用する色。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|VFX")
 	FLinearColor DataColor = FLinearColor(.02f, .8f, 1.f);
+
+	/**
+	 * 転送の共通演出（DA_PlayerTransfer：VFX・輪郭とスキャンのMaterial・色）。設定すると発光と消失をロビー到着・ステージ開始と同じ
+	 * 見た目で逆向きに再生し、GlowMaterial・DataMaterial・TransferVFX・DataFragmentVFX は使いません。
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|VFX")
+	TObjectPtr<UBoarPlayerTransferProfile> TransferProfile;
 
 	/** 分解時にプレイヤーと網から舞い上がるデータ粒子。粒子数・サイズ・速度・揺らぎ・出現遅延はこのNiagara Systemで調整します。未設定なら粒子を出さずに演出を続けます。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|VFX")
@@ -205,7 +310,31 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|UI", meta = (ClampMin = "0"))
 	float BannerFadeOutTime = .35f;
 
+	// ---- Timeline ----
+	/** 演出の段取り（各段階の時刻と値）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Clear Presentation|Timeline", meta = (ShowOnlyInnerProperties))
+	FStageClearPresentationTimeline Timeline;
+
+	// ---- Audio（音量はSound Volumesで設定します。未設定の音は鳴らしません） ----
+	/** 勝利ポーズの開始（Timeline.VictoryPoseTime）からBGMチャンネルで1回流すジングル。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Clear Presentation|Audio")
+	TObjectPtr<USoundBase> VictoryJingle;
+
+	/** 勝利ポーズのジャンプ音（Timeline.VictoryJumpSoundTime）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Clear Presentation|Audio")
+	TObjectPtr<USoundBase> VictoryJumpSound;
+
+	/** データ化が最後まで進んだ瞬間（転送完了）の音。暗転で打ち切られたときは鳴らしません。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stage Clear Presentation|Audio")
+	TObjectPtr<USoundBase> TransferCompleteSound;
+
 	AStageClearPresentationDirector();
+
+	/**
+	 * 勝利カメラ → ポーズとジングル → 星 → 発光 → データ化 → カメラ後退 → 暗転 → 完了 の段階を、Timelineの時刻で返します。
+	 * 時刻は呼んだ時点のTimelineから取り、各段階に渡す長さなどの値は実行する時点のTimelineから読みます。
+	 */
+	virtual TArray<FBoarPresentationStep> MakePresentationSteps() override;
 
 protected:
 	virtual void BeginPlay() override;
@@ -215,9 +344,32 @@ protected:
 private:
 	void CollectMeshes();
 	void FinishDissolve();
+	/** 分解の範囲（Playerと装備のBoundsの合計）を求め、DissolveMinZ・DissolveHeightへ記録します。 */
+	FBox ComputeDissolveBounds();
+	/** 元Meshと同じ姿勢の代理Meshを作り、Materialを掛けます（HiddenMeshesのDataProxyへ記録）。 */
+	void CreateDataProxies(UMaterialInterface* Material);
+	/** 転送の共通演出を使うか（TransferProfileが設定されているか）。 */
+	bool UsesSharedTransfer() const;
+	/** 転送の共通VFXを足元に生成します。GatherDurationは収束の長さ（＝フラッシュまでの秒数）。 */
+	void SpawnSharedTransferVFX(float GatherDuration);
+	/** 転送の共通Overlay（スキャン）を元Meshへ掛けます。既に掛けていれば何もしません。 */
+	void ApplySharedOverlay();
+	/** 転送の共通演出のフラッシュ・スキャンの時刻を、VFXの生成からScanStart秒後のスキャン開始に合わせて渡します。 */
+	void SetSharedTransferTimes(float ScanStart);
+	/** 転送の共通演出の消失を、分解の経過に合わせて進めます。 */
+	void UpdateSharedDissolve();
+	/** スキャンを終えた：元Meshを隠し、同じ姿勢のグリッドの輪郭（代理Mesh）へ切り替えます。 */
+	void BeginSharedGridOutline();
+	/** 代理Meshを潰れる中心の親へ付け替え、圧縮のVFXを出します。 */
+	void BeginSharedSquash();
+	void DestroySquashRoot();
 	FVector ComputeCameraLocation(float RetreatAlpha) const;
 	float EvaluateRetreat(float T) const;
 	void UpdateCamera(float RetreatAlpha);
+	/** 通常カメラの位置（Start）から勝利カメラの開始位置へ回り込む円弧が、遮蔽物に当たらず通るかを調べます。 */
+	bool IsApproachPathBlocked(const FVector& Start, const FVector& End, const FCollisionQueryParams& Params) const;
+	/** 回り込みを経過時間（実時間）だけ進め、終わったら開始位置・注視の向き・VictoryFOVで止めます。 */
+	void UpdateApproach(float Dt);
 	void UpdateMontage();
 	void DestroyParticles();
 	void RestoreVisuals();
@@ -243,6 +395,18 @@ private:
 	bool bDissolveFinished = false;
 	/** 勝利カメラが後退中か。 */
 	bool bRetreating = false;
+	/** 勝利カメラが通常カメラの位置から開始位置へ回り込んでいる途中か。 */
+	bool bApproaching = false;
+	/** 回り込みの開始からの実時間（秒）。 */
+	float ApproachAge = 0.f;
+	/** 回り込みの円弧（注視点と、開始・終了のオフセット）。 */
+	FStageClearCameraApproach Approach;
+	/** 回り込み開始時のカメラの向き（通常カメラの向き）。この向きで見ていた点から、到着までに注視点へ見る点を寄せる。 */
+	FQuat ApproachStartRotation = FQuat::Identity;
+	/** Cameraチャンネルでは当たらない遮蔽物（檻）の範囲（ワールド座標の箱、cm）。勝利カメラの向きを選ぶときだけ使う。 */
+	TArray<FBox> CameraBlockerBoxes;
+	/** 回り込み開始時のFOV（度、通常カメラのFOV）。到着までにVictoryFOVへ寄せる。 */
+	float ApproachStartFOV = 90.f;
 	/** 勝利Montageの再生確認に使う残りフレーム数。 */
 	int32 MontageCheckFrames = 0;
 	/** 勝利Montage開始からの実時間（秒）。 */
@@ -271,6 +435,10 @@ private:
 	float MaxRetreatHeight = 0.f;
 	/** 代替ジャンプ終了時に復元するメッシュの相対位置。 */
 	FVector MeshOriginalRelativeLocation = FVector::ZeroVector;
+	/** 転送の共通演出で、スキャンを終えて代理Mesh（グリッドの輪郭）へ切り替えたか。 */
+	bool bSharedProxiesCreated = false;
+	/** 転送の共通演出で、輪郭が潰れ始めたか。 */
+	bool bSquashStarted = false;
 	/** 分解の進行計算に使う代理メッシュの下端Z（cm）。 */
 	float DissolveMinZ = 0.f;
 	/** 分解の進行範囲に使う代理メッシュの高さ（cm）。 */
@@ -303,6 +471,14 @@ private:
 	/** データ化の高さや色を更新する動的マテリアル。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> DataMID;
+
+	/** 転送の共通演出で代理Meshをまとめて潰す親（潰れる中心に置く）。 */
+	UPROPERTY(Transient)
+	FBoarDataSquashRig SquashRig;
+
+	/** 転送の共通演出の圧縮・データ転送のVFX（Departure.CompressVFX）。自動破棄せず、DestroyParticles()でだけ破棄します。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UNiagaraComponent> CompressComponent;
 
 	/** DataFragmentVFXの生成物。自動破棄せず、DestroyParticles()でだけ破棄します。 */
 	UPROPERTY(Transient)

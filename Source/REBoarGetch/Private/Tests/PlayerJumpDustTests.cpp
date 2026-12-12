@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
+#include "Component/PlayerAirNetDropComponent.h"
 #include "Component/PlayerJumpDustComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -18,7 +19,6 @@ bool FBoarPlayerJumpDustTest::RunTest(const FString& Parameters)
 	// 着地の強さ：しきい値未満は出さず、範囲内は補間、上限以上は最大で頭打ち。
 	{
 		const UPlayerJumpDustComponent* Defaults = GetDefault<UPlayerJumpDustComponent>();
-		TestTrue(TEXT("既定のNiagaraが設定されている"), Defaults->DustSystem != nullptr);
 		TestFalse(TEXT("小さな段差（しきい値未満）では出さない"), Defaults->ResolveLandingSettings(Defaults->MinLandingFallSpeed - 1.0f).IsSet());
 
 		const TOptional<FPlayerJumpDustSettings> Weak = Defaults->ResolveLandingSettings(Defaults->MinLandingFallSpeed);
@@ -30,6 +30,23 @@ bool FBoarPlayerJumpDustTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("着地は地上ジャンプより粒が多い"), Weak->SpawnCount > Defaults->GroundJump.SpawnCount);
 		}
 		TestTrue(TEXT("二段ジャンプの煙は下向き"), Defaults->AirJump.VerticalSpeed < 0.0f);
+		TestTrue(TEXT("叩き付けの足元は高所の着地より大きい"), Defaults->AirNetSlamFeet.SizeScale > Defaults->LandingFull.SizeScale);
+		TestTrue(TEXT("叩き付けの足元は高所の着地より広がる"), Defaults->AirNetSlamFeet.OutwardSpeed > Defaults->LandingFull.OutwardSpeed);
+	}
+
+	// 網の土煙の位置：先頭が網の先、続いて棒の上を網の先から根元へ等間隔（根元は足元と重なるので含めない）。
+	{
+		const FVector Handle(0, 0, 0);
+		const FVector Head(0, 0, 180);
+		const TArray<FVector> Points = UPlayerJumpDustComponent::MakeNetSlamDustPoints(Handle, Head, 2);
+		if (TestEqual(TEXT("網の先1点 + 棒2点"), Points.Num(), 3))
+		{
+			TestEqual(TEXT("先頭は網の先"), Points[0], Head);
+			TestEqual(TEXT("棒の1点目は網の先寄り（2/3）"), Points[1], FVector(0, 0, 120));
+			TestEqual(TEXT("棒の2点目は根元寄り（1/3）"), Points[2], FVector(0, 0, 60));
+		}
+		TestEqual(TEXT("棒0点なら網の先だけ"), UPlayerJumpDustComponent::MakeNetSlamDustPoints(Handle, Head, 0).Num(), 1);
+		TestEqual(TEXT("負の数は0点扱い"), UPlayerJumpDustComponent::MakeNetSlamDustPoints(Handle, Head, -3).Num(), 1);
 	}
 
 	const auto Initialization = UWorld::InitializationValues().AllowAudioPlayback(false)
@@ -62,6 +79,9 @@ bool FBoarPlayerJumpDustTest::RunTest(const FString& Parameters)
 	if (!TestNotNull(TEXT("Player BPにJumpDustComponentがある"), Dust) || !TestNotNull(TEXT("Movement"), Move))
 		return false;
 
+	if (!TestNotNull(TEXT("Player BPに保存された土煙Niagara"), Dust->DustSystem.Get()))
+		return false;
+
 	ACharacter* Character = Player;
 	const auto Count = [Dust](EPlayerJumpDustKind Kind) { return Dust->GetDustSpawnCount(Kind); };
 
@@ -90,6 +110,19 @@ bool FBoarPlayerJumpDustTest::RunTest(const FString& Parameters)
 	Character->Landed(Floor);
 	TestEqual(TEXT("通常の着地で1回"), Count(EPlayerJumpDustKind::Landing), 1);
 	TestEqual(TEXT("着地はジャンプの煙を増やさない"), Count(EPlayerJumpDustKind::GroundJump) + Count(EPlayerJumpDustKind::AirJump), 2);
+
+	// 空中アミの急降下からの着地：Landedは移動モードがWalkingへ切り替わる前（段階が急降下のまま）に呼ばれる。
+	UPlayerAirNetDropComponent* AirNet = Player->GetAirNetDropComponent();
+	if (TestNotNull(TEXT("空中アミComponent"), AirNet))
+	{
+		AirNet->Phase = EAirNetDropPhase::Drop;
+		Move->Velocity = FVector(0, 0, -AirNet->MaxFallSpeed);
+		Character->Landed(Floor);
+		AirNet->Phase = EAirNetDropPhase::None;
+		// 検証Worldには網を装備しておらず物理Sceneも無いため、足元の1か所だけになる。
+		TestEqual(TEXT("空中アミの急降下からの着地は叩き付けの土煙を出す"), Count(EPlayerJumpDustKind::AirNetSlam), 1);
+		TestEqual(TEXT("叩き付けでは通常の着地の土煙を出さない"), Count(EPlayerJumpDustKind::Landing), 1);
+	}
 
 	// 演出無効時はどの契機でも出さない（Gameplay側の処理は変わらない）。
 	Dust->bEnabled = false;

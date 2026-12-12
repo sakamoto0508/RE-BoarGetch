@@ -117,7 +117,11 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Portal")
 	TSoftObjectPtr<USoundBase> PortalActivate;
 
-	/** 前のPortalActivateが鳴り終わる前に次の遷移が始まったとき、前の音を消すフェードアウト時間（秒、実時間。0で即停止）。 */
+	/** Lobbyへ戻るLevel遷移の開始時（2D）。PortalActivateと同じく、遷移先Levelでも最後まで鳴る。 */
+	UPROPERTY(Config, EditAnywhere, Category = "Portal")
+	TSoftObjectPtr<USoundBase> PortalReturnToLobby;
+
+	/** 前の遷移音（PortalActivate・PortalReturnToLobby）が鳴り終わる前に次の遷移が始まったとき、前の音を消すフェードアウト時間（秒、実時間。0で即停止）。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Portal", meta = (ClampMin = "0.0", Units = "s"))
 	float PortalActivateOverlapFadeOutSeconds = 0.2f;
 

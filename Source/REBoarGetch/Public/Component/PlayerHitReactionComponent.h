@@ -78,24 +78,12 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Impact", meta = (ClampMin = "0.0", Units = "s"))
 	float MinImpactVFXInterval = 0.15f;
 
-	/** 比較用の旧衝撃波（カメラ正面向きのオレンジのリング＋星）です。 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Impact|Legacy")
-	TObjectPtr<UNiagaraSystem> LegacyImpactVFX;
-
-	/** trueなら旧衝撃波を再生します。PIE中はConsole Variable「boar.HitVFX.UseLegacy 1 / 0」で一時的に切り替えられます。 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Impact|Legacy")
-	bool bUseLegacyImpactVFX = false;
-
-	/** 旧方式の被弾VFXに渡す色。 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Impact|Legacy")
-	FLinearColor LegacyImpactVFXColor = FLinearColor(1.0f, 0.42f, 0.12f, 1.0f);
-
 	/** 命中した瞬間の重い被弾SEです（2D再生）。未設定なら無音です。 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Impact")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Audio")
 	TObjectPtr<USoundBase> ImpactSound;
 
 	/** 被弾SEの音量倍率。 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Impact", meta = (ClampMin = "0.0"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Audio", meta = (ClampMin = "0.0"))
 	float ImpactSoundVolume = 1.0f;
 
 	//-------------------------------------------------
@@ -182,7 +170,7 @@ protected:
 	float KnockdownMaxPlayRate = 1.8f;
 
 	/** しりもちで地面に座った瞬間（Animationの正規化時間0〜1）に鳴らすSEです。未設定なら無音です。 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Knockdown")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Audio")
 	TObjectPtr<USoundBase> SitImpactSound;
 
 	/** しりもちSEを鳴らすMontage上の正規化位置（0～1）。 */
@@ -190,7 +178,7 @@ protected:
 	float SitImpactNormalizedTime = 0.25f;
 
 	/** しりもちSEの音量倍率。 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Knockdown", meta = (ClampMin = "0.0"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Audio", meta = (ClampMin = "0.0"))
 	float SitImpactSoundVolume = 0.7f;
 
 	//-------------------------------------------------
@@ -218,19 +206,19 @@ protected:
 	FLinearColor StunVFXColor = FLinearColor(1.0f, 0.86f, 0.25f, 1.0f);
 
 	/** Stun開始時に鳴らす短いSE（目が回る音）です。未設定なら無音です。 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Stun VFX")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Audio")
 	TObjectPtr<USoundBase> StunSound;
 
 	/** スタン中に再生するSEの音量倍率。 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Stun VFX", meta = (ClampMin = "0.0"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Audio", meta = (ClampMin = "0.0"))
 	float StunSoundVolume = 0.6f;
 
 	/** スタンから通常どおり起き上がったときのSEです（ダウン等で中断された場合は鳴らしません）。未設定なら無音です。 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Stun VFX")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Audio")
 	TObjectPtr<USoundBase> StunRecoveredSound;
 
 	/** スタン解除SEの音量倍率。 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Stun VFX", meta = (ClampMin = "0.0"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Reaction|Audio", meta = (ClampMin = "0.0"))
 	float StunRecoveredSoundVolume = 0.6f;
 
 private:

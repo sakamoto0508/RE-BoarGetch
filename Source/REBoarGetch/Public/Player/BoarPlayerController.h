@@ -45,6 +45,9 @@ public:
 	/** Stage読み込み後からGameplay開始までのステージ開始演出（全景・転送・TPS復帰）です。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Presentation")
 	TObjectPtr<class UStageIntroductionPresentationComponent> StageIntroductionPresentation;
+	/** タイトル・ステージからロビーへ着いたときのプレイヤー転送・実体化演出です（ステージ進行の無いLevelでだけ動きます）。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Presentation")
+	TObjectPtr<class ULobbyArrivalPresentationComponent> LobbyArrivalPresentation;
 	/** ステージクリア確定後からResult表示までの勝利演出です。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Presentation")
 	TObjectPtr<class UStageClearPresentationComponent> StageClearPresentation;
@@ -82,6 +85,9 @@ public:
 	void HandleClearSaveRecovered();
 	/** 終了演出からUIまでゲーム入力を遮断します（Stage進行による入力禁止。メニュー表示による禁止はUIFlowが管理します）。 */
 	void SetStageInputBlocked(bool bBlocked);
+
+	/** 捕獲Orbitカメラの再生中か。この間はGameplay入力を受け付けず、Playerは接触ダメージを受けません。 */
+	bool IsCaptureCameraActive() const;
 	/** ローカルメニューの入力状態を管理するUIFlow。ステージ選択画面などActor側のUIもここへ入力管理を委ねます。 */
 	class UBoarUIFlowComponent* GetUIFlow() const { return UIFlow; }
 	/**	 ステージクリア失敗時に操作を停止し、ゲームオーバー画面を表示します。 */
@@ -158,6 +164,7 @@ private:
 	/** LobbyLevel未設定の報告済みフラグです。 */
 	mutable bool bLobbyLevelFallbackReported = false;
 	friend class UBoarUIFlowComponent;
+	friend class FCaptureCameraInputLockTest;
 
 	/** 画面遷移とメニューの入力モードを担当するコンポーネント。 */
 	UPROPERTY(Transient)
@@ -215,26 +222,10 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "UI")
 	TSubclassOf<UBoarHUDWidget> PlayerHUDWidgetClass;
 
-	/**
-	 * 新旧HUDの比較用に残した旧HUDのWidget Blueprintクラスです。
-	 * コンソール変数 Boar.UI.LegacyHUD 1 のときだけPlayerHUDWidgetClassの代わりに使います。
-	 */
-	UPROPERTY(EditDefaultsOnly, Category = "UI")
-	TSubclassOf<UBoarHUDWidget> LegacyPlayerHUDWidgetClass;
-
 	/** ローカルControllerにHUDを一度だけ生成し、初期値の反映とイベント購読を行います（実体はHUDPresenter）。 */
 	void CreatePlayerHUD();
 
-	/** 使うHUD Classです（コンソール変数 Boar.UI.LegacyHUD で旧HUDに切り替え）。 */
-	TSubclassOf<UBoarHUDWidget> GetPlayerHUDWidgetClass() const;
-
 public:
-	/**
-	 * 表示中のHUDを破棄して作り直し、現在値を再送します（新旧HUDの比較用）。
-	 * 非表示・透明度の状態は引き継ぎます。HUDを生成していないControllerでは何もしません。
-	 */
-	void RecreatePlayerHUD();
-
 private:
 
 	/** Level開始時にリザルト画面で設定した入力ロックを解除します。 */
@@ -261,7 +252,10 @@ private:
 
 	/** 任意入力の連打による複数OpenLevel要求を防ぎます。 */
 	bool bLevelTransitionRequested = false;
+	/** Gameplay入力を新しく受け付けられるか。 */
 	bool CanProcessGameplayInput() const;
+	/** ボタンを離した通知を処理できるか。捕獲カメラ中も処理し、ダッシュなどの押下状態を残しません。 */
+	bool CanProcessInputRelease() const;
 	void AddOwnedMappingContext(UInputMappingContext* Context, int32 Priority);
 	void RemoveOwnedMappingContext(UInputMappingContext* Context);
 

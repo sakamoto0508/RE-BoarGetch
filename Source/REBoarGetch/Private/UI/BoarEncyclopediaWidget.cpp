@@ -61,7 +61,7 @@ void UBoarEncyclopediaWidget::BuildEntries()
 
 	const UBoarGameInstance* GI = GetGameInstance<UBoarGameInstance>();
 	const UBoarSaveGame* Save = GI ? GI->GetProgress() : nullptr;
-	const auto& Catalog = UBoarGameInstance::ResolveStageCatalog(this, StageCatalog);
+	const auto& Catalog = UBoarGameInstance::GetStageCatalog(this);
 	TMap<FName, int32> IdCounts;
 
 	for (const UStageConfig* Stage : Catalog)
@@ -165,7 +165,7 @@ void UBoarEncyclopediaWidget::SelectEntry(int32 Index)
 		return;
 
 	const FIntPoint Location = Definitions[Index];
-	const auto& Catalog = UBoarGameInstance::ResolveStageCatalog(this, StageCatalog);
+	const auto& Catalog = UBoarGameInstance::GetStageCatalog(this);
 	if (!Catalog.IsValidIndex(Location.X) || !Catalog[Location.X])
 		return;
 

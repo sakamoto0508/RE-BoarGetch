@@ -9,6 +9,7 @@ class UScrollBox;
 class UTextBlock;
 class UImage;
 class UButton;
+/** 図鑑の終了を通知し、呼び出し元に画面復帰を委ねる。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnBoarEncyclopediaClosed);
 
 /** 永続個体定義と確定済みSaveDataを読み取る図鑑です。保存処理は行いません。 */
@@ -28,9 +29,6 @@ protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
 	virtual void NativeTick(const FGeometry& Geometry, float DeltaTime) override;
-	/** 旧設定です。GameInstanceのStageCatalogが未設定の間だけ使います。設定後は空にしてください。 */
-	UPROPERTY(EditDefaultsOnly, Category = "Encyclopedia")
-	TArray<TObjectPtr<UStageConfig>> StageCatalog;
 
 	/** 図鑑の個体一覧に使う項目Widgetクラス。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Encyclopedia")

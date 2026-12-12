@@ -1,4 +1,5 @@
 #include "Presentation/StageClearPresentationDirector.h"
+#include "Presentation/PlayerTransferProfile.h"
 #include "Presentation/PresentationMontage.h"
 #include "Presentation/StageClearPresentationCurves.h"
 #include "REBoarGetch.h"
@@ -11,6 +12,8 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Cage/Cage.h"
+#include "EngineUtils.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -26,8 +29,9 @@
 
 namespace StageClearPresentation
 {
-	/** CapsuleのHalf Heightが取れないときの既定値（cm）。 */
+	/** CapsuleのHalf Height・半径が取れないときの既定値（cm）。 */
 	constexpr float DefaultCapsuleHalfHeight = 90.f;
+	constexpr float DefaultCapsuleRadius = 35.f;
 
 	// ---- 勝利カメラ ----
 
@@ -35,10 +39,11 @@ namespace StageClearPresentation
 	constexpr float CameraProbeRadius = 15.f;
 	constexpr float BlendPathProbeRadius = 10.f;
 
+	/** 回り込みの円弧を遮蔽物の判定で区切る数（円弧上の点を結ぶ折れ線でSweepする）。 */
+	constexpr int32 ApproachPathSegments = 6;
+
 	// ---- アニメーション ----
 
-	/** 演出終了時に勝利Montageを止めるBlend時間（秒）。 */
-	constexpr float StopMontageBlend = .1f;
 
 	// ---- VFX ----
 
@@ -52,10 +57,7 @@ namespace StageClearPresentation
 	const FVector DissolveFallbackMin(40, 40, 70);
 	const FVector DissolveFallbackMax(40, 40, 110);
 
-	/** 転送VFXを足元から少し浮かせる高さ（cm）、Scale、不透明度。 */
-	constexpr float TransferVFXLift = 2.f;
-	constexpr float TransferVFXScale = .7f;
-	constexpr float TransferVFXAlpha = .85f;
+
 
 	/** 0除算・極端に短い演出を避けるための各時間の下限（秒）。 */
 	constexpr float MinRampDuration = .01f;
@@ -69,7 +71,7 @@ namespace StageClearPresentation
 AStageClearPresentationDirector::AStageClearPresentationDirector()
 {
 	// 金・白・シアンの3色の星。
-	StarColors = {FLinearColor(1.f, .82f, .08f), FLinearColor(1.f, 1.f, 1.f), FLinearColor(.05f, .85f, 1.f)};
+	StarColors = {FLinearColor(1.f, .82f, .08f), FLinearColor(.35f, 1.f, .4f), FLinearColor(.05f, .85f, 1.f)};
 }
 
 void AStageClearPresentationDirector::BeginPlay()
@@ -82,17 +84,26 @@ void AStageClearPresentationDirector::BeginPlay()
 	if (!StarVFX)
 		Missing.Add(TEXT("StarVFX"));
 
-	if (!GlowMaterial)
+	// 転送の共通演出を使う場合、発光・分解の個別アセットは使わない。
+	if (UsesSharedTransfer())
+	{
+		if (!TransferProfile->TransferVFX)
+			Missing.Add(TEXT("TransferProfile.TransferVFX"));
+	}
+	else if (!GlowMaterial)
 		Missing.Add(TEXT("GlowMaterial"));
 
-	if (!DataMaterial)
-		Missing.Add(TEXT("DataMaterial"));
+	if (!UsesSharedTransfer())
+	{
+		if (!DataMaterial)
+			Missing.Add(TEXT("DataMaterial"));
 
-	if (!TransferVFX)
-		Missing.Add(TEXT("TransferVFX"));
+		if (!TransferVFX)
+			Missing.Add(TEXT("TransferVFX"));
 
-	if (!DataFragmentVFX)
-		Missing.Add(TEXT("DataFragmentVFX (NS_StageClearDataFragments)"));
+		if (!DataFragmentVFX)
+			Missing.Add(TEXT("DataFragmentVFX (NS_StageClearDataFragments)"));
+	}
 
 	if (!Missing.IsEmpty())
 	{
@@ -101,8 +112,28 @@ void AStageClearPresentationDirector::BeginPlay()
 	}
 }
 
+TArray<FBoarPresentationStep> AStageClearPresentationDirector::MakePresentationSteps()
+{
+	// 時刻は並べ替えに使うのでここで確定させる。各段階はDirector自身が保持して実行するため、thisを捕まえてよい。
+	const FStageClearPresentationTimeline& T = Timeline;
+	return {
+		// クリアが確定した瞬間に勝利カメラへ切り替え、ステージBGMを下げる。
+		{ TEXT("VictoryShot"), 0.f, [this] { BeginVictoryShot(); StopStageBGM(Timeline.StageBGMFadeOutTime); } },
+		{ TEXT("VictoryPose"), T.VictoryPoseTime, [this] { PlayVictoryMontage(); PlayPresentationBGM(VictoryJingle); } },
+		{ TEXT("VictoryJumpSound"), T.VictoryJumpSoundTime, [this] { PlayPresentationSound(VictoryJumpSound); } },
+		{ TEXT("StarBurst"), T.StarBurstTime, [this] { SpawnStarBurst(); } },
+		{ TEXT("Glow"), T.GlowTime, [this] { BeginGlow(Timeline.GlowRampDuration); } },
+		{ TEXT("Dissolve"), T.DissolveTime, [this] { BeginDissolve(Timeline.DissolveDuration); } },
+		{ TEXT("CameraRetreat"), T.CameraRetreatTime,
+			[this] { BeginCameraRetreat(Timeline.CameraRetreatDuration, Timeline.ParticleFadeDuration); } },
+		{ TEXT("ScreenFadeOut"), T.ScreenFadeOutTime, [this] { BeginScreenFadeOut(Timeline.ScreenFadeOutDuration); } },
+		{ TEXT("Finish"), T.FinishTime, [this] { FinishPresentation(); } },
+	};
+}
+
 void AStageClearPresentationDirector::EndPlay(const EEndPlayReason::Type Reason)
 {
+	// 中断やLevel遷移でも、演出Actorの外にある対象メッシュとControllerの表示状態を復元する。
 	RestoreVisuals();
 	RestoreCamera();
 	Super::EndPlay(Reason);
@@ -189,6 +220,18 @@ void AStageClearPresentationDirector::BeginVictoryShot()
 		? PC->PlayerCameraManager->GetCameraLocation()
 		: VictoryFocusPoint;
 
+	// 檻の壁は通常カメラが吸い付かないようCameraチャンネルを無視しているため、Sweepでは分からない。
+	// 檻の当たり判定の範囲（Probe半径だけ広げた箱）を別に集め、カメラが檻の中や檻越しにならないようにする。
+	CameraBlockerBoxes.Reset();
+	for (TActorIterator<ACage> It(GetWorld()); It; ++It)
+	{
+		const FBox Box = It->GetComponentsBoundingBox(false);
+		if (Box.IsValid)
+		{
+			CameraBlockerBoxes.Add(Box.ExpandBy(CameraProbeRadius));
+		}
+	}
+
 	for (float Yaw : Candidates)
 	{
 		const FVector Dir = Forward.RotateAngleAxis(Yaw, FVector::UpVector);
@@ -197,16 +240,18 @@ void AStageClearPresentationDirector::BeginVictoryShot()
 			+ FVector(0, 0, CameraHeight + RetreatHeight);
 
 		FHitResult Hit;
-		const bool bHit = GetWorld()->SweepSingleByChannel(Hit, VictoryFocusPoint, Target, FQuat::Identity, ECC_Camera,
+		const bool bSweepHit = GetWorld()->SweepSingleByChannel(Hit, VictoryFocusPoint, Target, FQuat::Identity, ECC_Camera,
 			FCollisionShape::MakeSphere(CameraProbeRadius), Params);
-		const float Fraction = bHit ? Hit.Time : 1.f;
+		const float Fraction = FMath::Min(bSweepHit ? Hit.Time : 1.f,
+			FStageClearPresentationCurves::GetBoxBlockFraction(CameraBlockerBoxes, VictoryFocusPoint, Target));
+		const bool bHit = Fraction < 1.f;
 
-		// Blendは直線補間なので、現在のカメラから開始位置までが通るかも評価します（檻などを突き抜けないように）。
+		// 現在のカメラから開始位置まで回り込む円弧が通るかも評価します（檻・木・壁を突き抜けないように）。
 		const FVector Start = VictoryFocusPoint + Dir * CameraDistance + FVector(0, 0, CameraHeight);
-		const bool bBlendBlocked = GetWorld()->SweepTestByChannel(CurrentCamera, Start, FQuat::Identity, ECC_Camera,
-			FCollisionShape::MakeSphere(BlendPathProbeRadius), Params);
+		const bool bBlendBlocked = IsApproachPathBlocked(CurrentCamera, Start, Params);
 
-		const float Score = FStageClearPresentationCurves::ScoreCameraCandidate(Fraction, bBlendBlocked);
+		const float StartFraction = (Start - VictoryFocusPoint).Size() / FMath::Max((Target - VictoryFocusPoint).Size(), UE_KINDA_SMALL_NUMBER);
+		const float Score = FStageClearPresentationCurves::ScoreCameraCandidate(Fraction, bBlendBlocked, StartFraction);
 		if (FStageClearPresentationCurves::IsBetterCameraScore(Score, BestScore))
 		{
 			BestScore = Score;
@@ -225,27 +270,42 @@ void AStageClearPresentationDirector::BeginVictoryShot()
 	MaxRetreatDistance = RetreatDistance * Scale;
 	MaxRetreatHeight = RetreatHeight * Scale;
 
-	// ---- 勝利カメラを生成して切り替える ----
+	// ---- 勝利カメラを通常カメラと同じ位置・向き・FOVで生成し、そこから開始位置へ回り込む ----
+	// PCMのViewTarget Blendは位置を直線補間するため、背後から正面へ回るとプレイヤーの横をかすめて画面が顔で埋まる。
+	// 勝利カメラ自身を通常カメラの位置へ置いてカットで切り替え（見た目は連続）、以後の移動はUpdateApproachが円弧で行う。
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.ObjectFlags |= RF_Transient;
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
 	const FVector CameraStart = ComputeCameraLocation(0.f);
-	VictoryCamera = GetWorld()->SpawnActor<ACameraActor>(CameraStart, (VictoryFocusPoint - CameraStart).Rotation(), SpawnParams);
+	const FRotator CurrentRotation = PC->PlayerCameraManager
+		? PC->PlayerCameraManager->GetCameraRotation()
+		: (VictoryFocusPoint - CurrentCamera).Rotation();
+
+	Approach.FocusPoint = VictoryFocusPoint;
+	Approach.StartOffset = CurrentCamera - VictoryFocusPoint;
+	Approach.EndOffset = CameraStart - VictoryFocusPoint;
+	ApproachStartRotation = CurrentRotation.Quaternion();
+	ApproachStartFOV = PC->PlayerCameraManager ? PC->PlayerCameraManager->GetFOVAngle() : VictoryFOV;
+	ApproachAge = 0.f;
+
+	VictoryCamera = GetWorld()->SpawnActor<ACameraActor>(CurrentCamera, CurrentRotation, SpawnParams);
 	if (VictoryCamera)
 	{
 		VictoryCamera->GetCameraComponent()->SetConstraintAspectRatio(false);
-		VictoryCamera->GetCameraComponent()->SetFieldOfView(VictoryFOV);
+		VictoryCamera->GetCameraComponent()->SetFieldOfView(ApproachStartFOV);
 		OriginalViewTarget = PC->GetViewTarget();
 
 		// ACFはViewTargetに関係なく上に乗るため、勝利カメラを外部ViewTargetとして登録し、ACFの通常カメラで上書きさせない。
-		// 切替・復帰のブレンドは従来どおりPCMのViewTarget Blendだけが行う（ACFは裏で評価を続ける）。
+		// 復帰はRestoreCameraのカットで行う（ACFは裏で評価を続けているため、最新の構図から再開する）。
 		if (UACFCameraSubsystem* Cameras = UACFCameraBlueprintLibrary::GetCameraSubsystem(PC))
 		{
 			Cameras->AddExternalViewTarget(VictoryCamera, this);
 		}
 
-		PC->SetViewTargetWithBlend(VictoryCamera, CameraBlendTime, VTBlend_Cubic);
+		PC->SetViewTarget(VictoryCamera);
+		bApproaching = true;
+		UpdateApproach(0.f);
 	}
 
 	UE_LOG(LogREBoarGetch, Log, TEXT("[StageClear] 勝利演出開始 Focus=%s RetreatScale=%.2f"), *VictoryFocusPoint.ToString(), Scale);
@@ -276,6 +336,59 @@ void AStageClearPresentationDirector::UpdateCamera(float A)
 	const FVector Location = ComputeCameraLocation(A);
 	VictoryCamera->SetActorLocationAndRotation(Location, (VictoryFocusPoint - Location).Rotation());
 	VictoryCamera->GetCameraComponent()->SetFieldOfView(FMath::Lerp(VictoryFOV, RetreatEndFOV, A));
+}
+
+bool AStageClearPresentationDirector::IsApproachPathBlocked(const FVector& Start, const FVector& End,
+	const FCollisionQueryParams& Params) const
+{
+	using namespace StageClearPresentation;
+
+	FStageClearCameraApproach Path;
+	Path.FocusPoint = VictoryFocusPoint;
+	Path.StartOffset = Start - VictoryFocusPoint;
+	Path.EndOffset = End - VictoryFocusPoint;
+
+	// 円弧を折れ線で近似して区間ごとにSweepする（どこか1区間でも当たれば塞がれているとみなす）。
+	FVector Previous = Start;
+	for (int32 I = 1; I <= ApproachPathSegments; ++I)
+	{
+		const FVector Next = FStageClearPresentationCurves::GetApproachLocation(Path, float(I) / ApproachPathSegments);
+		if (GetWorld()->SweepTestByChannel(Previous, Next, FQuat::Identity, ECC_Camera,
+			FCollisionShape::MakeSphere(BlendPathProbeRadius), Params)
+			|| FStageClearPresentationCurves::GetBoxBlockFraction(CameraBlockerBoxes, Previous, Next) < 1.f)
+			return true;
+
+		Previous = Next;
+	}
+
+	return false;
+}
+
+void AStageClearPresentationDirector::UpdateApproach(float Dt)
+{
+	if (!VictoryCamera)
+	{
+		bApproaching = false;
+		return;
+	}
+
+	ApproachAge += Dt;
+	const float T = CameraBlendTime > 0.f ? ApproachAge / CameraBlendTime : 1.f;
+	const float Alpha = FStageClearPresentationCurves::EvaluateApproach(T, CameraApproachEaseExponent);
+
+	// 見る点を「開始時の通常カメラが見ていた点（注視点と同じ距離）」から注視点へ寄せ、毎フレームその点を向く。
+	// 向き（Rotation）同士の補間だと、円弧で横へ回る間にプレイヤーが画面の端へ外れるため。到着時には注視点を正確に向く。
+	const FVector Location = FStageClearPresentationCurves::GetApproachLocation(Approach, Alpha);
+	const FVector StartCamera = Approach.FocusPoint + Approach.StartOffset;
+	const FVector StartTarget = StartCamera + ApproachStartRotation.GetForwardVector() * Approach.StartOffset.Size();
+	const FVector Target = FMath::Lerp(StartTarget, VictoryFocusPoint, Alpha);
+	VictoryCamera->SetActorLocationAndRotation(Location, (Target - Location).Rotation());
+	VictoryCamera->GetCameraComponent()->SetFieldOfView(FMath::Lerp(ApproachStartFOV, VictoryFOV, Alpha));
+
+	if (T >= 1.f)
+	{
+		bApproaching = false;
+	}
 }
 
 void AStageClearPresentationDirector::PlayVictoryMontage()
@@ -392,12 +505,22 @@ void AStageClearPresentationDirector::BeginGlow(float RampDuration)
 {
 	using namespace StageClearPresentation;
 
-	if (bGlowing || !GlowMaterial)
+	const bool bShared = UsesSharedTransfer();
+	if (bGlowing || (!bShared && !GlowMaterial))
 		return;
 
 	bGlowing = true;
 	GlowAge = 0.f;
 	GlowRamp = FMath::Max(MinRampDuration, RampDuration);
+
+	if (bShared)
+	{
+		// 転送の共通演出：発光の間がエネルギー収束で、分解の開始（GlowRamp秒後）がフラッシュになる。
+		ComputeDissolveBounds();
+		SpawnSharedTransferVFX(GlowRamp);
+		ApplySharedOverlay();
+		return;
+	}
 
 	GlowMID = UMaterialInstanceDynamic::Create(GlowMaterial, this);
 	GlowMID->SetVectorParameterValue(TEXT("GlowColor"), DataColor);
@@ -412,16 +535,14 @@ void AStageClearPresentationDirector::BeginGlow(float RampDuration)
 	}
 }
 
-void AStageClearPresentationDirector::BeginDissolve(float Duration)
+bool AStageClearPresentationDirector::UsesSharedTransfer() const
+{
+	return TransferProfile != nullptr;
+}
+
+FBox AStageClearPresentationDirector::ComputeDissolveBounds()
 {
 	using namespace StageClearPresentation;
-
-	if (bDissolving)
-		return;
-
-	bDissolving = true;
-	DissolveAge = 0.f;
-	DissolveDuration = FMath::Max(MinDissolveDuration, Duration);
 
 	// 分解する範囲（Playerと装備のBoundsの合計）。
 	FBox Box(ForceInit);
@@ -441,6 +562,168 @@ void AStageClearPresentationDirector::BeginDissolve(float Duration)
 
 	DissolveMinZ = Box.Min.Z;
 	DissolveHeight = FMath::Max(1.f, Box.Max.Z - Box.Min.Z);
+	return Box;
+}
+
+void AStageClearPresentationDirector::SpawnSharedTransferVFX(float GatherDuration)
+{
+	using namespace StageClearPresentation;
+
+	if (!TransferProfile || !TransferProfile->TransferVFX || IsValid(TransferComponent))
+		return;
+
+	const ABoarPlayerCharacter* Player = GetPresentationPlayer();
+	const UCapsuleComponent* Capsule = Player ? Player->GetCapsuleComponent() : nullptr;
+	const float Radius = Capsule ? Capsule->GetScaledCapsuleRadius() : DefaultCapsuleRadius;
+	const FBoarPlayerTransferDeparture& D = TransferProfile->Departure;
+
+	// 終了はDestroyParticlesで決めるため、自動破棄・Poolは使わない（中断時に確実に消せるように）。
+	const FVector Foot(VictoryFocusPoint.X, VictoryFocusPoint.Y, DissolveMinZ + TransferProfile->VFXLift);
+	TransferComponent = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, TransferProfile->TransferVFX, Foot, FRotator::ZeroRotator,
+		FVector::OneVector, false, false, ENCPoolMethod::None, true);
+	if (!TransferComponent)
+		return;
+
+	// 収束の終わり（GatherDuration）で輪郭のスキャンが下り始め、データの塊が弾ける瞬間をフラッシュにする。残留はその後VFXTailDuration秒続く。
+	TransferProfile->ApplyColors(*TransferComponent);
+	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::Radius, Radius * TransferProfile->VFXScale);
+	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::Height, DissolveHeight * TransferProfile->VFXScale);
+	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::TailDuration, TransferProfile->VFXTailDuration);
+	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::ScanDuration, D.ScanDuration);
+	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::FlashScale, D.FlashScale);
+	TransferComponent->SetVariableInt(BoarPlayerTransferParam::SparkCount, D.SparkCount);
+	TransferComponent->SetVariableInt(BoarPlayerTransferParam::MoteCount, D.MoteCount);
+	SetSharedTransferTimes(GatherDuration);
+	TransferComponent->Activate(true);
+}
+
+void AStageClearPresentationDirector::SetSharedTransferTimes(float ScanStart)
+{
+	if (!IsValid(TransferComponent) || !TransferProfile)
+		return;
+
+	const FBoarPlayerTransferDeparture& D = TransferProfile->Departure;
+	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::FormTime, ScanStart);
+	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::ScanTime, ScanStart);
+	TransferComponent->SetVariableFloat(BoarPlayerTransferParam::FlashTime, ScanStart + D.GetTotalDuration());
+}
+
+void AStageClearPresentationDirector::ApplySharedOverlay()
+{
+	if (GlowMID || !TransferProfile || !TransferProfile->GlowMaterial)
+		return;
+
+	// スキャンを終えた状態（全身が発光側）から始め、発光の強さだけを収束に合わせて上げる。
+	GlowMID = UMaterialInstanceDynamic::Create(TransferProfile->GlowMaterial, this);
+	GlowMID->SetVectorParameterValue(BoarPlayerTransferParam::GlowColor, TransferProfile->CoreColor);
+	GlowMID->SetVectorParameterValue(BoarPlayerTransferParam::GridColor, TransferProfile->Color);
+	GlowMID->SetScalarParameterValue(BoarPlayerTransferParam::MinZ, DissolveMinZ);
+	GlowMID->SetScalarParameterValue(BoarPlayerTransferParam::HeightRange, DissolveHeight);
+	GlowMID->SetScalarParameterValue(BoarPlayerTransferParam::ScanProgress, 1.f);
+	GlowMID->SetScalarParameterValue(BoarPlayerTransferParam::ScanReverse, 0.f);
+	GlowMID->SetScalarParameterValue(BoarPlayerTransferParam::GlowAmount, FStageClearPresentationCurves::GetGlowAmount(0.f, GlowRamp));
+
+	for (FStageClearHiddenMesh& M : HiddenMeshes)
+	{
+		if (auto* Mesh = Cast<UMeshComponent>(M.Source.Get()))
+		{
+			Mesh->SetOverlayMaterial(GlowMID);
+		}
+	}
+}
+
+void AStageClearPresentationDirector::CreateDataProxies(UMaterialInterface* Material)
+{
+	if (!Material)
+		return;
+
+	for (FStageClearHiddenMesh& M : HiddenMeshes)
+	{
+		UMeshComponent* Source = Cast<UMeshComponent>(M.Source.Get());
+		if (!Source || IsValid(M.DataProxy))
+			continue;
+
+		// 元Mesh・元Materialは変更せず、同じ姿勢の一時Proxyへ Material を掛けます。
+		UMeshComponent* Proxy = nullptr;
+
+		if (auto* Skel = Cast<USkeletalMeshComponent>(Source); Skel && Skel->GetSkeletalMeshAsset())
+		{
+			auto* P = NewObject<USkeletalMeshComponent>(Source->GetOwner(), NAME_None, RF_Transient);
+			P->SetSkeletalMeshAsset(Skel->GetSkeletalMeshAsset());
+			P->SetLeaderPoseComponent(Skel);
+			Proxy = P;
+		}
+		else if (auto* Static = Cast<UStaticMeshComponent>(Source); Static && Static->GetStaticMesh())
+		{
+			auto* P = NewObject<UStaticMeshComponent>(Source->GetOwner(), NAME_None, RF_Transient);
+			P->SetStaticMesh(Static->GetStaticMesh());
+			Proxy = P;
+		}
+
+		if (!Proxy)
+			continue;
+
+		Proxy->SetMobility(EComponentMobility::Movable);
+		Proxy->SetupAttachment(Source->GetAttachParent(), Source->GetAttachSocketName());
+		Proxy->SetRelativeTransform(Source->GetRelativeTransform());
+		Proxy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Proxy->SetGenerateOverlapEvents(false);
+		Proxy->SetCanEverAffectNavigation(false);
+		Proxy->SetCastShadow(false);
+
+		for (int32 Slot = 0; Slot < FMath::Max(1, Source->GetNumMaterials()); ++Slot)
+		{
+			Proxy->SetMaterial(Slot, Material);
+		}
+
+		Proxy->RegisterComponent();
+
+		if (!Source->GetAttachParent())
+		{
+			Proxy->SetWorldTransform(Source->GetComponentTransform());
+		}
+
+		M.DataProxy = Proxy;
+	}
+}
+
+void AStageClearPresentationDirector::BeginDissolve(float Duration)
+{
+	using namespace StageClearPresentation;
+
+	if (bDissolving)
+		return;
+
+	bDissolving = true;
+	DissolveAge = 0.f;
+	// 転送の共通演出では、長さは DA_PlayerTransfer の Departure（スキャン・潰れ・圧縮）で決まる。
+	DissolveDuration = FMath::Max(MinDissolveDuration, UsesSharedTransfer() ? TransferProfile->Departure.GetTotalDuration() : Duration);
+
+	const FBox Box = ComputeDissolveBounds();
+
+	if (UsesSharedTransfer())
+	{
+		// 発光（収束）を経ずに呼ばれた場合は、フラッシュから始める。
+		if (!IsValid(TransferComponent))
+		{
+			SpawnSharedTransferVFX(0.f);
+		}
+		else
+		{
+			// 収束が予定（GlowRamp）より長く・短くなっても、スキャンとフラッシュを実際の分解開始に合わせる。
+			SetSharedTransferTimes(GlowAge);
+		}
+
+		// 頭から足元へスキャン線が下り、通った所からグリッドの輪郭へ変わる（線より上がグリッド）。
+		ApplySharedOverlay();
+		if (GlowMID)
+		{
+			GlowMID->SetScalarParameterValue(BoarPlayerTransferParam::ScanReverse, 1.f);
+			GlowMID->SetScalarParameterValue(BoarPlayerTransferParam::ScanProgress, 0.f);
+			GlowMID->SetScalarParameterValue(BoarPlayerTransferParam::GlowAmount, 1.f);
+		}
+		return;
+	}
 
 	if (DataMaterial)
 	{
@@ -449,61 +732,16 @@ void AStageClearPresentationDirector::BeginDissolve(float Duration)
 		DataMID->SetScalarParameterValue(TEXT("CaptureMinZ"), DissolveMinZ);
 		DataMID->SetScalarParameterValue(TEXT("CaptureHeight"), DissolveHeight);
 		DataMID->SetScalarParameterValue(TEXT("DissolveProgress"), 0.f);
+		CreateDataProxies(DataMID);
 	}
 
 	for (FStageClearHiddenMesh& M : HiddenMeshes)
 	{
-		UMeshComponent* Source = Cast<UMeshComponent>(M.Source.Get());
-		if (!Source)
-			continue;
-
-		if (DataMID)
+		if (auto* Source = Cast<UMeshComponent>(M.Source.Get()))
 		{
-			// 元Mesh・元Materialは変更せず、同じ姿勢の一時Proxyへデータ化Materialを掛けます。
-			UMeshComponent* Proxy = nullptr;
-
-			if (auto* Skel = Cast<USkeletalMeshComponent>(Source); Skel && Skel->GetSkeletalMeshAsset())
-			{
-				auto* P = NewObject<USkeletalMeshComponent>(Source->GetOwner(), NAME_None, RF_Transient);
-				P->SetSkeletalMeshAsset(Skel->GetSkeletalMeshAsset());
-				P->SetLeaderPoseComponent(Skel);
-				Proxy = P;
-			}
-			else if (auto* Static = Cast<UStaticMeshComponent>(Source); Static && Static->GetStaticMesh())
-			{
-				auto* P = NewObject<UStaticMeshComponent>(Source->GetOwner(), NAME_None, RF_Transient);
-				P->SetStaticMesh(Static->GetStaticMesh());
-				Proxy = P;
-			}
-
-			if (Proxy)
-			{
-				Proxy->SetMobility(EComponentMobility::Movable);
-				Proxy->SetupAttachment(Source->GetAttachParent(), Source->GetAttachSocketName());
-				Proxy->SetRelativeTransform(Source->GetRelativeTransform());
-				Proxy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-				Proxy->SetGenerateOverlapEvents(false);
-				Proxy->SetCanEverAffectNavigation(false);
-				Proxy->SetCastShadow(false);
-
-				for (int32 Slot = 0; Slot < FMath::Max(1, Source->GetNumMaterials()); ++Slot)
-				{
-					Proxy->SetMaterial(Slot, DataMID);
-				}
-
-				Proxy->RegisterComponent();
-
-				if (!Source->GetAttachParent())
-				{
-					Proxy->SetWorldTransform(Source->GetComponentTransform());
-				}
-
-				M.DataProxy = Proxy;
-			}
+			Source->SetOverlayMaterial(M.OriginalOverlay);
+			Source->SetVisibility(false, false);
 		}
-
-		Source->SetOverlayMaterial(M.OriginalOverlay);
-		Source->SetVisibility(false, false);
 	}
 
 	// データ粒子：Niagaraが生成・上昇・出現順（スキャン線の高さ順）を担当する。
@@ -538,9 +776,128 @@ void AStageClearPresentationDirector::BeginDissolve(float Duration)
 	}
 }
 
+void AStageClearPresentationDirector::UpdateSharedDissolve()
+{
+	const FBoarPlayerTransferDeparture& D = TransferProfile->Departure;
+
+	// 頭から足元へスキャン線が下り、通った所からグリッドの輪郭へ変わる。
+	if (DissolveAge < D.ScanDuration)
+	{
+		if (GlowMID)
+			GlowMID->SetScalarParameterValue(BoarPlayerTransferParam::ScanProgress, DissolveAge / D.ScanDuration);
+		return;
+	}
+
+	// 輪郭が完成した：元Meshを隠し、同じ姿勢のグリッドの輪郭（代理Mesh）へ切り替える。
+	if (!bSharedProxiesCreated)
+	{
+		BeginSharedGridOutline();
+	}
+
+	const float SquashAge = DissolveAge - D.GetSquashStart();
+	if (SquashAge < 0.f)
+		return;
+
+	if (!bSquashStarted)
+	{
+		BeginSharedSquash();
+	}
+
+	// 縦に潰れ（横に膨らむ）、潰れきったら横にも縮んでデータの塊になる。進みはEaseで変換（Backは0～1の外へ出る）。
+	SquashRig.SetScale(FBoarDataSquashCurves::Squash(D.Shape, D.Squash, D.Compress, SquashAge));
+
+	// 圧縮が進むほど明るく（データの塊）。
+	if (DataMID)
+	{
+		const float Total = FMath::Max(KINDA_SMALL_NUMBER, D.Squash.Duration + D.Compress.Duration);
+		DataMID->SetScalarParameterValue(BoarPlayerTransferParam::GlowAmount, FBoarDataSquashCurves::Glow(D.Shape, SquashAge / Total));
+	}
+}
+
+void AStageClearPresentationDirector::BeginSharedGridOutline()
+{
+	bSharedProxiesCreated = true;
+
+	if (TransferProfile->HologramMaterial)
+	{
+		DataMID = UMaterialInstanceDynamic::Create(TransferProfile->HologramMaterial, this);
+		DataMID->SetVectorParameterValue(BoarPlayerTransferParam::GlowColor, TransferProfile->Color);
+		DataMID->SetScalarParameterValue(BoarPlayerTransferParam::MinZ, DissolveMinZ);
+		DataMID->SetScalarParameterValue(BoarPlayerTransferParam::HeightRange, DissolveHeight);
+		DataMID->SetScalarParameterValue(BoarPlayerTransferParam::GlowAmount, 1.f);
+		DataMID->SetScalarParameterValue(BoarPlayerTransferParam::DissolveProgress, 1.f);
+		CreateDataProxies(DataMID);
+	}
+
+	for (FStageClearHiddenMesh& M : HiddenMeshes)
+	{
+		if (auto* Source = Cast<UMeshComponent>(M.Source.Get()))
+		{
+			Source->SetOverlayMaterial(M.OriginalOverlay);
+			Source->SetVisibility(false, false);
+		}
+	}
+}
+
+void AStageClearPresentationDirector::BeginSharedSquash()
+{
+	const FBoarPlayerTransferDeparture& D = TransferProfile->Departure;
+	const FVector Pivot(VictoryFocusPoint.X, VictoryFocusPoint.Y, DissolveMinZ + DissolveHeight * D.Shape.PivotHeight);
+	bSquashStarted = true;
+
+	// 代理Meshをまとめて潰すため、潰れる中心に置いた親へ付け替える（見た目の位置は変えない）。
+	TArray<UMeshComponent*> Proxies;
+	for (const FStageClearHiddenMesh& M : HiddenMeshes)
+	{
+		if (IsValid(M.DataProxy))
+		{
+			Proxies.Add(M.DataProxy);
+		}
+	}
+	SquashRig.Attach(Proxies, Pivot);
+
+	// 潰れ始めからデータの塊が弾けて上空へ送られるまでのVFX。終了はDestroyParticlesで決める。
+	if (D.CompressVFX && !IsValid(CompressComponent))
+	{
+		const ABoarPlayerCharacter* Player = GetPresentationPlayer();
+		const UCapsuleComponent* Capsule = Player ? Player->GetCapsuleComponent() : nullptr;
+		const float Radius = Capsule ? Capsule->GetScaledCapsuleRadius() : StageClearPresentation::DefaultCapsuleRadius;
+
+		CompressComponent = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, D.CompressVFX, Pivot, FRotator::ZeroRotator,
+			FVector::OneVector, false, false, ENCPoolMethod::None, true);
+		if (CompressComponent)
+		{
+			TransferProfile->ApplyColors(*CompressComponent);
+			CompressComponent->SetVariableFloat(BoarPlayerTransferParam::Radius, Radius * TransferProfile->VFXScale);
+			CompressComponent->SetVariableFloat(BoarPlayerTransferParam::Height, DissolveHeight * TransferProfile->VFXScale);
+			CompressComponent->SetVariableFloat(BoarPlayerTransferParam::SquashDuration, D.Squash.Duration);
+			CompressComponent->SetVariableFloat(BoarPlayerTransferParam::BurstTime, D.Squash.Duration + D.Compress.Duration);
+			CompressComponent->SetVariableFloat(BoarPlayerTransferParam::TailDuration, TransferProfile->VFXTailDuration);
+			CompressComponent->Activate(true);
+		}
+	}
+
+	UE_LOG(LogREBoarGetch, Log, TEXT("[StageClear] 輪郭が潰れ始めました（潰れ%.2f秒 %s・圧縮%.2f秒 %s）"),
+		D.Squash.Duration, *UEnum::GetDisplayValueAsText(D.Squash.Ease).ToString(),
+		D.Compress.Duration, *UEnum::GetDisplayValueAsText(D.Compress.Ease).ToString());
+}
+
 void AStageClearPresentationDirector::FinishDissolve()
 {
 	bDissolveFinished = true;
+
+	// スキャンの途中で打ち切られても（暗転の前倒しなど）、元Meshは消えた状態で終える。
+	if (UsesSharedTransfer())
+	{
+		for (FStageClearHiddenMesh& M : HiddenMeshes)
+		{
+			if (auto* Source = Cast<UMeshComponent>(M.Source.Get()))
+			{
+				Source->SetOverlayMaterial(M.OriginalOverlay);
+				Source->SetVisibility(false, false);
+			}
+		}
+	}
 
 	for (FStageClearHiddenMesh& M : HiddenMeshes)
 	{
@@ -551,7 +908,10 @@ void AStageClearPresentationDirector::FinishDissolve()
 		}
 	}
 
-	if (IsValid(TransferComponent))
+	DestroySquashRoot();
+
+	// 共通演出の残留粒子は消失の後も続ける（後退中の粒子フェードで片付ける）。
+	if (IsValid(TransferComponent) && !UsesSharedTransfer())
 	{
 		TransferComponent->Deactivate();
 	}
@@ -567,6 +927,7 @@ void AStageClearPresentationDirector::BeginCameraRetreat(float Duration, float I
 		return;
 
 	bRetreating = true;
+	bApproaching = false;
 	RetreatAge = 0.f;
 	RetreatDuration = FMath::Max(MinRetreatDuration, Duration);
 	ParticleFadeDuration = FMath::Max(MinParticleFadeDuration, InParticleFadeDuration);
@@ -597,6 +958,18 @@ void AStageClearPresentationDirector::DestroyParticles()
 	}
 
 	TransferComponent = nullptr;
+
+	if (IsValid(CompressComponent))
+	{
+		CompressComponent->DestroyComponent();
+	}
+
+	CompressComponent = nullptr;
+}
+
+void AStageClearPresentationDirector::DestroySquashRoot()
+{
+	SquashRig.Release();
 }
 
 void AStageClearPresentationDirector::BeginScreenFadeOut(float Duration)
@@ -626,6 +999,12 @@ void AStageClearPresentationDirector::TickPresentation(float Dt)
 
 	MontageAge += Dt;
 
+	// ---- 正面への回り込み（後退が始まったら後退が位置を決める） ----
+	if (bApproaching && !bRetreating)
+	{
+		UpdateApproach(Dt);
+	}
+
 	if (bMontagePlaying || bFallbackJump)
 	{
 		UpdateMontage();
@@ -645,10 +1024,13 @@ void AStageClearPresentationDirector::TickPresentation(float Dt)
 
 		if (!bDissolveFinished)
 		{
-			const FStageClearDissolveSample Sample = FStageClearPresentationCurves::SampleDissolve(DissolveAge, DissolveDuration);
-
-			if (DataMID)
+			if (UsesSharedTransfer())
 			{
+				UpdateSharedDissolve();
+			}
+			else if (DataMID)
+			{
+				const FStageClearDissolveSample Sample = FStageClearPresentationCurves::SampleDissolve(DissolveAge, DissolveDuration);
 				DataMID->SetScalarParameterValue(TEXT("DissolveProgress"), Sample.Progress);
 				DataMID->SetScalarParameterValue(TEXT("GlowAmount"), Sample.GlowAmount);
 			}
@@ -656,6 +1038,8 @@ void AStageClearPresentationDirector::TickPresentation(float Dt)
 			if (DissolveAge >= DissolveDuration)
 			{
 				FinishDissolve();
+				// 転送完了の音は最後まで進んだときだけ鳴らす（暗転での打ち切りはFinishDissolveを直接呼ぶ）。
+				PlayPresentationSound(TransferCompleteSound);
 			}
 		}
 
@@ -713,6 +1097,7 @@ void AStageClearPresentationDirector::RestoreVisuals()
 	}
 
 	HiddenMeshes.Reset();
+	DestroySquashRoot();
 
 	if (ABoarPlayerCharacter* Player = GetPresentationPlayer())
 	{
@@ -722,7 +1107,7 @@ void AStageClearPresentationDirector::RestoreVisuals()
 		}
 
 		FPresentationMontage::Stop(*Player->GetMesh(), VictoryMontage, bSingleNodePlayback, bMontagePlaying,
-			StageClearPresentation::StopMontageBlend);
+			StopMontageBlend);
 	}
 
 	DestroyParticles();
