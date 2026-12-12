@@ -112,10 +112,10 @@ def setup_widget():
     press.set_visibility(unreal.SlateVisibility.HIT_TEST_INVISIBLE)
     press.set_editor_property('render_transform_pivot', unreal.Vector2D(0.5, 0.5))
 
-    # 画面全体は入力もFocusも受けない（開始入力はControllerが受ける）。
+    # 画面全体は入力もFocusも受けない（開始入力はControllerが受ける）。右上のオプションボタン（setup_title_options.py）だけはクリックを受ける。
     root = L.find_blueprint_widget(wbp, 'TitleSafeZone')
     if root is not None:
-        root.set_visibility(unreal.SlateVisibility.HIT_TEST_INVISIBLE)
+        root.set_visibility(unreal.SlateVisibility.SELF_HIT_TEST_INVISIBLE)
 
     anims = [
         ('LogoEntrance', 'LogoImage', LOGO_ENTRANCE_OPACITY, LOGO_ENTRANCE_SCALE),

@@ -8,15 +8,22 @@ scenario:
 - race:   イントロの最終フレーム付近で ○（Gamepad_FaceButton_Right）を長押し → 入力待ちで止まることを確かめる → Spaceで遷移。
 - perf:   撮影なし・実時間で、イントロ・背景ループ・遷移のフレーム時間を測り、入力待ちで1枚撮る。
 - timing: 撮影なし・実時間で、3秒でスキップし、ロゴ登場（UMG Animation）からPRESS START表示までの実時間を記録する。
+- options: オプションの開閉・音量・セーブリセット（中止／保存失敗／成功）を、マウス・キーボード・ゲームパッドの入力で一通り操作し、
+  出力音の大きさも測ってからLobbyへ進む。画像は Saved/TitleScreen/options/。分けたSavedフォルダで動く（verify_title_flow.sh を参照）。
+- options_restart: options の後に起動し直し、音量とリセット後の進行が残っていることを確かめる。
 
 UMG AnimationはSlateの実時間で進むので、固定タイムステップの撮影（normal/skip/race）では重いフレームの分だけ速く進む。実際の速さは timing で確かめる。
 
 入力はSlateへキーイベントとして送る（実機と同じくGameViewport → PlayerController::InputKeyを通る）。
 結果は [TitleVerify] で始まるログ行と Saved/TitleScreen/frames/<scenario>/ の連番PNG。Map・アセットは保存しない。
 """
+import array
+import glob
+import hashlib
 import os
 import time
 import traceback
+import wave
 
 import unreal
 
@@ -347,12 +354,301 @@ def scenario_timing(rec):
     yield from watch_lobby(rec, False, 600)
 
 
-SCENARIOS = {'normal': scenario_normal, 'skip': scenario_skip, 'race': scenario_race, 'perf': scenario_perf, 'timing': scenario_timing}
+# ---------------------------------------------------------------- オプション
+OPTIONS_OUT = os.path.join(PROJECT_DIR, 'Saved/TitleScreen/options')
+SAVED_DIR = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir())
+SAVE_FILE = os.path.join(SAVED_DIR, 'SaveGames/REBoarGetch_Progress.sav')
+PANEL_SETTLE_SECONDS = 0.8   # 開閉・画面の表示演出が終わるまで
+RECORD_SECONDS = 4.0
+failures = []
+
+
+def check(what, ok, detail=''):
+    log('%s %s %s' % ('OK  ' if ok else 'FAIL', what, detail))
+    if not ok:
+        failures.append(what)
+
+
+def screen_part(owner_class, name):
+    """画面に出ている owner_class のWidgetの部品を名前で探す。"""
+    for o in unreal.ObjectIterator(unreal.Widget):
+        if o.get_name() != name:
+            continue
+        tree = o.get_outer()
+        owner = tree.get_outer() if tree else None
+        if isinstance(owner, owner_class) and not owner.get_name().startswith('Default__') and owner.is_in_viewport():
+            return o
+    return None
+
+
+def game():
+    w = find_world(TITLE_MAP) or find_world(LOBBY_MAP)
+    return unreal.GameplayStatics.get_game_instance(w)
+
+
+def audio():
+    return next(o for o in unreal.ObjectIterator(unreal.BoarAudioManagerSubsystem) if o.get_outer() == game())
+
+
+def volumes_of(world):
+    owner = unreal.GameplayStatics.get_game_instance(world)
+    a = next(o for o in unreal.ObjectIterator(unreal.BoarAudioManagerSubsystem) if o.get_outer() == owner)
+    return round(a.get_bgm_volume(), 2), round(a.get_sound_effect_volume(), 2)
+
+
+def volumes():
+    return volumes_of(find_world(TITLE_MAP) or find_world(LOBBY_MAP))
+
+
+def progress():
+    """メモリ上の進行を1行にまとめる（比較・記録用）。"""
+    p = game().get_progress()
+    out = []
+    for name in ('captured_boar_history', 'archive_display_boar_ids', 'captured_boar_unique_ids', 'special_coin_ids', 'cleared_stage_ids',
+                 'unlocked_gadget_ids', 'gadget_loadout'):
+        out.append('%s=%s' % (name, sorted(str(i) for i in p.get_editor_property(name))))
+    out.append('last_stage=%s' % p.get_editor_property('last_attempted_stage_id'))
+    return ' '.join(out)
+
+
+def save_hash():
+    with open(SAVE_FILE, 'rb') as f:
+        return hashlib.md5(f.read()).hexdigest()[:8]
+
+
+def seconds(n):
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < n:
+        yield 0
+
+
+def still(name):
+    os.makedirs(OPTIONS_OUT, exist_ok=True)
+    L.request_verification_screenshot(os.path.join(OPTIONS_OUT, name + '.png').replace(os.sep, '/'), True)
+    yield 5
+
+
+def click_widget(part):
+    """実機のマウスと同じく、重ねてから押す（Buttonはホバーしていないクリックを決定にしない）。"""
+    return part is not None and L.simulate_mouse_move_over_widget(part) is not None and L.simulate_left_click_on_widget(part)
+
+
+def click(owner_class, name):
+    return click_widget(screen_part(owner_class, name))
+
+
+def loudness(label):
+    """いま鳴っている音をゲームの最終出力から録音し、大きさ（RMS、-1〜1の振幅）を返す。"""
+    yield from seconds(0.5)  # 音量を変える前に鳴り始めた操作音の残りを入れない
+    w = find_world(TITLE_MAP) or find_world(LOBBY_MAP)
+    unreal.AudioMixerLibrary.start_recording_output(w, RECORD_SECONDS)
+    yield from seconds(RECORD_SECONDS)
+    unreal.AudioMixerLibrary.stop_recording_output(w, unreal.AudioRecordingExportType.WAV_FILE, label, OPTIONS_OUT.replace(os.sep, '/'))
+    yield from seconds(1.0)
+    files = glob.glob(os.path.join(OPTIONS_OUT, label + '*.wav'))
+    if not files:
+        log('recording missing: ' + label)
+        return None
+    with wave.open(files[0], 'rb') as f:
+        data = array.array('h', f.readframes(f.getnframes()))
+    rms = (sum(v * v for v in data) / max(1, len(data))) ** 0.5 / 32768.0
+    log('loudness %s rms=%.5f peak=%.4f volumes=%s' % (label, rms, max(map(abs, data), default=0) / 32768.0, volumes()))
+    return rms
+
+
+def set_slider(name, left_presses, right_presses):
+    part = screen_part(unreal.BoarTitleOptionsWidget, name)
+    part.set_keyboard_focus()
+    L.simulate_key_hold('Left', left_presses)
+    if right_presses:
+        L.simulate_key_hold('Right', right_presses)
+
+
+def open_reset_confirm():
+    click(unreal.BoarTitleOptionsWidget, 'ResetButton')
+
+
+def scenario_options(rec):
+    for old in glob.glob(os.path.join(OPTIONS_OUT, '*.*')):
+        os.remove(old)
+    opt, dlg = unreal.BoarTitleOptionsWidget, unreal.BoarConfirmationWidget
+    yield from wait_title(rec, False)
+    log('saved dir %s progress %s' % (SAVED_DIR, progress()))
+    check('初回起動の音量は100%', volumes() == (1.0, 1.0), volumes())
+    L.simulate_key_hold('M', 0)
+    check('イントロ中はオプションを開けない', state() == S.INTRO, state())
+    check('イントロ中はボタンを出さない', not visible(widget_part('OptionsButton')))
+    press('Enter', 'Enter (skip)', rec)
+    yield from wait_state(rec, S.WAITING_FOR_INPUT, False, 600)
+    yield from seconds(PANEL_SETTLE_SECONDS)
+    check('入力待ちでボタンを表示', visible(widget_part('OptionsButton')))
+    yield from still('1_title')
+    both = yield from loudness('a_bgm100_se100')
+
+    # ---- 開閉
+    check('ボタンのクリックがWidgetに届く', click_widget(widget_part('OptionsButton')))
+    check('クリックで開く', state() == S.OPTIONS, state())
+    yield from seconds(PANEL_SETTLE_SECONDS)
+    check('初期FocusはBGM', screen_part(opt, 'Slider_BGM').has_keyboard_focus())
+    yield from still('2_options')
+    for key in ('Enter', 'SpaceBar', 'Gamepad_FaceButton_Right', 'Gamepad_Special_Right'):
+        L.simulate_key_hold(key, 3)
+    check('スライダー上の決定キーで開始しない', state() == S.OPTIONS, state())
+    click_widget(widget_part('OptionsButton'))
+    check('もう一度クリックで閉じる', state() == S.WAITING_FOR_INPUT, state())
+    yield from seconds(PANEL_SETTLE_SECONDS)
+    check('閉じたパネルは非表示', screen_part(opt, 'Slider_BGM') is None or not screen_part(opt, 'Slider_BGM').is_visible()
+          or not [o for o in unreal.ObjectIterator(opt) if o.is_in_viewport() and o.is_visible()])
+    for _ in range(9):
+        click_widget(widget_part('OptionsButton'))
+        yield 1
+    yield from seconds(PANEL_SETTLE_SECONDS)
+    shown = [o for o in unreal.ObjectIterator(opt) if o.is_in_viewport() and o.is_visible()]
+    check('9回連打の後は開いた状態で一致', state() == S.OPTIONS and len(shown) == 1, '%s shown=%d' % (state(), len(shown)))
+    L.simulate_key_hold('Escape', 0)
+    check('Escapeで閉じる', state() == S.WAITING_FOR_INPUT, state())
+    L.simulate_key_hold('Gamepad_FaceButton_Top', 0)
+    check('ゲームパッド△で開く', state() == S.OPTIONS, state())
+    L.simulate_key_hold('Gamepad_FaceButton_Bottom', 0)
+    check('ゲームパッド×で閉じる', state() == S.WAITING_FOR_INPUT, state())
+    L.simulate_key_hold('M', 0)
+    yield from seconds(PANEL_SETTLE_SECONDS)
+
+    # ---- 音量
+    check('SEスライダーの中央をクリック', click(opt, 'Slider_SE'))
+    yield 2
+    check('SEだけが約50%になる', volumes()[0] == 1.0 and 0.4 < volumes()[1] < 0.6, volumes())
+    yield from still('3_options_se50')
+    set_slider('Slider_BGM', 200, 0)
+    set_slider('Slider_SE', 0, 200)
+    check('BGM 0%・SE 100%', volumes() == (0.0, 1.0), volumes())
+    se_only = yield from loudness('b_bgm0_se100')
+    set_slider('Slider_SE', 200, 0)
+    check('BGM 0%・SE 0%', volumes() == (0.0, 0.0), volumes())
+    silent = yield from loudness('c_bgm0_se0')
+    set_slider('Slider_BGM', 0, 200)
+    bgm_only = yield from loudness('d_bgm100_se0')
+    if None not in (both, se_only, silent, bgm_only):
+        check('両方0%は無音', silent < 0.0005, silent)
+        check('BGMだけ消してもSEは鳴る', se_only > 0.001, se_only)
+        check('SEだけ消してもBGMは鳴り、0%から復帰する', bgm_only > 0.001, bgm_only)
+    set_slider('Slider_SE', 0, 200)
+    set_slider('Slider_SE', 6, 0)
+    set_slider('Slider_BGM', 200, 0)
+    chosen = volumes()
+    log('chosen volumes %s' % (chosen,))
+
+    # ---- セーブリセット：中止
+    before, before_progress = save_hash(), progress()
+    open_reset_confirm()
+    check('リセットを押すと確認になる', state() == S.RESET_CONFIRM, state())
+    check('押しただけではセーブが変わらない', save_hash() == before and progress() == before_progress)
+    yield from seconds(PANEL_SETTLE_SECONDS)
+    check('初期Focusはキャンセル', screen_part(dlg, 'Button_No').has_keyboard_focus())
+    yield from still('4_reset_confirm')
+    click_widget(widget_part('OptionsButton'))
+    click_widget(screen_part(opt, 'Slider_SE'))
+    L.simulate_key_hold('M', 0)
+    L.simulate_key_hold('Gamepad_Special_Right', 0)
+    check('確認中は背後を操作できない', state() == S.RESET_CONFIRM and volumes() == chosen, '%s %s' % (state(), volumes()))
+    screen_part(dlg, 'Button_No').set_keyboard_focus()
+    L.simulate_key_hold('Enter', 0)
+    yield 2
+    check('初期Focusのまま決定すると中止', state() == S.OPTIONS and save_hash() == before and progress() == before_progress, state())
+    check('中止後はリセットの項目へFocusが戻る', screen_part(opt, 'ResetButton').has_keyboard_focus())
+    L.simulate_key_hold('Gamepad_FaceButton_Right', 0)
+    yield 2
+    check('ゲームパッド○で確認を開く', state() == S.RESET_CONFIRM, state())
+    L.simulate_key_hold('Gamepad_DPad_Down', 0)
+    check('十字キー下で「削除する」へ移る', screen_part(dlg, 'Button_Yes').has_keyboard_focus())
+    L.simulate_key_hold('Gamepad_FaceButton_Bottom', 0)
+    yield 2
+    check('ゲームパッド×で中止', state() == S.OPTIONS and save_hash() == before, state())
+
+    # ---- セーブリセット：保存失敗
+    w = find_world(TITLE_MAP)
+    unreal.SystemLibrary.execute_console_command(w, 'Boar.Save.SimulateFailure 1')
+    open_reset_confirm()
+    yield 3
+    click(dlg, 'Button_Yes')
+    yield from seconds(PANEL_SETTLE_SECONDS)
+    check('保存失敗は結果画面になる', state() == S.RESET_RESULT, state())
+    check('保存失敗ではディスクもメモリも変わらない', save_hash() == before and progress() == before_progress)
+    yield from still('5_reset_failed')
+    L.simulate_key_hold('Enter', 0)
+    yield 2
+    check('失敗通知を閉じるとパネルへ戻る', state() == S.OPTIONS, state())
+    unreal.SystemLibrary.execute_console_command(w, 'Boar.Save.SimulateFailure 0')
+
+    # ---- セーブリセット：成功
+    open_reset_confirm()
+    yield 3
+    yes = screen_part(dlg, 'Button_Yes')
+    click_widget(yes)
+    click_widget(yes)
+    L.simulate_key_hold('Enter', 0)
+    yield from seconds(PANEL_SETTLE_SECONDS)
+    log('after reset state=%s save %s -> %s' % (state(), before, save_hash()))
+    check('成功するとセーブが初期化される', save_hash() != before and progress() != before_progress, progress())
+    check('リセットで音量は変わらない', volumes() == chosen, volumes())
+    yield from still('6_reset_succeeded')
+    if state() == S.RESET_RESULT:
+        L.simulate_key_hold('Enter', 0)
+        yield 2
+    check('削除の決定でLobbyへ進まない', state() == S.OPTIONS, state())
+    L.simulate_key_hold('Escape', 0)
+    yield from seconds(PANEL_SETTLE_SECONDS)
+    for path in glob.glob(os.path.join(SAVED_DIR, 'Config/*/GameUserSettings.ini')):
+        with open(path, encoding='utf-8-sig', errors='replace') as f:
+            log('ini %s %s' % (os.path.basename(os.path.dirname(path)), [x.strip() for x in f if 'Volume' in x]))
+
+    # ---- 開始とLobby
+    press('Enter', 'Enter (start)', rec)
+    check('閉じた後の決定で開始する', state() == S.TRANSITIONING, state())
+    L.simulate_key_hold('M', 0)
+    click_widget(widget_part('OptionsButton'))
+    check('遷移の開始後はオプションを開けない', state() == S.TRANSITIONING, state())
+    yield from watch_lobby(rec, False, 3000)
+    check('Lobbyでも音量を維持', volumes() == chosen, volumes())
+    check('BGM 0%でもLobbyのBGMは再生状態', audio().is_bgm_playing())
+    yield from loudness('e_lobby_bgm0')
+    audio().set_bgm_volume(1.0)
+    back = yield from loudness('f_lobby_bgm100')
+    check('LobbyのBGMが0%から復帰する', back is None or back > 0.001, back)
+    audio().set_bgm_volume(chosen[0])
+    log('lobby progress %s' % progress())
+    log('RESULT failures=%s' % failures)
+
+
+def scenario_options_restart(rec):
+    yield from wait_title(rec, False)
+    log('restart volumes %s progress %s' % (volumes(), progress()))
+    check('起動し直してもBGM 0%', volumes()[0] == 0.0, volumes())
+    check('起動し直してもSEは途中の値', 0.0 < volumes()[1] < 1.0, volumes())
+    check('起動し直しても進行は初期状態', game().get_special_coin_count() == 0)
+    press('Enter', 'Enter (skip)', rec)
+    yield from wait_state(rec, S.WAITING_FOR_INPUT, False, 600)
+    L.simulate_key_hold('M', 0)
+    yield from seconds(PANEL_SETTLE_SECONDS)
+    yield from still('7_restart_options')
+    # 進行を初期状態に戻した後も、Stageで始められること。
+    unreal.GameplayStatics.open_level(find_world(TITLE_MAP), 'L_Stage01')
+    while find_world('L_Stage01') is None:
+        yield 1
+    yield from seconds(3.0)
+    pawn = unreal.GameplayStatics.get_player_pawn(find_world('L_Stage01'), 0)
+    gadgets = pawn.get_component_by_class(unreal.GadgetComponent) if pawn else None
+    log('stage pawn=%s slots=%s' % (pawn.get_name() if pawn else None, [str(gadgets.get_gadget_slot_class(i)) for i in range(4)] if gadgets else None))
+    log('stage volumes %s' % (volumes_of(find_world('L_Stage01')),))
+    log('RESULT failures=%s' % failures)
+
+
+SCENARIOS = {'options': scenario_options, 'options_restart': scenario_options_restart, 'normal': scenario_normal, 'skip': scenario_skip, 'race': scenario_race, 'perf': scenario_perf, 'timing': scenario_timing}
 
 
 def run():
     name = arg('TitleVerify', 'normal')
-    rec = Recorder(name, name not in ('perf', 'timing'))
+    rec = Recorder(name, name not in ('perf', 'timing', 'options', 'options_restart'))
     log('scenario %s' % name)
     yield from SCENARIOS[name](rec)
     log('shots=%d skipped=%d' % (rec.shot, rec.skipped))
@@ -368,7 +664,7 @@ def finish(err=None):
         st['h'] = None
     if err:
         unreal.log_error('[TitleVerify] ' + err)
-    w = find_world(LOBBY_MAP) or find_world(TITLE_MAP)
+    w = find_world(LOBBY_MAP) or find_world(TITLE_MAP) or find_world('L_Stage01')
     unreal.SystemLibrary.execute_console_command(w, 'quit')
 
 
