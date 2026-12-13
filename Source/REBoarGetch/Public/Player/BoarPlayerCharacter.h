@@ -5,7 +5,7 @@
 #include "Gadget/GadgetBase.h"
 #include "Player/PlayerStamina.h"
 #include "Player/PlayerActionRules.h"
-#include "Component/PlayerAirNetDropComponent.h"
+#include "Player/PlayerAirNetDropComponent.h"
 #include "GameFramework/Character.h"
 #include "BoarPlayerCharacter.generated.h"
 

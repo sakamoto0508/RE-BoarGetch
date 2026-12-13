@@ -4,8 +4,8 @@
 #include "Engine/World.h"
 #include "GameMapsSettings.h"
 #include "Player/BoarPlayerController.h"
-#include "UI/BoarGameOverWidget.h"
-#include "UI/BoarResultWidget.h"
+#include "UI/Gameplay/BoarGameOverWidget.h"
+#include "UI/Gameplay/BoarResultWidget.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarStageEndErrorHandlingTest, "REBoarGetch.Spec.StageEndErrorHandling",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

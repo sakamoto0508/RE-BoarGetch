@@ -1,7 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
-#include "Component/HealPickupPresentationComponent.h"
+#include "Item/HealPickupPresentationComponent.h"
 #include "Component/HealthComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -13,7 +13,7 @@
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Player/BoarPlayerCharacter.h"
-#include "Presentation/HealPickupMotion.h"
+#include "Item/HealPickupMotion.h"
 
 // 回復アイテム（ミニバッテリーセル）の出現・待機・吸い込み演出の回帰テスト。
 // 見た目（跳ね方・光り方・気持ちよさ）はPIEで確認する。ここでは動きの段階、位置がずれないこと、

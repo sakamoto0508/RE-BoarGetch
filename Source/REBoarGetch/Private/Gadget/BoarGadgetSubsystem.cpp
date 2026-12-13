@@ -5,7 +5,7 @@
 #include "Save/BoarSaveGame.h"
 #include "Gadget/GadgetBase.h"
 #include "GadgetDataAsset.h"
-#include "Component/GadgetComponent.h"
+#include "Gadget/GadgetComponent.h"
 #include "Engine/World.h"
 
 UBoarGameInstance *UBoarGadgetSubsystem::GetProgressOwner() const

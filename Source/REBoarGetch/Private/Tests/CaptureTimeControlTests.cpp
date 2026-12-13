@@ -5,7 +5,7 @@
 #include "Boar/BoarMovementComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
-#include "Presentation/CaptureTimeControl.h"
+#include "Capture/CaptureTimeControl.h"
 
 // FCaptureTimeControl・FPresentationAnimRateはWorldもActorも使わないため、経過時間・調整値・Meshの倍率を渡して判定だけを確かめる。
 

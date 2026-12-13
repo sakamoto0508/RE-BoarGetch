@@ -1,9 +1,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
-#include "Component/GadgetComponent.h"
+#include "Gadget/GadgetComponent.h"
 #include "Component/HealthComponent.h"
-#include "UI/BoarHUDPresenterComponent.h"
-#include "UI/BoarHUDWidget.h"
+#include "UI/Gameplay/BoarHUDPresenterComponent.h"
+#include "UI/Gameplay/BoarHUDWidget.h"
 #include "UObject/Package.h"
 
 // UBoarHUDPresenterComponentのうち、HUDの表示状態と、通知の購読先の付け替えを確かめる。

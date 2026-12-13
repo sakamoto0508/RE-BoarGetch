@@ -1,7 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
-#include "Presentation/BoarDataSquash.h"
-#include "Presentation/PlayerTransferProfile.h"
+#include "Presentation/Transfer/BoarDataSquash.h"
+#include "Presentation/Transfer/PlayerTransferProfile.h"
 
 // 潰れ・圧縮（消える側）と展開（現れる側）の大きさの式、決まった長さへの収め方を、値だけで確かめる。
 

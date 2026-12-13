@@ -2,7 +2,7 @@
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
 #include "Audio/BoarAudioTypes.h"
-#include "Component/PlayerFootstepAudioComponent.h"
+#include "Player/PlayerFootstepAudioComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"

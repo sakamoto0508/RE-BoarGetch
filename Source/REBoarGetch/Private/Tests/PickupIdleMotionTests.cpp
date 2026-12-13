@@ -1,7 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
-#include "Presentation/BoarEase.h"
-#include "Presentation/PickupIdleMotion.h"
+#include "Presentation/Common/BoarEase.h"
+#include "Item/PickupIdleMotion.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPickupIdleMotionTest, "REBoarGetch.Spec.Pickup.IdleMotion",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

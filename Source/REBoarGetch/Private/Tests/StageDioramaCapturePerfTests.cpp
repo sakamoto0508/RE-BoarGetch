@@ -4,7 +4,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "UnrealClient.h"
-#include "UI/BoarStagePreviewActor.h"
+#include "UI/StageSelect/BoarStagePreviewActor.h"
 
 // Stage選択ジオラマの撮影負荷の計測。値の合否は判定せず、ログへ出すだけ（実GPUの -game で実行する）。
 //   UnrealEditor.exe <uproject> /Game/Level/L_Lobby_Redesign -game -windowed -ResX=1920 -ResY=1080

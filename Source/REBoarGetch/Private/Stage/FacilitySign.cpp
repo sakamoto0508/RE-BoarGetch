@@ -17,7 +17,7 @@
 #include "UObject/ConstructorHelpers.h"
 #include "Stage/HubPortal.h"
 #include "Archive/BoarArchiveDisplay.h"
-#include "UI/FacilitySignWidget.h"
+#include "UI/Facility/FacilitySignWidget.h"
 
 namespace
 {

@@ -2,7 +2,7 @@
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
 #include "Boar/BoarBase.h"
-#include "Component/CapturePresentationComponent.h"
+#include "Capture/CapturePresentationComponent.h"
 #include "Component/HealthComponent.h"
 #include "Core/BoarInitializationContext.h"
 #include "Engine/Engine.h"

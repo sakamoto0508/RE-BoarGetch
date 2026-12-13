@@ -1,7 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
-#include "UI/BoarStageSelectPresenter.h"
+#include "UI/StageSelect/BoarStageSelectPresenter.h"
 #include "Core/BoarGameInstance.h"
 #include "Save/BoarSaveGame.h"
 #include "Stage/StageConfig.h"

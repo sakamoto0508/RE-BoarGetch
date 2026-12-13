@@ -13,13 +13,13 @@
 #include "Misc/PackageName.h"
 #include "MovieScene.h"
 #include "Stage/BoarLevelTransitionLibrary.h"
-#include "Presentation/LobbyArrivalTypes.h"
+#include "Presentation/StageFlow/LobbyArrivalTypes.h"
 #include "TimerManager.h"
-#include "UI/BoarConfirmationWidget.h"
-#include "UI/BoarTitleOptionsWidget.h"
-#include "UI/BoarTitleWidget.h"
-#include "UI/BoarUIInput.h"
-#include "UI/BoarUILayers.h"
+#include "UI/Common/BoarConfirmationWidget.h"
+#include "UI/Menu/BoarTitleOptionsWidget.h"
+#include "UI/Menu/BoarTitleWidget.h"
+#include "UI/Common/BoarUIInput.h"
+#include "UI/Common/BoarUILayers.h"
 
 namespace
 {

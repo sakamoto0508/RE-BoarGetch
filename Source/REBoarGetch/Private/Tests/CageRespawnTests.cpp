@@ -2,7 +2,7 @@
 #include "Misc/AutomationTest.h"
 #include "Boar/BoarBase.h"
 #include "Cage/Cage.h"
-#include "Component/CaptureComponent.h"
+#include "Capture/CaptureComponent.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
 

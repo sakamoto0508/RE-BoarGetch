@@ -5,8 +5,8 @@
 #include "EngineUtils.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "UI/BoarStagePreviewActor.h"
-#include "UI/StageDioramaCache.h"
+#include "UI/StageSelect/BoarStagePreviewActor.h"
+#include "UI/StageSelect/StageDioramaCache.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStageDioramaCacheTest, "REBoarGetch.Spec.StageDiorama.CacheLifetime",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

@@ -1,8 +1,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
-#include "Component/PlayerAirNetDropComponent.h"
-#include "Component/PlayerJumpDustComponent.h"
+#include "Player/PlayerAirNetDropComponent.h"
+#include "Player/PlayerJumpDustComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"

@@ -1,6 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
-#include "Presentation/BoarEase.h"
+#include "Presentation/Common/BoarEase.h"
 
 // FBoarEaseはWorldもActorも使わないため、進みを渡して値だけを確かめる（期待値はDOTweenの式で手計算した値）。
 

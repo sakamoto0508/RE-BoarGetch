@@ -1,5 +1,5 @@
 #include "Stage/NetPracticeBoar.h"
-#include "Component/CaptureComponent.h"
+#include "Capture/CaptureComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Components/CapsuleComponent.h"

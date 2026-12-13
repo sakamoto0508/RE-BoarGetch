@@ -7,7 +7,7 @@
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Stage/BoarSpawnPoint.h"
-#include "Stage/SpecialCoin.h"
+#include "Item/SpecialCoin.h"
 #include "Stage/StageConfig.h"
 
 bool BoarStageSpawner::SpawnConfiguredBoars(UWorld* World, const UStageConfig* StageConfig)

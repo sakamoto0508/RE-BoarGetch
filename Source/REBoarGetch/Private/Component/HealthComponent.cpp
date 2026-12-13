@@ -42,7 +42,6 @@ void UHealthComponent::ResetHealth()
 
 bool UHealthComponent::CanHeal() const
 {
-	// 満タンではHealしても上限で変化しないため、アイテムを消費させない。
 	return bHealthInitialized && !IsDead() && CurrentHealth <= MaxHealth && ABoarGameMode::IsStageProgressAllowed(this);
 }
 

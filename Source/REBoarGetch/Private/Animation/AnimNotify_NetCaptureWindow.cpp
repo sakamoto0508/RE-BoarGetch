@@ -2,7 +2,7 @@
 #include "REBoarGetch.h"
 
 #include "Animation/ActiveMontageInstanceScope.h"
-#include "Component/GadgetComponent.h"
+#include "Gadget/GadgetComponent.h"
 #include "Gadget/NetGadget.h"
 #include "Player/BoarPlayerCharacter.h"
 #include "Components/SkeletalMeshComponent.h"

@@ -1,7 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
-#include "Component/GadgetComponent.h"
+#include "Gadget/GadgetComponent.h"
 #include "Core/BoarInitializationContext.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"

@@ -1,7 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Camera/CameraComponent.h"
-#include "Presentation/CaptureCamera.h"
+#include "Capture/CaptureCamera.h"
 
 // FCaptureCameraはWorldもActorも使わないため、Bounds・向き・Sweepの結果を渡して計算だけを確かめる。
 

@@ -1,5 +1,5 @@
 #include "Gadget/GadgetBase.h"
-#include "Component/GadgetComponent.h"
+#include "Gadget/GadgetComponent.h"
 #include "Interaction/AttackActivatable.h"
 #include "TimerManager.h"
 #include "Engine/World.h"

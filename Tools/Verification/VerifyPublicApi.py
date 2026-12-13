@@ -15,12 +15,12 @@ parser.add_argument('--stage-select', action='store_true')
 args = parser.parse_args()
 baseline = args.baseline
 files = [
-    'Public/UI/BoarLoadoutWidget.h', 'Private/Core/BoarGameInstance.h',
+    'Public/UI/Facility/BoarLoadoutWidget.h', 'Private/Core/BoarGameInstance.h',
     'Public/Core/BoarGameMode.h', 'Public/Player/BoarPlayerController.h',
-    'Public/Component/GadgetComponent.h',
+    'Public/Gadget/GadgetComponent.h',
 ]
 if args.stage_select:
-    files += ['Public/UI/BoarLobbyWidget.h', 'Public/Stage/StageEntrance.h']
+    files += ['Public/UI/Menu/BoarLobbyWidget.h', 'Public/Stage/StageEntrance.h']
 
 def declarations(text, macro):
     result = {}
@@ -42,6 +42,13 @@ def declarations(text, macro):
     return result
 
 def old_text(file):
+    # Resolve the same header in baselines predating the folder move.
+    if file in ('Public/UI/Facility/BoarLoadoutWidget.h', 'Public/UI/Menu/BoarLobbyWidget.h',
+                'Public/Gadget/GadgetComponent.h'):
+        if subprocess.run(['git', 'cat-file', '-e', f'{baseline}:Source/REBoarGetch/{file}'],
+                          cwd=repo, stderr=subprocess.DEVNULL).returncode:
+            folder = 'UI' if file.startswith('Public/UI/') else 'Component'
+            file = f'Public/{folder}/{Path(file).name}'
     return subprocess.check_output(
         ['git', 'show', f'{baseline}:Source/REBoarGetch/{file}'], cwd=repo
     ).decode('utf-8-sig').replace('\r\n', '\n')

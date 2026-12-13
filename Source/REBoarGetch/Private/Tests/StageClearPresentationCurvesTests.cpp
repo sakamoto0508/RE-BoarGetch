@@ -1,6 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
-#include "Presentation/StageClearPresentationCurves.h"
+#include "Presentation/StageFlow/StageClearPresentationCurves.h"
 
 // FStageClearPresentationCurvesはWorldもActorも使わないため、壁の判定結果・経過時間・調整値を渡して値だけを確かめる。
 

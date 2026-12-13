@@ -1,5 +1,5 @@
 #include "Core/BoarGadgetLoadoutInitializer.h"
-#include "Component/GadgetComponent.h"
+#include "Gadget/GadgetComponent.h"
 #include "Core/BoarGameInstance.h"
 #include "Core/BoarFacilityGameMode.h"
 #include "Gadget/BoarGadgetSubsystem.h"

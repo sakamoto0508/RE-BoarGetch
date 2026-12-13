@@ -1,6 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
-#include "UI/StageDioramaFraming.h"
+#include "UI/StageSelect/StageDioramaFraming.h"
 
 // FStageDioramaFramingはWorldもActorも使わないため、Boundsとカメラ設定を渡して配置だけを確かめる。
 

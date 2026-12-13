@@ -8,11 +8,11 @@
 #include "Save/BoarSaveGame.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
-#include "UI/BoarLoadoutPresenter.h"
+#include "UI/Facility/BoarLoadoutPresenter.h"
 #include "Player/BoarPlayerController.h"
 #include "Player/BoarPlayerCharacter.h"
 #include "Kismet/GameplayStatics.h"
-#include "Component/GadgetComponent.h"
+#include "Gadget/GadgetComponent.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarGadgetProgressTest, "REBoarGetch.Spec.GadgetProgressAndLoadout",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
