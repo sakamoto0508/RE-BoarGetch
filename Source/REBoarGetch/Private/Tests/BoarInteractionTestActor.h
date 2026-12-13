@@ -35,3 +35,14 @@ public:
 			OnInteraction();
 	}
 };
+
+/** 単独のテストWorldでも、リモート操作のPawnが施設を起動しないことを検証します。 */
+UCLASS(NotPlaceable, NotBlueprintable, Transient)
+class ABoarRemoteInteractionTestController : public APlayerController
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool IsEditorOnly() const override { return true; }
+	virtual bool IsLocalController() const override { return false; }
+};

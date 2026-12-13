@@ -3,7 +3,6 @@
 #include "GameFramework/Actor.h"
 #include "Interaction/BoarInteractable.h"
 #include "Stage/BoarLevelTransitionLibrary.h"
-#include "Audio/BoarAudioTypes.h"
 #include "HubPortal.generated.h"
 class UBoxComponent;
 class UBoarLoopingSoundComponent;
@@ -129,7 +128,6 @@ private:
     void RefreshTestPreview(FName GadgetId);
     /** このポータルからの遷移を要求済みか。 */
     bool bTravelRequested=false;
-    void PlayPortalSound(EBoarPortalSound Sound) const;
     void Activate(class ABoarPlayerController* Controller);
 
     UFUNCTION()
