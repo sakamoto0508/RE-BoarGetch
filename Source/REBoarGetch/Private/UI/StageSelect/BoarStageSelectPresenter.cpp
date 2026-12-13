@@ -86,6 +86,7 @@ FBoarStageSelectViewData UBoarStageSelectPresenter::GetStage(int32 Index) const
 	Data.Description = Stage->Description;
 	Data.TargetCaptureCount = Stage->TargetCaptureCount;
 	Data.Thumbnail = Stage->Thumbnail;
+	Data.Photo = Stage->Photo;
 	Data.PreviewActorClass = Stage->PreviewActorClass;
 	Data.bUnlocked = IsUnlocked(Stage);
 	Data.bCleared = Save && Save->ClearedStageIds.Contains(Stage->StageId);

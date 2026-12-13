@@ -2,7 +2,7 @@
 
   sh Tools/Verification/run_ue_gui.sh "$PWD/SourceArt/StageSelectUI/Thumbnails/verify_stage_thumbnails.py"
 
-1. 通常: 中央・隣のカードがジオラマ（MaterialInstanceDynamic）で描かれ、Mission Dataの小枠のImageが畳まれていること。
+1. 通常: 中央・隣のカードがジオラマ（MaterialInstanceDynamic）で描かれ、Mission Dataの小枠にサムネイルが使われていないこと（小枠はステージ写真）。
 2. フォールバック: 読み込んだStageConfigのPreviewActorClassをメモリ上だけ外し、カードが対応する静止画になること。
    ステージを切り替えても静止画が一致すること（Stage番号はText_StageNumberが変数でないため画像で確認する）。終了時にPreviewActorClassと解放条件を戻す。
 出力: Saved/Verification/StageThumbnail/verify/*.png（1920×1080 と比較用 960×540）, results.json"""
@@ -13,7 +13,7 @@ import unreal
 
 L = unreal.BoarUIAuthoringLibrary
 DT = 1.0 / 60.0
-WIDGET = '/Game/BP/Widget/WBP_LobbyStageSelect_CRT'
+WIDGET = '/Game/BP/WBP/Lobby/WBP_LobbyStageSelect_CRT'
 STAGES = ('/Game/DataAssets/StageConfig/DA_Stage01Config', '/Game/DataAssets/StageConfig/DA_Stage02StageConfig')
 THUMBS = ('/Game/UI/StagePreview/T_StageThumbnail_Stage01', '/Game/UI/StagePreview/T_StageThumbnail_Stage02')
 SAVED_DIR = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir())
@@ -87,7 +87,7 @@ def main():
         snap = snapshot(widget, 'normal_stage01')
         check('normal_current_is_diorama', snap['Current']['class'] == 'MaterialInstanceDynamic', snap['Current'])
         check('normal_next_is_diorama', snap['Next']['class'] == 'MaterialInstanceDynamic', snap['Next'])
-        check('normal_info_panel_has_no_thumbnail', snap['info_thumbnail']['resource'] not in thumb_paths and 'COLLAPSED' in snap['info_thumbnail']['visibility'], snap['info_thumbnail'])
+        check('normal_info_panel_has_no_thumbnail', snap['info_thumbnail']['resource'] not in thumb_paths, snap['info_thumbnail'])
         L.call_verification_function(widget, 'NextStage')
         render(widget, 120, 'normal_stage02')
         snap = snapshot(widget, 'normal_stage02')
@@ -105,7 +105,7 @@ def main():
         snap = snapshot(widget, 'fallback_stage01')
         check('fallback_s1_current_is_thumbnail', snap['Current']['resource'] == thumb_paths[0], snap['Current'])
         check('fallback_s1_next_is_stage02_thumbnail', snap['Next']['resource'] == thumb_paths[1], snap['Next'])
-        check('fallback_s1_info_panel_has_no_thumbnail', snap['info_thumbnail']['resource'] not in thumb_paths and 'COLLAPSED' in snap['info_thumbnail']['visibility'], snap['info_thumbnail'])
+        check('fallback_s1_info_panel_has_no_thumbnail', snap['info_thumbnail']['resource'] not in thumb_paths, snap['info_thumbnail'])
         check('fallback_spawns_no_preview', len(unreal.GameplayStatics.get_all_actors_of_class(
             unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world(), unreal.BoarStagePreviewActor)) == 0)
 

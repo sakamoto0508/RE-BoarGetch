@@ -254,6 +254,15 @@ void UBoarLobbyWidget::RefreshSelectedStage()
 				? ESlateVisibility::SelfHitTestInvisible
 				: ESlateVisibility::Collapsed);
 	}
+	if (StagePhotoImage)
+	{
+		UTexture2D* Photo = Data.Photo.LoadSynchronous();
+		// 枠の大きさはWBP側で決めるため、テクスチャの大きさに合わせない。
+		StagePhotoImage->SetBrushFromTexture(Photo, false);
+		StagePhotoImage->SetVisibility(Photo
+				? ESlateVisibility::SelfHitTestInvisible
+				: ESlateVisibility::Collapsed);
+	}
 
 	if (StartStageButton)
 		StartStageButton->SetIsEnabled(Data.bCanStart);
@@ -298,6 +307,7 @@ void UBoarLobbyWidget::ResolveWidgetReferences()
 	StageDescriptionText = ResolveLobbyWidget<UTextBlock>(WidgetTree, StageDescriptionTextWidgetName);
 	TargetCaptureCountText = ResolveLobbyWidget<UTextBlock>(WidgetTree, TargetCaptureCountTextWidgetName);
 	StageThumbnailImage = ResolveLobbyWidget<UImage>(WidgetTree, StageThumbnailImageWidgetName);
+	StagePhotoImage = ResolveLobbyWidget<UImage>(WidgetTree, StagePhotoImageWidgetName);
 	StartStageButton = ResolveLobbyWidget<UButton>(WidgetTree, StartStageButtonWidgetName);
 	CancelButton = ResolveLobbyWidget<UButton>(WidgetTree, CancelButtonWidgetName);
 }

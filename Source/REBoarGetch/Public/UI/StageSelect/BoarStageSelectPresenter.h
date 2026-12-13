@@ -50,6 +50,8 @@ struct FBoarStageSelectViewData
 	bool bCanStart = false;
 	/** ステージのサムネイルへのソフト参照。読み込みはViewが担当する。 */
 	TSoftObjectPtr<UTexture2D> Thumbnail;
+	/** ステージ内を撮影した写真へのソフト参照。読み込みはViewが担当する。 */
+	TSoftObjectPtr<UTexture2D> Photo;
 	/** Viewがミニチュアを生成するためのActorクラス。 */
 	TSoftClassPtr<ABoarStagePreviewActor> PreviewActorClass;
 };

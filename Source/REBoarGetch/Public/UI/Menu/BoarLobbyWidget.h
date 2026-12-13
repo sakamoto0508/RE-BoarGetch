@@ -181,6 +181,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|Lobby Widget References")
 	FName StageThumbnailImageWidgetName;
 
+	/** ステージ写真（StageConfig.Photo）を表示する任意名のImageです。写真がないステージでは畳みます。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|Lobby Widget References")
+	FName StagePhotoImageWidgetName;
+
 	/** ステージ開始用の任意名Buttonです。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|Lobby Widget References")
 	FName StartStageButtonWidgetName;
@@ -332,6 +336,10 @@ private:
 	/** 選択中のステージのサムネイルを表示する画像。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UImage> StageThumbnailImage;
+
+	/** 選択中のステージの写真を表示する画像。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> StagePhotoImage;
 
 	/** 選択中のステージへ出発するボタン。 */
 	UPROPERTY(Transient)
