@@ -23,9 +23,7 @@
 #include "GameMapsSettings.h"
 #include "Misc/PackageName.h"
 #include "UI/BoarUIFlowComponent.h"
-#include "Core/BoarFacilityGameMode.h"
-#include "Stage/HubPortal.h"
-#include "Stage/StageEntrance.h"
+#include "Interaction/BoarInteractable.h"
 #include "Stage/BoarLevelTransitionLibrary.h"
 
 #include "GameFramework/CharacterMovementComponent.h"
@@ -808,28 +806,32 @@ void ABoarPlayerController::OpenFacilityMenu(bool bArchive)
 
 void ABoarPlayerController::InteractWithFacility()
 {
-	if (!CanProcessGameplayInput() || !GetPawn() || bIsGadgetModifierHeld ||
-		GetWorld()->GetAuthGameMode<ABoarGameMode>())
+	if (!IsValid(this) || bInteractingWithFacility || !CanProcessGameplayInput() || bIsGadgetModifierHeld ||
+		!GetWorld() || GetWorld()->GetAuthGameMode<ABoarGameMode>())
 		return;
 
-	TArray<AActor*> Nearby;
-	GetPawn()->GetOverlappingActors(Nearby);
-	AActor* Nearest = nullptr;
+	APawn* PlayerPawn = GetPawn();
+	if (!IsValid(PlayerPawn))
+		return;
 
+	TGuardValue<bool> Guard(bInteractingWithFacility, true);
+	TArray<AActor*> Nearby;
+	PlayerPawn->GetOverlappingActors(Nearby);
+	AActor* Nearest = nullptr;
 	for (AActor* Actor : Nearby)
 	{
-		const auto* Portal = Cast<AHubPortal>(Actor);
-		const auto* Entrance = Cast<AStageEntrance>(Actor);
-		const bool bEligible = (Portal && Portal->bRequiresInteraction) || (Entrance && Entrance->CanInteract(this));
-		if (bEligible && (!Nearest || GetPawn()->GetSquaredDistanceTo(Actor) < GetPawn()->
-			GetSquaredDistanceTo(Nearest)))
+		const auto* Candidate = IsValid(Actor) ? Cast<IBoarInteractable>(Actor) : nullptr;
+		if (!Candidate || !Candidate->CanInteract(this))
+			continue;
+
+		// 等距離ならOverlap配列で先に見つけた対象を維持する。
+		if (!IsValid(Nearest) || PlayerPawn->GetSquaredDistanceTo(Actor) < PlayerPawn->GetSquaredDistanceTo(Nearest))
 			Nearest = Actor;
 	}
 
-	if (auto* Portal = Cast<AHubPortal>(Nearest))
-		Portal->Interact(this);
-	else if (auto* Entrance = Cast<AStageEntrance>(Nearest))
-		Entrance->Interact(this);
+	// 実行先でLevel遷移やActor破棄が起こり得るため、実行後は候補に触れない。
+	if (IsValid(Nearest) && IsValid(this) && IsValid(PlayerPawn) && GetPawn() == PlayerPawn)
+		CastChecked<IBoarInteractable>(Nearest)->Interact(this);
 }
 
 void ABoarPlayerController::OpenArchiveDisplaySelection()

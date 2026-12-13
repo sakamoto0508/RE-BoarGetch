@@ -78,8 +78,9 @@ void AStageEntrance::HandleTriggerBeginOverlap(
 
 bool AStageEntrance::CanInteract(const APlayerController* Controller) const
 {
-    return bRequiresInteraction && !LobbyWidget && !bTravelRequested && Controller &&
-        Controller->IsLocalController() && Controller->GetPawn() && Trigger->IsOverlappingActor(Controller->GetPawn());
+	return bRequiresInteraction && !LobbyWidget && !bTravelRequested && IsValid(Controller) &&
+		Controller->IsLocalController() && IsValid(Controller->GetPawn()) && IsValid(Trigger) &&
+		Trigger->IsOverlappingActor(Controller->GetPawn());
 }
 void AStageEntrance::Interact(APlayerController* Controller)
 {

@@ -73,7 +73,7 @@ void AHubPortal::Enter(UPrimitiveComponent*, AActor* Other, UPrimitiveComponent*
 
 void AHubPortal::Activate(ABoarPlayerController* PC)
 {
-	if (!PC || !PC->IsLocalController() || bTravelRequested)
+	if (!IsValid(PC) || !PC->IsLocalController() || bTravelRequested)
 		return;
 
 	TSoftObjectPtr<UWorld> TravelDestination = GetTravelDestination();
@@ -149,19 +149,33 @@ void AHubPortal::BeginPlay()
 	}
 }
 
-void AHubPortal::Interact(ABoarPlayerController* Controller)
+bool AHubPortal::CanInteract(const APlayerController* Controller) const
 {
-	if (!bRequiresInteraction || !Controller || !Controller->IsLocalController() ||
-		!Controller->GetPawn() || !Trigger->IsOverlappingActor(Controller->GetPawn()))
+	// 手前の入力型Portalが起動を拒否しても、奥の施設に同じ入力を渡さない。遷移先はActivateで検証する。
+	return bRequiresInteraction && IsValid(Controller) && Controller->IsA<ABoarPlayerController>();
+}
+
+ABoarPlayerController* AHubPortal::GetInteractingPlayer(APlayerController* Controller) const
+{
+	if (!CanInteract(Controller) || bTravelRequested || !Controller->IsLocalController() ||
+		!IsValid(Controller->GetPawn()) || !IsValid(Trigger) || !Trigger->IsOverlappingActor(Controller->GetPawn()))
+		return nullptr;
+	return Cast<ABoarPlayerController>(Controller);
+}
+
+void AHubPortal::Interact(APlayerController* Controller)
+{
+	auto* PC = GetInteractingPlayer(Controller);
+	if (!PC)
 		return;
 	if (Action == EHubPortalAction::Loadout || Action == EHubPortalAction::Archive)
 	{
 		// 入力を押しただけでは鳴らさず、範囲内のローカルPlayerの操作が受理された時だけ鳴らす。
 		PlayPortalSound(EBoarPortalSound::InteractAccepted);
-		Controller->OpenFacilityMenu(Action == EHubPortalAction::Archive);
+		PC->OpenFacilityMenu(Action == EHubPortalAction::Archive);
 	}
 	else
-		Activate(Controller);
+		Activate(PC);
 }
 
 void AHubPortal::PlayPortalSound(EBoarPortalSound Sound) const

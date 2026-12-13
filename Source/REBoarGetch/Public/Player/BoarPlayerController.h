@@ -165,6 +165,7 @@ private:
 	mutable bool bLobbyLevelFallbackReported = false;
 	friend class UBoarUIFlowComponent;
 	friend class FCaptureCameraInputLockTest;
+	friend class FBoarFacilityInteractionTest;
 
 	/** 画面遷移とメニューの入力モードを担当するコンポーネント。 */
 	UPROPERTY(Transient)
@@ -181,6 +182,9 @@ private:
 	/** 施設で有効にする入力Mapping Context。 */
 	UPROPERTY(EditDefaultsOnly, Category="Input")
 	TObjectPtr<UInputMappingContext> FacilityMappingContext;
+
+	/** UI生成やDelegateから同じ入力処理へ同期的に再入するのを防ぎます。 */
+	bool bInteractingWithFacility = false;
 
 	void InteractWithFacility();
 	void CloseFacilityMenuInput();
