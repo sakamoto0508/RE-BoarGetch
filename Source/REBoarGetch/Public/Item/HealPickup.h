@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/Actor.h"
+#include "Item/PickupBase.h"
 #include "HealPickup.generated.h"
 
 class ABoarPlayerCharacter;
@@ -16,7 +16,7 @@ struct FHitResult;
  * 見た目の出現・待機・吸い込みは子のUHealPickupPresentationComponentが担当し、あれば吸い込みを終えてから消えます。
  */
 UCLASS()
-class REBOARGETCH_API AHealPickup : public AActor
+class REBOARGETCH_API AHealPickup : public APickupBase
 {
 	GENERATED_BODY()
 
@@ -66,8 +66,9 @@ private:
 	UFUNCTION()
 	void OnWaitingHealthChanged(float CurrentHealth, float MaxHealth);
 
-	/** 回復できる時だけ1回だけ回復して消えます。回復しなかった時はfalseで、取得済みにはしません。 */
-	bool TryCollect(ABoarPlayerCharacter* Player);
+	virtual bool TryCommitPickup(ABoarPlayerCharacter& Player) override;
+	virtual void OnPickupSucceeded(ABoarPlayerCharacter& Player) override;
+	virtual void DisablePickupCollision() override;
 
 	/** Playerが離れるまで、そのHP変化で取得を再判定します。 */
 	void BeginWaiting(ABoarPlayerCharacter* Player);
@@ -92,9 +93,6 @@ private:
 	/** 取得時に取得位置で鳴らすSEです。未設定なら無音です。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup|Audio", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<class USoundBase> PickupSound;
-
-	/** 回復が成立したか。同期Delegateからの再入や重なったOverlapで二重に回復させないため。 */
-	bool bCollected = false;
 
 	/** 満タン等で取得を見送り、接触したままのプレイヤーのHP。購読の解除先で、寿命は延ばしません。 */
 	TWeakObjectPtr<UHealthComponent> WaitingHealth;

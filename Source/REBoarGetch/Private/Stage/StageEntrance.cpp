@@ -1,7 +1,7 @@
 #include "Stage/StageEntrance.h"
 #include "REBoarGetch.h"
 #include "UI/BoarUILayers.h"
-#include "Audio/BoarAudioManagerSubsystem.h"
+#include "Stage/BoarFacilityInteraction.h"
 #include "Audio/BoarLoopingSoundComponent.h"
 #include "Engine/GameInstance.h"
 
@@ -9,7 +9,6 @@
 #include "Components/SceneComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
-#include "Kismet/GameplayStatics.h"
 #include "Stage/StageConfig.h"
 #include "Stage/BoarLevelTransitionLibrary.h"
 #include "Misc/PackageName.h"
@@ -35,9 +34,7 @@ AStageEntrance::AStageEntrance()
 
 	// 既定の判定範囲（cm）。入口ごとの大きさはBP／配置側のComponentで調整する。
 	Trigger->SetBoxExtent(FVector(150.0f, 150.0f, 120.0f));
-	Trigger->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	Trigger->SetCollisionResponseToAllChannels(ECR_Ignore);
-	Trigger->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+	BoarFacilityInteraction::ConfigurePawnTrigger(*Trigger);
 	Trigger->OnComponentBeginOverlap.AddDynamic(this, &AStageEntrance::HandleTriggerBeginOverlap);
 	Trigger->OnComponentEndOverlap.AddDynamic(this, &AStageEntrance::HandleTriggerEndOverlap);
 
@@ -67,31 +64,30 @@ void AStageEntrance::HandleTriggerBeginOverlap(
 	(void)bFromSweep;
 	(void)SweepResult;
 
-	// AI PawnやRemote ControllerではUIを生成せず、ローカルプレイヤーだけを対象にする。
-	const APawn* Pawn = Cast<APawn>(OtherActor);
-	APlayerController* PlayerController = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
-	if (!bRequiresInteraction && PlayerController && PlayerController->IsLocalController())
-	{
-		ShowStageSelection(PlayerController);
-	}
+	if (bRequiresInteraction)
+		return;
+
+	if (auto* PC = BoarFacilityInteraction::GetLocalPlayer(OtherActor))
+		ShowStageSelection(PC);
 }
 
 bool AStageEntrance::CanInteract(const APlayerController* Controller) const
 {
-    return bRequiresInteraction && !LobbyWidget && !bTravelRequested && Controller &&
-        Controller->IsLocalController() && Controller->GetPawn() && Trigger->IsOverlappingActor(Controller->GetPawn());
+	// 入口は候補選択時から範囲を確認する。入力型Portalは選択後にのみ確認する。
+	return bRequiresInteraction && !LobbyWidget && !bTravelRequested &&
+		BoarFacilityInteraction::IsLocalPlayerInRange(Controller, Trigger);
 }
+
 void AStageEntrance::Interact(APlayerController* Controller)
 {
-    if(CanInteract(Controller))
-    {
-        // 範囲内での操作が受理された時だけ鳴らす（Stage SelectのUI SEはLobby Widgetが鳴らす）。
-        if (UGameInstance* GI = GetGameInstance())
-            if (auto* Audio = GI->GetSubsystem<UBoarAudioManagerSubsystem>())
-                Audio->PlayPortalSound(this, EBoarPortalSound::InteractAccepted);
-    	ShowStageSelection(Controller);
-    }
+	if (!CanInteract(Controller))
+		return;
+
+	// 範囲内での操作が受理された時だけ鳴らす。画面内の操作音はLobby Widgetが担当する。
+	BoarFacilityInteraction::PlayPortalSound(*this, EBoarPortalSound::InteractAccepted);
+	ShowStageSelection(Controller);
 }
+
 void AStageEntrance::HandleTriggerEndOverlap(
 	UPrimitiveComponent* OverlappedComponent,
 	AActor* OtherActor,
@@ -235,9 +231,7 @@ void AStageEntrance::HandleStageStartRequested(UStageConfig* RequestedStageConfi
 	bTravelRequested = true;
 
 	// 遷移が確定した時点で1回だけ鳴らす（BGMの切替は遷移先のGameModeが行う）。
-	if (UGameInstance* GI = GetGameInstance())
-		if (auto* Audio = GI->GetSubsystem<UBoarAudioManagerSubsystem>())
-			Audio->PlayPortalSound(this, EBoarPortalSound::Activate);
+	BoarFacilityInteraction::PlayPortalSound(*this, EBoarPortalSound::Activate);
 
 	if (LobbyWidget)
 	{

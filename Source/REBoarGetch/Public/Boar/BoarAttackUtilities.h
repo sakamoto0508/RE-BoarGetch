@@ -3,6 +3,15 @@
 #include "CoreMinimal.h"
 
 class ABoarBase;
+struct FBoarChargeAttackExecutor;
+
+/** Taskが対象固有の処理を行うために必要な、このTickの結果です。 */
+enum class EBoarAttackStep : uint8
+{
+	Running,
+	RetreatStarted,
+	Completed
+};
 
 /**
  * 攻撃開始前の移動設定の控えと、攻撃が書き換えた移動速度の記録です。攻撃の終わり（完了・中断のどちらでも）に戻します。
@@ -24,7 +33,7 @@ struct FBoarAttackMovementSnapshot
 
 /**
  * 突進攻撃（檻への攻撃・プレイヤーへの攻撃）のTaskが共通で使う処理です。
- * 段階の進め方と攻撃対象の扱いは各Taskが決め、ここは移動設定の控え・向き直り・突進／後退の開始と後片付けだけを行います。
+ * 進行判定はExecutor、対象の選択・命中・Cooldownは各Taskが担当し、ここで移動と演出に反映します。
  * 時間と距離の判定はWorldを使わない計算として分けてあり、テストから直接確かめられます。
  */
 struct REBOARGETCH_API FBoarAttackUtilities
@@ -57,6 +66,16 @@ struct REBOARGETCH_API FBoarAttackUtilities
 	//-------------------------------------------------
 	// Boarへの適用
 	//-------------------------------------------------
+
+	/** 移動設定を控え、追跡を止めて予兆を開始します。 */
+	static void BeginAttack(ABoarBase& Boar, FBoarChargeAttackExecutor& Attack, FBoarAttackMovementSnapshot& Movement);
+
+	/** 1Tickで最大1段階だけ進めます。ToTargetは水平単位方向で、硬直中の零方向は旋回なしです。 */
+	static EBoarAttackStep TickAttack(ABoarBase& Boar, FBoarChargeAttackExecutor& Attack,
+		FBoarAttackMovementSnapshot& Movement, float DeltaTime, const FVector& ToTarget, bool bTargetEnded = false);
+
+	/** 未実施の復元と終了通知を消費します。予兆・突進の中断を通知した場合だけtrueです。 */
+	static bool FinishAttack(ABoarBase* Boar, FBoarChargeAttackExecutor& Attack, FBoarAttackMovementSnapshot& Movement);
 
 	/** 旋回速度の範囲で指定方向へ向き直らせます。方向が零なら何もしません。 */
 	static void TurnTowards(ABoarBase& Boar, const FVector& Direction, float DeltaTime);

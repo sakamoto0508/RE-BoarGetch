@@ -174,6 +174,9 @@ public:
 	/** 突進中に歩行不可面（プレイヤー・壁など）と接触したか返します。 */
 	bool HasChargeBlockingHit() const { return bChargeBlockingHit; }
 
+	/** 今回の突進で対象の檻の有効な壁に接触したかを返します。 */
+	bool HasChargeHitCage(const ACage& Cage) const;
+
 	/**
 	 * プレイヤーへの攻撃（突進）が当たる状態かを返します。予兆・後退・硬直・逃走・徘徊中の接触はダメージになりません。
 	 * プレイヤー側の接触処理（HandleBoarContact）がダメージ・スタンを与えるかの判定に使います。
@@ -543,6 +546,9 @@ private:
 
 	/** 突進中に歩行不可面と接触したかです。 */
 	bool bChargeBlockingHit = false;
+
+	/** 同一フレームの別の衝突で対象の壁を見失わないよう、突進中だけ接触した檻の壁を弱参照します。 */
+	TArray<TWeakObjectPtr<UPrimitiveComponent>, TInlineAllocator<1>> ChargeCageWalls;
 
 	/** 認識中のプレイヤーです。 */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Boar|AI", meta = (AllowPrivateAccess = "true"))

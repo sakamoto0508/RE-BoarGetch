@@ -1,6 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
-#include "Components/ActorComponent.h"
+#include "Component/BoarPresentationComponentBase.h"
 #include "StageClearPresentationComponent.generated.h"
 
 class AStageClearPresentationDirector;
@@ -23,7 +23,7 @@ enum class EStageClearPresentationPhase : uint8
 // Clear判定・保存・Result表示の可否はGameModeが所有し、このComponentとBPは関与しません。GameOverでは使用しません。
 /** クリア確定からResult表示まで、捕獲待ちと勝利演出の進行を管理する。 */
 UCLASS(ClassGroup=(Presentation), meta=(BlueprintSpawnableComponent))
-class REBOARGETCH_API UStageClearPresentationComponent : public UActorComponent
+class REBOARGETCH_API UStageClearPresentationComponent : public UBoarPresentationComponentBase
 {
  GENERATED_BODY()
 
@@ -32,7 +32,7 @@ public:
  /** GameModeから1回だけ呼びます。開始できない場合はfalseを返し、呼び出し側は従来どおり即時完了します。 */
  bool StartPresentation();
  /** 再生中の演出を中断し、演出BPを破棄します（見た目はBP側EndPlayで復元されます）。 */
- void CancelPresentation();
+ virtual void CancelPresentation() override;
  /** Result表示時にControllerから呼び、演出BPへ通知します（Result BGMなど）。 */
  void NotifyResultShown();
 
@@ -63,10 +63,10 @@ public:
 
 protected:
  virtual void BeginPlay() override;
- virtual void EndPlay(const EEndPlayReason::Type Reason) override;
  virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
+	friend class FBoarPresentationLifecycleTest;
  friend class FStagePresentationReentryTest;
  void BeginDirector();
  void Finish();

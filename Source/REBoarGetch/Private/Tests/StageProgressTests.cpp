@@ -91,6 +91,7 @@ bool FRunProgressTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("NEWは新個体のみ"), Run.NewBoarUniqueIds.Contains(TEXT("S1_B02")));
 	TestEqual(TEXT("NEWコイン"), Run.NewSpecialCoinIds.Num(), 1);
 	TestEqual(TEXT("NEW確定だけではSaveを変更しない"), Save->CapturedBoarUniqueIds.Num(), 1);
+	TestEqual(TEXT("確定前に保存コインは増えない"), Save->SpecialCoinIds.Num(), 1);
 	TestTrue(TEXT("Clear候補へ反映"), Save->MergeClearedRun(Run));
 	Save->FreezeRunResult(Run);
 	TestEqual(TEXT("保存後もNEWを保持"), Run.NewBoarUniqueIds.Num(), 1);
@@ -107,6 +108,8 @@ bool FRunProgressTest::RunTest(const FString& Parameters)
 	if (!TestNotNull(TEXT("復元"), Restored))
 		return false;
 
+	TestEqual(TEXT("保存コインは重複を除いた累計"), Restored->SpecialCoinIds.Num(), 2);
+	TestTrue(TEXT("新規コインIDを復元"), Restored->SpecialCoinIds.Contains(TEXT("S1_C02")));
 	TestEqual(TEXT("固定IDを復元"), Restored->CapturedBoarUniqueIds.Num(), 2);
 	TestTrue(TEXT("クリアStageを復元"), Restored->ClearedStageIds.Contains(TEXT("S1")));
 	TestTrue(TEXT("空スロットを保持"), Restored->GadgetLoadout[1].IsNone());

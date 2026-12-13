@@ -28,7 +28,9 @@ import unreal
 
 PROJECT_DIR = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 sys.path.insert(0, os.path.join(PROJECT_DIR, 'SourceArt/TitleMovie/Scripts'))
+sys.path.insert(0, os.path.join(PROJECT_DIR, 'SourceArt/DirectSE/Scripts'))
 import title_movie_choreo as C  # noqa: E402
+import direct_se  # noqa: E402
 
 importlib.reload(C)
 
@@ -555,7 +557,8 @@ class SeqWriter:
         sec = track.add_section()
         sec.set_row_index(row)
         sec.set_range(f0, min(f1, self.frames))
-        sec.set_sound(snd)
+        # Sequencerの音はAudioManagerを通らないので、オプションのSE音量が掛かる専用のSound Cueで包む。
+        sec.set_sound(direct_se.ensure_cue('Title_' + track_name, snd))
         # 区間の長さは音の長さに合わせてあるので、繰り返し再生はしない。
         sec.set_editor_property('looping', False)
         sec.set_is_active(active)
@@ -707,7 +710,7 @@ def write_icon(w, boar):
 
 class GameSe:
     """ゲーム中で鳴らしているSE1種類と、ゲームと同じ鳴らし方。
-    volume は音源ごとの音量（Sound Volumes）と鳴らす側の音量倍率を掛けた値。オプションのMaster・SE音量は含まない。
+    volume は音源ごとの音量（Sound Volumes）と鳴らす側の音量倍率を掛けた値。オプションのMaster・SE音量は含まない（専用のSound Classを通して実行時に掛かる）。
     volume_range / pitch_range は1回ごとに掛ける揺らぎ（最小, 最大）。min_interval_per_foot（秒）と min_speed（cm/s）は足音の間引き条件。"""
 
     def __init__(self, sound, volume, volume_range=(1.0, 1.0), pitch_range=(1.0, 1.0), min_interval_per_foot=0.0, min_speed=0.0):

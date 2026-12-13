@@ -7,6 +7,8 @@
 #include "Engine/World.h"
 #include "Presentation/SpecialCoinMotion.h"
 #include "Stage/SpecialCoin.h"
+#include "Player/BoarPlayerCharacter.h"
+#include "TimerManager.h"
 
 // 特別コインの待機・取得演出の回帰テスト。
 // 見た目（大きさ・光り方・気持ちよさ）はPIEで確認する。ここでは位置がずれないこと、取得演出の段階、
@@ -19,6 +21,12 @@ struct FSpecialCoinPresentationTestAccess
 	static void Tick(USpecialCoinPresentationComponent* Component, float DeltaTime)
 	{
 		Component->TickComponent(DeltaTime, LEVELTICK_All, nullptr);
+	}
+
+	/** 中断用Timerが実際に登録されているか確認します。 */
+	static bool HasTimeout(const USpecialCoinPresentationComponent* Component)
+	{
+		return Component->GetWorld()->GetTimerManager().TimerExists(Component->CollectTimeout);
 	}
 
 	/** 取得演出の経過時間（秒）。 */
@@ -222,8 +230,19 @@ bool FSpecialCoinPresentationLifecycleTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("取得判定は浮遊で動かない"), Trigger->GetRelativeLocation(), FVector::ZeroVector);
 	}
 
+	// GameModeの無いWorldでは進捗登録に失敗する。取得演出に進まず再試行できる状態を保つ。
+	const auto PlayerClass = LoadClass<ABoarPlayerCharacter>(nullptr, TEXT("/Game/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C"));
+	auto* Player = PlayerClass ? World->SpawnActor<ABoarPlayerCharacter>(PlayerClass, FVector::ZeroVector, FRotator::ZeroRotator, Spawn) : nullptr;
+	if (!TestNotNull(TEXT("取得を試すPlayer"), Player))
+		return false;
+	TestFalse(TEXT("登録失敗"), Coin->TryCollect(Player));
+	TestFalse(TEXT("未取得のまま"), Coin->IsCollected());
+	TestTrue(TEXT("判定維持"), Coin->GetActorEnableCollision());
+	TestFalse(TEXT("演出を開始しない"), Visual->IsPlayingCollect());
+
 	// 取得成立の通知（GameModeを使わない検証Worldなので、ASpecialCoin::TryCollectが行う通知だけを再現する）。
 	Coin->OnCollectPresentationRequested().Broadcast();
+	TestTrue(TEXT("中断用Timerを開始"), FSpecialCoinPresentationTestAccess::HasTimeout(Visual));
 	TestTrue(TEXT("取得演出が始まる"), Visual->IsPlayingCollect());
 	FSpecialCoinPresentationTestAccess::Tick(Visual, 0.2f);
 	Coin->OnCollectPresentationRequested().Broadcast();
@@ -233,10 +252,24 @@ bool FSpecialCoinPresentationLifecycleTest::RunTest(const FString& Parameters)
 	FSpecialCoinPresentationTestAccess::Tick(Visual, 0.4f);
 	TestFalse(TEXT("演出が終わる"), Visual->IsPlayingCollect());
 	TestTrue(TEXT("終了時にActorを非表示"), Coin->IsHidden());
+	TestFalse(TEXT("終了後にTimerを残さない"), FSpecialCoinPresentationTestAccess::HasTimeout(Visual));
+	TestFalse(TEXT("終了後に購読を残さない"), Coin->OnCollectPresentationRequested().IsBound());
 	TestFalse(TEXT("終了後はTickしない"), Visual->IsComponentTickEnabled());
 
 	Coin->OnCollectPresentationRequested().Broadcast();
 	TestFalse(TEXT("終了後の通知で再生しない"), Visual->IsPlayingCollect());
+	ASpecialCoin* Interrupted = World->SpawnActor<ASpecialCoin>();
+	if (!TestNotNull(TEXT("中断検証のコイン"), Interrupted))
+		return false;
+	auto* InterruptedVisual = NewObject<USpecialCoinPresentationComponent>(Interrupted);
+	InterruptedVisual->SetupAttachment(Interrupted->GetRootComponent());
+	InterruptedVisual->RegisterComponent();
+	Interrupted->DispatchBeginPlay();
+	Interrupted->OnCollectPresentationRequested().Broadcast();
+	TestTrue(TEXT("中断前は取得演出中"), InterruptedVisual->IsPlayingCollect());
+	InterruptedVisual->DestroyComponent();
+	TestTrue(TEXT("演出の中断で非表示"), Interrupted->IsHidden());
+	TestFalse(TEXT("中断後に購読を残さない"), Interrupted->OnCollectPresentationRequested().IsBound());
 	return true;
 }
 #endif

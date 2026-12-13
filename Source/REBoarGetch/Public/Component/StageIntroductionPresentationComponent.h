@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Components/ActorComponent.h"
+#include "Component/BoarPresentationComponentBase.h"
 #include "Presentation/StageIntroductionTypes.h"
 #include "StageIntroductionPresentationComponent.generated.h"
 
@@ -27,7 +27,7 @@ enum class EStageIntroductionRequestState : uint8
 // 無限待機はGameModeのIntroductionTimeoutが防ぎます（Component側に別のタイムアウトは持ちません）。
 /** ステージ開始演出の開始・スキップ・中断と、GameModeへの完了通知を管理する。 */
 UCLASS(ClassGroup = (Presentation), meta = (BlueprintSpawnableComponent))
-class REBOARGETCH_API UStageIntroductionPresentationComponent : public UActorComponent
+class REBOARGETCH_API UStageIntroductionPresentationComponent : public UBoarPresentationComponentBase
 {
 	GENERATED_BODY()
 
@@ -36,7 +36,7 @@ public:
 	bool StartPresentation();
 
 	/** 再生中の演出を中断し、Directorを破棄します（見た目とカメラはDirectorのEndPlayで戻ります）。完了は伝えません。 */
-	void CancelPresentation();
+	virtual void CancelPresentation() override;
 
 	/** スキップ入力。受け付けた場合はtrue（その入力をほかの操作へ流さないため）。 */
 	bool RequestSkip();
@@ -59,10 +59,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stage Introduction")
 	TSubclassOf<AStageIntroductionPresentationDirector> DirectorClass;
 
-protected:
-	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
-
 private:
+	friend class FBoarPresentationLifecycleTest;
 	friend class FStagePresentationReentryTest;
 	/** Retryの遷移オプションと進行データ（クリア済みか）から再生モードを決めます。SaveDataは読むだけです。 */
 	EStageIntroductionMode ResolveMode() const;

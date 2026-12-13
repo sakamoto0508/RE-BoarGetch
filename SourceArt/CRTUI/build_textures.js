@@ -1,5 +1,5 @@
 // CRT UI（HUD代表画面）のTexture：各部品を透明PNGとしてheadless Chromeで描きます。
-//   node SourceArt/CRTUI/build_textures.js
+//   node SourceArt/CRTUI/build_textures.js [Texture名 ...]   （名前を渡すと、そのTextureだけを描き直します）
 // 出力: SourceArt/CRTUI/Textures/*.png（SourceArt/CRTUI/Scripts/setup_crt_ui.py が /Game/UI/CRT/Textures へImport）
 // 走査線・ノイズはMaterial（プロシージャル）で描くため、Textureには焼き込みません。
 const fs = require('fs');
@@ -219,7 +219,46 @@ const sliderThumb = page(36, 80, `<svg width="36" height="80" xmlns="http://www.
   <rect x="16" y="16" width="4" height="40" fill="#000" opacity="0.35"/>
 </svg>`);
 
+// ---- タイトルのオプション：右上の三本線ボタン（UMG上72x72、外側6pxは発光の余白）。暗い背景でも明るい背景でも読めるよう、不透明に近い紺で塗ります。 ----
+const OB = 144;
+function optionsButton(selected) {
+  const edge = selected ? '#ffc933' : '#3fd8f6', glow = selected ? '#ffa200' : '#19c4ff', line = selected ? '#ffd65a' : '#dff8ff';
+  return page(OB, OB, `<svg width="${OB}" height="${OB}" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(18,44,78,0.96)"/><stop offset="1" stop-color="rgba(6,18,38,0.97)"/></linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${selected ? 5 : 3.5}"/></filter>
+  </defs>
+  <rect x="13" y="13" width="118" height="118" rx="26" fill="none" stroke="${glow}" stroke-width="${selected ? 10 : 7}" opacity="${selected ? 0.75 : 0.45}" filter="url(#soft)"/>
+  <rect x="13" y="13" width="118" height="118" rx="26" fill="url(#f)" stroke="${edge}" stroke-width="${selected ? 6 : 4.5}"/>
+  ${[46, 72, 98].map(y => `<rect x="40" y="${y - 5}" width="64" height="10" rx="5" fill="${line}"/>`).join('')}
+</svg>`);
+}
+
+// ---- オプションと確認ダイアログのアイコン（白で描き、UMGで色付け）。 ----
+const icon = (body) => page(96, 96, `<svg width="96" height="96" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">${body}</svg>`);
+const musicIcon = icon(`<path d="M 18 35 L 18 11 L 38 7 L 38 31" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 18 18 L 38 14" stroke="#fff" stroke-width="4"/>
+  <ellipse cx="13" cy="36" rx="7" ry="5.5" fill="#fff"/><ellipse cx="33" cy="32" rx="7" ry="5.5" fill="#fff"/>`);
+const speakerIcon = icon(`<path d="M 6 18 L 14 18 L 25 8 L 25 40 L 14 30 L 6 30 Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M 31 17 A 10 10 0 0 1 31 31" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+  <path d="M 36.5 10.5 A 18 18 0 0 1 36.5 37.5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`);
+const trashIcon = icon(`<path d="M 8 13 L 40 13" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M 18 12 L 18 7 L 30 7 L 30 12" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 12 18 L 36 18 L 34 42 L 14 42 Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M 20 24 L 20.5 36 M 28 24 L 27.5 36" stroke="#000" stroke-opacity="0.6" stroke-width="3" stroke-linecap="round"/>`);
+const warningIcon = icon(`<path d="M 24 6 L 44 41 L 4 41 Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 24 17 L 24 28" stroke="#000" stroke-opacity="0.75" stroke-width="5" stroke-linecap="round"/><circle cx="24" cy="35.5" r="2.9" fill="#000" fill-opacity="0.75"/>`);
+const checkIcon = icon(`<circle cx="24" cy="24" r="18" fill="none" stroke="#fff" stroke-width="4.5"/>
+  <path d="M 15 25 L 22 32 L 34 17" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`);
+
 const parts = {
+  T_CRT_IconCheck: [96, 96, checkIcon],
+  T_CRT_OptionsButton: [OB, OB, optionsButton(false)],
+  T_CRT_OptionsButtonSelected: [OB, OB, optionsButton(true)],
+  T_CRT_IconMusic: [96, 96, musicIcon],
+  T_CRT_IconSpeaker: [96, 96, speakerIcon],
+  T_CRT_IconTrash: [96, 96, trashIcon],
+  T_CRT_IconWarning: [96, 96, warningIcon],
   T_CRT_SliderSegment: [24, 44, sliderSegment],
   T_CRT_SliderThumb: [36, 80, sliderThumb],
   T_CRT_ListFrame: [LF, LF, listFrame(false)],
@@ -239,7 +278,11 @@ const parts = {
   T_CRT_RowGlowMask: [RW, RH, rowGlowMask],
 };
 
+const requested = process.argv.slice(2);
+const unknown = requested.filter(name => !parts[name]);
+if (unknown.length) throw new Error('未定義のTexture: ' + unknown.join(', '));
 for (const [name, [w, h, html]] of Object.entries(parts)) {
+  if (requested.length && !requested.includes(name)) continue;
   const file = path.join(TMP, `${name}.html`);
   fs.writeFileSync(file, html);
   const out = path.join(OUT, `${name}.png`);

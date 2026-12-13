@@ -20,5 +20,5 @@ public:
     UPROPERTY(EditAnywhere,Category="Archive")
     bool bDisplaySelection=false;
 
-    virtual void Interact(class ABoarPlayerController* Controller) override;
+    virtual void Interact(APlayerController* Controller) override;
 };

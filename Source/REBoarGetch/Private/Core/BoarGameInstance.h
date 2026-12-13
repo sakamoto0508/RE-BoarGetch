@@ -40,6 +40,12 @@ public:
 	bool CommitClearedRun(FStageRunData& Run);
 	/** 出発時に最後に挑戦したStageだけを即時保存します。 */
 	bool SaveLastAttemptedStage(FName StageId);
+	/**
+	 * 進行（クリア・捕獲履歴・図鑑・展示・特別コイン・ガジェット解放・装備・最後に挑戦したStage）を初回起動時の状態へ戻します。
+	 * 新しい進行の保存に成功したときだけtrueを返し、メモリ上の進行も置き換えて通知します。失敗時はディスク・メモリとも元のままです。
+	 * 音量などのユーザー設定と、読めないセーブの退避ファイルには触れません。取り消せないため、確認は呼び出し元が済ませてください。
+	 */
+	bool ResetProgress();
 	/** 構成済み4スロットのIDを即時保存します。空スロットも保存します。 */
 	bool SaveGadgetLoadout(const TArray<FName>& Ids);
 	/** Archive展示3枠だけを即時保存します。Clear・GameOverとは独立です。 */
@@ -86,9 +92,13 @@ private:
 	friend class UBoarGadgetSubsystem;
 	friend class FBoarGadgetProgressTest;
 	friend class FBoarHubPortalGadgetLabelTest;
+	friend class FBoarProgressResetTest;
+	friend class FBoarProgressResetFailureTest;
 	friend class UBoarUIAuthoringLibrary;
 	bool SaveCandidate(UBoarSaveGame* Candidate);
 	void UpdateUnlockedGadgets(UBoarSaveGame* Candidate) const;
+	/** 初期解放のガジェットだけを持つ、初回起動時と同じ進行を作ります。保存も公開もしません。 */
+	UBoarSaveGame* CreateInitialProgress();
 	/**
 	 * 読めない既存セーブの生データを別スロットへ複製し、読み戻して一致を確認します。元のスロットは変更しません。
 	 * 成功時だけtrueを返し、UnreadableSaveBackupNameを設定します。既存の退避スロットは上書きしません。

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Interaction/BoarInteractable.h"
 #include "Stage/BoarLevelTransitionLibrary.h"
 #include "StageEntrance.generated.h"
 
@@ -15,16 +16,16 @@ class UStageConfig;
 // Trigger内のローカルプレイヤーが共通Interactを押すと、StageConfigをLobby Widgetへ渡して表示します。Widgetの決定通知ではStageConfigのSoft World参照を開き、キャンセルまたはTrigger退出時にはUIと入力モードをゲーム状態へ戻します。Level遷移要求は一度だけ受け付けます。
 /** @brief ロビー内でステージ選択UIとLevel遷移を仲介する入口Actorです。 */
 UCLASS(Blueprintable)
-class REBOARGETCH_API AStageEntrance : public AActor
+class REBOARGETCH_API AStageEntrance : public AActor, public IBoarInteractable
 {
 	GENERATED_BODY()
 
 public:
 	/** @brief Scene RootとPawn検知用Box Triggerを構築します。 */
 	AStageEntrance();
-    /** Lobby共通Interactで、範囲内の入口だけを操作します。 */
-    bool CanInteract(const class APlayerController* Controller) const;
-    void Interact(class APlayerController* Controller);
+	/** 表示中・遷移中の入口は距離比較の候補から除きます。 */
+	virtual bool CanInteract(const APlayerController* Controller) const override;
+	virtual void Interact(APlayerController* Controller) override;
 
     /** Trigger内でステージ選択画面を開く際に共通Interactを必要とするか。 */
     UPROPERTY(EditAnywhere, Category="Interaction")

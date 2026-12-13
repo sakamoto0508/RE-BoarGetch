@@ -1,19 +1,26 @@
 #include "Audio/BoarAudioManagerSubsystem.h"
 
 #include "Audio/BoarAudioSettings.h"
+#include "Audio/BoarAudioVolumeStore.h"
 #include "AudioDevice.h"
 #include "Components/AudioComponent.h"
 #include "Components/SceneComponent.h"
 #include "Core/BoarGameMode.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
+#include "Sound/SoundClass.h"
+#include "Sound/SoundMix.h"
 
 namespace
 {
 	/** Pitch倍率の下限。0以下だと再生されない（または不正な値になる）ため。 */
 	constexpr float MinPitchMultiplier = 0.01f;
+
+	/** これ以下のBGMは無音として扱う。エンジンが「聞こえない音」とみなして再生を打ち切る音量と同じ。 */
+	constexpr float SilentVolume = UE_KINDA_SMALL_NUMBER;
 
 	// Project Settings > Mix の音源ごとの音量。全ての再生経路で同じ倍率を掛ける。
 	float SoundGain(const USoundBase* Sound)
@@ -91,7 +98,7 @@ void UBoarAudioManagerSubsystem::StartBGM(
 	BGMComponent = UGameplayStatics::CreateSound2D(
 		WorldContextObject,
 		BGM,
-		MasterVolume * BGMVolume * SoundGain(BGM),
+		MixBGMVolume(BGM),
 		1.0f,
 		0.0f,
 		nullptr,
@@ -107,6 +114,8 @@ void UBoarAudioManagerSubsystem::StartBGM(
 
 	// FadeIn自体が再生を開始する。基本音量に乗算されるフェードだけを等倍まで進める。
 	BGMComponent->OnAudioFinished.AddUniqueDynamic(this, &UBoarAudioManagerSubsystem::HandleBGMFinished);
+	// BGM音量0のまま始めるときは、音を出す前に一時停止の状態へしておく。
+	ApplyBGMVolume();
 	BGMComponent->FadeIn(FMath::Max(0.0f, FadeInDuration));
 }
 
@@ -117,7 +126,9 @@ void UBoarAudioManagerSubsystem::ReleaseCurrentBGM(float FadeOutDuration)
 		// 旧曲のループ通知を外し、フェード中は音量設定だけを反映する。
 		BGMComponent->OnAudioFinished.RemoveDynamic(this, &UBoarAudioManagerSubsystem::HandleBGMFinished);
 
-		if (FadeOutDuration > 0.0f && BGMComponent->IsPlaying())
+		// 無音で一時停止中の曲はフェードアウトさせるものが無いため、そのまま止める。
+		const bool bAudible = BGMComponent->IsPlaying() && BGMComponent->GetPlayState() != EAudioComponentPlayState::Paused;
+		if (FadeOutDuration > 0.0f && bAudible)
 		{
 			FadingOutBGMs.Add(BGMComponent.Get());
 			WatchManagedPlayback(*BGMComponent);
@@ -340,6 +351,7 @@ void UBoarAudioManagerSubsystem::SetMasterVolume(float NewVolume)
 	MasterVolume = FMath::Clamp(NewVolume, 0.0f, 1.0f);
 	ApplyBGMVolume();
 	ApplyManagedSoundEffectVolume();
+	ApplyDirectSoundEffectVolume();
 }
 
 void UBoarAudioManagerSubsystem::SetBGMVolume(float NewVolume)
@@ -354,6 +366,19 @@ void UBoarAudioManagerSubsystem::SetSoundEffectVolume(float NewVolume)
 	// 一回きりのSEは次回再生から、ループ・継続音は登録済みComponentへ即時反映する。
 	SoundEffectVolume = FMath::Clamp(NewVolume, 0.0f, 1.0f);
 	ApplyManagedSoundEffectVolume();
+	ApplyDirectSoundEffectVolume();
+}
+
+void UBoarAudioManagerSubsystem::SaveVolumeSettings()
+{
+	if (VolumeConfigFile.IsEmpty())
+		return;
+
+	const FBoarAudioVolumes Current{BGMVolume, SoundEffectVolume};
+	if (Current.IsNearlyEqual(BoarAudioVolumeStore::Load(VolumeConfigFile)))
+		return;
+
+	BoarAudioVolumeStore::Save(Current, VolumeConfigFile);
 }
 
 bool UBoarAudioManagerSubsystem::IsBGMPlaying() const
@@ -365,6 +390,12 @@ void UBoarAudioManagerSubsystem::Initialize(FSubsystemCollectionBase& Collection
 {
 	Super::Initialize(Collection);
 
+	// 最初のBGM・SEが鳴る前に復元し、起動直後だけ既定の音量で鳴るのを防ぐ。
+	VolumeConfigFile = GGameUserSettingsIni;
+	const FBoarAudioVolumes Saved = BoarAudioVolumeStore::Load(VolumeConfigFile);
+	BGMVolume = Saved.BGM;
+	SoundEffectVolume = Saved.SoundEffect;
+
 	// LoadMap・PIE開始のどちらでもActor初期化後に呼ばれる。GameModeが確定しているのでStageかどうかを判定できる。
 	WorldInitializedHandle = FWorldDelegates::OnWorldInitializedActors.AddUObject(
 		this, &UBoarAudioManagerSubsystem::HandleWorldActorsInitialized);
@@ -375,6 +406,9 @@ void UBoarAudioManagerSubsystem::HandleWorldActorsInitialized(const FActorsIniti
 	UWorld* World = Params.World;
 	if (!World || !World->IsGameWorld() || World->GetGameInstance() != GetGameInstance())
 		return;
+
+	// Sound MixはWorldのAudio Deviceへ掛けるため、Subsystemの初期化時ではなくWorldができてから適用する。
+	ApplyDirectSoundEffectVolume();
 
 	// StageのBGMはABoarGameMode（StageConfig）がPlaying開始に合わせて制御する。
 	if (Cast<ABoarGameMode>(World->GetAuthGameMode()))
@@ -402,6 +436,7 @@ void UBoarAudioManagerSubsystem::HandleWorldActorsInitialized(const FActorsIniti
 void UBoarAudioManagerSubsystem::Deinitialize()
 {
 	FWorldDelegates::OnWorldInitializedActors.Remove(WorldInitializedHandle);
+	ReleaseDirectSoundEffectMix();
 	// GameInstance終了後にAudioFinishedからSubsystemへ通知されないよう先に解除する。
 	ReleaseCurrentBGM(0.0f);
 	for (const auto& Entry : ManagedSoundEffects)
@@ -428,15 +463,63 @@ void UBoarAudioManagerSubsystem::ApplyBGMVolume()
 	// 基本音量だけを更新し、AudioComponentが進めるフェードの途中経過は維持する。
 	if (BGMComponent)
 	{
-		BGMComponent->SetVolumeMultiplier(MasterVolume * BGMVolume * SoundGain(CurrentBGM));
+		// 音量0をそのまま渡すと、エンジンがループしない音源を「聞こえない音」として終了させ、
+		// HandleBGMFinishedが毎フレーム頭から再生し直してしまう。消音は一時停止で行い、音量を戻すと続きから鳴らす。
+		const float Volume = MixBGMVolume(CurrentBGM);
+		const bool bSilent = Volume <= SilentVolume;
+		BGMComponent->SetVolumeMultiplier(bSilent ? 1.0f : Volume);
+		BGMComponent->SetPaused(bSilent);
 	}
 	for (auto It = FadingOutBGMs.CreateIterator(); It; ++It)
 	{
 		if (UAudioComponent* Component = It->Get(); Component && Component->IsPlaying())
-			Component->SetVolumeMultiplier(MasterVolume * BGMVolume * SoundGain(Component->GetSound()));
+			Component->SetVolumeMultiplier(MixBGMVolume(Component->GetSound()));
 		else
 			It.RemoveCurrent();
 	}
+}
+
+float UBoarAudioManagerSubsystem::MixBGMVolume(const USoundBase* BGM) const
+{
+	return MasterVolume * BGMVolume * SoundGain(BGM);
+}
+
+void UBoarAudioManagerSubsystem::ApplyDirectSoundEffectVolume()
+{
+	const UGameInstance* GameInstance = GetGameInstance();
+	UWorld* World = GameInstance ? GameInstance->GetWorld() : nullptr;
+	if (!World || !World->IsGameWorld())
+		return;
+
+	const UBoarAudioSettings* Settings = GetDefault<UBoarAudioSettings>();
+	USoundClass* SoundClass = Settings->DirectSoundEffectClass.LoadSynchronous();
+	USoundMix* Mix = Settings->DirectSoundEffectMix.LoadSynchronous();
+	if (!SoundClass || !Mix)
+		return;
+
+	UGameplayStatics::SetSoundMixClassOverride(World, Mix, SoundClass, MasterVolume * SoundEffectVolume, 1.0f, 0.0f, true);
+	if (!bDirectSoundEffectMixActive)
+	{
+		UGameplayStatics::PushSoundMixModifier(World, Mix);
+		bDirectSoundEffectMixActive = true;
+	}
+}
+
+void UBoarAudioManagerSubsystem::ReleaseDirectSoundEffectMix()
+{
+	if (!bDirectSoundEffectMixActive)
+		return;
+
+	bDirectSoundEffectMixActive = false;
+	const UGameInstance* GameInstance = GetGameInstance();
+	UWorld* World = GameInstance ? GameInstance->GetWorld() : nullptr;
+	USoundMix* Mix = GetDefault<UBoarAudioSettings>()->DirectSoundEffectMix.Get();
+	if (!World || !Mix)
+		return;
+
+	// PIEはEditorとAudio Deviceを共有することがあるため、上書きを残さない。
+	UGameplayStatics::ClearSoundMixClassOverride(World, Mix, GetDefault<UBoarAudioSettings>()->DirectSoundEffectClass.Get(), 0.0f);
+	UGameplayStatics::PopSoundMixModifier(World, Mix);
 }
 
 float UBoarAudioManagerSubsystem::MixSoundEffectVolume(float BaseVolume) const

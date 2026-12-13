@@ -51,21 +51,69 @@ bool FBoarGameplayRegressionTest::RunTest(const FString& Parameters)
 
 	// 対象が見え続ける後退完了でも、予兆へ直帰せず硬直→判断終了になること。
 	FStateTreeBoarAttackPlayerTask Task;
-	FBoarAttackPlayerTaskInstanceData Attack;
-	Attack.NPC = Boar;
-	Attack.Phase = EBoarChargeAttackPhase::Retreat;
-	Attack.bCleanupCompleted = false;
-	Attack.bChargeFinishedNotified = true;
-	Attack.SavedMovement.WalkSpeed = Boar->GetCharacterMovement()->MaxWalkSpeed;
-	Task.TickAttack(Attack, .01f);
-	TestTrue(TEXT("認識中でも必ず硬直へ進む"), Attack.Phase == EBoarChargeAttackPhase::Recovery);
-	TestTrue(TEXT("硬直時間中は終了しない"), Task.TickAttack(Attack, .1f) == EStateTreeRunStatus::Running);
-	TestTrue(TEXT("硬直後はStateTreeへ判断を返す"), Task.TickAttack(Attack, .5f) == EStateTreeRunStatus::Succeeded);
+	FBoarAttackPlayerTaskInstanceData Data;
+	Data.NPC = Boar;
+	Data.Attack.Begin(FVector::ForwardVector);
+	Data.Attack.TryStartCharge(FVector::ForwardVector, 0.f);
+	Data.Attack.TryStartRetreat(true, false, 0.f);
+	Data.Attack.RecordRetreatStart(Boar->GetActorLocation());
+	Data.SavedMovement.WalkSpeed = Boar->GetCharacterMovement()->MaxWalkSpeed;
+	Task.TickAttack(Data, .01f);
+	TestTrue(TEXT("認識中でも必ず硬直へ進む"), Data.Attack.GetPhase() == EBoarChargeAttackPhase::Recovery);
+	TestTrue(TEXT("硬直時間中は終了しない"), Task.TickAttack(Data, .1f) == EStateTreeRunStatus::Running);
+	TestTrue(TEXT("硬直後はStateTreeへ判断を返す"), Task.TickAttack(Data, .5f) == EStateTreeRunStatus::Succeeded);
 	TestFalse(TEXT("長いCooldown中は再攻撃不可"), Boar->CanStartPlayerAttack());
 	Boar->NextPlayerAttackTime = 0.;
 	TestTrue(TEXT("射程内かつCooldown終了なら再攻撃可能"), Boar->CanStartPlayerAttack());
 	Boar->PerceivedPlayerDistance = Boar->GetPlayerAttackRange() + 1.f;
 	TestFalse(TEXT("射程外では再攻撃不可"), Boar->CanStartPlayerAttack());
+
+	// 同一個体で中断と再入場を繰り返し、予兆・突進の終了時以外にCooldownを延長しないことを確認する。
+	Boar->PerceivedPlayerDistance = 100.f;
+	Data.TargetPlayer = Player;
+	auto BeginAttack = [&]()
+	{
+		Boar->NextPlayerAttackTime = 0.;
+		FBoarAttackUtilities::BeginAttack(*Boar, Data.Attack, Data.SavedMovement);
+	};
+	BeginAttack();
+	Task.FinishAttack(Data, Boar);
+	TestFalse(TEXT("予兆中断時にCooldown開始"), Boar->IsPlayerAttackReady());
+	BeginAttack();
+	Task.TickAttack(Data, Boar->GetAttackTelegraphDuration());
+	TestTrue(TEXT("突進中はCooldown未開始"), Boar->IsPlayerAttackReady() && Boar->IsPlayerAttackHitActive());
+	const FVector Locked = Data.Attack.GetChargeDirection();
+	const FVector OriginalLocation = Player->GetActorLocation();
+	Player->SetActorLocation(FVector(0., 500., 100.));
+	Task.TickAttack(Data, .01f);
+	TestEqual(TEXT("移動したPlayerを追尾しない"), Data.Attack.GetChargeDirection(), Locked);
+	Task.FinishAttack(Data, Boar);
+	TestTrue(TEXT("突進中断時に接触終了とCooldown開始"), !Boar->IsPlayerAttackHitActive() && !Boar->IsPlayerAttackReady());
+	Player->SetActorLocation(OriginalLocation);
+
+	BeginAttack();
+	Task.TickAttack(Data, Boar->GetAttackTelegraphDuration());
+	Task.TickAttack(Data, Boar->GetChargeMaxDuration());
+	TestTrue(TEXT("後退開始時にCooldown開始"), Data.Attack.GetPhase() == EBoarChargeAttackPhase::Retreat && !Boar->IsPlayerAttackReady());
+	Boar->NextPlayerAttackTime = 0.;
+	Task.FinishAttack(Data, Boar);
+	Task.FinishAttack(Data, Boar);
+	TestTrue(TEXT("後退中断とExitではCooldown再開なし"), Boar->IsPlayerAttackReady());
+
+	// 捕獲による停止を攻撃終了が上書きしないことを独立した個体で確認する。
+	auto* Captured = World->SpawnActor<ABoarBase>(FVector(1000., 0., 0.), FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("攻撃中断検証の個体"), Captured))
+		return false;
+	Captured->InitializeForStage();
+	FBoarAttackPlayerTaskInstanceData Interrupted;
+	Interrupted.NPC = Captured;
+	Interrupted.TargetPlayer = Player;
+	FBoarAttackUtilities::BeginAttack(*Captured, Interrupted.Attack, Interrupted.SavedMovement);
+	Task.TickAttack(Interrupted, Captured->GetAttackTelegraphDuration());
+	TestTrue(TEXT("突進中に捕獲"), Captured->IsPlayerAttackHitActive() && Captured->CaptureComponent->Capture(nullptr));
+	TestTrue(TEXT("捕獲時は失敗で終了"), Task.TickAttack(Interrupted, 0.f) == EStateTreeRunStatus::Failed);
+	TestFalse(TEXT("捕獲後は接触判定を残さない"), Captured->IsPlayerAttackHitActive());
+	TestTrue(TEXT("攻撃終了で移動を再開しない"), Captured->GetCharacterMovement()->MovementMode == MOVE_None);
 
 	FBoarGadgetLoadoutContext Context;
 	Context.bTemporary = true;

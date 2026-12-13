@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Components/ActorComponent.h"
+#include "Component/BoarPresentationComponentBase.h"
 #include "Presentation/LobbyArrivalTypes.h"
 #include "LobbyArrivalPresentationComponent.generated.h"
 
@@ -11,11 +11,11 @@ class ALobbyArrivalPresentationDirector;
 // ロビー到着演出の進行制御です（演出の内容はDirectorとそのBP）。
 // ステージ進行を持つGameMode（ABoarGameMode）が無いLevelで、遷移オプション "BoarArrival=Title|Stage" があるときだけ動きます
 // （施設ポータルからの帰還・直接のMap起動では何もしません）。
-// 開始時にPlayerControllerの既存の入力ロック（SetStageInputBlocked）で移動・視点・Gadget入力を止め、Directorの完了・タイムアウト・中断の
+// 開始時にPlayerControllerの到着演出用の入力ロックで移動・視点・Gadget入力を止め、Directorの完了・タイムアウト・中断の
 // いずれでも同じ経路で解除します。ロビーにはGameplay進行が無いため、演出の失敗で止まるのは操作の開始だけです。
 /** ロビー到着時の転送演出の開始・入力ロック・タイムアウト・中断を管理する。 */
 UCLASS(ClassGroup = (Presentation), meta = (BlueprintSpawnableComponent))
-class REBOARGETCH_API ULobbyArrivalPresentationComponent : public UActorComponent
+class REBOARGETCH_API ULobbyArrivalPresentationComponent : public UBoarPresentationComponentBase
 {
 	GENERATED_BODY()
 
@@ -40,9 +40,10 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
-	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	virtual void CancelPresentation() override;
 
 private:
+	friend class FBoarPresentationLifecycleTest;
 	/** 現在のLevelの遷移オプションから到着経路を求めます。ステージ進行のあるLevelでは常にNoneです。 */
 	ELobbyArrivalSource ResolveSource() const;
 	/**

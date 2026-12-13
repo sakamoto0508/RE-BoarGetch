@@ -1,6 +1,6 @@
 #include "Stage/HubPortal.h"
 #include "REBoarGetch.h"
-#include "Audio/BoarAudioManagerSubsystem.h"
+#include "Stage/BoarFacilityInteraction.h"
 #include "Audio/BoarLoopingSoundComponent.h"
 #include "Engine/GameInstance.h"
 #include "Components/BoxComponent.h"
@@ -8,8 +8,6 @@
 #include "Components/PrimitiveComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Player/BoarPlayerController.h"
-#include "GameFramework/Pawn.h"
-#include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
 #include "Engine/World.h"
 #include "Core/BoarGameInstance.h"
@@ -54,9 +52,7 @@ AHubPortal::AHubPortal()
 
 	// 既定の判定範囲（cm）。各ポータルの大きさはBP／配置側のComponentで調整する。
 	Trigger->SetBoxExtent(FVector(140, 80, 150));
-	Trigger->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	Trigger->SetCollisionResponseToAllChannels(ECR_Ignore);
-	Trigger->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+	BoarFacilityInteraction::ConfigurePawnTrigger(*Trigger);
 	Trigger->SetCanEverAffectNavigation(false);
 	Trigger->OnComponentBeginOverlap.AddDynamic(this, &AHubPortal::Enter);
 	Transition.Effect = EACFTransitionEffect::DigitalGlitch;
@@ -64,16 +60,13 @@ AHubPortal::AHubPortal()
 
 void AHubPortal::Enter(UPrimitiveComponent*, AActor* Other, UPrimitiveComponent*, int32, bool, const FHitResult&)
 {
-	const APawn* Pawn = Cast<APawn>(Other);
-	auto* PC = Pawn ? Cast<ABoarPlayerController>(Pawn->GetController()) : nullptr;
-
 	if (!bRequiresInteraction)
-		Activate(PC);
+		Activate(Cast<ABoarPlayerController>(BoarFacilityInteraction::GetLocalPlayer(Other)));
 }
 
 void AHubPortal::Activate(ABoarPlayerController* PC)
 {
-	if (!PC || !PC->IsLocalController() || bTravelRequested)
+	if (!IsValid(PC) || !PC->IsLocalController() || bTravelRequested)
 		return;
 
 	TSoftObjectPtr<UWorld> TravelDestination = GetTravelDestination();
@@ -83,7 +76,7 @@ void AHubPortal::Activate(ABoarPlayerController* PC)
 		auto* GI = GetGameInstance<UBoarGameInstance>();
 		if (!GI || !GI->IsInGadgetLab())
 		{
-			PlayPortalSound(EBoarPortalSound::Reject);
+			BoarFacilityInteraction::PlayPortalSound(*this, EBoarPortalSound::Reject);
 			return;
 		}
 
@@ -103,12 +96,12 @@ void AHubPortal::Activate(ABoarPlayerController* PC)
 		UE_LOG(LogREBoarGetch, Error, TEXT("[HubPortal] %s: 遷移先のLevel '%s' が無効です"),
 			*GetActorNameOrLabel(), *TravelDestination.ToString());
 		// Test対象未選択のGadget Test Portalもここへ来る。遷移しない操作であることを音で返す。
-		PlayPortalSound(EBoarPortalSound::Reject);
+		BoarFacilityInteraction::PlayPortalSound(*this, EBoarPortalSound::Reject);
 		return;
 	}
 
 	bTravelRequested = true;
-	PlayPortalSound(EBoarPortalSound::Activate);
+	BoarFacilityInteraction::PlayPortalSound(*this, EBoarPortalSound::Activate);
 
 	if (bClearTestTargetOnTravel)
 		if (auto* GI = GetGameInstance<UBoarGameInstance>())
@@ -149,26 +142,32 @@ void AHubPortal::BeginPlay()
 	}
 }
 
-void AHubPortal::Interact(ABoarPlayerController* Controller)
+bool AHubPortal::CanInteract(const APlayerController* Controller) const
 {
-	if (!bRequiresInteraction || !Controller || !Controller->IsLocalController() ||
-		!Controller->GetPawn() || !Trigger->IsOverlappingActor(Controller->GetPawn()))
+	// 手前の入力型Portalが起動を拒否しても、奥の施設に同じ入力を渡さない。遷移先はActivateで検証する。
+	return bRequiresInteraction && IsValid(Controller) && Controller->IsA<ABoarPlayerController>();
+}
+
+ABoarPlayerController* AHubPortal::GetInteractingPlayer(APlayerController* Controller) const
+{
+	if (!CanInteract(Controller) || bTravelRequested || !BoarFacilityInteraction::IsLocalPlayerInRange(Controller, Trigger))
+		return nullptr;
+	return Cast<ABoarPlayerController>(Controller);
+}
+
+void AHubPortal::Interact(APlayerController* Controller)
+{
+	auto* PC = GetInteractingPlayer(Controller);
+	if (!PC)
 		return;
 	if (Action == EHubPortalAction::Loadout || Action == EHubPortalAction::Archive)
 	{
 		// 入力を押しただけでは鳴らさず、範囲内のローカルPlayerの操作が受理された時だけ鳴らす。
-		PlayPortalSound(EBoarPortalSound::InteractAccepted);
-		Controller->OpenFacilityMenu(Action == EHubPortalAction::Archive);
+		BoarFacilityInteraction::PlayPortalSound(*this, EBoarPortalSound::InteractAccepted);
+		PC->OpenFacilityMenu(Action == EHubPortalAction::Archive);
 	}
 	else
-		Activate(Controller);
-}
-
-void AHubPortal::PlayPortalSound(EBoarPortalSound Sound) const
-{
-	if (UGameInstance* GI = GetGameInstance())
-		if (auto* Audio = GI->GetSubsystem<UBoarAudioManagerSubsystem>())
-			Audio->PlayPortalSound(const_cast<AHubPortal*>(this), Sound);
+		Activate(PC);
 }
 
 void AHubPortal::EndPlay(const EEndPlayReason::Type Reason)

@@ -42,7 +42,7 @@ void UHealthComponent::ResetHealth()
 
 bool UHealthComponent::CanHeal() const
 {
-	// ApplyChangeのHeal拒否条件と同じ。差が出ると、消費したのに回復しない取得が起きる。
+	// 満タンではHealしても上限で変化しないため、アイテムを消費させない。
 	return bHealthInitialized && !IsDead() && CurrentHealth <= MaxHealth && ABoarGameMode::IsStageProgressAllowed(this);
 }
 

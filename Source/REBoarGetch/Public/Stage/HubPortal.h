@@ -1,8 +1,8 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Interaction/BoarInteractable.h"
 #include "Stage/BoarLevelTransitionLibrary.h"
-#include "Audio/BoarAudioTypes.h"
 #include "HubPortal.generated.h"
 class UBoxComponent;
 class UBoarLoopingSoundComponent;
@@ -26,7 +26,7 @@ struct FGadgetCollectionLabel
 };
 /** ローカルPlayer専用のポータル・端末。ステージ選択は専用の入口クラス（AStageEntrance）を使う。 */
 UCLASS()
-class REBOARGETCH_API AHubPortal : public AActor
+class REBOARGETCH_API AHubPortal : public AActor, public IBoarInteractable
 {
     GENERATED_BODY()
 
@@ -87,7 +87,8 @@ public:
     UPROPERTY(EditInstanceOnly, Category="Portal")
     bool bRequiresInteraction=true;
 
-    virtual void Interact(class ABoarPlayerController* Controller);
+    virtual bool CanInteract(const APlayerController* Controller) const override;
+    virtual void Interact(APlayerController* Controller) override;
 
     /** 選択中の試用ガジェット名を表示するラベル。 */
     UPROPERTY(EditInstanceOnly, Category="Portal")
@@ -112,6 +113,9 @@ public:
 #endif
 
 protected:
+    /** 入力で選択された後、実際にTrigger内にいるローカルプレイヤーだけを返します。 */
+    class ABoarPlayerController* GetInteractingPlayer(APlayerController* Controller) const;
+
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
@@ -124,7 +128,6 @@ private:
     void RefreshTestPreview(FName GadgetId);
     /** このポータルからの遷移を要求済みか。 */
     bool bTravelRequested=false;
-    void PlayPortalSound(EBoarPortalSound Sound) const;
     void Activate(class ABoarPlayerController* Controller);
 
     UFUNCTION()

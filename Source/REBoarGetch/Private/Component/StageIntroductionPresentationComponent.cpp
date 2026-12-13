@@ -11,13 +11,6 @@
 #include "Save/BoarSaveGame.h"
 #include "Stage/StageConfig.h"
 
-void UStageIntroductionPresentationComponent::EndPlay(const EEndPlayReason::Type Reason)
-{
-	// Level遷移・PIE終了ではGameplayを開始せず、演出だけを片付ける。
-	CancelPresentation();
-	Super::EndPlay(Reason);
-}
-
 EStageIntroductionMode UStageIntroductionPresentationComponent::ResolveMode() const
 {
 	const UWorld* World = GetWorld();
@@ -43,20 +36,17 @@ bool UStageIntroductionPresentationComponent::StartPresentation()
 	if (!bEnabled || !DirectorClass || State != EStageIntroductionRequestState::Idle)
 		return false;
 
-	auto* PC = Cast<ABoarPlayerController>(GetOwner());
-	if (!PC || !PC->IsLocalController() || !PC->GetPawn())
+	auto* PC = GetLocalPresentationController();
+	if (!PC || !IsValid(PC->GetPawn()))
 		return false;
 
 	Mode = ResolveMode();
 
-	FActorSpawnParameters Params;
-	Params.ObjectFlags |= RF_Transient;
-	Params.Owner = PC;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	// BeginPresentationより先にモードを渡すため、BeginPlayを遅らせて生成する。
-	Params.bDeferConstruction = true;
-	Director = GetWorld()->SpawnActor<AStageIntroductionPresentationDirector>(DirectorClass, FTransform::Identity, Params);
-	if (!Director)
+	const auto Spawn = SpawnDirector(DirectorClass, Director, true);
+	// 中断を生成失敗として扱うと、呼び出し元が古い要求でゲーム進行を再開してしまう。
+	if (Spawn == EBoarDirectorSpawn::Interrupted)
+		return true;
+	if (Spawn == EBoarDirectorSpawn::Failed)
 	{
 		UE_LOG(LogREBoarGetch, Warning, TEXT("[StageIntro] 演出Directorを生成できないため、演出なしで開始します。"));
 		return false;
@@ -65,19 +55,16 @@ bool UStageIntroductionPresentationComponent::StartPresentation()
 	Director->SetIntroductionMode(Mode);
 	// FinishSpawningはBPのConstructionとBeginPlayを実行するため、中断を受けられる状態にしてから呼ぶ。
 	State = EStageIntroductionRequestState::Playing;
-	const TWeakObjectPtr<AStageIntroductionPresentationDirector> Starting(Director.Get());
-	Director->FinishSpawning(FTransform::Identity);
-	// Construction中に中断・再開された場合、元の開始処理で新しいDirectorを操作しません。
-	if (Starting != TWeakObjectPtr<AStageIntroductionPresentationDirector>(Director.Get()))
-		return IsValid(Director) && State == EStageIntroductionRequestState::Playing;
-	if (!Starting.IsValid() || State != EStageIntroductionRequestState::Playing)
+	const auto Result = FinishDirectorSpawn(Director);
+	if (Result == EBoarDirectorSpawn::Interrupted)
+		return true;
+	if (Result == EBoarDirectorSpawn::Failed)
 	{
 		CancelPresentation();
 		return false;
 	}
 
-	Director->BeginPresentation(PC, FSimpleDelegate::CreateUObject(
-		this, &UStageIntroductionPresentationComponent::FinishFromDirector, TWeakObjectPtr<AStageIntroductionPresentationDirector>(Director.Get())));
+	BeginPlayback(PC, this, Director, &UStageIntroductionPresentationComponent::FinishFromDirector);
 	return true;
 }
 
@@ -98,6 +85,7 @@ void UStageIntroductionPresentationComponent::Finish()
 		return;
 
 	State = EStageIntroductionRequestState::Finished;
+	StopWatching(Director);
 
 	// Gameplayの開始（入力・Timer・AI）はGameModeだけが行う。Directorはタイトルの余韻を出した後に自分で消える。
 	if (ABoarGameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<ABoarGameMode>() : nullptr)
@@ -106,13 +94,11 @@ void UStageIntroductionPresentationComponent::Finish()
 
 void UStageIntroductionPresentationComponent::CancelPresentation()
 {
-	AStageIntroductionPresentationDirector* CancelledDirector = Director;
-	Director = nullptr;
+	auto* CancelledDirector = DetachDirector(Director);
 
 	// Destroy中のコールバックが完了を通知しても、Gameplayを開始しないよう先に再生状態を解除する。
 	if (State == EStageIntroductionRequestState::Playing)
 		State = EStageIntroductionRequestState::Idle;
 
-	if (IsValid(CancelledDirector))
-		CancelledDirector->Destroy();
+	DestroyDirector(CancelledDirector);
 }

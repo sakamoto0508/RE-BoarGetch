@@ -39,6 +39,8 @@ void UBoarSettingsWidget::NativeConstruct()
 		Slider->SetMaxValue(1.0f);
 		Slider->SetStepSize(0.05f);
 		Slider->SetIsEnabled(Audio != nullptr);
+		// ドラッグ中は反映だけを行い、離した時点で1回だけ保存する。キー・ゲームパッドでの変更は画面を閉じるときに保存する。
+		Slider->OnMouseCaptureEnd.AddUniqueDynamic(this, &UBoarSettingsWidget::SaveVolumes);
 	}
 
 	RefreshValues();
@@ -62,6 +64,15 @@ void UBoarSettingsWidget::NativeDestruct()
 	{
 		EncyclopediaButton->OnClicked.RemoveDynamic(this, &UBoarSettingsWidget::OpenEncyclopedia);
 		EncyclopediaButton->OnHovered.RemoveDynamic(this, &UBoarSettingsWidget::FocusEncyclopedia);
+	}
+
+	// 閉じる操作を通らずに画面が破棄された場合（Level遷移・終了）も、変更済みの音量を残す。
+	SaveVolumes();
+
+	for (USlider* Slider : {BGMSlider.Get(), SESlider.Get()})
+	{
+		if (Slider)
+			Slider->OnMouseCaptureEnd.RemoveDynamic(this, &UBoarSettingsWidget::SaveVolumes);
 	}
 
 	if (BGMSlider)
@@ -168,8 +179,15 @@ void UBoarSettingsWidget::FocusBack()
 		BackButton->SetKeyboardFocus();
 }
 
+void UBoarSettingsWidget::SaveVolumes()
+{
+	if (Audio)
+		Audio->SaveVolumeSettings();
+}
+
 void UBoarSettingsWidget::RequestClose()
 {
+	SaveVolumes();
 	UBoarCRTFeedbackLibrary::StopCRTFeedback(this);
 	OnClosed.Broadcast();
 }

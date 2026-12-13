@@ -11,15 +11,10 @@
 #include "NiagaraSystem.h"
 #include "Sound/SoundBase.h"
 #include "Stage/SpecialCoin.h"
+#include "TimerManager.h"
 
 namespace SpecialCoinPresentation
 {
-	/** 縮小し切ったときのScaleの下限。0のTransformは向きが求まらず警告の元になるため、見えない大きさで止める。 */
-	constexpr float MinVisibleScale = 0.001f;
-
-	/** 発光の強さがこれ以上変わったときだけ子のMeshへ渡す（毎フレームのRender State更新を避ける）。 */
-	constexpr float GlowUpdateThreshold = 0.01f;
-
 	/** 星の色を受け取るNiagaraのUser Parameter名（コインの各Systemで共通）。 */
 	const FName ColorParameter(TEXT("User.Color"));
 
@@ -45,15 +40,12 @@ namespace SpecialCoinPresentation
 USpecialCoinPresentationComponent::USpecialCoinPresentationComponent()
 {
 	// 待機・取得演出のある間だけTickする。保存済みで出現しないコインはTickを始めない。
-	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.bStartWithTickEnabled = false;
-	SetCanEverAffectNavigation(false);
 }
 
 void USpecialCoinPresentationComponent::BeginPlay()
 {
 	Super::BeginPlay();
-	BaseRelativeTransform = GetRelativeTransform();
 
 	// 同じ周期のコインが揃って動かないよう、初期の位相をばらす（見た目だけの乱数）。
 	IdleState.SpinDegrees = FMath::FRandRange(0.f, 360.f);
@@ -63,6 +55,7 @@ void USpecialCoinPresentationComponent::BeginPlay()
 	OwnerCoin = Coin;
 	if (Coin == nullptr || Coin->IsCollected())
 	{
+		StopPlayback();
 		// 保存済みのコインはASpecialCoin::BeginPlayで非表示になっている。演出を始めない。
 		return;
 	}
@@ -83,13 +76,24 @@ void USpecialCoinPresentationComponent::EndPlay(const EEndPlayReason::Type EndPl
 		SparkleComponent->DestroyComponent();
 		SparkleComponent = nullptr;
 	}
+	if (Phase == EPhase::Collect)
+		FinishCollect();
+	else
+		ClearCollectCallbacks();
+	OwnerCoin.Reset();
+	Super::EndPlay(EndPlayReason);
+}
+
+void USpecialCoinPresentationComponent::ClearCollectCallbacks()
+{
+	if (UWorld* World = GetWorld())
+		World->GetTimerManager().ClearTimer(CollectTimeout);
+
 	if (ASpecialCoin* Coin = OwnerCoin.Get())
 	{
 		Coin->OnCollectPresentationRequested().Remove(CollectRequestedHandle);
 	}
 	CollectRequestedHandle.Reset();
-	OwnerCoin.Reset();
-	Super::EndPlay(EndPlayReason);
 }
 
 void USpecialCoinPresentationComponent::TickComponent(float DeltaTime, ELevelTick TickType,
@@ -97,13 +101,13 @@ void USpecialCoinPresentationComponent::TickComponent(float DeltaTime, ELevelTic
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-	if (bCollectFinished)
+	if (Phase == EPhase::Finished)
 	{
 		SetComponentTickEnabled(false);
 		return;
 	}
 
-	if (!bPlayingCollect)
+	if (Phase != EPhase::Collect)
 	{
 		IdleState = FSpecialCoinMotion::Advance(IdleState, DeltaTime, IdleMotion);
 		ApplyPose(FSpecialCoinMotion::GetBobOffset(IdleState, IdleMotion), 1.f, 0.f);
@@ -140,10 +144,10 @@ void USpecialCoinPresentationComponent::TickComponent(float DeltaTime, ELevelTic
 
 void USpecialCoinPresentationComponent::HandleCollectRequested()
 {
-	if (bPlayingCollect || bCollectFinished)
+	if (Phase == EPhase::Collect || Phase == EPhase::Finished)
 		return;
 
-	bPlayingCollect = true;
+	const bool bCanPlay = StartCollectPlayback();
 	CollectElapsed = 0.f;
 	CollectStartBob = FSpecialCoinMotion::GetBobOffset(IdleState, IdleMotion);
 	// 取得の発光と重ならないよう、反射は途中でも消す。星は発生だけを止め、出ている粒は取得の星に混ざって消える。
@@ -164,31 +168,28 @@ void USpecialCoinPresentationComponent::HandleCollectRequested()
 	}
 
 	// Tickが動かない状況（Componentの登録解除中など）では演出を進められないため、見た目を残さないよう即座に終える。
-	if (!IsRegistered() || !PrimaryComponentTick.IsTickFunctionRegistered())
+	if (!bCanPlay)
 	{
 		FinishCollect();
 		return;
 	}
-	SetComponentTickEnabled(true);
+	// 通常は最終フレームで解除する。Tickだけが止まった場合にも取得済みの見た目を残さない。
+	constexpr float TimeoutMarginSeconds = 0.5f;
+	GetWorld()->GetTimerManager().SetTimer(CollectTimeout, this, &USpecialCoinPresentationComponent::FinishCollect,
+		FMath::Max(0.f, CollectTimeline.Duration) + TimeoutMarginSeconds, false);
 }
 
 void USpecialCoinPresentationComponent::ApplyPose(float Rise, float Scale, float Glow)
 {
-	const FQuat Spin(FVector::UpVector, FMath::DegreesToRadians(IdleState.SpinDegrees));
-	FTransform Pose = BaseRelativeTransform;
-	Pose.SetRotation(Spin * BaseRelativeTransform.GetRotation());
-	Pose.AddToTranslation(FVector(0.f, 0.f, Rise));
-	Pose.SetScale3D(BaseRelativeTransform.GetScale3D() * FMath::Max(Scale, SpecialCoinPresentation::MinVisibleScale));
-	SetRelativeTransform(Pose);
+	ApplyVisualPose(IdleState.SpinDegrees, Rise, Scale);
 	ApplyGlow(Glow);
 }
 
 void USpecialCoinPresentationComponent::ApplyGlow(float Glow)
 {
-	if (FMath::Abs(Glow - AppliedGlow) < SpecialCoinPresentation::GlowUpdateThreshold)
+	if (!UpdateGlowValue(Glow, AppliedGlow))
 		return;
 
-	AppliedGlow = Glow;
 	TArray<USceneComponent*> Children;
 	GetChildrenComponents(true, Children);
 	for (USceneComponent* Child : Children)
@@ -303,14 +304,13 @@ void USpecialCoinPresentationComponent::ApplyShine(float Position, float Side)
 
 void USpecialCoinPresentationComponent::FinishCollect()
 {
-	if (bCollectFinished)
+	if (Phase == EPhase::Finished)
 		return;
 
-	bCollectFinished = true;
-	bPlayingCollect = false;
+	StopPlayback();
+	ClearCollectCallbacks();
 	if (AActor* Owner = GetOwner())
 	{
 		Owner->SetActorHiddenInGame(true);
 	}
-	SetComponentTickEnabled(false);
 }

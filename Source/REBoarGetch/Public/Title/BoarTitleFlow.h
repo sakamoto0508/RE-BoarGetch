@@ -14,7 +14,15 @@ enum class EBoarTitleState : uint8
 	/** ロゴとPRESS STARTを表示し、背景ループを再生しながら開始入力を待つ。 */
 	WaitingForInput,
 	/** Lobbyへの遷移中。入力は受け付けない。 */
-	Transitioning
+	Transitioning,
+	/** オプションパネルを表示中。開始入力は受け付けない。 */
+	Options,
+	/** セーブリセットの確認ダイアログを表示中。パネルの操作も受け付けない。 */
+	ResetConfirm,
+	/** セーブリセットを実行中。入力は受け付けない。 */
+	Resetting,
+	/** セーブリセットの結果（成功・失敗）を表示中。閉じるとOptionsへ戻る。 */
+	ResetResult
 };
 
 /** 決定入力に対して、タイトル画面が行うべき処理。 */
@@ -67,7 +75,29 @@ public:
 	/** 遷移を始められなかったとき（遷移先が無い等）にTransitioning→WaitingForInputへ戻す。 */
 	void CancelTransition();
 
+	// オプションの状態遷移。どれも決められた状態からの1回だけtrueを返すので、連打や同時入力で二重に実行されない。
+	/** WaitingForInput→Options。イントロ中・遷移開始後はfalse。 */
+	bool OpenOptions();
+	/** Options→WaitingForInput。確認ダイアログや結果の表示中は閉じられない。 */
+	bool CloseOptions();
+	/** Options→ResetConfirm。 */
+	bool OpenResetConfirm();
+	/** ResetConfirm→Options（データは変えずに戻る）。 */
+	bool CancelResetConfirm();
+	/** ResetConfirm→Resetting。trueを受け取った呼び出し側だけが初期化を実行する。 */
+	bool BeginReset();
+	/** Resetting→ResetResult。 */
+	bool FinishReset();
+	/** ResetResult→Options。 */
+	bool CloseResetResult();
+
+	/** オプション関係の画面（パネル・確認・実行中・結果）のどれかを表示中か。 */
+	bool IsOptionsActive() const;
+
 private:
+	/** 現在の状態がFromのときだけToへ進める。進めたらtrue。 */
+	bool Advance(EBoarTitleState From, EBoarTitleState To);
+
 	/** 現在の進行段階。 */
 	EBoarTitleState State = EBoarTitleState::Loading;
 	/** Intro中に一度スキップを受け付けたか。連打を2回目以降のスキップとして扱わないために使う。 */

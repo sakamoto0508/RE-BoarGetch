@@ -1,6 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
-#include "Components/ActorComponent.h"
+#include "Component/BoarPresentationComponentBase.h"
 #include "GameOverPresentationComponent.generated.h"
 
 class AGameOverPresentationDirector;
@@ -21,7 +21,7 @@ enum class EGameOverPresentationPhase : uint8
 // GameOver判定・入力/AI停止・UI表示の可否はGameModeが所有し、このComponentとBPは関与しません。Clearでは使用しません。
 /** GameOver確定から画面表示まで、ダウン演出の開始と完了を管理する。 */
 UCLASS(ClassGroup=(Presentation), meta=(BlueprintSpawnableComponent))
-class REBOARGETCH_API UGameOverPresentationComponent : public UActorComponent
+class REBOARGETCH_API UGameOverPresentationComponent : public UBoarPresentationComponentBase
 {
  GENERATED_BODY()
 
@@ -30,7 +30,7 @@ public:
  /** GameModeから1回だけ呼びます。開始できない場合はfalseを返し、呼び出し側は従来どおり即時完了します。 */
  bool StartPresentation();
  /** 再生中の演出を中断し、演出BPを破棄します（時間倍率・カメラ等は演出BPのEndPlayで復元されます）。 */
- void CancelPresentation();
+ virtual void CancelPresentation() override;
  /** GameOver UI表示時にControllerから呼び、演出BPへ通知します（敗北ジングル、警告ラインを控えめに残す）。 */
  void NotifyGameOverUIShown();
 
@@ -60,10 +60,10 @@ public:
  float SafetyTimeout = 6.f;
 
 protected:
- virtual void EndPlay(const EEndPlayReason::Type Reason) override;
  virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
+	friend class FBoarPresentationLifecycleTest;
  friend class FStagePresentationReentryTest;
  void Finish();
  /** 現在のDirectorからの完了報告だけを受理します。 */

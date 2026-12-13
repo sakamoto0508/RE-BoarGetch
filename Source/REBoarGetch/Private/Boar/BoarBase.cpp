@@ -13,6 +13,7 @@
 #include "Component/CaptureComponent.h"
 #include "Component/FootstepDustComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/PrimitiveComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Core/BoarGameMode.h"
@@ -616,14 +617,28 @@ void ABoarBase::StartPlayerAttackCooldown()
 
 void ABoarBase::BeginChargeHitTracking()
 {
+	ChargeCageWalls.Reset();
 	bTrackingChargeHit = true;
 	bChargeBlockingHit = false;
 }
 
 void ABoarBase::EndChargeHitTracking()
 {
+	ChargeCageWalls.Reset();
 	bTrackingChargeHit = false;
 	bChargeBlockingHit = false;
+}
+
+bool ABoarBase::HasChargeHitCage(const ACage& Cage) const
+{
+	for (const TWeakObjectPtr<UPrimitiveComponent>& Contact : ChargeCageWalls)
+	{
+		const UPrimitiveComponent* Wall = Contact.Get();
+		if (Wall && Wall->GetOwner() == &Cage && Wall->IsQueryCollisionEnabled()
+			&& Wall->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block)
+			return true;
+	}
+	return false;
 }
 
 // 突進中の接触だけを記録する。プレイヤーへのダメージ・スタンは
@@ -645,6 +660,10 @@ void ABoarBase::NotifyHit(UPrimitiveComponent* MyComp, AActor* Other, UPrimitive
 	}
 
 	bChargeBlockingHit = true;
+
+	// 後退の条件は従来どおり。檻への命中だけは、歩行不可面を実際にブロックした相手も記録する。
+	if (Hit.bBlockingHit && IsValid(OtherComp) && OtherComp->GetOwner() == Other && Cast<ACage>(Other))
+		ChargeCageWalls.AddUnique(OtherComp);
 }
 
 /** 檻が破壊されたときに、捕獲中のイノシシを解放して周囲へ移動させる。 */

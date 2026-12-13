@@ -319,6 +319,12 @@ public:
 	/** 取り込み済みFontFaceから、Runtimeキャッシュの複合Font（Typeface名ごと）を作成または更新します。保存は呼び出し側で行います。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|UI")
 	static class UFont* EnsureCompositeFont(const FString& PackagePath, const TArray<FName>& TypefaceNames, const TArray<class UFontFace*>& Faces);
+	/**
+	 * 音源1つをそのままの音量・ピッチで鳴らすSound Cueを作成または更新します。元の音源を変えずに、Sound Classなどを別に付けるために使います。
+	 * 保存とその他の設定は呼び出し側で行います（Sound CueのFactoryは、Pythonから音源を渡せません）。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Audio")
+	static class USoundCue* EnsureSoundCue(const FString& PackagePath, class USoundWave* Wave);
 	/** 検証用：Widget中央へ左クリック（押下→離す）をSlateへ送ります。実際のヒットテスト経由で届くかを確認できます。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
 	static bool SimulateLeftClickOnWidget(UWidget* Widget);

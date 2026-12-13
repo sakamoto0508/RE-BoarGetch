@@ -15,6 +15,9 @@
 #include "Component/CaptureComponent.h"
 #include "Cage/Cage.h"
 #include "Stage/StageConfig.h"
+#include "Stage/SpecialCoin.h"
+#include "Save/BoarSaveGame.h"
+#include "Component/SpecialCoinPresentationComponent.h"
 #include "Stage/BoarSpawnPoint.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -58,6 +61,86 @@ namespace
 			return World->GetAuthGameMode<ABoarGameMode>();
 		}
 	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSpecialCoinGameplayTest, "REBoarGetch.Spec.SpecialCoin.Gameplay",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSpecialCoinGameplayTest::RunTest(const FString& Parameters)
+{
+	FStartupWorld Fixture;
+	auto* Mode = Fixture.CreateStage();
+	auto* Player = Fixture.World->SpawnActor<ABoarPlayerCharacter>();
+	if (!TestNotNull(TEXT("ステージ"), Mode) || !TestNotNull(TEXT("プレイヤー"), Player))
+		return false;
+
+	// 自動Overlapが発生しない場所で、開始前の拒否と開始後の再試行を同じActorで検証する。
+	const FVector CoinLocation(3000, 0, 100);
+	auto* Coin = Fixture.World->SpawnActor<ASpecialCoin>(CoinLocation, FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("再試行するコイン"), Coin))
+		return false;
+	Coin->SpecialCoinId = TEXT("StartupCoin");
+	TestFalse(TEXT("開始前の取得は失敗"), Coin->TryCollect(Player));
+	TestFalse(TEXT("開始前は非表示にしない"), Coin->IsHidden());
+	Fixture.World->BeginPlay();
+	TestTrue(TEXT("開始後に進行可能"), Mode->CanAdvanceStage());
+	TestFalse(TEXT("Player以外の取得は拒否"), Coin->TryCollect(Mode));
+	TestTrue(TEXT("開始後は再取得可能"), Coin->TryCollect(Player));
+	TestTrue(TEXT("演出なしで即時非表示"), Coin->IsHidden() && !Coin->GetActorEnableCollision());
+	TestFalse(TEXT("同じActorの再取得は拒否"), Coin->TryCollect(Player));
+	auto* Duplicate = Fixture.World->SpawnActor<ASpecialCoin>(CoinLocation, FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("重複IDのコイン"), Duplicate))
+		return false;
+	Duplicate->SpecialCoinId = Coin->SpecialCoinId;
+	TestFalse(TEXT("別Actorでも同じIDを拒否"), Duplicate->TryCollect(Player));
+	TestFalse(TEXT("登録失敗では未取得"), Duplicate->IsCollected());
+	TestEqual(TEXT("Runには一枚だけ登録"), Mode->GetStageRunData().SpecialCoinIds.Num(), 1);
+	TestEqual(TEXT("クリア前の累計は不変"), Fixture.Instance->GetSpecialCoinCount(), 0);
+
+	// 登録を拒否されたActorでも有効なIDなら再試行でき、成功通知中の再入は拒否される。
+	Duplicate->SpecialCoinId = TEXT("RetryCoin");
+	int32 Notifications = 0;
+	bool bReentered = false;
+	const FDelegateHandle Handle = Duplicate->OnCollectPresentationRequested().AddLambda([&]
+	{
+		if (++Notifications == 1)
+			bReentered = Duplicate->TryCollect(Player);
+	});
+	TestTrue(TEXT("失敗後の再試行"), Duplicate->TryCollect(Player));
+	Duplicate->OnCollectPresentationRequested().Remove(Handle);
+	TestFalse(TEXT("通知からの再取得を拒否"), bReentered);
+	TestEqual(TEXT("成功通知は一度だけ"), Notifications, 1);
+
+	// テスト専用の進捗に取得済みIDを入れ、ComponentのBeginPlayより先に非表示になることを確かめる。
+	auto* ProgressProperty = FindFProperty<FObjectProperty>(UBoarGameInstance::StaticClass(), TEXT("Progress"));
+	auto* Progress = ProgressProperty ? Cast<UBoarSaveGame>(ProgressProperty->GetObjectPropertyValue_InContainer(Fixture.Instance)) : nullptr;
+	if (!TestNotNull(TEXT("検証用の進捗"), Progress))
+		return false;
+	Progress->SpecialCoinIds.Add(Coin->SpecialCoinId);
+	TestEqual(TEXT("保存済みだけ累計に含む"), Fixture.Instance->GetSpecialCoinCount(), 1);
+	const auto CoinClass = LoadClass<ASpecialCoin>(nullptr, TEXT("/Game/BP/SpecialCoin/BP_SpecialCoin.BP_SpecialCoin_C"));
+	if (!TestNotNull(TEXT("既存コインBP"), CoinClass))
+		return false;
+	const FTransform Placement(CoinLocation);
+	auto* Saved = Fixture.World->SpawnActorDeferred<ASpecialCoin>(CoinClass, Placement);
+	if (!TestNotNull(TEXT("保存済みコイン"), Saved))
+		return false;
+	Saved->SpecialCoinId = Coin->SpecialCoinId;
+	Saved->FinishSpawning(Placement);
+	auto* Visual = Saved->FindComponentByClass<USpecialCoinPresentationComponent>();
+	TestTrue(TEXT("保存済みは非表示で判定停止"), Saved->IsCollected() && Saved->IsHidden() && !Saved->GetActorEnableCollision());
+	TestTrue(TEXT("保存済みは待機演出も購読もなし"), Visual && !Visual->IsComponentTickEnabled() && !Saved->OnCollectPresentationRequested().IsBound());
+
+	Mode->RequestGameOver();
+	Fixture.World->Tick(LEVELTICK_All, 0.f);
+	TestTrue(TEXT("ゲームオーバー確定"), Mode->GetStageState() == EBoarStageState::GameOver);
+	auto* LateCoin = Fixture.World->SpawnActor<ASpecialCoin>(CoinLocation, FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("終了後のコイン"), LateCoin))
+		return false;
+	LateCoin->SpecialCoinId = TEXT("LateCoin");
+	TestFalse(TEXT("終了後は取得不可"), LateCoin->TryCollect(Player));
+	TestTrue(TEXT("未確定のコインは破棄"), Mode->GetStageRunData().SpecialCoinIds.IsEmpty());
+	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarStageInitializationTest, "REBoarGetch.Spec.StageInitialization",

@@ -1,25 +1,11 @@
 #include "Presentation/SpecialCoinMotion.h"
+#include "Presentation/BoarEase.h"
+#include "Presentation/PickupIdleMotion.h"
 
 namespace SpecialCoinMotion
 {
-	/** 1回転の角度（degree）。 */
-	constexpr float FullTurnDegrees = 360.f;
-
 	/** 表裏が入れ替わる角度（degree）。どちらの面も同じ見た目なので、半回転ごとに正面を向く。 */
 	constexpr float HalfTurnDegrees = 180.f;
-
-	/** 止まる側へ減速する補間。拡大・上昇の勢いを最初に出す。 */
-	float EaseOut(float Alpha)
-	{
-		const float Inverse = 1.f - Alpha;
-		return 1.f - Inverse * Inverse;
-	}
-
-	/** 加速する補間。縮小を最後に一気に終える。 */
-	float EaseIn(float Alpha)
-	{
-		return Alpha * Alpha;
-	}
 
 	/** [Start, End) の中での進み具合（0～1）。区間が0秒なら終わったものとして扱う。 */
 	float Progress(float Time, float Start, float End)
@@ -31,23 +17,15 @@ namespace SpecialCoinMotion
 FSpecialCoinIdleState FSpecialCoinMotion::Advance(const FSpecialCoinIdleState& State, float DeltaTime,
                                                   const FSpecialCoinIdleMotion& Motion, float SpinMultiplier)
 {
-	using namespace SpecialCoinMotion;
 	FSpecialCoinIdleState Next;
-	Next.SpinDegrees = FMath::Fmod(State.SpinDegrees + Motion.SpinDegreesPerSecond * SpinMultiplier * DeltaTime, FullTurnDegrees);
-	if (Next.SpinDegrees < 0.f)
-	{
-		Next.SpinDegrees += FullTurnDegrees;
-	}
-
-	// 周期の下限は調整値側でClampしているが、Pure C++として0除算だけは自分で防ぐ。
-	const float Period = FMath::Max(Motion.BobPeriod, UE_KINDA_SMALL_NUMBER);
-	Next.BobPhase = FMath::Frac(State.BobPhase + DeltaTime / Period);
+	Next.SpinDegrees = FPickupIdleMotion::AdvanceSpin(State.SpinDegrees, DeltaTime, Motion.SpinDegreesPerSecond, SpinMultiplier);
+	Next.BobPhase = FPickupIdleMotion::AdvancePhase(State.BobPhase, DeltaTime, Motion.BobPeriod);
 	return Next;
 }
 
 float FSpecialCoinMotion::GetBobOffset(const FSpecialCoinIdleState& State, const FSpecialCoinIdleMotion& Motion)
 {
-	return Motion.BobAmplitude * FMath::Sin(UE_TWO_PI * State.BobPhase);
+	return FPickupIdleMotion::BobOffset(State.BobPhase, Motion.BobAmplitude);
 }
 
 float FSpecialCoinMotion::GetDegreesUntilFacing(float FaceYaw, float ToCameraYaw, float SpinDegreesPerSecond)
@@ -88,7 +66,7 @@ FSpecialCoinCollectPose FSpecialCoinMotion::EvaluateCollect(float Elapsed, const
 	if (Time < PopEnd)
 	{
 		const float Alpha = Progress(Time, 0.f, PopEnd);
-		Pose.Scale = FMath::Lerp(1.f, Timeline.PopScale, EaseOut(Alpha));
+		Pose.Scale = FMath::Lerp(1.f, Timeline.PopScale, FBoarEase::Evaluate(EBoarEase::OutQuad, Alpha));
 		Pose.Glow = Alpha;
 		return Pose;
 	}
@@ -97,11 +75,11 @@ FSpecialCoinCollectPose FSpecialCoinMotion::EvaluateCollect(float Elapsed, const
 	if (Time < RiseEnd)
 	{
 		Pose.Scale = Timeline.PopScale;
-		Pose.Rise = Timeline.RiseHeight * EaseOut(Progress(Time, PopEnd, RiseEnd));
+		Pose.Rise = Timeline.RiseHeight * FBoarEase::Evaluate(EBoarEase::OutQuad, Progress(Time, PopEnd, RiseEnd));
 		return Pose;
 	}
 
 	Pose.Rise = Timeline.RiseHeight;
-	Pose.Scale = Timeline.PopScale * (1.f - EaseIn(Progress(Time, RiseEnd, Duration)));
+	Pose.Scale = Timeline.PopScale * (1.f - FBoarEase::Evaluate(EBoarEase::InQuad, Progress(Time, RiseEnd, Duration)));
 	return Pose;
 }

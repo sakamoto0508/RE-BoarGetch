@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Components/SceneComponent.h"
+#include "Component/PickupPresentationComponentBase.h"
 #include "Presentation/SpecialCoinMotion.h"
 #include "SpecialCoinPresentationComponent.generated.h"
 
@@ -17,7 +17,7 @@ class USoundBase;
  * 表示中だけTickし、Pause中は止まります。
  */
 UCLASS(ClassGroup = (Presentation), meta = (BlueprintSpawnableComponent))
-class REBOARGETCH_API USpecialCoinPresentationComponent : public USceneComponent
+class REBOARGETCH_API USpecialCoinPresentationComponent : public UPickupPresentationComponentBase
 {
 	GENERATED_BODY()
 
@@ -26,7 +26,7 @@ public:
 
 	/** 取得演出の途中か。 */
 	UFUNCTION(BlueprintPure, Category = "SpecialCoin")
-	bool IsPlayingCollect() const { return bPlayingCollect; }
+	bool IsPlayingCollect() const { return Phase == EPhase::Collect; }
 
 	/** 待機中の回転・浮遊。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SpecialCoin|Idle")
@@ -99,6 +99,11 @@ private:
 
 	/** 取得成立の通知。二重の通知は無視し、SE・星・演出を重ねません。 */
 	void HandleCollectRequested();
+	/** 終了・中断のどちらでも取得通知と非表示の保険を解除します。 */
+	void ClearCollectCallbacks();
+
+	/** 取得途中でTickが止まってもコインが残らないようにするゲーム時間のタイマー。 */
+	FTimerHandle CollectTimeout;
 
 	/** 位相・取得演出から相対Transformと発光を当てます。基準のTransformに対するOffsetなので位置はずれません。 */
 	void ApplyPose(float Rise, float Scale, float Glow);
@@ -146,9 +151,6 @@ private:
 	/** 今の反射で、ふちの星を出したか（1回だけ出すため）。 */
 	bool bShineFlareSpawned = false;
 
-	/** BeginPlay時の相対Transform（回転・浮遊・取得演出の基準）。 */
-	FTransform BaseRelativeTransform;
-
 	/** 待機中の回転・浮遊の位相。取得演出中も回転を続けるため保持します。 */
 	FSpecialCoinIdleState IdleState;
 
@@ -161,12 +163,6 @@ private:
 	/** 直近に子のMeshへ渡した発光の強さ。 */
 	float AppliedGlow = 0.f;
 
-	/** 取得演出の途中か。 */
-	bool bPlayingCollect = false;
-
 	/** 取得演出の星を出したか（1回だけ出すため）。 */
 	bool bCollectBurstSpawned = false;
-
-	/** 取得演出を終えたか。終了後の通知・Tickを無視します。 */
-	bool bCollectFinished = false;
 };
