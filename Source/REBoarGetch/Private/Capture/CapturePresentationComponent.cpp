@@ -326,6 +326,9 @@ bool UCapturePresentationComponent::PresentCapturedBoar(ABoarBase* Boar, bool bS
 			ActiveShake = Manager->StartCameraShake(CameraShake);
 			ShakeManager = Manager;
 		}
+
+		// 振動はカメラと違いOrbitと重複しないので、Orbitの有無にかかわらず命中ごとに鳴らす。
+		CaptureRumble.Start(PC, RumbleSettings);
 	}
 	else if (bSharedActive && SharedAge < HitStopDuration + SlowDuration)
 	{
@@ -976,6 +979,8 @@ void UCapturePresentationComponent::CancelPresentation(bool bCommitCaptures)
 
 	// 最後の捕獲でClearになった場合も、確定済みの短い和音は自然に終える。
 	CaptureAudio.Stop(this, bCommitCaptures && Stage && Stage->GetStageState() == EBoarStageState::Cleared);
+	// Clear・GameOver・Level遷移の後へ振動を持ち越さない。
+	CaptureRumble.Stop();
 
 	// 先に演出リストと周囲Boarの減速を片付け、Gameplayへの通知が再入しても同じ対象を確定しない。
 	// Clear・GameOver・Retry・Level破棄ではFocusカメラをカットで外し、次のカメラ（勝利カメラ等）へ持ち越さない。
@@ -1300,7 +1305,8 @@ void UCapturePresentationComponent::OnWorldTick(UWorld* World, ELevelTick TickTy
 
 	// Orbitカメラと余韻VFXは捕獲確定の後も続くので、それらが残っている間も進める（Stage終了・中断で確実に止めるため）。
 	const bool bNothingToUpdate = Targets.IsEmpty() && Receptions.IsEmpty() && Lingering.IsEmpty()
-		&& !ActiveFocus.IsValid() && !IsValid(FocusProxy) && !CaptureAudio.HasConfirmationVoice();
+		&& !ActiveFocus.IsValid() && !IsValid(FocusProxy) && !CaptureAudio.HasConfirmationVoice()
+		&& !CaptureRumble.IsActive();
 
 	if (bNothingToUpdate)
 		return;
@@ -1316,6 +1322,8 @@ void UCapturePresentationComponent::OnWorldTick(UWorld* World, ELevelTick TickTy
 	if (UGameplayStatics::IsGamePaused(this))
 	{
 		RestoreSharedState();
+		// 振動は命中の手応えなので、Pause解除後に途中から再開せず止めたままにする。
+		CaptureRumble.Stop();
 		return;
 	}
 
@@ -1336,6 +1344,8 @@ void UCapturePresentationComponent::OnWorldTick(UWorld* World, ELevelTick TickTy
 	{
 		CaptureAudio.Update(this, RealDelta, MakeCaptureAudioTimeline(), AudioSettings);
 	}
+
+	CaptureRumble.Update(RealDelta);
 
 	TArray<TWeakObjectPtr<ABoarBase>> Finished;
 	UpdateTargets(RealDelta, Finished);

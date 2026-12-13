@@ -7,6 +7,7 @@
 #include "Effects/ACFCameraEffectTypes.h"
 #include "ACFCameraSequence.h"
 #include "Capture/CaptureAudio.h"
+#include "Capture/CaptureRumble.h"
 #include "Capture/CaptureTimeControl.h"
 #include "Capture/CaptureCamera.h"
 #include "Presentation/Transfer/BoarDataSquash.h"
@@ -178,6 +179,7 @@ class REBOARGETCH_API UCapturePresentationComponent : public UActorComponent
 {
 	friend class FBoarStageEndRegressionTest;
 	friend class FCaptureCameraInputLockTest;
+	friend class FCaptureRumbleComponentTest;
 
 	GENERATED_BODY()
 
@@ -356,6 +358,10 @@ public:
 	/** 網の命中時に再生する小さなCamera Shake。Net 1回につき1回だけ再生します。振幅・周波数・Blend時間はBP_CaptureSuccessCameraShakeのClass Defaults（Root Shake Pattern）で調整します。未設定なら揺れません。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Camera")
 	TSubclassOf<UCameraShakeBase> CameraShake;
+
+	/** 網の命中時に再生するコントローラー振動。Net 1回につき1回だけ再生し、強さ・時間・Ease・モーターをBPのClass Defaultsで調整します。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Capture Presentation|Rumble", meta=(DisplayName="Capture Rumble"))
+	FCaptureRumbleSettings RumbleSettings;
 
 	// ---- 命中インパクト。捕獲の確定とは別に、命中した瞬間だけを短く強調します。 ----
 
@@ -559,6 +565,9 @@ private:
 
 	/** 捕獲音とOrbit音の再生状態。再生のタイミングと音源はこのComponentが決めます。 */
 	FCaptureAudioPlayback CaptureAudio;
+
+	/** 捕獲振動の再生状態。共有演出より長く続いてもよく、Pause・キャンセル・EndPlayで止めます。 */
+	FCaptureRumblePlayback CaptureRumble;
 
 	// ---- カメラ ----
 	void SpawnImpact(const FCaptureVisualTarget& Target);
