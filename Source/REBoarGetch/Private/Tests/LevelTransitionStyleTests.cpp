@@ -62,7 +62,7 @@ bool FLevelTransitionStyleTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("BP_GM_Title spawns no pawn"), TitleModeDefaults->DefaultPawnClass == nullptr);
 	}
 
-	const UBlueprint* Title = LoadObject<UBlueprint>(nullptr, TEXT("/Game/BP/Widget/WBP_Title.WBP_Title"));
+	const UBlueprint* Title = LoadObject<UBlueprint>(nullptr, TEXT("/Game/BP/WBP/Title/WBP_Title.WBP_Title"));
 	if (!TestNotNull(TEXT("WBP_Title loads"), Title))
 		return false;
 
