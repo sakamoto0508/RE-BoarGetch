@@ -55,7 +55,8 @@ bool FBoarGameplayRegressionTest::RunTest(const FString& Parameters)
 	Data.NPC = Boar;
 	Data.Attack.Begin(FVector::ForwardVector);
 	Data.Attack.TryStartCharge(FVector::ForwardVector, 0.f);
-	Data.Attack.TryStartRetreat(true, false, 0.f, Boar->GetActorLocation());
+	Data.Attack.TryStartRetreat(true, false, 0.f);
+	Data.Attack.RecordRetreatStart(Boar->GetActorLocation());
 	Data.SavedMovement.WalkSpeed = Boar->GetCharacterMovement()->MaxWalkSpeed;
 	Task.TickAttack(Data, .01f);
 	TestTrue(TEXT("認識中でも必ず硬直へ進む"), Data.Attack.GetPhase() == EBoarChargeAttackPhase::Recovery);
@@ -98,6 +99,21 @@ bool FBoarGameplayRegressionTest::RunTest(const FString& Parameters)
 	Task.FinishAttack(Data, Boar);
 	Task.FinishAttack(Data, Boar);
 	TestTrue(TEXT("後退中断とExitではCooldown再開なし"), Boar->IsPlayerAttackReady());
+
+	// 捕獲による停止を攻撃終了が上書きしないことを独立した個体で確認する。
+	auto* Captured = World->SpawnActor<ABoarBase>(FVector(1000., 0., 0.), FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("攻撃中断検証の個体"), Captured))
+		return false;
+	Captured->InitializeForStage();
+	FBoarAttackPlayerTaskInstanceData Interrupted;
+	Interrupted.NPC = Captured;
+	Interrupted.TargetPlayer = Player;
+	FBoarAttackUtilities::BeginAttack(*Captured, Interrupted.Attack, Interrupted.SavedMovement);
+	Task.TickAttack(Interrupted, Captured->GetAttackTelegraphDuration());
+	TestTrue(TEXT("突進中に捕獲"), Captured->IsPlayerAttackHitActive() && Captured->CaptureComponent->Capture(nullptr));
+	TestTrue(TEXT("捕獲時は失敗で終了"), Task.TickAttack(Interrupted, 0.f) == EStateTreeRunStatus::Failed);
+	TestFalse(TEXT("捕獲後は接触判定を残さない"), Captured->IsPlayerAttackHitActive());
+	TestTrue(TEXT("攻撃終了で移動を再開しない"), Captured->GetCharacterMovement()->MovementMode == MOVE_None);
 
 	FBoarGadgetLoadoutContext Context;
 	Context.bTemporary = true;

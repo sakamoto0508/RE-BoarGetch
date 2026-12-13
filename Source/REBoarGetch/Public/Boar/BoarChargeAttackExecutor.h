@@ -37,7 +37,9 @@ struct FBoarChargeAttackExecutor
 	/** 檻の命中通知から同期再入しても、同じ突進のダメージを再適用させません。 */
 	bool ClaimImpact();
 	/** 接触・対象固有の終了条件・制限時間のいずれかで後退へ進みます。 */
-	bool TryStartRetreat(bool bBlocked, bool bTargetEnded, float MaxDuration, const FVector& Location);
+	bool TryStartRetreat(bool bBlocked, bool bTargetEnded, float MaxDuration);
+	/** 終了通知による位置変更を含め、実際に後退を始めるワールド位置（cm）を記録します。 */
+	void RecordRetreatStart(const FVector& Location) { RetreatStart = Location; }
 	/** 対象を失った場合は固定した突進方向に向いたまま後退します。 */
 	FVector GetFacing(const FVector& ToTarget) const;
 	/** 水平距離（cm）または後退の制限時間で必ず硬直に入ります。 */

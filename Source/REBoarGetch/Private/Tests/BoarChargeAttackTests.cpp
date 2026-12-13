@@ -38,8 +38,9 @@ bool FBoarChargeProgressTest::RunTest(const FString& Parameters)
 	constexpr float Distance = 100.f;
 	constexpr float Speed = 200.f;
 	First.AdvanceTime(.5f);
-	TestFalse(TEXT("接触前は突進を継続"), First.TryStartRetreat(false, false, 1.f, Start));
-	TestTrue(TEXT("Blocking Hitで後退"), First.TryStartRetreat(true, false, 1.f, Start));
+	TestFalse(TEXT("接触前は突進を継続"), First.TryStartRetreat(false, false, 1.f));
+	TestTrue(TEXT("Blocking Hitで後退"), First.TryStartRetreat(true, false, 1.f));
+	First.RecordRetreatStart(Start);
 	TestEqual(TEXT("後退開始時に時間をリセット"), First.GetElapsed(), 0.f);
 	First.AdvanceTime(.1f);
 	TestFalse(TEXT("高さだけでは終了しない"), First.TryStartRecovery(Start + FVector(0., 0., 200.), Distance, Speed));
@@ -52,7 +53,8 @@ bool FBoarChargeProgressTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("終了後は進めない"), First.IsActive());
 
 	Second.AdvanceTime(1.f);
-	TestTrue(TEXT("突進時間の上限で後退"), Second.TryStartRetreat(false, false, 1.f, Start));
+	TestTrue(TEXT("突進時間の上限で後退"), Second.TryStartRetreat(false, false, 1.f));
+	Second.RecordRetreatStart(Start);
 	Second.AdvanceTime(FBoarAttackUtilities::GetRetreatTimeLimit(Distance, Speed));
 	TestTrue(TEXT("壁で動けなくても硬直へ"), Second.TryStartRecovery(Start, Distance, Speed));
 
@@ -68,7 +70,10 @@ bool FBoarChargeProgressTest::RunTest(const FString& Parameters)
 			TestFalse(TEXT("同じ突進は再命中不可"), First.ClaimImpact());
 		}
 		if (Phase == EPhase::Retreat || Phase == EPhase::Recovery)
-			First.TryStartRetreat(false, true, 1.f, Start);
+		{
+			First.TryStartRetreat(false, true, 1.f);
+			First.RecordRetreatStart(Start);
+		}
 		if (Phase == EPhase::Recovery)
 			First.TryStartRecovery(Start, 0.f, Speed);
 
@@ -144,7 +149,10 @@ bool FBoarCageAttackTest::RunTest(const FString& Parameters)
 		GEngine->DestroyWorldContext(World);
 	};
 
-	auto* Cage = World->SpawnActor<ACage>();
+	const auto CageClass = LoadClass<ACage>(nullptr, TEXT("/Game/BP/Cage/BP_Cage.BP_Cage_C"));
+	if (!TestNotNull(TEXT("既存の檻BP"), CageClass))
+		return false;
+	auto* Cage = World->SpawnActor<ACage>(CageClass, FVector::ZeroVector, FRotator::ZeroRotator);
 	if (!TestNotNull(TEXT("檻"), Cage))
 		return false;
 	Cage->InitializeForStage();

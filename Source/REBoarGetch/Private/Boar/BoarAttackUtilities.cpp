@@ -156,10 +156,13 @@ EBoarAttackStep FBoarAttackUtilities::TickAttack(ABoarBase& Boar, FBoarChargeAtt
 		break;
 
 	case EBoarChargeAttackPhase::Charge:
-		if (Attack.TryStartRetreat(Boar.HasChargeBlockingHit(), bTargetEnded, Boar.GetChargeMaxDuration(), Boar.GetActorLocation()))
+		if (Attack.TryStartRetreat(Boar.HasChargeBlockingHit(), bTargetEnded, Boar.GetChargeMaxDuration()))
 		{
 			// 通知からExitStateへ再入しても再通知しないよう、後退への遷移を先に確定する。
 			StartRetreat(Boar, Movement);
+			// 終了イベントで位置が変わる場合も、従来と同じく通知後の地点から測る。
+			if (IsValid(&Boar) && Attack.IsActive())
+				Attack.RecordRetreatStart(Boar.GetActorLocation());
 			return EBoarAttackStep::RetreatStarted;
 		}
 		Boar.AddMovementInput(Attack.GetChargeDirection());

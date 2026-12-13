@@ -43,12 +43,11 @@ bool FBoarChargeAttackExecutor::ClaimImpact()
 	return true;
 }
 
-bool FBoarChargeAttackExecutor::TryStartRetreat(bool bBlocked, bool bTargetEnded, float MaxDuration, const FVector& Location)
+bool FBoarChargeAttackExecutor::TryStartRetreat(bool bBlocked, bool bTargetEnded, float MaxDuration)
 {
 	if (!bActive || Phase != EBoarChargeAttackPhase::Charge || (!bBlocked && !bTargetEnded && Elapsed < MaxDuration))
 		return false;
 
-	RetreatStart = Location;
 	EnterPhase(EBoarChargeAttackPhase::Retreat);
 	return true;
 }
