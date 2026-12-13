@@ -90,6 +90,7 @@ void ABoarPlayerController::RestoreGameplayInputState()
 {
 	// PlayerControllerはLevel再読み込み後も再利用される場合があるため、Result表示時に変更した
 	// ignore-input、押下中キー、Mouse/UI入力状態を明示的にゲーム開始状態へ戻す。
+	bStageInputRequested = false;
 	bGameplayInputBlocked = false;
 	bLevelTransitionRequested = false;
 	bInitializationFailed = false;
@@ -411,9 +412,22 @@ TSoftObjectPtr<UWorld> ABoarPlayerController::GetLobbyLevel() const
 
 void ABoarPlayerController::SetStageInputBlocked(bool bBlocked)
 {
-	// Stageの進行可否を入力へ反映する窓口。メニュー独自のロックまで一括解除しない。
-	if (bBlocked)
+	bStageInputRequested = bBlocked;
+	RefreshGameplayInputBlock();
+}
+
+void ABoarPlayerController::ChangeArrivalInputLock(bool bAcquire)
+{
+	ArrivalInputLocks += bAcquire ? 1 : -1;
+	RefreshGameplayInputBlock();
+}
+
+void ABoarPlayerController::RefreshGameplayInputBlock()
+{
+	if (bStageInputRequested || ArrivalInputLocks > 0)
 		ResumeFromPause();
+	// Pause解除中に別の要求が届く可能性があるため、解除後の状態を使う。
+	const bool bBlocked = bStageInputRequested || ArrivalInputLocks > 0;
 	// Ignore入力は加算式なので、状態が変わるときだけ1回設定します。
 	if (bGameplayInputBlocked == bBlocked)
 		return;

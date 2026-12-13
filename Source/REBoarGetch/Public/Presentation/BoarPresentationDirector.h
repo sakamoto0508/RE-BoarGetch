@@ -97,6 +97,7 @@ private:
 	TWeakObjectPtr<ABoarPlayerController> Controller;
 	/** 演出完了を進行側へ通知するコールバック。 */
 	FSimpleDelegate OnFinished;
+	friend class UBoarPresentationComponentBase;
 	/** このDirectorの終了通知を発行済みか。 */
 	bool bFinished = false;
 	/** Director開始からの実時間（秒）。 */

@@ -19,20 +19,14 @@ void UStageClearPresentationComponent::BeginPlay()
 	SetComponentTickEnabled(false);
 }
 
-void UStageClearPresentationComponent::EndPlay(const EEndPlayReason::Type Reason)
-{
-	CancelPresentation();
-	Super::EndPlay(Reason);
-}
-
 bool UStageClearPresentationComponent::StartPresentation()
 {
 	// 多重起動防止：1回のStageで開始できるのは1度だけです。演出BP未設定なら呼び出し側が即時完了します。
 	if (!bEnabled || !DirectorClass || Phase != EStageClearPresentationPhase::Idle)
 		return false;
 
-	const auto* PC = Cast<ABoarPlayerController>(GetOwner());
-	if (!PC || !PC->IsLocalController() || !PC->GetPawn())
+	const auto* PC = GetLocalPresentationController();
+	if (!PC || !IsValid(PC->GetPawn()))
 		return false;
 
 	Phase = EStageClearPresentationPhase::WaitingCapture;
@@ -44,17 +38,12 @@ bool UStageClearPresentationComponent::StartPresentation()
 
 void UStageClearPresentationComponent::BeginDirector()
 {
-	auto* PC = Cast<ABoarPlayerController>(GetOwner());
-	FActorSpawnParameters Params;
-	Params.ObjectFlags |= RF_Transient;
-	Params.Owner = PC;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	Director = PC
-			? GetWorld()->SpawnActor<AStageClearPresentationDirector>(
-				DirectorClass, FTransform::Identity, Params)
-			: nullptr;
-
-	if (!Director)
+	auto* PC = GetLocalPresentationController();
+	const auto Spawn = SpawnDirector(DirectorClass, Director);
+	// 生成中に中断された要求からは、後続の処理を開始しない。
+	if (Spawn == EBoarDirectorSpawn::Interrupted)
+		return;
+	if (Spawn == EBoarDirectorSpawn::Failed)
 	{
 		UE_LOG(LogREBoarGetch, Warning, TEXT("[StageClear] 演出Directorを生成できないため、Resultを表示します。"));
 		Finish();
@@ -63,14 +52,15 @@ void UStageClearPresentationComponent::BeginDirector()
 
 	Phase = EStageClearPresentationPhase::Playing;
 	PhaseAge = 0.f;
-	Director->BeginPresentation(PC, FSimpleDelegate::CreateUObject(
-		this, &UStageClearPresentationComponent::FinishFromDirector, TWeakObjectPtr<AStageClearPresentationDirector>(Director.Get())));
+	BeginPlayback(PC, this, Director, &UStageClearPresentationComponent::FinishFromDirector);
 }
 
 void UStageClearPresentationComponent::TickComponent(float DeltaTime, ELevelTick TickType,
                                                      FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (!IsPresentationActive())
+		return;
 
 	// ヒッチで大きく飛んでも演出の段階を飛ばさないよう、1フレームの進みを0.1秒までにする。
 	const float Dt = FMath::Min(DeltaTime, BoarPresentationTiming::MaxFrameDeltaTime);
@@ -79,15 +69,16 @@ void UStageClearPresentationComponent::TickComponent(float DeltaTime, ELevelTick
 
 	if (Phase == EStageClearPresentationPhase::WaitingCapture)
 	{
-		const auto* PC = Cast<ABoarPlayerController>(GetOwner());
+		const auto* PC = GetLocalPresentationController();
 		UCapturePresentationComponent* Capture = PC ? PC->CapturePresentation.Get() : nullptr;
 		if (Capture && Capture->HasPendingCaptures() && PhaseAge < CaptureWaitTimeout)
 			return;
+		const uint64 Request = GetPresentationRevision();
 		if (Capture && Capture->HasPendingCaptures())
 			Capture->CancelPresentation();
 
 		// 捕獲の確定通知でClear演出自体が中断されたら、Directorは起動しない。
-		if (Phase == EStageClearPresentationPhase::WaitingCapture)
+		if (IsValid(this) && Request == GetPresentationRevision() && Phase == EStageClearPresentationPhase::WaitingCapture)
 			BeginDirector();
 		return;
 	}
@@ -112,12 +103,12 @@ void UStageClearPresentationComponent::Finish()
 		return;
 
 	Phase = EStageClearPresentationPhase::Finished;
-	SetComponentTickEnabled(false);
+	StopWatching(Director);
 	UE_LOG(LogREBoarGetch, Log, TEXT("[StageClear] 演出終了（%.2f秒）"), TotalAge);
 
 	// 演出BPはResult表示中も残し、勝利カメラ・消失状態を保持します（Level遷移で破棄）。
 	if (auto* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ABoarGameMode>() : nullptr)
-		Mode -> CompleteStageEndPresentation();
+		Mode-> CompleteStageEndPresentation();
 }
 
 void UStageClearPresentationComponent::NotifyResultShown()
@@ -128,15 +119,7 @@ void UStageClearPresentationComponent::NotifyResultShown()
 
 void UStageClearPresentationComponent::CancelPresentation()
 {
-	if (Phase == EStageClearPresentationPhase::Idle)
-		return;
-
-	AStageClearPresentationDirector* CancelledDirector = Director;
-	// EndPlayの同期処理から完了が届いても無視できるよう、破棄の前に演出との関連を外します。
-	Director = nullptr;
+	// 生成中はまだIdleの場合もあるため、必ず要求を無効化してから破棄する。
 	Phase = EStageClearPresentationPhase::Idle;
-	SetComponentTickEnabled(false);
-
-	if (IsValid(CancelledDirector))
-		CancelledDirector->Destroy();
+	DestroyDirector(DetachDirector(Director));
 }

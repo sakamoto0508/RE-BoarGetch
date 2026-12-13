@@ -11,12 +11,6 @@ UGameOverPresentationComponent::UGameOverPresentationComponent()
 	PrimaryComponentTick.bStartWithTickEnabled = false;
 }
 
-void UGameOverPresentationComponent::EndPlay(const EEndPlayReason::Type Reason)
-{
-	CancelPresentation();
-	Super::EndPlay(Reason);
-}
-
 float UGameOverPresentationComponent::GetPresentationAge() const
 {
 	return Phase == EGameOverPresentationPhase::Idle || !GetWorld()
@@ -30,24 +24,22 @@ bool UGameOverPresentationComponent::StartPresentation()
 	if (!bEnabled || !DirectorClass || Phase != EGameOverPresentationPhase::Idle)
 		return false;
 
-	auto* PC = Cast<ABoarPlayerController>(GetOwner());
-	if (!PC || !PC->IsLocalController())
+	auto* PC = GetLocalPresentationController();
+	if (!PC)
 		return false;
 
-	FActorSpawnParameters Params;
-	Params.ObjectFlags |= RF_Transient;
-	Params.Owner = PC;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	Director = GetWorld()->SpawnActor<AGameOverPresentationDirector>(DirectorClass, FTransform::Identity, Params);
-	if (!Director)
+	const auto Spawn = SpawnDirector(DirectorClass, Director);
+	// 中断を生成失敗として扱うと、呼び出し元が古い要求でゲーム進行を再開してしまう。
+	if (Spawn == EBoarDirectorSpawn::Interrupted)
+		return true;
+	if (Spawn == EBoarDirectorSpawn::Failed)
 		return false;
 
 	Phase = EGameOverPresentationPhase::Playing;
 	StartRealTime = GetWorld()->GetRealTimeSeconds();
 	SetComponentTickEnabled(true);
 	UE_LOG(LogREBoarGetch, Log, TEXT("[GameOver] 演出開始（%s）"), *GetNameSafe(DirectorClass));
-	Director->BeginPresentation(PC, FSimpleDelegate::CreateUObject(
-		this, &UGameOverPresentationComponent::FinishFromDirector, TWeakObjectPtr<AGameOverPresentationDirector>(Director.Get())));
+	BeginPlayback(PC, this, Director, &UGameOverPresentationComponent::FinishFromDirector);
 	return true;
 }
 
@@ -76,12 +68,12 @@ void UGameOverPresentationComponent::Finish()
 		return;
 
 	Phase = EGameOverPresentationPhase::Finished;
-	SetComponentTickEnabled(false);
+	StopWatching(Director);
 	UE_LOG(LogREBoarGetch, Log, TEXT("[GameOver] 演出終了（%.2f秒）"), GetPresentationAge());
 
 	// 演出BPはUI表示中も残し、倒れた姿勢・カメラ・警告ラインを保持します（Level遷移で破棄）。
 	if (auto* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ABoarGameMode>() : nullptr)
-		Mode -> CompleteStageEndPresentation();
+		Mode-> CompleteStageEndPresentation();
 }
 
 void UGameOverPresentationComponent::NotifyGameOverUIShown()
@@ -92,15 +84,7 @@ void UGameOverPresentationComponent::NotifyGameOverUIShown()
 
 void UGameOverPresentationComponent::CancelPresentation()
 {
-	if (Phase == EGameOverPresentationPhase::Idle)
-		return;
-
-	AGameOverPresentationDirector* CancelledDirector = Director;
-	// EndPlayの同期処理から完了が届いても無視できるよう、破棄の前に演出との関連を外します。
-	Director = nullptr;
+	// 生成中はまだIdleの場合もあるため、必ず要求を無効化してから破棄する。
 	Phase = EGameOverPresentationPhase::Idle;
-	SetComponentTickEnabled(false);
-
-	if (IsValid(CancelledDirector))
-		CancelledDirector->Destroy();
+	DestroyDirector(DetachDirector(Director));
 }

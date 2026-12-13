@@ -47,19 +47,15 @@ void ULobbyArrivalPresentationComponent::BeginPlay()
 	StartTimer = GetWorld()->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateUObject(this, &ULobbyArrivalPresentationComponent::StartPresentation));
 }
 
-void ULobbyArrivalPresentationComponent::EndPlay(const EEndPlayReason::Type Reason)
+void ULobbyArrivalPresentationComponent::CancelPresentation()
 {
 	// Level遷移・PIE終了では完了を待たず、Directorを破棄して入力ロックを戻す。
 	if (UWorld* World = GetWorld())
 		World->GetTimerManager().ClearTimer(StartTimer);
 
-	ALobbyArrivalPresentationDirector* Cancelled = Director;
-	Director = nullptr;
+	auto* Cancelled = DetachDirector(Director);
 	EndPresentation();
-	if (IsValid(Cancelled))
-		Cancelled->Destroy();
-
-	Super::EndPlay(Reason);
+	DestroyDirector(Cancelled);
 }
 
 void ULobbyArrivalPresentationComponent::StartPresentation()
@@ -68,22 +64,19 @@ void ULobbyArrivalPresentationComponent::StartPresentation()
 		return;
 	bStartAttempted = true;
 
-	ABoarPlayerController* PC = GetController();
-	if (!DirectorClass || !PC || !PC->GetPawn())
+	ABoarPlayerController* PC = GetLocalPresentationController();
+	if (!DirectorClass || !PC || !IsValid(PC->GetPawn()))
 	{
 		if (!DirectorClass)
 			UE_LOG(LogREBoarGetch, Warning, TEXT("[LobbyArrival] DirectorClass が未設定のため、演出なしで開始します。"));
 		return;
 	}
 
-	FActorSpawnParameters Params;
-	Params.ObjectFlags |= RF_Transient;
-	Params.Owner = PC;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	// BeginPresentationより先に経路を渡すため、BeginPlayを遅らせて生成する。
-	Params.bDeferConstruction = true;
-	Director = GetWorld()->SpawnActor<ALobbyArrivalPresentationDirector>(DirectorClass, FTransform::Identity, Params);
-	if (!Director)
+	const auto Spawn = SpawnDirector(DirectorClass, Director, true);
+	// 生成中に中断された要求からは、後続の処理を開始しない。
+	if (Spawn == EBoarDirectorSpawn::Interrupted)
+		return;
+	if (Spawn == EBoarDirectorSpawn::Failed)
 	{
 		UE_LOG(LogREBoarGetch, Warning, TEXT("[LobbyArrival] 演出Directorを生成できないため、演出なしで開始します。"));
 		return;
@@ -96,21 +89,23 @@ void ULobbyArrivalPresentationComponent::StartPresentation()
 	if (!bInputLocked)
 	{
 		bInputLocked = true;
-		PC->SetStageInputBlocked(true);
+		PC->ChangeArrivalInputLock(true);
+		if (!IsValid(this) || !bActive)
+			return;
 	}
 	GetWorld()->GetTimerManager().SetTimer(TimeoutTimer, FTimerDelegate::CreateUObject(this, &ULobbyArrivalPresentationComponent::HandleTimeout),
 		TimeoutSeconds, false);
 
-	const TWeakObjectPtr<ALobbyArrivalPresentationDirector> Starting(Director.Get());
-	Director->FinishSpawning(FTransform::Identity);
-	// BPのConstruction・BeginPlayから中断された場合は、残りを始めない。
-	if (!Starting.IsValid() || Starting.Get() != Director)
+	const auto Result = FinishDirectorSpawn(Director);
+	if (Result == EBoarDirectorSpawn::Interrupted)
+		return;
+	if (Result == EBoarDirectorSpawn::Failed)
 	{
-		EndPresentation();
+		CancelPresentation();
 		return;
 	}
 
-	Director->BeginPresentation(PC, FSimpleDelegate::CreateUObject(this, &ULobbyArrivalPresentationComponent::FinishFromDirector, Starting));
+	BeginPlayback(PC, this, Director, &ULobbyArrivalPresentationComponent::FinishFromDirector);
 }
 
 void ULobbyArrivalPresentationComponent::FinishFromDirector(TWeakObjectPtr<ALobbyArrivalPresentationDirector> FinishedDirector)
@@ -119,19 +114,17 @@ void ULobbyArrivalPresentationComponent::FinishFromDirector(TWeakObjectPtr<ALobb
 		return;
 
 	// Directorは完了後に自分で破棄される。参照を先に外してから解除する。
-	Director = nullptr;
+	DetachDirector(Director);
 	EndPresentation();
 }
 
 void ULobbyArrivalPresentationComponent::HandleTimeout()
 {
+	if (!bActive)
+		return;
 	UE_LOG(LogREBoarGetch, Warning, TEXT("[LobbyArrival] %.1f秒以内に完了しなかったため、演出を打ち切って操作を開始します。"), TimeoutSeconds);
 
-	ALobbyArrivalPresentationDirector* Cancelled = Director;
-	Director = nullptr;
-	EndPresentation();
-	if (IsValid(Cancelled))
-		Cancelled->Destroy();
+	CancelPresentation();
 }
 
 void ULobbyArrivalPresentationComponent::EndPresentation()
@@ -143,7 +136,7 @@ void ULobbyArrivalPresentationComponent::EndPresentation()
 	if (bInputLocked)
 	{
 		bInputLocked = false;
-		if (ABoarPlayerController* PC = GetController())
-			PC->SetStageInputBlocked(false);
+		if (ABoarPlayerController* PC = GetController(); IsValid(PC))
+			PC->ChangeArrivalInputLock(false);
 	}
 }

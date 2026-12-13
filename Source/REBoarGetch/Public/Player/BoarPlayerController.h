@@ -251,6 +251,14 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|UI")
 	TSoftObjectPtr<UWorld> LobbyLevel;
 
+	friend class ULobbyArrivalPresentationComponent;
+	/** 到着演出の取得分だけを加減し、ステージの要求と合わせて入力に反映します。 */
+	void ChangeArrivalInputLock(bool bAcquire);
+	void RefreshGameplayInputBlock();
+	/** ステージからの入力停止要求。到着演出が終了しても維持します。 */
+	bool bStageInputRequested = false;
+	/** 同時に入力を止めている到着演出の数。 */
+	int32 ArrivalInputLocks = 0;
 	/** Result表示中にEnhanced Inputの各入口を遮断するフラグです。 */
 	bool bGameplayInputBlocked = false;
 
