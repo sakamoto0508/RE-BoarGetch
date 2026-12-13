@@ -88,7 +88,9 @@ bool FStateTreeBoarAttackTask::TryHitCage(FInstanceDataType& Data, ABoarBase& Bo
 	const FVector Origin = Boar.GetActorLocation();
 	FVector ClosestPoint = Origin;
 	const float Distance = Cage.ActorGetDistanceToCollision(Origin, ECC_Pawn, ClosestPoint);
-	if (Distance < 0.f || Distance > Boar.GetChargeImpactDistance() || !Data.Attack.ClaimImpact())
+	// Sweepで接触位置より手前に停止し、壁に当たっても表面距離が上限をわずかに超えることがある。
+	const bool bInRange = Distance >= 0.f && Distance <= Boar.GetChargeImpactDistance();
+	if ((!bInRange && !Boar.HasChargeHitCage(Cage)) || !Data.Attack.ClaimImpact())
 		return false;
 
 	// 破壊通知中にTaskが終了してもVFXへ渡す方向を失わないよう、値で控える。

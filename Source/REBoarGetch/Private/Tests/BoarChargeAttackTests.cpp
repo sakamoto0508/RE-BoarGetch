@@ -6,6 +6,7 @@
 #include "Boar/StateTree/BoarAttackTask.h"
 #include "Cage/Cage.h"
 #include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -202,6 +203,45 @@ bool FBoarCageAttackTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("檻は硬直中も旋回"), Boar->GetActorRotation().Equals(Before));
 		TestTrue(TEXT("檻攻撃ではPlayer用Cooldownなし"), Boar->IsPlayerAttackReady());
 	}
+
+	// 距離だけでは命中しない位置で、同じ突進中の複数の接触通知を再現する。
+	const FVector Outside(Extent + 500.f, 0., 0.);
+	auto* Attacker = World->SpawnActor<ABoarBase>(Outside, FRotator::ZeroRotator);
+	auto* OtherCage = World->SpawnActor<ACage>(CageClass, -Outside, FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("接触検証用の個体"), Attacker) || !TestNotNull(TEXT("別の檻"), OtherCage))
+		return false;
+	Attacker->InitializeForStage();
+	auto* OtherWall = NewObject<UBoxComponent>(OtherCage);
+	OtherWall->SetupAttachment(OtherCage->GetRootComponent());
+	OtherWall->SetCollisionProfileName(TEXT("BlockAll"));
+	OtherWall->RegisterComponent();
+	FBoarAttackTaskInstanceData ContactData;
+	ContactData.NPC = Attacker;
+	ContactData.TargetCage = Cage;
+	FBoarAttackUtilities::BeginAttack(*Attacker, ContactData.Attack, ContactData.SavedMovement);
+	FBoarAttackUtilities::TickAttack(*Attacker, ContactData.Attack, ContactData.SavedMovement,
+		Attacker->GetAttackTelegraphDuration(), -FVector::ForwardVector, false);
+	auto Notify = [&](UPrimitiveComponent* Wall, FVector Normal)
+	{
+		FHitResult Hit(Wall->GetOwner(), Wall, Wall->GetComponentLocation(), Normal);
+		Hit.bBlockingHit = true;
+		Attacker->NotifyHit(Attacker->GetCapsuleComponent(), Wall->GetOwner(), Wall, true,
+			Hit.ImpactPoint, Normal, FVector::ZeroVector, Hit);
+	};
+	auto TryHit = [&]() { return FStateTreeBoarAttackTask::TryHitCage(ContactData, *Attacker, *Cage); };
+	Notify(Box, FVector::UpVector);
+	TestFalse(TEXT("歩行面は命中しない"), TryHit());
+	Notify(OtherWall, FVector::ForwardVector);
+	TestTrue(TEXT("別の檻でも後退条件は成立"), Attacker->HasChargeBlockingHit());
+	TestFalse(TEXT("別の檻への接触では対象にダメージを与えない"), TryHit());
+	Notify(Box, FVector::ForwardVector);
+	Notify(Box, FVector::ForwardVector);
+	Notify(OtherWall, FVector::ForwardVector);
+	TestTrue(TEXT("後続の衝突があっても対象の壁への接触で命中"), TryHit());
+	TestFalse(TEXT("接触が重複しても一撃一回"), TryHit());
+	TestEqual(TEXT("接触によるダメージは一回分"), Cage->GetHP(), ExpectedHP - Attacker->GetCageAttackDamage());
+	FBoarAttackUtilities::FinishAttack(Attacker, ContactData.Attack, ContactData.SavedMovement);
+	TestFalse(TEXT("中断で壁の接触記録を破棄"), Attacker->HasChargeHitCage(*Cage));
 	return true;
 }
 #endif
