@@ -14,10 +14,10 @@
 #include "Fonts/FontMeasure.h"
 #include "Rendering/SlateRenderer.h"
 #include "Styling/CoreStyle.h"
-#include "UObject/ConstructorHelpers.h"
+#include "Stage/BoarFacilityVisualSettings.h"
 #include "Stage/HubPortal.h"
 #include "Archive/BoarArchiveDisplay.h"
-#include "UI/FacilitySignWidget.h"
+#include "UI/Facility/FacilitySignWidget.h"
 
 namespace
 {
@@ -76,29 +76,20 @@ AFacilitySign::AFacilitySign()
 	PrimaryActorTick.bCanEverTick = false;
 	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
 	SetRootComponent(SceneRoot);
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> WidgetMat(
-		TEXT("/Game/UI/World/M_FacilityUI_Widget.M_FacilityUI_Widget"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> PanelMat(
-		TEXT("/Game/UI/World/MI_FacilityUI_Panel.MI_FacilityUI_Panel"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> FrameMat(
-		TEXT("/Game/UI/World/MI_FacilityUI_Frame.MI_FacilityUI_Frame"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> LineIdle(
-		TEXT("/Game/UI/World/MI_FacilityUI_LineIdle.MI_FacilityUI_LineIdle"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> LineActive(
-		TEXT("/Game/UI/World/MI_FacilityUI_LineActive.MI_FacilityUI_LineActive"));
-	WidgetMaterial = WidgetMat.Object;
-	PanelMaterial = PanelMat.Object;
-	AccentMaterial = FrameMat.Object;
-	HighlightOffMaterial = LineIdle.Object;
-	HighlightOnMaterial = LineActive.Object;
+	const auto* Visuals = GetDefault<UBoarFacilityVisualSettings>();
+	UStaticMesh* Shape = Visuals->DefaultShape.LoadSynchronous();
+	WidgetMaterial = Visuals->SignWidgetMaterial.LoadSynchronous();
+	PanelMaterial = Visuals->SignPanelMaterial.LoadSynchronous();
+	AccentMaterial = Visuals->SignFrameMaterial.LoadSynchronous();
+	HighlightOffMaterial = Visuals->SignLineIdleMaterial.LoadSynchronous();
+	HighlightOnMaterial = Visuals->SignLineActiveMaterial.LoadSynchronous();
 
 	Panel = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Panel"));
 	AccentLine = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("AccentLine"));
 	for (UStaticMeshComponent* Mesh : {Panel.Get(), AccentLine.Get()})
 	{
 		Mesh->SetupAttachment(SceneRoot);
-		Mesh->SetStaticMesh(Cube.Object);
+		Mesh->SetStaticMesh(Shape);
 		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Mesh->SetCanEverAffectNavigation(false);
 		Mesh->SetCastShadow(false);
@@ -109,8 +100,7 @@ AFacilitySign::AFacilitySign()
 	LabelWidget->SetWidgetSpace(EWidgetSpace::World);
 
 	// 文字面のデザインはWBP_FacilitySign。読込失敗時は代替Widgetを使わず未設定のままにし、BeginPlayでErrorを出す。
-	static ConstructorHelpers::FClassFinder<UFacilitySignWidget> SignWidget(TEXT("/Game/UI/World/WBP_FacilitySign"));
-	LabelWidget->SetWidgetClass(SignWidget.Succeeded() ? SignWidget.Class.Get() : nullptr);
+	LabelWidget->SetWidgetClass(Visuals->SignWidget.LoadSynchronous());
 	LabelWidget->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	LabelWidget->SetCanEverAffectNavigation(false);
 	LabelWidget->SetCastShadow(false);

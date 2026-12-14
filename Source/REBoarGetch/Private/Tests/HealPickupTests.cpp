@@ -3,7 +3,7 @@
 #include "Misc/ScopeExit.h"
 #include "Boar/BoarBase.h"
 #include "Cage/Cage.h"
-#include "Component/CaptureComponent.h"
+#include "Capture/CaptureComponent.h"
 #include "Component/HealthComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"

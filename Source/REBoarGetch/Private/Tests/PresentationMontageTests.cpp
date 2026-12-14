@@ -1,7 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Animation/AnimMontage.h"
-#include "Presentation/PresentationMontage.h"
+#include "Presentation/Common/PresentationMontage.h"
 #include "UObject/Package.h"
 
 // FPresentationMontageのうち、MontageからSlot名とSingle Nodeで再生するアニメを取り出す部分を確かめる。

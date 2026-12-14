@@ -1,6 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
-#include "Presentation/GameOverPresentationCurves.h"
+#include "Presentation/StageFlow/GameOverPresentationCurves.h"
 
 // FGameOverPresentationCurvesはWorldもActorも使わないため、経過時間と調整値を渡して値だけを確かめる。
 

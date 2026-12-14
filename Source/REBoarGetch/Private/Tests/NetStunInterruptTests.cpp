@@ -6,7 +6,7 @@
 #include "Animation/AnimNotify_NetCaptureWindow.h"
 #include "Animation/AnimNotifyQueue.h"
 #include "Boar/BoarBase.h"
-#include "Component/GadgetComponent.h"
+#include "Gadget/GadgetComponent.h"
 #include "Component/HealthComponent.h"
 #include "Gadget/NetGadget.h"
 #include "GameFramework/CharacterMovementComponent.h"

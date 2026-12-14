@@ -6,7 +6,7 @@
 - DA_Stage01Config / DA_Stage02StageConfig の Thumbnail に設定する。
 - WBP_LobbyStageSelect_CRT の StageThumbnailImageWidgetName を空にする。Mission Dataの小枠（236×106）は
   ジオラマの有無に関係なくThumbnailを引き伸ばして出すため使わず、静止画はジオラマを表示できないカードだけに出す。
-  小枠のImage（StageThumbnail）は既定で非表示にし、下の「NO IMAGE」プレースホルダーをそのまま見せる。
+  小枠のImage（StageThumbnail）は既定で非表示にし、ステージ写真（StageConfig.Photo）の表示は import_stage_photos.py が設定する。
 Writes Saved/Verification/import_stage_thumbnails.json."""
 import json
 import traceback
@@ -18,7 +18,7 @@ SRC = ROOT / 'SourceArt/StageSelectUI/Thumbnails'
 DST = '/Game/UI/StagePreview'
 STAGES = {'Stage01': '/Game/DataAssets/StageConfig/DA_Stage01Config',
           'Stage02': '/Game/DataAssets/StageConfig/DA_Stage02StageConfig'}
-WIDGET = '/Game/BP/Widget/WBP_LobbyStageSelect_CRT'
+WIDGET = '/Game/BP/WBP/Lobby/WBP_LobbyStageSelect_CRT'
 E = unreal.EditorAssetLibrary
 OUT = {}
 

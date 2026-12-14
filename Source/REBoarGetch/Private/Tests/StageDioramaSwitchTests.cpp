@@ -1,6 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
-#include "UI/StageDioramaSwitch.h"
+#include "UI/StageSelect/StageDioramaSwitch.h"
 
 // FStageDioramaSwitchはWidgetを持たないため、経過時間を渡して見え方と出来事だけを確かめる。
 

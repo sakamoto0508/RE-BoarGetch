@@ -6,10 +6,10 @@
 #include "Engine/World.h"
 #include "Player/BoarPlayerCharacter.h"
 #include "Player/BoarPlayerController.h"
-#include "Presentation/BoarPresentationTiming.h"
-#include "Presentation/LobbyArrivalPresentationDirector.h"
-#include "Presentation/LobbyArrivalTypes.h"
-#include "Presentation/PlayerTransferProfile.h"
+#include "Presentation/Common/BoarPresentationTiming.h"
+#include "Presentation/StageFlow/LobbyArrivalPresentationDirector.h"
+#include "Presentation/StageFlow/LobbyArrivalTypes.h"
+#include "Presentation/Transfer/PlayerTransferProfile.h"
 
 // ロビー到着の転送演出：遷移オプションの解釈と、Directorが完了・中断のどちらでもPlayerの見た目を元へ戻すことを確かめる。
 // Directorは実際のBP（BP_LobbyArrivalPresentation）を使い、Niagaraだけを外したProfileの複製で再生する（Mesh・Materialの復元が対象）。

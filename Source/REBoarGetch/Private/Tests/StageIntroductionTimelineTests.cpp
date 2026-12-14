@@ -7,10 +7,10 @@
 #include "Engine/World.h"
 #include "Player/BoarPlayerCharacter.h"
 #include "Player/BoarPlayerController.h"
-#include "Presentation/BoarPresentationTiming.h"
-#include "Presentation/StageIntroductionCameraRig.h"
-#include "Presentation/StageIntroductionPresentationDirector.h"
-#include "Presentation/StageIntroductionTimeline.h"
+#include "Presentation/Common/BoarPresentationTiming.h"
+#include "Presentation/StageFlow/StageIntroductionCameraRig.h"
+#include "Presentation/StageFlow/StageIntroductionPresentationDirector.h"
+#include "Presentation/StageFlow/StageIntroductionTimeline.h"
 
 // FStageIntroductionTimelineはWorldもActorも使わないため、モード設定とカットの長さだけを渡して区間の並び・時刻の判定を確かめる。
 // 初回の想定（全景0.8秒・特徴的な場所0.5秒×2・転送0.9秒・TPS復帰0.7秒＝3.4秒）を基準にする。

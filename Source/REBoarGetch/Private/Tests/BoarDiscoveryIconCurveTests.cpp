@@ -1,6 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
-#include "Presentation/BoarDiscoveryIconCurve.h"
+#include "Boar/BoarDiscoveryIconCurve.h"
 
 // FBoarDiscoveryIconCurveはWorldもActorも使わないため、経過時間と調整値だけでポップアップの形を確かめる。
 

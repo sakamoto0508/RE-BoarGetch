@@ -103,6 +103,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|Stage|Display")
 	TSoftObjectPtr<UTexture2D> Thumbnail;
 
+	/** Stage選択UIの情報パネル小枠に表示する、ステージ内を撮影した写真です。ジオラマとは別に表示します。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|Stage|Display")
+	TSoftObjectPtr<UTexture2D> Photo;
+
 	/** Stage選択UI用の任意の軽量3DミニチュアClass。表示できない場合はThumbnailを代替表示に使用します。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|Stage|Display")
 	TSoftClassPtr<ABoarStagePreviewActor> PreviewActorClass;

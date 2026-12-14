@@ -24,7 +24,7 @@
 
 ### 3. ガジェット管理のコンポーネント化
 
-[GadgetComponent](Source/REBoarGetch/Public/Component/GadgetComponent.h)でガジェットの装備・使用・切替を管理しています。プレイヤーCharacterから装備管理の責務を分離し、最大4スロットの装備と、ロードアウトの保存に対応する構成です。
+[GadgetComponent](Source/REBoarGetch/Public/Gadget/GadgetComponent.h)でガジェットの装備・使用・切替を管理しています。プレイヤーCharacterから装備管理の責務を分離し、最大4スロットの装備と、ロードアウトの保存に対応する構成です。
 
 ### 4. 継続データとステージ間の流れ
 

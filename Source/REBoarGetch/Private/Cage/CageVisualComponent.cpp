@@ -2,7 +2,7 @@
 #include "REBoarGetch.h"
 
 #include "Cage/Cage.h"
-#include "UI/CageHealthWidget.h"
+#include "UI/Gameplay/CageHealthWidget.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/WidgetComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -13,7 +13,7 @@
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
-#include "Presentation/BoarImpactShockwave.h"
+#include "Presentation/Common/BoarImpactShockwave.h"
 #include "ACFCameraBlueprintLibrary.h"
 #include "ACFCameraSubsystem.h"
 #include "Effects/ACFCameraEffect.h"

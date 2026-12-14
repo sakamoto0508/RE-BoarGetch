@@ -1,13 +1,13 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
-#include "Component/GameOverPresentationComponent.h"
-#include "Component/StageClearPresentationComponent.h"
-#include "Component/StageIntroductionPresentationComponent.h"
+#include "Presentation/StageFlow/GameOverPresentationComponent.h"
+#include "Presentation/StageFlow/StageClearPresentationComponent.h"
+#include "Presentation/StageFlow/StageIntroductionPresentationComponent.h"
 #include "Engine/World.h"
-#include "Presentation/GameOverPresentationDirector.h"
-#include "Presentation/StageClearPresentationDirector.h"
-#include "Presentation/StageIntroductionPresentationDirector.h"
+#include "Presentation/StageFlow/GameOverPresentationDirector.h"
+#include "Presentation/StageFlow/StageClearPresentationDirector.h"
+#include "Presentation/StageFlow/StageIntroductionPresentationDirector.h"
 #include "Tests/ReentryTestProbe.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStagePresentationReentryTest, "REBoarGetch.Spec.StagePresentation.Reentry",

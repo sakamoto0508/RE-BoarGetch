@@ -1,7 +1,7 @@
 #include "Item/HealPickup.h"
 
 #include "REBoarGetch.h"
-#include "Component/HealPickupPresentationComponent.h"
+#include "Item/HealPickupPresentationComponent.h"
 #include "Component/HealthComponent.h"
 #include "Components/SphereComponent.h"
 #include "Engine/Engine.h"

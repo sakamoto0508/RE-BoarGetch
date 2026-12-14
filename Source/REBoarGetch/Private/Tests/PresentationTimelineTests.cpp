@@ -1,8 +1,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
-#include "Presentation/BoarPresentationDirector.h"
-#include "Presentation/GameOverPresentationDirector.h"
-#include "Presentation/StageClearPresentationDirector.h"
+#include "Presentation/Common/BoarPresentationDirector.h"
+#include "Presentation/StageFlow/GameOverPresentationDirector.h"
+#include "Presentation/StageFlow/StageClearPresentationDirector.h"
 #include "Sound/SoundBase.h"
 
 #if WITH_EDITOR

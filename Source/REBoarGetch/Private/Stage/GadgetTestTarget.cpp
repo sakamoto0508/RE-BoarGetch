@@ -3,15 +3,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "Engine/StaticMesh.h"
-#include "UObject/ConstructorHelpers.h"
+#include "Stage/BoarFacilityVisualSettings.h"
 #include "TimerManager.h"
-
-namespace GadgetTestTarget
-{
-	/** 通常時と、当たった直後に表示するMaterial。 */
-	const TCHAR* const IdleMaterialPath = TEXT("/Game/Art/Materials/Cage/M_Cage_Glow");
-	const TCHAR* const HitMaterialPath = TEXT("/Game/Art/Materials/Cage/M_Cage_Yellow");
-}
 
 AGadgetTestTarget::AGadgetTestTarget()
 {
@@ -20,11 +13,11 @@ AGadgetTestTarget::AGadgetTestTarget()
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Target"));
 	SetRootComponent(Mesh);
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Shape(TEXT("/Engine/BasicShapes/Cube"));
-	Mesh->SetStaticMesh(Shape.Object);
-
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Mat(GadgetTestTarget::IdleMaterialPath);
-	IdleMaterial = Mat.Object;
+	const auto* Visuals = GetDefault<UBoarFacilityVisualSettings>();
+	Mesh->SetStaticMesh(Visuals->DefaultShape.LoadSynchronous());
+	IdleMaterial = Visuals->TargetIdle.LoadSynchronous();
+	// 命中時の同期ロードを避け、Cook時にも既定の的から参照を辿れるようにする。
+	HitMaterial = Visuals->TargetHit.LoadSynchronous();
 	Mesh->SetMaterial(0, IdleMaterial);
 
 	Mesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
@@ -34,9 +27,12 @@ AGadgetTestTarget::AGadgetTestTarget()
 
 void AGadgetTestTarget::ActivateByAttack_Implementation(AActor*, AActor*)
 {
-	// 命中するまでは追加のMaterialをロードせず、一度取得したら的が生きている間は再利用する。
-	if (!HitMaterial)
-		HitMaterial = LoadObject<UMaterialInterface>(nullptr, GadgetTestTarget::HitMaterialPath);
+	// 未設定や表示時間ゼロのときは通常色を保ち、復元されない色変更を防ぐ。
+	if (!IsValid(HitMaterial) || HitColorDuration <= 0.f)
+		return;
+	// BPや配置先で差し替えた通常色を保持する。連続命中時には命中色を退避しない。
+	if (!GetWorldTimerManager().TimerExists(ResetTimer))
+		IdleMaterial = Mesh->GetMaterial(0);
 	Mesh->SetMaterial(0, HitMaterial);
 	GetWorldTimerManager().SetTimer(ResetTimer, this, &AGadgetTestTarget::ResetColor, HitColorDuration, false);
 }

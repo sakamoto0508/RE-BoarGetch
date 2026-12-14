@@ -1,8 +1,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Presentation/GameOverPresentationDirector.h"
-#include "Presentation/LobbyArrivalPresentationDirector.h"
+#include "Presentation/StageFlow/GameOverPresentationDirector.h"
+#include "Presentation/StageFlow/LobbyArrivalPresentationDirector.h"
 #include "BoarPresentationTestDirectors.generated.h"
 
 /** 実時間や画面効果に依存せず、テストから完了の順序を指定するDirectorです。 */

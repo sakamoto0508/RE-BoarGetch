@@ -1,8 +1,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
-#include "Component/CapturePresentationComponent.h"
+#include "Capture/CapturePresentationComponent.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Presentation/CaptureVisual.h"
+#include "Capture/CaptureVisual.h"
 
 // FCaptureVisualはWorldもActorも使わないため、経過時間と調整値を渡して見た目のカーブだけを確かめる。
 

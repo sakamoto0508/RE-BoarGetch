@@ -1,12 +1,12 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
-#include "Component/SpecialCoinPresentationComponent.h"
+#include "Item/SpecialCoinPresentationComponent.h"
 #include "Components/SphereComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
-#include "Presentation/SpecialCoinMotion.h"
-#include "Stage/SpecialCoin.h"
+#include "Item/SpecialCoinMotion.h"
+#include "Item/SpecialCoin.h"
 #include "Player/BoarPlayerCharacter.h"
 #include "TimerManager.h"
 

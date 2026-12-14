@@ -9,7 +9,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
 #include "TimerManager.h"
-#include "Component/CaptureComponent.h"
+#include "Capture/CaptureComponent.h"
 #include "Core/BoarGameMode.h"
 #include "Engine/World.h"
 

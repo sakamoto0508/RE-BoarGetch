@@ -4,7 +4,7 @@
 #include "Audio/BoarAudioTypes.h"
 #include "Boar/BoarBase.h"
 #include "Component/FootstepDustComponent.h"
-#include "Component/PlayerFootstepAudioComponent.h"
+#include "Player/PlayerFootstepAudioComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/GameInstance.h"

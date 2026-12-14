@@ -22,7 +22,9 @@ public:
 	/** Boarの足音1歩分の音量・ピッチ倍率です。 */
 	struct FBoarFootstepVariation
 	{
+		/** 足音の音量に掛ける倍率。 */
 		float Volume = 1.0f;
+		/** 足音の再生ピッチに掛ける倍率。 */
 		float Pitch = 1.0f;
 	};
 

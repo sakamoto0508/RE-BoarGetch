@@ -1,6 +1,6 @@
 #include "Stage/StageEntrance.h"
 #include "REBoarGetch.h"
-#include "UI/BoarUILayers.h"
+#include "UI/Common/BoarUILayers.h"
 #include "Stage/BoarFacilityInteraction.h"
 #include "Audio/BoarLoopingSoundComponent.h"
 #include "Engine/GameInstance.h"
@@ -12,10 +12,10 @@
 #include "Stage/StageConfig.h"
 #include "Stage/BoarLevelTransitionLibrary.h"
 #include "Misc/PackageName.h"
-#include "UI/BoarLobbyWidget.h"
+#include "UI/Menu/BoarLobbyWidget.h"
 #include "BoarGameInstance.h"
 #include "Player/BoarPlayerController.h"
-#include "UI/BoarUIFlowComponent.h"
+#include "UI/Common/BoarUIFlowComponent.h"
 
 AStageEntrance::AStageEntrance()
 {
