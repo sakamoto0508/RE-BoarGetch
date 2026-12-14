@@ -21,10 +21,12 @@ class REBOARGETCH_API UBoarTitleWidget : public UUserWidget
 public:
 	/** ロゴ登場Animationの再生が終わったとき（Animationが無い場合は表示した直後）の通知。 */
 	DECLARE_MULTICAST_DELEGATE(FOnLogoEntranceFinished);
+	/** ロゴ登場の完了を待つ処理への通知先。 */
 	FOnLogoEntranceFinished OnLogoEntranceFinished;
 
 	/** 右上のオプションボタン（三本線）が押されたときの通知。 */
 	DECLARE_MULTICAST_DELEGATE(FOnOptionsButtonClicked);
+	/** オプション画面を開く要求の通知先。 */
 	FOnOptionsButtonClicked OnOptionsButtonClicked;
 
 	/**

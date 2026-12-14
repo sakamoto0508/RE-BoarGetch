@@ -79,6 +79,7 @@ struct REBOARGETCH_API FBoarDataSquashRig
 	bool IsAttached() const { return IsValid(Root); }
 
 private:
+	/** 変形中の基準となるシーンコンポーネントへの参照。 */
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Root;
 };

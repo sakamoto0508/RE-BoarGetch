@@ -209,7 +209,15 @@ bool UGadgetComponent::SetGadgetSlot(int32 SlotIndex, TSubclassOf<AGadgetBase> G
 
 	NewSlots[SlotIndex] = GadgetClass;
 	const int32 PreviousSlot = CurrentGadgetSlotIndex;
-	if (IsValidSlotIndex(PreviousSlot) && NewSlots[PreviousSlot] != EquippedGadgetSlots[PreviousSlot])
+	if (!IsValid(CurrentGadget) && GadgetClass)
+	{
+		// 手ぶらのときは持ち替える枠が無いため、装備した枠をそのまま手に持たせる。
+		if (!EquipGadget(GadgetClass))
+			return false;
+
+		CurrentGadgetSlotIndex = SlotIndex;
+	}
+	else if (IsValidSlotIndex(PreviousSlot) && NewSlots[PreviousSlot] != EquippedGadgetSlots[PreviousSlot])
 	{
 		if (NewSlots[PreviousSlot])
 		{

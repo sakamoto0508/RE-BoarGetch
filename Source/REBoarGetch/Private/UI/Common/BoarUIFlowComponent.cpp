@@ -447,14 +447,25 @@ void UBoarUIFlowComponent::OpenPauseMenu()
 	Widget->FocusInitialChoice();
 }
 
-// 子画面を閉じた後、時間停止・入力Context・カーソルをゲームプレイ用に戻します。
 void UBoarUIFlowComponent::ResumeFromPause()
 {
 	auto* PC = GetController();
 	if (!PC)
 		return;
-	if (!PauseWidget)
+	if (!PauseWidget || bResumingPause)
 		return;
+
+	// 別の停止要求が残るとSetPauseの戻り値だけでは復帰を判定できない。操作できる画面を残す。
+	TGuardValue<bool> ResumeGuard(bResumingPause, true);
+	if (UGameplayStatics::IsGamePaused(this))
+	{
+		PC->SetPause(false);
+		if (UGameplayStatics::IsGamePaused(this))
+		{
+			UE_LOG(LogREBoarGetch, Warning, TEXT("[Pause] 停止が続いているためメニューを維持します。"));
+			return;
+		}
+	}
 
 	PlayFlowSound(EBoarUISound::Close);
 	TGuardValue<int32> MuteGuard(UISoundMute, UISoundMute + 1);
@@ -462,7 +473,6 @@ void UBoarUIFlowComponent::ResumeFromPause()
 	RemoveLobbyExitConfirmation();
 	CloseSettingsMenu();
 	CloseLoadoutMenu();
-	PC->SetPause(false);
 	PauseWidget->RemoveFromParent();
 	PauseWidget = nullptr;
 	PC->RemoveOwnedMappingContext(PC->UIMappingContext);
@@ -518,15 +528,17 @@ void UBoarUIFlowComponent::ResolveLobbyExit(bool bConfirmed)
 	TGuardValue<int32> MuteGuard(UISoundMute, UISoundMute + 1);
 	RemoveLobbyExitConfirmation();
 
-	if (!bConfirmed || PC->GetLobbyLevel().IsNull())
+	if (bConfirmed && !PC->GetLobbyLevel().IsNull())
+		ResumeFromPause();
+
+	// キャンセル時と解除失敗時は、確認画面の下で隠していた親画面に操作を戻す。
+	if (PauseWidget)
 	{
 		PauseWidget->SetVisibility(PauseChildVisibility);
 		ApplyMenuInputMode(PauseWidget, false);
 		PauseWidget->FocusLobbyChoice();
 		return;
 	}
-
-	ResumeFromPause();
 
 	// 途中退出は既存のLobby遷移だけを呼び、Clear結果を保存しません。
 	PC->ReturnToLobby();

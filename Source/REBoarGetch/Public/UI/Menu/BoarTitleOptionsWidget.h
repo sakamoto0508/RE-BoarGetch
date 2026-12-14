@@ -20,6 +20,7 @@ class REBOARGETCH_API UBoarTitleOptionsWidget : public UBoarSettingsWidget
 public:
 	/** セーブリセットの項目が選ばれたときの通知。この時点では何も削除しない（確認は受け取った側が行う）。 */
 	DECLARE_MULTICAST_DELEGATE(FOnResetRequested);
+	/** リセット確認画面を開く要求の通知先。 */
 	FOnResetRequested OnResetRequested;
 
 	/** パネルを表示し、最初の項目へフォーカスする。閉じるAnimationの途中なら、その位置から開き直す。 */

@@ -87,7 +87,10 @@ public:
 	bool SwitchGadget(TSubclassOf<AGadgetBase> NewGadgetClass);
 
 	/**
-	 * 指定スロット(0-3)へガジェットを設定します。
+	 * 指定枠（0～3）へ設定し、同じガジェットの旧枠は空にする。nullptrは解除。
+	 * 手ぶらで新たに設定した場合はその枠を装備し、変更後は保存を試みてから変更を通知する。
+	 * 同じ値の再指定では保存だけを再試行する。trueは設定の成功を示し、保存に失敗しても変更は残る。
+	 * trueの場合の保存結果はWasLastLoadoutSaveSuccessfulで確認する。
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Gadget")
 	bool SetGadgetSlot(int32 SlotIndex, TSubclassOf<AGadgetBase> GadgetClass);

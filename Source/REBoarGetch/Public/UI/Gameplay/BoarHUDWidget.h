@@ -153,6 +153,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD CRT", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float BootSignalStagger = 0.08f;
 
+	/** 疲労時のゲージ点滅の最低輝度（最大を1とする）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Stamina", meta = (ClampMin = "0", ClampMax = "1"))
+	float StaminaBlinkMinBrightness = 0.55f;
+
 private:
 	/** 表示開始の信号演出を、体力→捕獲数→ガジェットの順にBootSignalStaggerずつずらして予約します（ACFの遷移終了後に再生）。 */
 	void ScheduleBootSignals();

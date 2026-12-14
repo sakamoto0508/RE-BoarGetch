@@ -168,6 +168,18 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Reveal", meta = (ClampMin = "0.05"))
 	float ChoicesRevealTime = .3f;
 
+	/** 選択肢が下から浮き上がる距離（px）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Reveal", meta = (ClampMin = "0"))
+	float ChoicesSlideDistance = 24.f;
+
+	/** 見出しが最小倍率に達する時間の割合。残りの時間で等倍に戻る。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Reveal", meta = (ClampMin = "0.001", ClampMax = "0.999"))
+	float HeadingUndershootPhase = .65f;
+
+	/** 見出しの登場時間のうち、不透明になるまでの割合。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Reveal", meta = (ClampMin = "0.001", ClampMax = "1"))
+	float HeadingFadeInPhase = .3f;
+
 private:
 	/** 選択肢1件の表示部品とホバー状態を保持する。 */
 	struct FChoiceVisual

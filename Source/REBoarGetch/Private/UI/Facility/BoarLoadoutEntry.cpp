@@ -6,12 +6,6 @@
 #include "Components/SizeBox.h"
 #include "UI/CRT/BoarCRTMenuEntry.h"
 
-namespace
-{
-	/** Gadget Labで使う詰めた一覧行の高さ（px）。 */
-	constexpr float CompactLabRowHeight = 52.f;
-}
-
 void UBoarLoadoutEntry::UseCompactLabRow()
 {
 	if (auto* Row = WidgetTree ? Cast<USizeBox>(WidgetTree->RootWidget) : nullptr)

@@ -48,6 +48,7 @@ class REBOARGETCH_API UBoarUIFlowComponent : public UActorComponent
 	void CloseSettingsMenu();
 
 	void OpenPauseMenu();
+	/** 時間停止が解除された場合だけ画面と入力ロックを戻す。解除できなければ再試行用に残す。 */
 	void ResumeFromPause();
 	void LeaveStageFromPause();
 	void RemoveLobbyExitConfirmation();
@@ -78,6 +79,9 @@ class REBOARGETCH_API UBoarUIFlowComponent : public UActorComponent
 	bool IsStageSelectionOpen() const { return StageSelectionMenu != nullptr; }
 
   private:
+	/** Pause解除のコールバックから同じ画面を二重に閉じないための処理中フラグ。 */
+	bool bResumingPause = false;
+
 	ABoarPlayerController *GetController() const;
 
 	/** 現在開いている展示枠選択画面。 */

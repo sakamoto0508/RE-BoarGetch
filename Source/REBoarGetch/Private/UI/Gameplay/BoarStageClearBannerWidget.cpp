@@ -6,39 +6,8 @@
 
 namespace
 {
-	// ---- 帯・レール・背景の光 ----
-	/** 帯が開き始めるときの縦の大きさ（1で全開）。 */
-	constexpr float BandStartHeightScale = .15f;
-	/** レールが伸び切るのを帯より遅らせる時間（秒）。 */
-	constexpr float RailExtraOpenTime = .1f;
-	/** レールの横の大きさの下限（0だとWidgetが潰れるため）。 */
+	// ゼロスケールによる描画の消失を防ぐ。
 	constexpr float MinRailScale = .001f;
-	/** 背景の光が出始める時刻と、出切るまでの時間（秒）。 */
-	constexpr float GlowDelay = .05f;
-	constexpr float GlowFadeInTime = .5f;
-
-	// ---- タイトル ----
-	/** 出始めの短い点滅（Title Delayからの秒数）と、その間の不透明度。 */
-	constexpr float TitleFlickerStart = .14f;
-	constexpr float TitleFlickerEnd = .18f;
-	constexpr float TitleFlickerOpacity = .35f;
-	/** タイトルのフェードインの速さ（Title Settle Timeに対する倍率）。 */
-	constexpr float TitleFadeInRate = 2.5f;
-
-	// ---- 装飾 ----
-	/** 装飾が出始める時刻（Title Delayからの秒数）と、出切るまでの時間（秒）。 */
-	constexpr float DecoDelay = .15f;
-	constexpr float DecoFadeInTime = .25f;
-	/** 装飾が縮んで定位置に収まる前の大きさ。 */
-	constexpr float DecoStartScale = 1.06f;
-
-	// ---- グリッチ ----
-	/** 登場直後のグリッチが終わりまでに弱まる割合。 */
-	constexpr float IntroGlitchFalloff = .5f;
-	/** その後に時々だけ出すグリッチの強さ。 */
-	constexpr float IdleGlitchStrength = .45f;
-	/** グリッチのずれを更新する間隔（秒）。 */
-	constexpr float GlitchStepInterval = .05f;
 
 	float Ease(float T) { return FMath::InterpEaseOut(0.f, 1.f, FMath::Clamp(T, 0.f, 1.f), 3.f); }
 }
@@ -129,7 +98,7 @@ void UBoarStageClearBannerWidget::NativeTick(const FGeometry& MyGeometry, float 
 			W->SetRenderScale(FVector2D(FMath::Max(MinRailScale, Rail), 1.f));
 		}
 	if (UWidget* W = Part(GlowWidgetName))
-		W->SetRenderOpacity(Ease((Age - GlowDelay) / GlowFadeInTime));
+		W->SetRenderOpacity(Ease((Age - GlowDelay) / FMath::Max(GlowFadeInTime, UE_SMALL_NUMBER)));
 
 	// タイトル：少し大きい状態から縮んで定位置へ。出始めに一度だけ短く点滅させます。
 	const float TT = (Age - TitleDelay) / TitleSettleTime;
@@ -144,7 +113,7 @@ void UBoarStageClearBannerWidget::NativeTick(const FGeometry& MyGeometry, float 
 
 	if (UWidget* W = Part(DecoWidgetName))
 	{
-		const float D = Ease((Age - TitleDelay - DecoDelay) / DecoFadeInTime);
+		const float D = Ease((Age - TitleDelay - DecoDelay) / FMath::Max(DecoFadeInTime, UE_SMALL_NUMBER));
 		W->SetRenderOpacity(D);
 		W->SetRenderScale(FVector2D(FMath::Lerp(DecoStartScale, 1.f, D)));
 	}

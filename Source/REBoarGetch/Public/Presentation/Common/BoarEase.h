@@ -67,6 +67,7 @@ struct REBOARGETCH_API FBoarTweenSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tween", meta = (ClampMin = "0", Units = "s"))
 	float Duration = .2f;
 
+	/** 補間の進み方を決めるイージングの種類。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tween")
 	EBoarEase Ease = EBoarEase::OutQuad;
 

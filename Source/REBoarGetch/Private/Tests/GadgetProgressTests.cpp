@@ -121,7 +121,11 @@ bool FBoarGadgetProgressTest::RunTest(const FString& Parameters)
 				TestTrue(TEXT("Coordinator can clear test on travel"), Instance->GetSelectedTestGadget().IsNone());
 				Instance->GadgetCatalog = {nullptr, NetClass, NetClass};
 				auto* PC = World->SpawnActor<ABoarPlayerController>();
-				auto* Player = World->SpawnActor<ABoarPlayerCharacter>();
+				// 手のSocketへの装着まで確かめるため、Skeletal Meshを持つ本編のPlayer BPを使う。
+				const auto PlayerClass = LoadClass<ABoarPlayerCharacter>(
+					nullptr, TEXT("/Game/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C"));
+				TestNotNull(TEXT("Player blueprint"), PlayerClass);
+				auto* Player = PlayerClass ? World->SpawnActor<ABoarPlayerCharacter>(PlayerClass) : nullptr;
 				if (PC && Player)
 				{
 					PC->Possess(Player);
@@ -140,11 +144,24 @@ bool FBoarGadgetProgressTest::RunTest(const FString& Parameters)
 						TEXT("Temporary equip succeeds without persistence"), Component->SetGadgetSlot(0, NetClass));
 					TestTrue(
 						TEXT("Temporary equipment save result succeeds"), Component->WasLastLoadoutSaveSuccessful());
+					// 手のSocketへ付いたガジェットが、装備した枠のものとして扱われていること。
+					const auto IsHeldInHand = [Player, Component, NetClass](int32 Slot)
+					{
+						const AGadgetBase* Held = Component->GetCurrentGadget();
+						return IsValid(Held) && Held->IsA(NetClass) && Component->GetCurrentGadgetSlotIndex() == Slot
+							&& Held->GetAttachParentActor() == Player
+							&& Held->GetAttachParentSocketName() == Held->GetEquipSocketName();
+					};
+					TestTrue(TEXT("Equip from empty hands holds gadget in hand"), IsHeldInHand(0));
 					TestTrue(TEXT("Duplicate gadget moves to another slot"), Component->SetGadgetSlot(2, NetClass));
 					TestTrue(
 						TEXT("Move clears old slot"),
 						!Component->GetGadgetSlotClass(0) && Component->GetGadgetSlotClass(2) == NetClass);
+					TestFalse(TEXT("Moving the held gadget away empties the held slot"),
+						IsValid(Component->GetCurrentGadget()));
 					TestTrue(TEXT("Empty slot operation retained"), Component->SetGadgetSlot(2, nullptr));
+					TestTrue(TEXT("Equip into another slot while empty-handed"), Component->SetGadgetSlot(3, NetClass));
+					TestTrue(TEXT("Empty-handed equip into another slot holds it"), IsHeldInHand(3));
 					UGameplayStatics::SaveGameToMemory(Instance->Progress, AfterLoadout);
 					TestTrue(
 						TEXT("Temporary loadout leaves persistent save byte-identical"), BeforeLoadout == AfterLoadout);

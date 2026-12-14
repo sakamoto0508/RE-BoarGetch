@@ -97,6 +97,62 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Reveal")
 	float SweepTravel = 70.f;
 
+	/** 帯が開き始めるときの縦倍率。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Reveal", meta = (ClampMin = "0", ClampMax = "1"))
+	float BandStartHeightScale = .15f;
+
+	/** 帯が開いた後にレールが伸び切るまでの秒数。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Reveal", meta = (ClampMin = "0"))
+	float RailExtraOpenTime = .1f;
+
+	/** 背景の光が出始める時刻（秒）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Reveal", meta = (ClampMin = "0"))
+	float GlowDelay = .05f;
+
+	/** 背景の光が出切るまでの秒数。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Reveal", meta = (ClampMin = "0.001"))
+	float GlowFadeInTime = .5f;
+
+	/** タイトル登場から点滅開始までの秒数。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Reveal", meta = (ClampMin = "0"))
+	float TitleFlickerStart = .14f;
+
+	/** タイトル登場から点滅終了までの秒数。開始以下で点滅なし。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Reveal", meta = (ClampMin = "0"))
+	float TitleFlickerEnd = .18f;
+
+	/** 点滅中の不透明度。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Reveal", meta = (ClampMin = "0", ClampMax = "1"))
+	float TitleFlickerOpacity = .35f;
+
+	/** タイトルが定位置に収まる時間に対するフェード速度の倍率。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Reveal", meta = (ClampMin = "0.001"))
+	float TitleFadeInRate = 2.5f;
+
+	/** タイトル登場から装飾が出始めるまでの秒数。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Reveal", meta = (ClampMin = "0"))
+	float DecoDelay = .15f;
+
+	/** 装飾が出切るまでの秒数。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Reveal", meta = (ClampMin = "0.001"))
+	float DecoFadeInTime = .25f;
+
+	/** 装飾が出始めるときの倍率。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Reveal", meta = (ClampMin = "0"))
+	float DecoStartScale = 1.06f;
+
+	/** 登場直後のグリッチが終わりまでに弱まる割合。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Glitch", meta = (ClampMin = "0", ClampMax = "1"))
+	float IntroGlitchFalloff = .5f;
+
+	/** 待機中に時々出すグリッチの強さ。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Glitch", meta = (ClampMin = "0", ClampMax = "1"))
+	float IdleGlitchStrength = .45f;
+
+	/** グリッチのずれを更新する間隔（秒）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Glitch", meta = (ClampMin = "0.001"))
+	float GlitchStepInterval = .05f;
+
 private:
 	UWidget* Part(FName Name) const;
 	void ApplyGlitch(float Strength);

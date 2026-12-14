@@ -4,7 +4,9 @@
 #include "Components/TextRenderComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "UObject/ConstructorHelpers.h"
+#include "Stage/BoarFacilityVisualSettings.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 #include "TimerManager.h"
 
 ANetPracticeBoar::ANetPracticeBoar()
@@ -14,14 +16,15 @@ ANetPracticeBoar::ANetPracticeBoar()
 	GetCapsuleComponent()->SetCapsuleSize(58, 70);
 
 	// 見た目はキューブを組み合わせた仮のBoar（胴・鼻・両耳）。数値は位置（cm）とScale。
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Mat(TEXT("/Game/Lobby/Materials/MI_Lobby_Ice"));
+	const auto* Visuals = GetDefault<UBoarFacilityVisualSettings>();
+	UStaticMesh* Shape = Visuals->DefaultShape.LoadSynchronous();
+	UMaterialInterface* Surface = Visuals->PracticeBoar.LoadSynchronous();
 	auto Add = [&](FName Name, FVector P, FVector S)
 	{
 		auto* C = CreateDefaultSubobject<UStaticMeshComponent>(Name);
 		C->SetupAttachment(GetRootComponent());
-		C->SetStaticMesh(Cube.Object);
-		C->SetMaterial(0, Mat.Object);
+		C->SetStaticMesh(Shape);
+		C->SetMaterial(0, Surface);
 		C->SetRelativeLocation(P);
 		C->SetRelativeScale3D(S);
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);

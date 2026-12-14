@@ -36,8 +36,8 @@ private:
 	/** 既定色のMaterial。的が命中状態の間も復元用に保持します。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> IdleMaterial;
-	/** 初回命中時に取得し、この的の寿命の間だけ使い回すMaterial。 */
-	UPROPERTY(Transient)
+	/** 命中中の表示に使うMaterial。未設定時は通常色を維持する。 */
+	UPROPERTY(EditAnywhere, Category = "Gadget Test")
 	TObjectPtr<UMaterialInterface> HitMaterial;
 
 	void ResetColor();

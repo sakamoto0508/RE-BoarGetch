@@ -46,6 +46,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Bindings")
 	FName LockedIndicatorWidgetName;
 
+	/** Gadget Labの一覧行の高さ（px）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Layout", meta = (ClampMin = "1"))
+	float CompactLabRowHeight = 52.f;
+
 private:
 	UFUNCTION()
 	void Choose();
