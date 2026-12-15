@@ -60,6 +60,12 @@ public:
 	/** 通常TPSカメラのACF Requestを所有します（ACF無効・Preset未設定ならSpringArmカメラのまま）。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Camera")
 	TObjectPtr<class UBoarGameplayCameraComponent> GameplayCamera;
+	/**
+	 * チュートリアルの表示要求・表示待ち・表示中を管理します（表示とGameplay停止は持ちません）。
+	 * Level内の寿命なのでControllerに持たせ、確認済み・完了済みの正本はGameInstanceのSaveGameに置きます。
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Tutorial")
+	TObjectPtr<class UBoarTutorialComponent> Tutorial;
 	/** 最後のキー入力がゲームパッドだったか。UIの操作表記（PlayStation式／キーボード）の切り替えにだけ使い、入力処理は変えません。 */
 	UFUNCTION(BlueprintPure, Category = "Input")
 	bool WasLastInputGamepad() const { return bLastInputGamepad; }

@@ -31,6 +31,7 @@
 #include "UI/Common/BoarUILayers.h"
 #include "Audio/BoarAudioManagerSubsystem.h"
 #include "Engine/GameInstance.h"
+#include "Tutorial/BoarTutorialComponent.h"
 
 ABoarPlayerController::ABoarPlayerController()
 {
@@ -42,6 +43,7 @@ ABoarPlayerController::ABoarPlayerController()
 	UIFlow = CreateDefaultSubobject<UBoarUIFlowComponent>(TEXT("UIFlow"));
 	HUDPresenter = CreateDefaultSubobject<UBoarHUDPresenterComponent>(TEXT("HUDPresenter"));
 	GameplayCamera = CreateDefaultSubobject<UBoarGameplayCameraComponent>(TEXT("GameplayCamera"));
+	Tutorial = CreateDefaultSubobject<UBoarTutorialComponent>(TEXT("Tutorial"));
 }
 
 void ABoarPlayerController::BeginPlay()
@@ -122,6 +124,10 @@ void ABoarPlayerController::OnPossess(APawn* InPawn)
 		PlayerCharacter->SetJumpCountLimit(MaxJumpCountLimit);
 	if (HUDPresenter)
 		HUDPresenter->BindCharacter(PlayerCharacter);
+
+	// 前のPawnに結び付いた条件の要求を、新しいPawnのまま残さない。
+	if (Tutorial)
+		Tutorial->RevalidateRequests();
 }
 
 void ABoarPlayerController::OnUnPossess()
@@ -131,6 +137,9 @@ void ABoarPlayerController::OnUnPossess()
 	// 離れたCharacterのHP・スタミナ・ガジェットの通知を受け取らないよう、HUDの購読を外す（HUDは最後の値のまま）。
 	if (HUDPresenter)
 		HUDPresenter->BindCharacter(nullptr);
+
+	if (Tutorial)
+		Tutorial->RevalidateRequests();
 }
 
 void ABoarPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)

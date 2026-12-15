@@ -9,11 +9,17 @@ class UBoarSaveGame;
 class UStageConfig;
 class AGadgetBase;
 
+/** 自動テスト用の専用スロット・一時設定ファイルを設定する準備処理（TutorialTests.cpp）。 */
+namespace TutorialTests { struct FTutorialInstance; }
+
 /** ガジェット解放や展示設定など、進行データの個別トピックを引数なしで通知する型。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnGadgetsUnlocked);
 
 /** 保存に成功した進行データを公開した後、再取得を促すC++通知。 */
 DECLARE_MULTICAST_DELEGATE(FOnBoarProgressChanged);
+
+/** Tutorial自動表示のON/OFFが変わったC++通知。引数は変更後の値。 */
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnBoarAutoTutorialChanged, bool);
 
 /** 永続進行の読み書きを集約します。失敗・中断した挑戦から進行を保存しません。 */
 UCLASS()
@@ -41,11 +47,45 @@ public:
 	/** 出発時に最後に挑戦したStageだけを即時保存します。 */
 	bool SaveLastAttemptedStage(FName StageId);
 	/**
-	 * 進行（クリア・捕獲履歴・図鑑・展示・特別コイン・ガジェット解放・装備・最後に挑戦したStage）を初回起動時の状態へ戻します。
-	 * 新しい進行の保存に成功したときだけtrueを返し、メモリ上の進行も置き換えて通知します。失敗時はディスク・メモリとも元のままです。
-	 * 音量などのユーザー設定と、読めないセーブの退避ファイルには触れません。取り消せないため、確認は呼び出し元が済ませてください。
+	 * 進行（クリア・捕獲履歴・図鑑・展示・特別コイン・ガジェット解放・装備・最後に挑戦したStage・Tutorialの確認済み／完了済み）を
+	 * 初回起動時の状態へ戻します。新しい進行の保存に成功したときだけtrueを返し、メモリ上の進行も置き換えて通知します。
+	 * 失敗時はディスク・メモリ（未保存のTutorial確認を含む）とも元のままです。
+	 * 音量・Tutorial自動表示ON/OFFなどのユーザー設定と、読めないセーブの退避ファイルには触れません。取り消せないため、確認は呼び出し元が済ませてください。
 	 */
 	bool ResetProgress();
+
+	/**
+	 * 説明を正常に閉じた（時間経過型は表示し終えた）ことを記録し、Clearとは独立して即時保存します。
+	 * 保存済みならディスクへ書かずにtrue。保存に失敗しても今回のセッションでは確認済みとして扱い（同じ説明を繰り返し出さない）、
+	 * 次の保存（別のTutorial確認・Clear・装備などの成功）で一緒に書き込みます。戻り値はディスクへ保存済みかどうかです。
+	 */
+	bool SaveTutorialAcknowledged(FName TutorialId);
+	/** 実際の操作成功・試用完了による実践完了を記録し、即時保存します。保存失敗時の扱いはSaveTutorialAcknowledgedと同じです。 */
+	bool SaveTutorialCompleted(FName TutorialId);
+	/** 確認済みか（保存済み、または今回のセッションで確認して保存待ち）。 */
+	UFUNCTION(BlueprintPure, Category = "Tutorial")
+	bool IsTutorialAcknowledged(FName TutorialId) const;
+	/** 実践完了済みか（保存済み、または今回のセッションで完了して保存待ち）。 */
+	UFUNCTION(BlueprintPure, Category = "Tutorial")
+	bool IsTutorialCompleted(FName TutorialId) const;
+	/** 保存に失敗して、ディスクへまだ書けていないTutorialの確認・完了があるか。 */
+	bool HasUnsavedTutorialProgress() const;
+	/**
+	 * 保存待ちのTutorialの確認・完了を、最新の保存済み進行へ加えて保存し直します（Lobby到着など安全な時点の再試行用）。
+	 * 保存待ちが無ければ書かずにtrue。他の保存済みの変更は最新のProgressを基準にするので上書きしません。
+	 */
+	bool SaveUnsavedTutorialProgress();
+	/** Tutorialの自動表示がONか。初期設定はONで、進行セーブとは別の設定ファイルに保存します。 */
+	UFUNCTION(BlueprintPure, Category = "Tutorial")
+	bool IsAutoTutorialEnabled() const { return bAutoTutorialEnabled; }
+	/**
+	 * Tutorialの自動表示を切り替えて設定ファイルへ保存し、変わったときだけ通知します。
+	 * OFFにしても確認済み・完了済みは追加しません。通知を受けたTutorialComponentが表示中・表示待ちを解除します。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Tutorial")
+	void SetAutoTutorialEnabled(bool bEnabled);
+	/** Tutorial自動表示のON/OFFが変わったときの通知。 */
+	FOnBoarAutoTutorialChanged OnAutoTutorialEnabledChanged;
 	/** 構成済み4スロットのIDを即時保存します。空スロットも保存します。 */
 	bool SaveGadgetLoadout(const TArray<FName>& Ids);
 	/** Archive展示3枠だけを即時保存します。Clear・GameOverとは独立です。 */
@@ -94,8 +134,20 @@ private:
 	friend class FBoarHubPortalGadgetLabelTest;
 	friend class FBoarProgressResetTest;
 	friend class FBoarProgressResetFailureTest;
+	friend class FBoarTutorialSaveTest;
+	friend class FBoarTutorialSaveFailureTest;
+	friend class FBoarTutorialSettingsTest;
+	friend class FBoarTutorialQueueTest;
+	friend struct TutorialTests::FTutorialInstance;
 	friend class UBoarUIAuthoringLibrary;
-	bool SaveCandidate(UBoarSaveGame* Candidate);
+	/**
+	 * 候補をディスクへ保存し、成功したときだけ正本として公開します。
+	 * bIncludeUnsavedTutorialは、保存待ちのTutorialの確認・完了を候補へ加えるか（加えて保存できたら保存待ちを空にする）。
+	 * 進行の初期化だけは古い確認を混ぜないようfalseで呼びます。
+	 */
+	bool SaveCandidate(UBoarSaveGame* Candidate, bool bIncludeUnsavedTutorial = true);
+	/** SaveTutorialAcknowledged・SaveTutorialCompletedの共通処理。bCompletedで記録先の集合を選びます。 */
+	bool SaveTutorialId(FName TutorialId, bool bCompleted);
 	void UpdateUnlockedGadgets(UBoarSaveGame* Candidate) const;
 	/** 初期解放のガジェットだけを持つ、初回起動時と同じ進行を作ります。保存も公開もしません。 */
 	UBoarSaveGame* CreateInitialProgress();
@@ -117,4 +169,15 @@ private:
 	/** 進行データを保存するローカルユーザー番号。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Progress")
 	int32 SaveUserIndex = 0;
+	/**
+	 * 今回のセッションで確認したが、保存に失敗してディスクへ書けていないTutorialId。保存済みの事実（Progress）と区別して持つ。
+	 * 次に成功した保存へ加え、成功したら空にする。Runの未確定情報とは無関係なのでClear失敗でも捨てない。
+	 */
+	TSet<FName> UnsavedAcknowledgedTutorialIds;
+	/** 今回のセッションで実践完了したが、まだディスクへ書けていないTutorialId。 */
+	TSet<FName> UnsavedCompletedTutorialIds;
+	/** Tutorial自動表示のON/OFF。Init時に設定ファイルから読み、SetAutoTutorialEnabledで更新する。 */
+	bool bAutoTutorialEnabled = true;
+	/** Tutorial設定の保存先。通常はGameUserSettings.iniで、自動テストだけ一時ファイルへ差し替える。 */
+	FString TutorialSettingsConfigFile;
 };

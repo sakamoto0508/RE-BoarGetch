@@ -71,4 +71,18 @@ public:
 	/** 保存済みの装備構成があるかを旧セーブと区別するフラグ。 */
 	UPROPERTY(SaveGame, BlueprintReadOnly)
 	bool bHasSavedLoadout = false;
+
+	/**
+	 * 説明を確認入力で閉じた、または時間経過型を最後まで表示し終えたTutorialIdの集合。
+	 * 表示しただけ・中断・自動表示OFFでは追加しません。この項目の無い旧セーブは空として読み込みます。
+	 */
+	UPROPERTY(SaveGame, BlueprintReadOnly)
+	TSet<FName> AcknowledgedTutorialIds;
+
+	/**
+	 * 実際の操作成功・試用完了の通知で実践を完了したTutorialIdの集合。確認済みとは別の事実として扱います。
+	 * Clear・コイン・ガジェット解放・装備はそれぞれの既存項目が正本なので、ここへ重ねて記録しません。
+	 */
+	UPROPERTY(SaveGame, BlueprintReadOnly)
+	TSet<FName> CompletedTutorialIds;
 };

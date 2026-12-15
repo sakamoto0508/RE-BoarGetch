@@ -15,6 +15,9 @@ namespace ProgressResetTests
 	const FName CapturedBoar(TEXT("ResetTest_Boar"));
 	const FName CollectedCoin(TEXT("ResetTest_Coin"));
 	const FName PurchasedGadget(TEXT("ResetTest_Gadget"));
+	const FName AcknowledgedTutorial(TEXT("Tutorial.ResetTest.Explained"));
+	const FName CompletedTutorial(TEXT("Tutorial.ResetTest.Practiced"));
+	const FName UnsavedTutorial(TEXT("Tutorial.ResetTest.Unsaved"));
 	constexpr int32 UserIndex = 0;
 
 	/** 全項目が初期状態と異なる進行を書き込む。 */
@@ -30,6 +33,8 @@ namespace ProgressResetTests
 		Progress.GadgetLoadout = {NAME_None, InitialGadget, NAME_None, NAME_None};
 		Progress.bHasSavedLoadout = true;
 		Progress.LastAttemptedStageId = ClearedStage;
+		Progress.AcknowledgedTutorialIds = {AcknowledgedTutorial};
+		Progress.CompletedTutorialIds = {CompletedTutorial};
 	}
 
 	/** 初回起動時の進行（初期解放のガジェットだけを持つ）と同じか。 */
@@ -40,7 +45,8 @@ namespace ProgressResetTests
 			&& Progress->SpecialCoinIds.IsEmpty() && Progress->ClearedStageIds.IsEmpty()
 			&& Progress->UnlockedGadgetIds.Num() == 1 && Progress->UnlockedGadgetIds.Contains(InitialGadget)
 			&& Progress->GadgetLoadout.IsEmpty() && !Progress->bHasSavedLoadout
-			&& Progress->LastAttemptedStageId.IsNone();
+			&& Progress->LastAttemptedStageId.IsNone()
+			&& Progress->AcknowledgedTutorialIds.IsEmpty() && Progress->CompletedTutorialIds.IsEmpty();
 	}
 
 	UBoarSaveGame* LoadSlot(const FString& Slot)
@@ -72,6 +78,8 @@ bool FBoarProgressResetTest::RunTest(const FString& Parameters)
 	UBoarSaveGame* OldProgress = Instance->Progress;
 	TestTrue(TEXT("進行を保存しておく"), Instance->SaveCandidate(OldProgress));
 	TestTrue(TEXT("退避ファイルの代わりを置く"), UGameplayStatics::SaveGameToSlot(OldProgress, BackupSlot, UserIndex));
+	// 前の進行で確認し、保存に失敗して保存待ちになっている説明。初期化後の進行へ持ち込まない。
+	Instance->UnsavedAcknowledgedTutorialIds.Add(UnsavedTutorial);
 
 	int32 Notified = 0;
 	Instance->OnProgressChanged.AddLambda([&Notified] { ++Notified; });
@@ -82,6 +90,10 @@ bool FBoarProgressResetTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("初期解放のガジェットは使える"), Instance->IsGadgetUnlocked(NetId));
 	TestFalse(TEXT("購入したガジェットは未解放へ戻る"), Instance->IsGadgetUnlocked(PurchasedGadget));
 	TestEqual(TEXT("コイン枚数は0"), Instance->GetSpecialCoinCount(), 0);
+	TestFalse(TEXT("確認済み・完了済みのTutorialも初期化する"),
+		Instance->IsTutorialAcknowledged(AcknowledgedTutorial) || Instance->IsTutorialCompleted(CompletedTutorial));
+	TestFalse(TEXT("保存待ちだった前の進行の確認も持ち込まない"),
+		Instance->IsTutorialAcknowledged(UnsavedTutorial) || Instance->HasUnsavedTutorialProgress());
 
 	// 初期化後の保存に古い進行が混ざらず、同じIDのコインをもう一度記録できる。
 	TestTrue(TEXT("次の保存に成功する"), Instance->SaveLastAttemptedStage(ClearedStage));
@@ -124,6 +136,7 @@ bool FBoarProgressResetFailureTest::RunTest(const FString& Parameters)
 	UBoarSaveGame* OldProgress = Instance->Progress;
 	TestTrue(TEXT("進行を保存しておく"), Instance->SaveCandidate(OldProgress));
 
+	Instance->UnsavedAcknowledgedTutorialIds.Add(UnsavedTutorial);
 	int32 Notified = 0;
 	Instance->OnProgressChanged.AddLambda([&Notified] { ++Notified; });
 	AddExpectedError(TEXT("Progress could not be saved"), EAutomationExpectedErrorFlags::Contains, 2);
@@ -134,6 +147,9 @@ bool FBoarProgressResetFailureTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("失敗時はメモリ上の進行を差し替えない"), Instance->GetProgress() == OldProgress && OldProgress->SpecialCoinIds.Contains(CollectedCoin));
 	const UBoarSaveGame* Saved = LoadSlot(Slot);
 	TestTrue(TEXT("失敗時はディスク上の進行も変わらない"), Saved && Saved->SpecialCoinIds.Contains(CollectedCoin) && Saved->ClearedStageIds.Contains(ClearedStage));
+	TestTrue(TEXT("失敗時は確認済み・完了済みのTutorialを維持する"), Saved && Saved->AcknowledgedTutorialIds.Contains(AcknowledgedTutorial)
+		&& Saved->CompletedTutorialIds.Contains(CompletedTutorial));
+	TestTrue(TEXT("失敗時は保存待ちの確認も維持する"), Instance->IsTutorialAcknowledged(UnsavedTutorial) && Instance->HasUnsavedTutorialProgress());
 
 	// 読めず退避もできなかったセーブを守っている間は、初期化でも上書きしない。
 	Instance->bSaveLoadFailed = true;

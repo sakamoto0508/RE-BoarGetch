@@ -14,6 +14,7 @@
 #include "Engine/World.h"
 #include "BoarGameInstance.h"
 #include "BoarSaveGame.h"
+#include "Tutorial/BoarTutorialComponent.h"
 #include "Gadget/GadgetComponent.h"
 #include "Capture/CapturePresentationComponent.h"
 #include "Presentation/StageFlow/StageClearPresentationComponent.h"
@@ -436,6 +437,11 @@ void ABoarGameMode::ResolveStageEnd()
 		Presentation->CancelPresentation();
 	PendingCapturedBoars.Reset();
 	SetStageActorsStopped(true);
+
+	// Clear・GameOverの確定前に受け付けた説明を、終了演出・Result・GameOver画面へ持ち込まない（中断なので確認済みにはしない）。
+	if (auto* PC = Cast<ABoarPlayerController>(GetWorld()->GetFirstPlayerController()))
+		if (PC->Tutorial)
+			PC->Tutorial->CancelAll(EBoarTutorialEndReason::StageEnded);
 
 	if (StageState == EBoarStageState::Cleared)
 	{
