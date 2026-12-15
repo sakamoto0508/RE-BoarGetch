@@ -121,6 +121,13 @@ public:
 	/** コインごとの固定ID・配置地点。取得済みIDは再出現させません。生成にはGameModeのSpecialCoinClassも設定します。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|Stage|Spawn", meta = (TitleProperty = "SpecialCoinId"))
 	TArray<FSpecialCoinDefinition> SpecialCoinDefinitions;
+	/**
+	 * 初回Clear報酬の特別コインID（例：Stage01_Coin_FirstClearReward）。このStageをClearしたとき、報酬IDが未取得ならClear結果へ1回だけ含めます。
+	 * 通常は初回Clearで付与し、報酬導入前にClear済みのセーブでは次のClearで付与します。
+	 * フィールドには生成せず、SpecialCoinDefinitionsのIDとは別の安定IDにします。Noneなら報酬なし（報酬を持たないStageは未設定のまま）。
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|Stage|Clear")
+	FName FirstClearRewardSpecialCoinId;
 	/** 指定Stageのクリア状態による解放条件。RequiredClearedStageIdがNoneなら初期解放。捕獲数・コイン数は条件に含めません。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|Stage|Unlock")
 	FStageUnlockCondition UnlockCondition;
@@ -140,4 +147,15 @@ public:
 	/** 個体定義から設定上の出現数を返します。Level上の地点の存在・ID重複は検証しません。 */
 	UFUNCTION(BlueprintPure, Category = "REBoarGetch|Stage|Spawn")
 	int32 GetTotalBoarSpawnCount() const;
+
+	/**
+	 * このStageで取得できる特別コインIDの重複しない一覧です（フィールド配置用→初回Clear報酬の順、Noneは除外）。
+	 * Stage選択の総数・取得数はこの一覧とSaveDataを照合します。
+	 */
+	TArray<FName> GetAllSpecialCoinIds() const;
+
+#if WITH_EDITOR
+	/** 初回Clear報酬IDがフィールド配置用のIDと重複していないかを検証します。 */
+	virtual EDataValidationResult IsDataValid(class FDataValidationContext& Context) const override;
+#endif
 };

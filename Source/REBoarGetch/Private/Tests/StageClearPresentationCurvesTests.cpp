@@ -9,6 +9,49 @@ namespace StageClearPresentationCurvesTests
 	constexpr float Tolerance = 1.0e-3f;
 }
 
+// 初回Clear報酬コインの降下：開始位置は勝利カメラから見た向き、軌道は始点・到達点で揺れず、終盤ほど速く吸い寄せる。
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStageClearCurvesRewardCoinTest, "REBoarGetch.Spec.StageClearPresentationCurves.RewardCoin",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FStageClearCurvesRewardCoinTest::RunTest(const FString& Parameters)
+{
+	using namespace StageClearPresentationCurvesTests;
+
+	const FVector Target(0.0, 0.0, 100.0);
+	FVector Sway;
+	// カメラは+X側（-Xを見ている）。画面の右は-Y。
+	const FVector Start = FStageClearPresentationCurves::GetRewardCoinStart(Target, FVector(3.0, 0.0, 2.0), FVector(60.0, 45.0, 165.0), Sway);
+	TestTrue(TEXT("画面の右はカメラの視線と上方向から決まる"), Sway.Equals(FVector(0.0, -1.0, 0.0), Tolerance));
+	TestTrue(TEXT("開始位置はカメラ側・画面の右・上"), Start.Equals(FVector(60.0, -45.0, 265.0), Tolerance));
+	FVector FallbackSway;
+	FStageClearPresentationCurves::GetRewardCoinStart(Target, FVector::UpVector, FVector::ZeroVector, FallbackSway);
+	TestTrue(TEXT("水平の向きが無ければX軸をカメラ側として使う"), FallbackSway.Equals(FVector(0.0, -1.0, 0.0), Tolerance));
+
+	TestEqual(TEXT("開始時は進まない"), FStageClearPresentationCurves::EvaluateRewardCoinDrop(0.f, nullptr, 2.f), 0.f, Tolerance);
+	TestEqual(TEXT("終了時に到達"), FStageClearPresentationCurves::EvaluateRewardCoinDrop(1.f, nullptr, 2.f), 1.f, Tolerance);
+	TestEqual(TEXT("範囲外はClamp"), FStageClearPresentationCurves::EvaluateRewardCoinDrop(1.5f, nullptr, 2.f), 1.f, Tolerance);
+	TestEqual(TEXT("Ease In：前半はゆっくり"), FStageClearPresentationCurves::EvaluateRewardCoinDrop(.5f, nullptr, 2.f), .25f, Tolerance);
+	TestTrue(TEXT("終盤ほど速く吸い寄せる"),
+		FStageClearPresentationCurves::EvaluateRewardCoinDrop(1.f, nullptr, 2.f) - FStageClearPresentationCurves::EvaluateRewardCoinDrop(.9f, nullptr, 2.f)
+		> FStageClearPresentationCurves::EvaluateRewardCoinDrop(.1f, nullptr, 2.f));
+
+	TestTrue(TEXT("開始時は出現位置（揺れなし）"),
+		FStageClearPresentationCurves::GetRewardCoinLocation(Start, Target, Sway, 0.f, 0.f, 25.f).Equals(Start, Tolerance));
+	TestTrue(TEXT("終了時はPlayerの位置（揺れなし）"),
+		FStageClearPresentationCurves::GetRewardCoinLocation(Start, Target, Sway, 1.f, 1.f, 25.f).Equals(Target, Tolerance));
+	const FVector Moved(10.0, 20.0, 120.0);
+	TestTrue(TEXT("Playerが動いても到達点に付いて行く"),
+		FStageClearPresentationCurves::GetRewardCoinLocation(Start, Moved, Sway, 1.f, 1.f, 25.f).Equals(Moved, Tolerance));
+	const FVector Middle = FStageClearPresentationCurves::GetRewardCoinLocation(Start, Target, Sway, .5f, .5f, 25.f);
+	TestTrue(TEXT("中間で画面の横へ最大にふくらむ"), Middle.Equals(FMath::Lerp(Start, Target, .5) + Sway * 25.0, Tolerance));
+
+	TestEqual(TEXT("出現直後は大きさ0"), FStageClearPresentationCurves::GetRewardCoinAppearScale(0.f, .15f), 0.f, Tolerance);
+	TestEqual(TEXT("出現時間で等倍"), FStageClearPresentationCurves::GetRewardCoinAppearScale(.15f, .15f), 1.f, Tolerance);
+	TestTrue(TEXT("Ease Out：前半で素早く広がる"), FStageClearPresentationCurves::GetRewardCoinAppearScale(.075f, .15f) > .5f);
+	TestEqual(TEXT("出現時間0なら最初から等倍"), FStageClearPresentationCurves::GetRewardCoinAppearScale(0.f, 0.f), 1.f, Tolerance);
+	return true;
+}
+
 // 勝利カメラの向きの選び方と配置。
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStageClearCurvesCameraTest, "REBoarGetch.Spec.StageClearPresentationCurves.Camera",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

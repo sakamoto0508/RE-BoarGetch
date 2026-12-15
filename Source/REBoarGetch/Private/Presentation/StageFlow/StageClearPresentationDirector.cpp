@@ -25,6 +25,8 @@
 #include "NiagaraFunctionLibrary.h"
 #include "Player/BoarPlayerCharacter.h"
 #include "Player/BoarPlayerController.h"
+#include "Item/SpecialCoin.h"
+#include "Item/SpecialCoinPresentationComponent.h"
 #include "UI/Gameplay/BoarStageClearBannerWidget.h"
 
 namespace StageClearPresentation
@@ -65,6 +67,12 @@ namespace StageClearPresentation
 	constexpr float MinRetreatDuration = .1f;
 	constexpr float MinParticleFadeDuration = .05f;
 	constexpr float MinScreenFadeDuration = .01f;
+	constexpr float MinRewardCoinDropDuration = .05f;
+
+	// ---- 初回Clear報酬コイン ----
+
+	/** 出現直後の報酬コインの大きさの下限（大きさ0のTransformを作らないため）。 */
+	constexpr float RewardCoinMinScale = .001f;
 
 }
 
@@ -116,24 +124,163 @@ TArray<FBoarPresentationStep> AStageClearPresentationDirector::MakePresentationS
 {
 	// 時刻は並べ替えに使うのでここで確定させる。各段階はDirector自身が保持して実行するため、thisを捕まえてよい。
 	const FStageClearPresentationTimeline& T = Timeline;
-	return {
+	// 初回Clear報酬を見せるときだけ、発光（Playerの消失の準備）以降を遅らせ、取得の発光・星を消失より先に見せる。
+	// 報酬なし・見た目未設定のClearでは従来と同じ時刻のまま。
+	const bool bRewardCoin = ShouldPlayRewardCoin();
+	if (!FirstClearRewardCoinId.IsNone() && !bRewardCoin)
+		UE_LOG(LogREBoarGetch, Warning, TEXT("[StageClear] %s: RewardCoin.CoinClass が未設定のため、初回Clear報酬 %s の降下演出を省きます（報酬は付与済み）。"),
+			*GetName(), *FirstClearRewardCoinId.ToString());
+	const float Delay = bRewardCoin ? RewardCoin.FollowingStepsDelay : 0.f;
+
+	TArray<FBoarPresentationStep> PresentationSteps = {
 		// クリアが確定した瞬間に勝利カメラへ切り替え、ステージBGMを下げる。
 		{ TEXT("VictoryShot"), 0.f, [this] { BeginVictoryShot(); StopStageBGM(Timeline.StageBGMFadeOutTime); } },
 		{ TEXT("VictoryPose"), T.VictoryPoseTime, [this] { PlayVictoryMontage(); PlayPresentationBGM(VictoryJingle); } },
 		{ TEXT("VictoryJumpSound"), T.VictoryJumpSoundTime, [this] { PlayPresentationSound(VictoryJumpSound); } },
 		{ TEXT("StarBurst"), T.StarBurstTime, [this] { SpawnStarBurst(); } },
-		{ TEXT("Glow"), T.GlowTime, [this] { BeginGlow(Timeline.GlowRampDuration); } },
-		{ TEXT("Dissolve"), T.DissolveTime, [this] { BeginDissolve(Timeline.DissolveDuration); } },
-		{ TEXT("CameraRetreat"), T.CameraRetreatTime,
+		// 調整で降下が発光に間に合わなくても、Playerが消える前に取得を見せる。
+		{ TEXT("Glow"), T.GlowTime + Delay, [this] { CollectRewardCoin(); BeginGlow(Timeline.GlowRampDuration); } },
+		{ TEXT("Dissolve"), T.DissolveTime + Delay, [this] { BeginDissolve(Timeline.DissolveDuration); } },
+		{ TEXT("CameraRetreat"), T.CameraRetreatTime + Delay,
 			[this] { BeginCameraRetreat(Timeline.CameraRetreatDuration, Timeline.ParticleFadeDuration); } },
-		{ TEXT("ScreenFadeOut"), T.ScreenFadeOutTime, [this] { BeginScreenFadeOut(Timeline.ScreenFadeOutDuration); } },
-		{ TEXT("Finish"), T.FinishTime, [this] { FinishPresentation(); } },
+		{ TEXT("ScreenFadeOut"), T.ScreenFadeOutTime + Delay, [this] { BeginScreenFadeOut(Timeline.ScreenFadeOutDuration); } },
+		{ TEXT("Finish"), T.FinishTime + Delay, [this] { FinishPresentation(); } },
 	};
+
+	if (bRewardCoin)
+		PresentationSteps.Add({ TEXT("RewardCoinDrop"), RewardCoin.AppearTime, [this] { BeginRewardCoinDrop(); } });
+
+	return PresentationSteps;
+}
+
+bool AStageClearPresentationDirector::ShouldPlayRewardCoin() const
+{
+	return !FirstClearRewardCoinId.IsNone() && RewardCoin.CoinClass != nullptr;
+}
+
+bool AStageClearPresentationDirector::GetRewardCoinTarget(FVector& OutTarget) const
+{
+	const ABoarPlayerCharacter* Player = GetPresentationPlayer();
+	if (!IsValid(Player))
+		return false;
+
+	// 勝利モーションで動く部位へ合わせる場合はSocket、無ければ体の中心。毎フレーム求め、モーション中の位置変化に付いて行く。
+	const USkeletalMeshComponent* Mesh = Player->GetMesh();
+	const bool bUseSocket = !RewardCoin.TargetSocket.IsNone() && Mesh && Mesh->DoesSocketExist(RewardCoin.TargetSocket);
+	OutTarget = (bUseSocket ? Mesh->GetSocketLocation(RewardCoin.TargetSocket) : Player->GetActorLocation()) + RewardCoin.TargetOffset;
+	return true;
+}
+
+void AStageClearPresentationDirector::BeginRewardCoinDrop()
+{
+	// 消失が始まってからは出さない（取得を見せられないため）。二重開始もしない。
+	if (!ShouldPlayRewardCoin() || IsValid(RewardCoinActor) || bRewardCoinCollected || bGlowing || bDissolving)
+		return;
+
+	FVector Target;
+	UWorld* World = GetWorld();
+	if (!World || !GetRewardCoinTarget(Target))
+		return;
+
+	// 開始位置は勝利カメラから見た向き（画面の上・右・手前）で決め、画面内で出現から取得まで見えるようにする。
+	RewardCoinStart = FStageClearPresentationCurves::GetRewardCoinStart(Target, CameraDirection, RewardCoin.StartOffset,
+		RewardCoinSwayAxis);
+	const FTransform Spawn(FRotator(0.f, CameraDirection.Rotation().Yaw, 0.f), RewardCoinStart,
+		FVector(StageClearPresentation::RewardCoinMinScale));
+
+	ASpecialCoin* Coin = World->SpawnActorDeferred<ASpecialCoin>(RewardCoin.CoinClass, Spawn, this, nullptr,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Coin)
+	{
+		UE_LOG(LogREBoarGetch, Warning, TEXT("[StageClear] 初回Clear報酬コインを生成できないため、降下演出を省きます（報酬は付与済み）。"));
+		return;
+	}
+
+	// 見た目だけのコイン。取得判定・保存済みによる非表示・Runへの記録は行わない（付与はGameModeがClear確定時に済ませている）。
+	Coin->SpecialCoinId = FirstClearRewardCoinId;
+	Coin->InitializePresentationOnly();
+	Coin->FinishSpawning(Spawn);
+	if (!IsValid(Coin))
+		return;
+
+	// 回転・浮遊は既存の演出Componentに任せ、降下中の値だけ置き換える。取得の発光・星・SEも同じComponentが再生する。
+	if (USpecialCoinPresentationComponent* Visual = Coin->FindComponentByClass<USpecialCoinPresentationComponent>())
+		Visual->IdleMotion = RewardCoin.DropMotion;
+
+	RewardCoinActor = Coin;
+	RewardCoinAge = 0.f;
+	bRewardCoinDropping = true;
+	UE_LOG(LogREBoarGetch, Log, TEXT("[StageClear] 初回Clear報酬 %s の降下演出を開始しました。"), *FirstClearRewardCoinId.ToString());
+}
+
+void AStageClearPresentationDirector::UpdateRewardCoin(float Dt)
+{
+	if (!IsValid(RewardCoinActor))
+		return;
+
+	FVector Target;
+	const bool bHasTarget = GetRewardCoinTarget(Target);
+
+	if (bRewardCoinDropping)
+	{
+		RewardCoinAge += Dt;
+		const float T = RewardCoinAge / FMath::Max(StageClearPresentation::MinRewardCoinDropDuration, RewardCoin.DropDuration);
+		if (bHasTarget)
+		{
+			const float Progress = FStageClearPresentationCurves::EvaluateRewardCoinDrop(T, RewardCoin.DropCurve, RewardCoin.DropEaseExponent);
+			RewardCoinActor->SetActorLocation(FStageClearPresentationCurves::GetRewardCoinLocation(
+				RewardCoinStart, Target, RewardCoinSwayAxis, T, Progress, RewardCoin.SwayAmplitude));
+		}
+
+		const float Scale = FStageClearPresentationCurves::GetRewardCoinAppearScale(RewardCoinAge, RewardCoin.AppearScaleDuration);
+		RewardCoinActor->SetActorScale3D(FVector(FMath::Max(StageClearPresentation::RewardCoinMinScale, Scale)));
+
+		if (T >= 1.f)
+			CollectRewardCoin();
+		return;
+	}
+
+	// 取得演出（上昇・縮小）はPlayerに付いて行き、演出Componentが非表示にしたら破棄する。
+	if (bHasTarget)
+		RewardCoinActor->SetActorLocation(Target);
+
+	if (RewardCoinActor->IsHidden())
+		DestroyRewardCoin();
+}
+
+void AStageClearPresentationDirector::CollectRewardCoin()
+{
+	if (!bRewardCoinDropping)
+		return;
+
+	bRewardCoinDropping = false;
+	bRewardCoinCollected = true;
+	if (!IsValid(RewardCoinActor))
+		return;
+
+	FVector Target;
+	if (GetRewardCoinTarget(Target))
+		RewardCoinActor->SetActorLocation(Target);
+
+	RewardCoinActor->SetActorScale3D(FVector::OneVector);
+	// 通常の取得と同じ発光・星・SE。付与・保存はしない（演出の完了も付与の条件にしない）。
+	RewardCoinActor->PlayPresentationCollect();
+}
+
+void AStageClearPresentationDirector::DestroyRewardCoin()
+{
+	bRewardCoinDropping = false;
+	if (IsValid(RewardCoinActor))
+		RewardCoinActor->Destroy();
+
+	RewardCoinActor = nullptr;
 }
 
 void AStageClearPresentationDirector::EndPlay(const EEndPlayReason::Type Reason)
 {
 	// 中断やLevel遷移でも、演出Actorの外にある対象メッシュとControllerの表示状態を復元する。
+	// 報酬コイン（別Actor）も残さない。コインの星・Timer・購読はコイン側のEndPlayで解除される。
+	DestroyRewardCoin();
 	RestoreVisuals();
 	RestoreCamera();
 	Super::EndPlay(Reason);
@@ -975,6 +1122,8 @@ void AStageClearPresentationDirector::DestroySquashRoot()
 void AStageClearPresentationDirector::BeginScreenFadeOut(float Duration)
 {
 	HideBanner(BannerFadeOutTime);
+	// 暗転の時点で報酬コインが残っていれば片付ける（調整で取得演出が長すぎる場合の保険）。
+	DestroyRewardCoin();
 
 	if (bDissolving && !bDissolveFinished)
 	{
@@ -998,6 +1147,9 @@ void AStageClearPresentationDirector::TickPresentation(float Dt)
 	using namespace StageClearPresentation;
 
 	MontageAge += Dt;
+
+	// ---- 初回Clear報酬コインの降下・取得 ----
+	UpdateRewardCoin(Dt);
 
 	// ---- 正面への回り込み（後退が始まったら後退が位置を決める） ----
 	if (bApproaching && !bRetreating)

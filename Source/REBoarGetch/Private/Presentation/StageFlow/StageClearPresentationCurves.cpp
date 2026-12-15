@@ -19,6 +19,9 @@ namespace StageClearPresentationCurves
 	/** 勝利Montageを止める位置: 終端からBlend Out＋この秒数手前（最低でもこの秒数手前）。 */
 	constexpr float MontageHoldMargin = .05f;
 
+	/** 報酬コインが出現時に広がるEase Outの指数（出だしで素早く広がり、等倍の手前でゆっくり止まる）。 */
+	constexpr float RewardCoinAppearEaseExponent = 2.f;
+
 	/** 代替ジャンプの滞空時間（秒）。 */
 	constexpr float FallbackJumpDuration = .55f;
 
@@ -168,4 +171,42 @@ float FStageClearPresentationCurves::GetFallbackJumpHeight(float Age, float Dela
 {
 	const float JumpProgress = FMath::Clamp((Age - Delay) / StageClearPresentationCurves::FallbackJumpDuration, 0.f, 1.f);
 	return Height * FMath::Sin(PI * JumpProgress);
+}
+
+FVector FStageClearPresentationCurves::GetRewardCoinStart(const FVector& Target, const FVector& ToCamera, const FVector& Offset,
+                                                          FVector& OutSwayAxis)
+{
+	FVector Back = ToCamera.GetSafeNormal2D();
+	if (Back.IsNearlyZero())
+		Back = FVector::ForwardVector;
+
+	// カメラの視線（Backの逆）に対する画面の右。UEの左手系では Up × 視線 が右になる。
+	OutSwayAxis = FVector::CrossProduct(FVector::UpVector, -Back);
+	return Target + Back * Offset.X + OutSwayAxis * Offset.Y + FVector::UpVector * Offset.Z;
+}
+
+float FStageClearPresentationCurves::EvaluateRewardCoinDrop(float T, const UCurveFloat* Curve, float EaseExponent)
+{
+	T = FMath::Clamp(T, 0.f, 1.f);
+
+	if (Curve)
+		return FMath::Clamp(Curve->GetFloatValue(T), 0.f, 1.f);
+
+	return FMath::InterpEaseIn(0.f, 1.f, T, FMath::Max(1.f, EaseExponent));
+}
+
+FVector FStageClearPresentationCurves::GetRewardCoinLocation(const FVector& Start, const FVector& Target, const FVector& SwayAxis,
+                                                             float T, float Progress, float SwayAmplitude)
+{
+	T = FMath::Clamp(T, 0.f, 1.f);
+	return FMath::Lerp(Start, Target, FMath::Clamp(Progress, 0.f, 1.f)) + SwayAxis * (SwayAmplitude * FMath::Sin(PI * T));
+}
+
+float FStageClearPresentationCurves::GetRewardCoinAppearScale(float Age, float Duration)
+{
+	if (Duration <= 0.f)
+		return 1.f;
+
+	return FMath::InterpEaseOut(0.f, 1.f, FMath::Clamp(Age / Duration, 0.f, 1.f),
+		StageClearPresentationCurves::RewardCoinAppearEaseExponent);
 }

@@ -29,6 +29,14 @@ ASpecialCoin::ASpecialCoin()
 
 void ASpecialCoin::BeginPlay()
 {
+	// 演出用は保存済みかに関係なく表示し、Playerと重なっても取得判定を行わない（付与はGameModeが確定済み）。
+	if (bPresentationOnly)
+	{
+		CollectTrigger->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Super::BeginPlay();
+		return;
+	}
+
 	// 保存済みの判定をSuper（ComponentのBeginPlay）より先に行い、演出Componentが待機演出を始めるか判断できるようにする。
 	const UBoarGameInstance* Instance = GetGameInstance<UBoarGameInstance>();
 	const UBoarSaveGame* Save = Instance ? Instance->GetProgress() : nullptr;
@@ -61,10 +69,27 @@ bool ASpecialCoin::TryCommitPickup(ABoarPlayerCharacter& Player)
 {
 	// 重複IDや終了後の拒否はRunを所有するGameModeに任せる。
 	ABoarGameMode* Mode = GetWorld()->GetAuthGameMode<ABoarGameMode>();
-	return IsValid(Mode) && Mode->RecordSpecialCoin(SpecialCoinId);
+	return !bPresentationOnly && IsValid(Mode) && Mode->RecordSpecialCoin(SpecialCoinId);
 }
 
 void ASpecialCoin::OnPickupSucceeded(ABoarPlayerCharacter& Player)
+{
+	RequestCollectPresentation();
+	if (IsValid(this) && !IsActorBeingDestroyed())
+		OnCoinCollected();
+}
+
+void ASpecialCoin::PlayPresentationCollect()
+{
+	// 取得の記録はしない。二重に呼ばれても演出は1回だけにする。OnCoinCollected（Gameplayの取得通知）は出さない。
+	if (!bPresentationOnly || IsCollected())
+		return;
+
+	MarkCollected();
+	RequestCollectPresentation();
+}
+
+void ASpecialCoin::RequestCollectPresentation()
 {
 	// 演出の担当がいれば消えるまで任せ、いなければ従来どおり即座に隠す（演出未設定でも取得の見た目が残らない）。
 	if (CollectPresentationRequested.IsBound())
@@ -75,6 +100,4 @@ void ASpecialCoin::OnPickupSucceeded(ABoarPlayerCharacter& Player)
 	{
 		SetActorHiddenInGame(true);
 	}
-	if (IsValid(this) && !IsActorBeingDestroyed())
-		OnCoinCollected();
 }

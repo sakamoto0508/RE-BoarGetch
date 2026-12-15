@@ -140,6 +140,33 @@ bool FStageSelectPresenterTest::RunTest(const FString& Parameters)
 		FString(TEXT("特別コイン：0 / 0\n図鑑：個体データ未登録")));
 	UGameplayStatics::SaveGameToMemory(Save, After);
 	TestTrue(TEXT("Selection and view-data reads leave save byte-identical"), Before == After);
+
+	// 初回Clear報酬：配置用と報酬用のIDを合わせて総数にする（Stage 1相当：探索用1枚＋報酬1枚＝2枚）。
+	{
+		auto* RewardStage = MakeStage(TEXT("SR"));
+		Coin.SpecialCoinId = TEXT("SR_Field");
+		RewardStage->SpecialCoinDefinitions.Add(Coin);
+		RewardStage->FirstClearRewardSpecialCoinId = TEXT("SR_Reward");
+		auto* RewardPresenter = NewObject<UBoarStageSelectPresenter>();
+		RewardPresenter->Initialize(Instance, {RewardStage}, RewardStage);
+		const TSet<FName> SavedCoins = Save->SpecialCoinIds;
+		auto Check = [&](const TCHAR* Case, std::initializer_list<FName> Owned, int32 Expected)
+		{
+			Save->SpecialCoinIds = TSet<FName>(Owned);
+			const auto Stage = RewardPresenter->GetSelectedStage();
+			TestEqual(FString::Printf(TEXT("%s: 総数は報酬用を含む2枚"), Case), Stage.CoinsTotal, 2);
+			TestEqual(FString::Printf(TEXT("%s: 取得数"), Case), Stage.CoinsFound, Expected);
+		};
+		Check(TEXT("未取得"), {}, 0);
+		Check(TEXT("初回報酬のみ"), {TEXT("SR_Reward")}, 1);
+		Check(TEXT("探索用のみ"), {TEXT("SR_Field")}, 1);
+		Check(TEXT("両方"), {TEXT("SR_Field"), TEXT("SR_Reward")}, 2);
+		RewardStage->FirstClearRewardSpecialCoinId = TEXT("SR_Field");
+		Save->SpecialCoinIds = {TEXT("SR_Field")};
+		TestEqual(TEXT("配置用と同じ報酬IDは二重に数えない"), RewardPresenter->GetSelectedStage().CoinsTotal, 1);
+		Save->SpecialCoinIds = SavedCoins;
+		RewardPresenter->Shutdown();
+	}
 	TestTrue(TEXT("Presenter subscribed to model"), Instance->OnProgressChanged.IsBoundToObject(Presenter));
 	bool bPublishedBeforeNotification = false;
 	const auto Handle = Instance->OnProgressChanged.AddLambda([&]

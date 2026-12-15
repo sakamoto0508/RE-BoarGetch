@@ -39,6 +39,21 @@ public:
 	 */
 	FSimpleMulticastDelegate& OnCollectPresentationRequested() { return CollectPresentationRequested; }
 
+	/**
+	 * 見た目だけの演出用コインとして初期化します（初回Clear報酬の降下演出など）。SpawnActorDeferredの後、FinishSpawningの前に呼びます。
+	 * 取得判定のCollision・保存済みによる非表示・Runへの記録を行わず、取得の確定はGameModeが別途行います。
+	 */
+	void InitializePresentationOnly() { bPresentationOnly = true; }
+
+	/** 演出用コインか。 */
+	bool IsPresentationOnly() const { return bPresentationOnly; }
+
+	/**
+	 * 演出用コインで、通常取得と同じ取得演出（発光・星・SE・縮小）だけを1回再生します。Runへの記録・保存はしません。
+	 * 演出の担当がいなければ即座に非表示にします。通常のコインでは何もしません。
+	 */
+	void PlayPresentationCollect();
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -60,6 +75,12 @@ private:
 
 	virtual bool TryCommitPickup(ABoarPlayerCharacter& Player) override;
 	virtual void OnPickupSucceeded(ABoarPlayerCharacter& Player) override;
+
+	/** 取得演出を演出Componentへ依頼します。担当がいなければ即座に非表示にします。 */
+	void RequestCollectPresentation();
+
+	/** 見た目だけの演出用コインか（InitializePresentationOnlyで設定）。 */
+	bool bPresentationOnly = false;
 
 	/** 取得成立の演出通知。購読者（演出Component）がActorの非表示まで担当します。 */
 	FSimpleMulticastDelegate CollectPresentationRequested;

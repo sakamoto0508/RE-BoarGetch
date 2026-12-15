@@ -110,11 +110,8 @@ FBoarStageSelectViewData UBoarStageSelectPresenter::GetStage(int32 Index) const
 			? FText::FromString(TEXT("CLEAR"))
 			: NSLOCTEXT("StageSelect", "NotClear", "未クリア");
 	// ステージに定義された有効なIDだけを数え、重複IDや他ステージの取得履歴を集計から除きます。
-	TSet<FName> Coins, Boars;
-
-	for (const auto& Def : Stage->SpecialCoinDefinitions)
-		if (!Def.SpecialCoinId.IsNone())
-			Coins.Add(Def.SpecialCoinId);
+	// 特別コインはフィールド配置用と初回Clear報酬用の両方を対象にします（総数はStageConfigの定義から決まる）。
+	TSet<FName> Coins(Stage->GetAllSpecialCoinIds()), Boars;
 
 	for (const auto& Def : Stage->BoarSpawnDefinitions)
 		if (!Def.BoarUniqueId.IsNone())

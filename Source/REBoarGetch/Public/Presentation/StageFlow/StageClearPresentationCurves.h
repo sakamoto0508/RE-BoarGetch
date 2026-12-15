@@ -110,6 +110,29 @@ struct REBOARGETCH_API FStageClearPresentationCurves
 	static float GetParticleAlpha(float RetreatAge, float RetreatDuration, float FadeDuration);
 
 	//-------------------------------------------------
+	// 初回Clear報酬コインの降下
+	//-------------------------------------------------
+
+	/**
+	 * 降下の開始位置です。ToCameraは到達点から勝利カメラへの向き（水平成分だけを使う）、OffsetはX：カメラ側、Y：画面の右、Z：上（cm）。
+	 * OutSwayAxisへ画面の右方向（ワールドの水平単位ベクトル）を返します。ToCameraが水平成分を持たなければワールドX軸を使います。
+	 */
+	static FVector GetRewardCoinStart(const FVector& Target, const FVector& ToCamera, const FVector& Offset, FVector& OutSwayAxis);
+
+	/** 経過割合（0〜1、範囲外はClamp）から降下の進み具合（0〜1）です。CurveがあればCurve、無ければEase In（終盤ほど速い吸い寄せ）。 */
+	static float EvaluateRewardCoinDrop(float T, const UCurveFloat* Curve, float EaseExponent);
+
+	/**
+	 * 降下中の位置です。StartからTarget（毎フレームのPlayer位置）へProgressで寄せ、経過割合Tに応じて画面の横へSwayAmplitudeだけふくらませます。
+	 * ふくらみはT=0とT=1で0なので、出現位置と到達点は変わりません。
+	 */
+	static FVector GetRewardCoinLocation(const FVector& Start, const FVector& Target, const FVector& SwayAxis, float T, float Progress,
+	                                     float SwayAmplitude);
+
+	/** 出現からAge秒の大きさ（0〜1、Ease Out）。Durationが0以下なら最初から等倍です。 */
+	static float GetRewardCoinAppearScale(float Age, float Duration);
+
+	//-------------------------------------------------
 	// アニメーション
 	//-------------------------------------------------
 

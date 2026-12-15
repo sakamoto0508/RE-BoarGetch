@@ -23,6 +23,11 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "UObject/UnrealType.h"
+#include "Components/SphereComponent.h"
+#include "HAL/IConsoleManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/ScopeExit.h"
+#include "Presentation/StageFlow/StageClearPresentationDirector.h"
 
 namespace
 {
@@ -574,6 +579,261 @@ bool FBoarPendingCaptureTest::RunTest(const FString& Parameters)
 	Mode->bEndUIShown = true;
 	Mode->ResolveStageEnd();
 	TestFalse(TEXT("Stage終了で確定待ちを破棄"), Mode->IsCapturePending(Late));
+	return true;
+}
+
+// 初回Clear報酬：Clear確定（ResolveStageEnd）で報酬IDをRunへ確定し、探索用コインと同じClear保存に含める。
+// Controller・演出は生成しない（演出が無くても付与・保存が完了することも併せて確かめる）。保存は各FixtureのGUIDスロットへ書き、最後に削除する。
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarFirstClearRewardTest, "REBoarGetch.Spec.FirstClearReward",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FBoarFirstClearRewardTest::RunTest(const FString& Parameters)
+{
+	const FName StageId(TEXT("RewardTestStage"));
+	const FName RewardId(TEXT("RewardTestStage_Coin_FirstClearReward"));
+	const FName FieldId(TEXT("RewardTestStage_Coin_001"));
+
+	// Clear条件を満たしたPlaying中のStageにする。RewardがNoneなら報酬を持たないStage（Stage 2相当）。
+	auto PrepareClear = [&](FStartupWorld& Fixture, FName Reward)
+	{
+		ABoarGameMode* Mode = Fixture.CreateStage();
+		Mode->StageConfig = NewObject<UStageConfig>(Mode);
+		Mode->StageConfig->StageId = StageId;
+		Mode->StageConfig->TargetCaptureCount = 1;
+		Mode->StageConfig->FirstClearRewardSpecialCoinId = Reward;
+		Mode->StageRunData.StageId = StageId;
+		Mode->StageState = EBoarStageState::Playing;
+		Mode->CapturedBoarCount = 1;
+		return Mode;
+	};
+	auto SlotOf = [](const FStartupWorld& Fixture)
+	{
+		return FindFProperty<FStrProperty>(UBoarGameInstance::StaticClass(), TEXT("SaveSlotName"))
+			->GetPropertyValue_InContainer(Fixture.Instance);
+	};
+	auto MutableProgress = [](const FStartupWorld& Fixture)
+	{
+		return const_cast<UBoarSaveGame*>(Fixture.Instance->GetProgress());
+	};
+
+	// 初回Clear＋探索用も取得：2枚を同じClear保存で確定し、再試行・再判定でも重複しない。再起動相当の読み直しで復元する。
+	{
+		FStartupWorld Fixture;
+		ON_SCOPE_EXIT { UGameplayStatics::DeleteGameInSlot(SlotOf(Fixture), 0); };
+		ABoarGameMode* Mode = PrepareClear(Fixture, RewardId);
+		TestTrue(TEXT("探索用はStage進行中に記録"), Mode->RecordSpecialCoin(FieldId));
+		Mode->RequestStageClear();
+		Mode->ResolveStageEnd();
+		TestTrue(TEXT("Clear確定"), Mode->GetStageState() == EBoarStageState::Cleared);
+		TestEqual(TEXT("報酬IDを演出へ渡す値として確定"), Mode->GetStageRunData().FirstClearRewardCoinId, RewardId);
+		TestEqual(TEXT("探索用＋報酬の2枚"), Mode->GetStageRunData().SpecialCoinIds.Num(), 2);
+		TestEqual(TEXT("NEWも2枚（保存前に確定）"), Mode->GetStageRunData().NewSpecialCoinIds.Num(), 2);
+		TestTrue(TEXT("演出・Controllerが無くても保存は成功"), Mode->bClearSaveSucceeded);
+		const UBoarSaveGame* Saved = Fixture.Instance->GetProgress();
+		TestTrue(TEXT("報酬を保存"), Saved->SpecialCoinIds.Contains(RewardId));
+		TestTrue(TEXT("探索用を保存"), Saved->SpecialCoinIds.Contains(FieldId));
+		TestFalse(TEXT("Clear終了後の通常取得は受け付けない"), Mode->RecordSpecialCoin(TEXT("LateCoin")));
+
+		TestTrue(TEXT("同じClear結果の保存をもう一度行っても成功"), Mode->RetryClearSave());
+		Mode->ConfirmFirstClearReward();
+		TestEqual(TEXT("再試行・再判定で報酬を重複付与しない"), Mode->GetStageRunData().SpecialCoinIds.Num(), 2);
+		TestEqual(TEXT("累計は2枚"), Fixture.Instance->GetSpecialCoinCount(), 2);
+
+		const UBoarSaveGame* Reloaded = Cast<UBoarSaveGame>(UGameplayStatics::LoadGameFromSlot(SlotOf(Fixture), 0));
+		if (TestNotNull(TEXT("再起動相当：保存済みSlotを読み直す"), Reloaded))
+		{
+			TestTrue(TEXT("報酬を復元"), Reloaded->SpecialCoinIds.Contains(RewardId));
+			TestTrue(TEXT("Clear済みを復元"), Reloaded->ClearedStageIds.Contains(StageId));
+			TestFalse(TEXT("復元後の再Clearでは付与しない"), Reloaded->CanGrantFirstClearReward(RewardId));
+		}
+
+		// セーブリセット：Clear済み・報酬IDが消え、次の初回Clearで再び付与できる。
+		TestTrue(TEXT("セーブリセット成功"), Fixture.Instance->ResetProgress());
+		TestTrue(TEXT("リセット後は初回報酬を再取得できる"),
+			Fixture.Instance->GetProgress()->CanGrantFirstClearReward(RewardId));
+	}
+
+	// 初回Clear・探索用は未取得：報酬の1枚だけ。
+	{
+		FStartupWorld Fixture;
+		ON_SCOPE_EXIT { UGameplayStatics::DeleteGameInSlot(SlotOf(Fixture), 0); };
+		ABoarGameMode* Mode = PrepareClear(Fixture, RewardId);
+		Mode->RequestStageClear();
+		Mode->ResolveStageEnd();
+		TestEqual(TEXT("報酬の1枚"), Mode->GetStageRunData().SpecialCoinIds, TArray<FName>{RewardId});
+		TestEqual(TEXT("保存後の累計1枚"), Fixture.Instance->GetSpecialCoinCount(), 1);
+	}
+
+	// 再Clear（Clear済み・報酬取得済み）：付与しない。既存進行は変更しない。
+	{
+		FStartupWorld Fixture;
+		ON_SCOPE_EXIT { UGameplayStatics::DeleteGameInSlot(SlotOf(Fixture), 0); };
+		UBoarSaveGame* Progress = MutableProgress(Fixture);
+		Progress->ClearedStageIds.Add(StageId);
+		Progress->SpecialCoinIds.Add(RewardId);
+
+		ABoarGameMode* Mode = PrepareClear(Fixture, RewardId);
+		Mode->RequestStageClear();
+		Mode->ResolveStageEnd();
+		TestTrue(TEXT("再Clear: 報酬IDなし（降下演出も出ない）"), Mode->GetStageRunData().FirstClearRewardCoinId.IsNone());
+		TestTrue(TEXT("再Clear: 新規取得なし"), Mode->GetStageRunData().SpecialCoinIds.IsEmpty());
+		TestEqual(TEXT("再Clear: 累計は1枚のまま"), Fixture.Instance->GetSpecialCoinCount(), 1);
+	}
+
+	// 旧セーブ（報酬導入前にClear済み・報酬ID無し）：起動時には書き換えず、次のClearで1回だけ付与・保存する。
+	{
+		FStartupWorld Fixture;
+		ON_SCOPE_EXIT { UGameplayStatics::DeleteGameInSlot(SlotOf(Fixture), 0); };
+		UBoarSaveGame* Progress = MutableProgress(Fixture);
+		Progress->ClearedStageIds.Add(StageId);
+		Progress->SpecialCoinIds.Add(FieldId);
+
+		ABoarGameMode* Mode = PrepareClear(Fixture, RewardId);
+		TestFalse(TEXT("旧セーブ: Clear前は報酬を持たない（起動時に移行しない）"),
+			Fixture.Instance->GetProgress()->SpecialCoinIds.Contains(RewardId));
+		Mode->RequestStageClear();
+		Mode->ResolveStageEnd();
+		TestEqual(TEXT("旧セーブ: 報酬IDを演出へ渡す"), Mode->GetStageRunData().FirstClearRewardCoinId, RewardId);
+		TestEqual(TEXT("旧セーブ: 今回の取得は報酬の1枚"), Mode->GetStageRunData().SpecialCoinIds, TArray<FName>{RewardId});
+		TestEqual(TEXT("旧セーブ: 報酬はNEW"), Mode->GetStageRunData().NewSpecialCoinIds, TArray<FName>{RewardId});
+		TestTrue(TEXT("旧セーブ: 保存成功"), Mode->bClearSaveSucceeded);
+		TestEqual(TEXT("旧セーブ: 探索用＋報酬で累計2枚"), Fixture.Instance->GetSpecialCoinCount(), 2);
+
+		TestTrue(TEXT("旧セーブ: 同じClear結果の再保存も成功"), Mode->RetryClearSave());
+		Mode->ConfirmFirstClearReward();
+		TestEqual(TEXT("旧セーブ: 再試行・再判定で重複しない"), Mode->GetStageRunData().SpecialCoinIds.Num(), 1);
+		TestEqual(TEXT("旧セーブ: 累計は2枚のまま"), Fixture.Instance->GetSpecialCoinCount(), 2);
+		TestFalse(TEXT("旧セーブ: 受け取った後の再Clearでは付与しない"),
+			Fixture.Instance->GetProgress()->CanGrantFirstClearReward(RewardId));
+	}
+
+	// GameOver（同フレームのClear要求なし）：報酬なし、進行も変えない。
+	{
+		FStartupWorld Fixture;
+		ON_SCOPE_EXIT { UGameplayStatics::DeleteGameInSlot(SlotOf(Fixture), 0); };
+		ABoarGameMode* Mode = PrepareClear(Fixture, RewardId);
+		Mode->CapturedBoarCount = 0;
+		Mode->RecordSpecialCoin(FieldId);
+		Mode->RequestGameOver();
+		Mode->ResolveStageEnd();
+		TestTrue(TEXT("GameOver確定"), Mode->GetStageState() == EBoarStageState::GameOver);
+		TestTrue(TEXT("GameOver: 報酬なし"), Mode->GetStageRunData().FirstClearRewardCoinId.IsNone());
+		TestTrue(TEXT("GameOver: 今回のコインを破棄"), Mode->GetStageRunData().SpecialCoinIds.IsEmpty());
+		TestTrue(TEXT("GameOver: 次の初回Clearで付与できる"),
+			Fixture.Instance->GetProgress()->CanGrantFirstClearReward(RewardId));
+	}
+
+	// 保存失敗 → 再試行：報酬は1回だけRunに入り、再試行の成功で初めて永続化する。保存せず戻る場合は進行に残らない。
+	{
+		IConsoleVariable* SimulateFailure = IConsoleManager::Get().FindConsoleVariable(TEXT("Boar.Save.SimulateFailure"));
+		if (!TestNotNull(TEXT("保存失敗の模擬"), SimulateFailure))
+			return false;
+
+		FStartupWorld Fixture;
+		ON_SCOPE_EXIT
+		{
+			SimulateFailure->Set(0, ECVF_SetByCode);
+			UGameplayStatics::DeleteGameInSlot(SlotOf(Fixture), 0);
+		};
+		ABoarGameMode* Mode = PrepareClear(Fixture, RewardId);
+		SimulateFailure->Set(1, ECVF_SetByCode);
+		AddExpectedError(TEXT("\\[Save\\] Progress could not be saved\\."), EAutomationExpectedErrorFlags::Contains, 1);
+		AddExpectedError(TEXT("Clear save pending"), EAutomationExpectedErrorFlags::Contains, 1);
+		Mode->RequestStageClear();
+		Mode->ResolveStageEnd();
+		TestFalse(TEXT("保存失敗"), Mode->bClearSaveSucceeded);
+		TestEqual(TEXT("失敗時もRunの報酬は1枚"), Mode->GetStageRunData().SpecialCoinIds, TArray<FName>{RewardId});
+		TestFalse(TEXT("失敗した報酬は進行へ反映しない"), Fixture.Instance->GetProgress()->SpecialCoinIds.Contains(RewardId));
+		TestTrue(TEXT("保存せず戻れば、次の初回Clearで再び対象"),
+			Fixture.Instance->GetProgress()->CanGrantFirstClearReward(RewardId));
+
+		SimulateFailure->Set(0, ECVF_SetByCode);
+		TestTrue(TEXT("再試行で保存成功"), Mode->RetryClearSave());
+		TestEqual(TEXT("再試行で重複付与しない"), Mode->GetStageRunData().SpecialCoinIds.Num(), 1);
+		TestEqual(TEXT("NEWは最初の確定のまま"), Mode->GetStageRunData().NewSpecialCoinIds, TArray<FName>{RewardId});
+		TestTrue(TEXT("再試行の成功で永続化"), Fixture.Instance->GetProgress()->SpecialCoinIds.Contains(RewardId));
+	}
+
+	// 報酬を持たないStage（Stage 2相当）：従来どおり報酬なしでClear保存する。
+	{
+		FStartupWorld Fixture;
+		ON_SCOPE_EXIT { UGameplayStatics::DeleteGameInSlot(SlotOf(Fixture), 0); };
+		ABoarGameMode* Mode = PrepareClear(Fixture, NAME_None);
+		Mode->RequestStageClear();
+		Mode->ResolveStageEnd();
+		TestTrue(TEXT("報酬未設定: 報酬IDなし"), Mode->GetStageRunData().FirstClearRewardCoinId.IsNone());
+		TestTrue(TEXT("報酬未設定: コインなし"), Mode->GetStageRunData().SpecialCoinIds.IsEmpty());
+		TestTrue(TEXT("報酬未設定: Clear保存は従来どおり"), Fixture.Instance->GetProgress()->ClearedStageIds.Contains(StageId));
+	}
+
+	// 演出用コインと勝利演出の段取り。演出は報酬の付与に関与せず、報酬がある時だけ降下と後続の待ちを入れる。
+	{
+		FStartupWorld Fixture;
+		ABoarGameMode* Mode = PrepareClear(Fixture, RewardId);
+		MutableProgress(Fixture)->SpecialCoinIds.Add(RewardId);
+
+		const FTransform Placement(FVector(0.f, 0.f, 200.f));
+		auto* Coin = Fixture.World->SpawnActorDeferred<ASpecialCoin>(ASpecialCoin::StaticClass(), Placement);
+		if (!TestNotNull(TEXT("演出用コイン"), Coin))
+			return false;
+		Coin->SpecialCoinId = RewardId;
+		Coin->InitializePresentationOnly();
+		Coin->FinishSpawning(Placement);
+		Coin->DispatchBeginPlay();
+		TestFalse(TEXT("保存済みIDでも演出用は表示する"), Coin->IsHidden());
+		const auto* Trigger = Coin->FindComponentByClass<USphereComponent>();
+		TestTrue(TEXT("演出用は取得判定を持たない"),
+			Trigger && Trigger->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+		Coin->PlayPresentationCollect();
+		TestTrue(TEXT("取得演出の後は取得済みの見た目"), Coin->IsCollected() && Coin->IsHidden());
+		TestTrue(TEXT("演出の取得はRunへ記録しない"), Mode->GetStageRunData().SpecialCoinIds.IsEmpty());
+
+		auto* Director = Fixture.World->SpawnActor<AStageClearPresentationDirector>(
+			LoadClass<AStageClearPresentationDirector>(nullptr, TEXT("/Game/BP/Presentation/BP_StageClearPresentation.BP_StageClearPresentation_C")));
+		if (!TestNotNull(TEXT("勝利演出Director"), Director))
+			return false;
+		auto FindStep = [](const TArray<FBoarPresentationStep>& Steps, FName Name)
+		{
+			return Steps.FindByPredicate([Name](const FBoarPresentationStep& Step) { return Step.Name == Name; });
+		};
+
+		Director->RewardCoin.CoinClass = ASpecialCoin::StaticClass();
+		const TArray<FBoarPresentationStep> Normal = Director->MakePresentationSteps();
+		TestNull(TEXT("報酬なしのClearは降下演出なし"), FindStep(Normal, TEXT("RewardCoinDrop")));
+		const FBoarPresentationStep* NormalGlow = FindStep(Normal, TEXT("Glow"));
+		TestTrue(TEXT("報酬なしは従来の時刻"), NormalGlow && FMath::IsNearlyEqual(NormalGlow->Time, Director->Timeline.GlowTime));
+
+		Director->SetFirstClearRewardCoin(RewardId);
+		const TArray<FBoarPresentationStep> Reward = Director->MakePresentationSteps();
+		const FBoarPresentationStep* Drop = FindStep(Reward, TEXT("RewardCoinDrop"));
+		const FBoarPresentationStep* Glow = FindStep(Reward, TEXT("Glow"));
+		const FBoarPresentationStep* Finish = FindStep(Reward, TEXT("Finish"));
+		TestNotNull(TEXT("報酬ありは降下演出を入れる"), Drop);
+		TestTrue(TEXT("発光以降を遅らせ、取得を消失より先に見せる"), Glow && FMath::IsNearlyEqual(Glow->Time,
+			Director->Timeline.GlowTime + Director->RewardCoin.FollowingStepsDelay));
+		TestTrue(TEXT("完了も同じだけ遅らせる"), Finish && FMath::IsNearlyEqual(Finish->Time,
+			Director->Timeline.FinishTime + Director->RewardCoin.FollowingStepsDelay));
+		TestTrue(TEXT("既定値では発光の前に取得し終える"), Drop && Glow
+			&& Director->RewardCoin.AppearTime + Director->RewardCoin.DropDuration < Glow->Time);
+
+		// Playerがいない状況では降下を始めない（コインを残さない）。
+		Director->BeginRewardCoinDrop();
+		int32 CoinCount = 0;
+		for (TActorIterator<ASpecialCoin> It(Fixture.World); It; ++It)
+			if (It->GetOwner() == Director)
+				++CoinCount;
+		TestEqual(TEXT("Player不在では演出用コインを生成しない"), CoinCount, 0);
+
+		Director->RewardCoin.CoinClass = nullptr;
+		AddExpectedMessage(TEXT("降下演出を省きます"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1, false);
+		const TArray<FBoarPresentationStep> Unset = Director->MakePresentationSteps();
+		TestNull(TEXT("見た目未設定なら降下演出を省く"), FindStep(Unset, TEXT("RewardCoinDrop")));
+		const FBoarPresentationStep* UnsetGlow = FindStep(Unset, TEXT("Glow"));
+		TestTrue(TEXT("見た目未設定なら従来の時刻（進行を止めない）"),
+			UnsetGlow && FMath::IsNearlyEqual(UnsetGlow->Time, Director->Timeline.GlowTime));
+		Director->Destroy();
+	}
+
 	return true;
 }
 

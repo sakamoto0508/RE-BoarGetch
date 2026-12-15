@@ -55,6 +55,13 @@ bool UBoarSaveGame::MergeClearedRun(const FStageRunData& Run)
 	return true;
 }
 
+bool UBoarSaveGame::CanGrantFirstClearReward(FName RewardCoinId) const
+{
+	// 正本は取得済みCoinIdだけ。Clear済みStageIdは拒否条件にしない（報酬導入前にClearした旧セーブも次のClearで受け取れる）。
+	// 報酬専用の永続boolや旧セーブ用フラグは持たない。
+	return !RewardCoinId.IsNone() && !SpecialCoinIds.Contains(RewardCoinId);
+}
+
 bool UBoarSaveGame::SetArchiveDisplays(const TArray<FName>& Ids)
 {
 	if (Ids.Num() != ArchiveDisplaySlotCount)

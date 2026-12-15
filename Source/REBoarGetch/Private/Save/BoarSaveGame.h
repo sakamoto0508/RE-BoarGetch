@@ -16,6 +16,12 @@ public:
 	void FreezeRunResult(FStageRunData& Run) const;
 	/** 確定済みClear結果だけを候補データへ併合します。 */
 	bool MergeClearedRun(const FStageRunData& Run);
+	/**
+	 * この進行（Clear直前の保存済みデータ）で、初回Clear報酬RewardCoinIdを付与できるかを返します。
+	 * RewardCoinIdが有効で、保存済みSpecialCoinIdsに無いときだけtrue。
+	 * StageのClear済み状態は見ないため、報酬導入前にClear済みの旧セーブでも、報酬ID未取得なら次のClearで付与します。
+	 */
+	bool CanGrantFirstClearReward(FName RewardCoinId) const;
 	/** Archiveの展示枠数です。展示枠を扱う処理はすべてこの値を使います。 */
 	static constexpr int32 ArchiveDisplaySlotCount = 3;
 	/** 捕獲済みIDまたは空欄の展示枠を検証し、展示選択だけを変更します。 */

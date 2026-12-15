@@ -123,4 +123,61 @@ bool FClearRegistrationTest::RunTest(const FString& Parameters)
 
 	return true;
 }
+
+// 初回Clear報酬の判定と保存（SaveGame単体）。正本はClear済みStageIdと取得済みCoinIdで、報酬専用のboolは持たない。
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFirstClearRewardSaveTest, "REBoarGetch.Spec.ClearHousedRegistration.FirstClearReward",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFirstClearRewardSaveTest::RunTest(const FString& Parameters)
+{
+	const FName Stage(TEXT("S1")), Reward(TEXT("S1_Coin_FirstClearReward")), Field(TEXT("S1_Coin_001"));
+
+	{
+		const UBoarSaveGame* Fresh = NewObject<UBoarSaveGame>();
+		TestTrue(TEXT("未Clear・未取得なら付与できる"), Fresh->CanGrantFirstClearReward(Reward));
+		TestFalse(TEXT("報酬IDが無いStageは付与しない"), Fresh->CanGrantFirstClearReward(NAME_None));
+
+		UBoarSaveGame* Legacy = NewObject<UBoarSaveGame>();
+		Legacy->ClearedStageIds.Add(Stage);
+		Legacy->SpecialCoinIds.Add(Field);
+		TestTrue(TEXT("旧セーブ（Clear済み・報酬ID無し）は次のClearで付与できる"), Legacy->CanGrantFirstClearReward(Reward));
+		TestFalse(TEXT("判定だけでは旧セーブを書き換えない"), Legacy->SpecialCoinIds.Contains(Reward));
+
+		UBoarSaveGame* Owned = NewObject<UBoarSaveGame>();
+		Owned->SpecialCoinIds.Add(Reward);
+		TestFalse(TEXT("取得済みIDは重複付与しない"), Owned->CanGrantFirstClearReward(Reward));
+
+		UBoarSaveGame* ClearedOwned = NewObject<UBoarSaveGame>();
+		ClearedOwned->ClearedStageIds.Add(Stage);
+		ClearedOwned->SpecialCoinIds.Add(Reward);
+		TestFalse(TEXT("Clear済み・報酬取得済みの再Clearでは付与しない"), ClearedOwned->CanGrantFirstClearReward(Reward));
+	}
+
+	// 報酬と探索用を同じClear結果で確定。同じRunの再保存（再試行）でも重複せず、読み直しても復元できる。
+	{
+		UBoarSaveGame* Save = NewObject<UBoarSaveGame>();
+		FStageRunData Run = MakeClearRun({}, {}, {});
+		Run.StageId = Stage;
+		Run.SpecialCoinIds = {Field, Reward};
+		Run.FirstClearRewardCoinId = Reward;
+		Save->FreezeRunResult(Run);
+		TestEqual(TEXT("NEWは探索用＋報酬"), Run.NewSpecialCoinIds, TArray<FName>{Field, Reward});
+		TestTrue(TEXT("Clear保存の候補へ併合"), Save->MergeClearedRun(Run));
+		Save->FreezeRunResult(Run);
+		TestTrue(TEXT("再試行でも併合できる"), Save->MergeClearedRun(Run));
+		TestEqual(TEXT("再試行でも2枚のまま"), Save->SpecialCoinIds.Num(), 2);
+		TestEqual(TEXT("NEWは最初の確定から変えない"), Run.NewSpecialCoinIds.Num(), 2);
+
+		TArray<uint8> Bytes;
+		TestTrue(TEXT("メモリ保存"), UGameplayStatics::SaveGameToMemory(Save, Bytes));
+		const UBoarSaveGame* Loaded = Cast<UBoarSaveGame>(UGameplayStatics::LoadGameFromMemory(Bytes));
+		if (TestNotNull(TEXT("復元"), Loaded))
+		{
+			TestTrue(TEXT("報酬IDを復元"), Loaded->SpecialCoinIds.Contains(Reward));
+			TestFalse(TEXT("再Clearでは付与しない"), Loaded->CanGrantFirstClearReward(Reward));
+		}
+	}
+
+	return true;
+}
 #endif

@@ -127,6 +127,14 @@ private:
 	friend class FBoarStageInitializationTest;
 	friend class FBoarStageEndRegressionTest;
 	friend class FBoarPendingCaptureTest;
+	friend class FBoarFirstClearRewardTest;
+	/**
+	 * Clear確定時に、StageConfigの初回Clear報酬をRunへ確定します（1回だけ・保存とNEW判定の前）。
+	 * Clear直前の保存済み進行で報酬IDが未取得のときだけ、SpecialCoinIdsとFirstClearRewardCoinIdへ追加します。
+	 * Stageが既にClear済みかは問いません（報酬導入前にClearした旧セーブも、次のClearで1回だけ受け取る）。
+	 * 通常のRecordSpecialCoinはStage進行中だけ受け付けるため使いません。演出の再生・完了は付与の条件にしません。
+	 */
+	void ConfirmFirstClearReward();
 	/** 捕獲を確定して収容・記録します。確定できた（今回初めて確定した）場合true。 */
 	bool ConfirmCapture(class ABoarBase* Boar);
 	/** 捕獲成功の順序をRunへ記録します。同じGadget使用（同じ一振り）の捕獲は、フレームが違っても同じ番号になります。 */
