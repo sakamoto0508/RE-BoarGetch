@@ -1,0 +1,190 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "Containers/Ticker.h"
+#include "Tutorial/BoarTutorialTypes.h"
+#include "UI/Tutorial/BoarTutorialWidget.h"
+#include "BoarTutorialPresenterComponent.generated.h"
+
+class ABoarPlayerController;
+class UBoarTutorialComponent;
+class UBoarTutorialWidget;
+class UBoarUIFlowComponent;
+class UInputAction;
+class UInputMappingContext;
+class USoundBase;
+class UWidget;
+
+/** Menu強調（C）の対象の名前。Menuを開く側がこの名前で対象Widgetを登録し、定義のFocusTargetIdで指します。 */
+namespace BoarTutorialFocusTarget
+{
+	/** Pause Menuの［装備］Button。 */
+	inline const FName PauseLoadout(TEXT("Pause.Loadout"));
+	/** Pause Menuの［設定］Button。 */
+	inline const FName PauseSettings(TEXT("Pause.Settings"));
+	/** 装備画面（Pause・Gadget Labのどちらから開いた場合も）。 */
+	inline const FName LoadoutMenu(TEXT("Loadout.Menu"));
+}
+
+/**
+ * チュートリアルの表示側です。UBoarTutorialComponentの表示要求を受けて共通Widgetを出し、確認入力・時間経過で正常終了を返します。
+ * 停止型ならUIFlowへ停止理由（Tutorial）を要求し、閉じたら自分の理由だけを解放します。Widget自身は保存・停止を決めません。
+ * 開始演出・捕獲演出・終了演出・Menu・Level遷移の間はGameplay向けの説明を出さず、要求は表示待ちのまま残します（無関係な古い要求を一斉再生しない）。
+ * 表示待ちがある・表示中の間だけ実時間のTickerで状態を見直し、それ以外の時間は何もしません。
+ */
+UCLASS(ClassGroup = (REBoarGetch), meta = (BlueprintSpawnableComponent))
+class REBOARGETCH_API UBoarTutorialPresenterComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UBoarTutorialPresenterComponent();
+
+	/**
+	 * 表示中の停止型の説明を閉じ（確認済み）、停止を途切れさせずに通常Pauseを開きます（bOpenLoadoutなら装備画面も）。
+	 * 「Pauseを開いて装備しよう」の説明から、Pause → Loadout → Gameplay復帰へつなぐための入口です。開けなければ何もせずfalse。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Tutorial")
+	bool FinishAndOpenPauseMenu(bool bOpenLoadout);
+
+	/** 停止型の確認入力（○・左クリック）で、表示中の説明を正常終了させます。閉じられない説明・表示直後・終了処理中は無視します。 */
+	void ConfirmActive();
+
+	/** Menu強調の対象を登録します（Menuを開いたとき）。表示待ちのMenu強調があれば表示を試みます。 */
+	void RegisterFocusTarget(FName TargetId, UWidget* Target);
+	/** Menu強調の対象の登録を外します（Menuを閉じたとき）。登録が別のWidgetに替わっていれば外しません。 */
+	void UnregisterFocusTarget(FName TargetId, UWidget* Target);
+	/** 登録中で画面に出ている対象。 */
+	UWidget* FindFocusTarget(FName TargetId) const;
+
+	/** UIFlowのMenuの開閉通知。表示中の説明を続けられるか、表示待ちを出せるかを見直します。 */
+	void HandleMenuStateChanged();
+
+	/** Level終了・Controller破棄で、表示中の説明・停止理由・確認入力・Tickerを残さず片付けます（冪等）。 */
+	void Shutdown();
+
+	/** 表示中か。 */
+	bool IsPresenting() const { return ActiveHandle != 0; }
+	/** 表示中のWidget。 */
+	UBoarTutorialWidget* GetActiveWidget() const { return Widget; }
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+private:
+	friend class FBoarTutorialPresenterTest;
+
+	/** 共通の説明Widget（A・B・Cの見せ方を中で切り替えます）。未設定なら説明を出さず、要求は表示待ちのまま残します。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Tutorial")
+	TSubclassOf<UBoarTutorialWidget> WidgetClass;
+
+	/** CRT通信（B）の開始時に鳴らす短い通信SE。未設定ならUI共通の「開く」SEを使います。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Tutorial")
+	TObjectPtr<USoundBase> CommunicationSound;
+
+	/**
+	 * 表示してから確認入力を受け付けるまでの時間（秒、実時間）。連打の補助的な保護です。
+	 * 押しっぱなしの保護は、確認入力のMapping Contextを追加する時点で押されていたキーを「一度離すまで無視する」Enhanced Inputの設定で行います。
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "Tutorial", meta = (ClampMin = "0.0", ClampMax = "1.0", Units = "s"))
+	float ConfirmAcceptDelay = 0.2f;
+
+	/**
+	 * 非停止型・時間経過型で表示時間を本文の長さから決めるときの基本の時間（秒）。定義のDisplayDurationが0のときに使います。
+	 * 表示時間 = 基本 + 文字数 × 1文字あたり、を最短・最長の間に収めます。
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "Tutorial|Reading", meta = (ClampMin = "0.0", Units = "s"))
+	float ReadingBaseSeconds = 1.5f;
+	/** 1文字あたりの読む時間（秒）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Tutorial|Reading", meta = (ClampMin = "0.0", Units = "s"))
+	float ReadingSecondsPerCharacter = 0.11f;
+	/** 本文の長さから決める表示時間の最短（秒）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Tutorial|Reading", meta = (ClampMin = "0.5", Units = "s"))
+	float ReadingMinSeconds = 3.5f;
+	/** 本文の長さから決める表示時間の最長（秒）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Tutorial|Reading", meta = (ClampMin = "0.5", Units = "s"))
+	float ReadingMaxSeconds = 12.f;
+
+	/** 表示待ちがあるときに、表示できる状態へ戻ったかを見直す間隔（秒、実時間）。演出の終了などを待つためです。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Tutorial", meta = (ClampMin = "0.05", ClampMax = "1.0", Units = "s"))
+	float PendingCheckInterval = 0.2f;
+
+	/** 表示中のWidget。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UBoarTutorialWidget> Widget;
+
+	/** 説明を閉じる確認入力（停止中も受け付ける）。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> ConfirmAction;
+
+	/** 確認入力の割り当て：ゲームパッドは○、キーボード・マウス操作では左クリック。停止型の確認型を表示している間だけ追加します。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UInputMappingContext> ConfirmMappingContext;
+
+	/** Menu強調の対象（Menu側が登録）。 */
+	TMap<FName, TWeakObjectPtr<UWidget>> FocusTargets;
+
+	/** 表示中の定義と表示Handle。表示していなければHandleは0。 */
+	FBoarTutorialDefinition ActiveDefinition;
+	int32 ActiveHandle = 0;
+	/** 表示中の説明を閉じる処理を始めた（二重の確認・Button・時間経過を受け付けない）。 */
+	bool bClosing = false;
+	/** 表示してからの経過（秒、実時間）。時間経過型の判定・確認入力の受付開始に使います。 */
+	float ShownElapsed = 0.f;
+	/** 表示待ちの見直しまでの経過（秒、実時間）。 */
+	float PendingCheckElapsed = 0.f;
+
+	FTSTicker::FDelegateHandle TickerHandle;
+	FDelegateHandle DeviceChangedHandle;
+	/** 確認入力をBindしたInput Componentと、そのBinding。 */
+	TWeakObjectPtr<class UEnhancedInputComponent> BoundInput;
+	uint32 ConfirmBindingHandle = 0;
+
+	/** 自動テスト用：Viewportの無いWorldでWidgetを生成・表示する（Viewportへの追加を省きます）。 */
+	bool bCreateWidgetWithoutViewport = false;
+
+	ABoarPlayerController* GetController() const;
+	UBoarTutorialComponent* GetTutorial() const;
+	UBoarUIFlowComponent* GetUIFlow() const;
+
+	/** TutorialComponentの問い合わせ：この説明を今出せるか。 */
+	bool CanPresent(const FBoarTutorialDefinition& Definition) const;
+	/** 表示中の説明を表示し続けてよいか。 */
+	bool CanContinue(const FBoarTutorialDefinition& Definition) const;
+	/** Gameplay向け（A・B）の説明を出せる状況か（演出・Menu・停止・遷移・Stage終了でない）。 */
+	bool IsGameplayPresentable() const;
+	/** 停止型として扱うか（Menu強調は既存Menuの状態を使い、自分では止めない）。 */
+	static bool PausesGameplay(const FBoarTutorialDefinition& Definition);
+	/** 確認入力・クリックで閉じる説明か。停止型の確認型だけ（非停止型・時間経過型・実践型・Menu強調は閉じる入力を持たない）。 */
+	static bool IsConfirmable(const FBoarTutorialDefinition& Definition);
+	/**
+	 * 表示を時間で下げるまでの秒数（0なら時間では下げない）。
+	 * 時間経過型（0なら本文の長さから）と、閉じる入力の無い非停止型の確認型は正常終了、実践型（DisplayDurationが正のとき）は完了にせず下げます。
+	 */
+	float GetAutoCloseSeconds(const FBoarTutorialDefinition& Definition) const;
+	/** 本文の長さから決めた表示時間（秒）。 */
+	float GetReadingSeconds(const FText& Message) const;
+
+	void HandlePresentationRequested(const FBoarTutorialDefinition& Definition, int32 PresentationHandle);
+	void HandlePresentationEnded(FName TutorialId, int32 PresentationHandle, EBoarTutorialEndReason Reason);
+	/** 表示を始められなかった。途中まで用意したWidget・停止・入力を戻し、確認済みにせずTutorialへ中断を返します。 */
+	void AbortActive(bool bRequeue);
+	/** 表示中の状態を片付けます。bImmediateなら演出せずに外し、それ以外はStyleの終了演出を表示側で再生します（演出の完了は待たない）。 */
+	void ClearActive(bool bImmediate, EBoarTutorialHideStyle Style = EBoarTutorialHideStyle::Abort);
+	void HandleInputDeviceChanged(bool bGamepad);
+	void RefreshInputLabels();
+	FText ResolveInputLabel(const UInputAction* Action, bool bGamepad) const;
+	/** 閉じる入力の表記。bOutMouseはマウスのボタン（左クリック）で閉じるか。 */
+	FText ResolveConfirmLabel(bool bGamepad, bool& bOutMouse) const;
+
+	UBoarTutorialWidget* CreatePresentationWidget();
+	void CreateConfirmInput();
+	void BindConfirmInput();
+	void UnbindConfirmInput();
+
+	/** 表示待ち・表示中の間だけTickerを動かします。 */
+	void UpdateTicker();
+	bool TickPresentation(float DeltaTime);
+};

@@ -6,9 +6,12 @@
 
 bool FBoarTutorialDefinition::IsUsable() const
 {
-	// 時間経過型は時間が無いと「表示し終えた」を判定できない。文言の無い説明は表示する意味がない。
+	// 文言の無い説明は表示する意味がない（時間経過型の時間0は、表示側が本文の長さから決める）。
+	// Menu強調は対象が無いと指す先が無く、確認入力はMenuの決定に譲るため確認型では閉じる手段が無い。
+	const bool bMenuFocusUsable = Presentation != EBoarTutorialPresentation::MenuFocus
+		|| (!FocusTargetId.IsNone() && Completion != EBoarTutorialCompletion::Confirm);
 	return !TutorialId.IsNone() && !Message.IsEmptyOrWhitespace()
-		&& (Completion != EBoarTutorialCompletion::Timed || DisplayDuration > 0.f);
+		&& bMenuFocusUsable;
 }
 
 const FBoarTutorialDefinition* UBoarTutorialCatalog::FindDefinition(FName TutorialId) const
@@ -57,8 +60,13 @@ void UBoarTutorialCatalog::CollectDefinitionErrors(const TArray<FBoarTutorialDef
 		if (Definition.Message.IsEmptyOrWhitespace())
 			OutErrors.Add(FText::Format(NSLOCTEXT("BoarTutorial", "EmptyMessage", "{0}: Message が空です。"), Id));
 
-		if (Definition.Completion == EBoarTutorialCompletion::Timed && Definition.DisplayDuration <= 0.f)
-			OutErrors.Add(FText::Format(NSLOCTEXT("BoarTutorial", "NoDuration", "{0}: 時間経過型（Timed）なのに DisplayDuration が0以下です。"), Id));
+		if (Definition.Presentation == EBoarTutorialPresentation::MenuFocus)
+		{
+			if (Definition.FocusTargetId.IsNone())
+				OutErrors.Add(FText::Format(NSLOCTEXT("BoarTutorial", "NoFocusTarget", "{0}: Menu強調（MenuFocus）なのに FocusTargetId が空です。"), Id));
+			if (Definition.Completion == EBoarTutorialCompletion::Confirm)
+				OutErrors.Add(FText::Format(NSLOCTEXT("BoarTutorial", "FocusConfirm", "{0}: Menu強調は確認入力をMenuの決定に譲るため、Practice（操作成功で完了）かTimedにしてください。"), Id));
+		}
 	}
 }
 
@@ -71,6 +79,14 @@ EDataValidationResult UBoarTutorialCatalog::IsDataValid(FDataValidationContext& 
 	CollectDefinitionErrors(Definitions, Errors);
 	for (const FText& Error : Errors)
 		Context.AddError(Error);
+
+	// 非停止型には閉じる入力が無い（Gameplayの入力を奪わない）。確認型のままだと表示時間で閉じるので、意図を明示してもらう。
+	for (const FBoarTutorialDefinition& Definition : Definitions)
+		if (Definition.Presentation != EBoarTutorialPresentation::MenuFocus && !Definition.bPausesGameplay
+			&& Definition.Completion == EBoarTutorialCompletion::Confirm && !Definition.TutorialId.IsNone())
+			Context.AddWarning(FText::Format(NSLOCTEXT("BoarTutorial", "ContinueConfirm",
+				"{0}: 非停止型には閉じる入力が無いため、本文の長さから決めた時間で閉じます。Timed（時間で閉じる）かPractice（実践成功で閉じる）を指定してください。"),
+				FText::FromName(Definition.TutorialId)));
 
 	return Errors.IsEmpty() ? Result : EDataValidationResult::Invalid;
 }

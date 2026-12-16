@@ -17,6 +17,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/World.h"
+#include "Engine/LocalPlayer.h"
+#include "Tutorial/BoarTutorialPresenterComponent.h"
 
 ABoarPlayerController* UBoarUIFlowComponent::GetController() const
 {
@@ -26,8 +28,142 @@ ABoarPlayerController* UBoarUIFlowComponent::GetController() const
 bool UBoarUIFlowComponent::BlocksGameplayInput() const
 {
 	// 画面の寿命に入力抑制を結び付け、子画面を閉じても親メニューの抑制は残す。
+	// 停止型のTutorialも説明を読む間はGameplay入力を受け付けない（非停止型は移動・視点・ガジェットを妨げない）。
 	return bFacilityMenuOpen || PauseWidget || SettingsWidget || EncyclopediaWidget || ArchiveSelectionWidget ||
-		StageSelectionMenu;
+		StageSelectionMenu || IsTutorialPausing();
+}
+
+bool UBoarUIFlowComponent::HasOpenMenu() const
+{
+	return bFacilityMenuOpen || PauseWidget || SettingsWidget || LoadoutWidget || EncyclopediaWidget || ArchiveSelectionWidget
+		|| LobbyExitConfirmation || StageSelectionMenu;
+}
+
+bool UBoarUIFlowComponent::AcquirePause(EBoarPauseReason Reason)
+{
+	auto* PC = GetController();
+	if (!PC)
+		return false;
+	if (HoldsPause(Reason))
+		return true;
+
+	if (HeldPauseReasons == EBoarPauseReason::None)
+	{
+		// UIFlowが取得していない停止（Editorの一時停止など）の上に重ねると、どちらが解除するか分からなくなる。
+		if (UGameplayStatics::IsGamePaused(this) || !PC->SetPause(true))
+			return false;
+	}
+
+	HeldPauseReasons |= Reason;
+	return true;
+}
+
+bool UBoarUIFlowComponent::ReleasePause(EBoarPauseReason Reason, bool bKeepOnFailure)
+{
+	auto* PC = GetController();
+	if (!HoldsPause(Reason))
+		return true;
+
+	HeldPauseReasons &= ~Reason;
+	// 他の理由が残る間はWorldを止めたままにする（Tutorialを閉じても通常Pauseは続く、その逆も同じ）。
+	if (HeldPauseReasons != EBoarPauseReason::None || !PC || !UGameplayStatics::IsGamePaused(this))
+		return true;
+
+	PC->SetPause(false);
+	if (!UGameplayStatics::IsGamePaused(this))
+		return true;
+
+	// 別の停止要求が残るとSetPauseの戻り値だけでは復帰を判定できない。
+	if (bKeepOnFailure)
+		HeldPauseReasons |= Reason;
+
+	UE_LOG(LogREBoarGetch, Warning, TEXT("[Pause] 停止を解除できませんでした（別の停止が残っています）。"));
+	return false;
+}
+
+void UBoarUIFlowComponent::NotifyTutorialMenuChanged()
+{
+	auto* PC = GetController();
+	if (PC && PC->TutorialPresenter)
+		PC->TutorialPresenter->HandleMenuStateChanged();
+}
+
+bool UBoarUIFlowComponent::BeginTutorialPresentation(UUserWidget* Widget, bool bPauseGameplay, UInputMappingContext* ConfirmContext)
+{
+	auto* PC = GetController();
+	if (!PC || !Widget || TutorialWidget)
+		return false;
+
+	if (bPauseGameplay && !AcquirePause(EBoarPauseReason::Tutorial))
+		return false;
+
+	TutorialWidget = Widget;
+	bTutorialPauses = bPauseGameplay;
+
+	// 確認入力（停止型の確認型だけ）はGameplay・UIの操作より高い優先度で足し、同じ一押しでInteract・ジャンプ・ガジェットが動かないよう消費させる。
+	// 非停止型ではContextを渡されず、Mappingを作り直さない（Hold中のガジェット・移動を途切れさせない）。
+	if (ConfirmContext && !PC->OwnedMappingContexts.Contains(ConfirmContext))
+	{
+		PC->AddOwnedMappingContext(ConfirmContext, BoarInputPriority::TutorialConfirm);
+		TutorialConfirmContext = ConfirmContext;
+	}
+
+	if (bPauseGameplay)
+	{
+		// Pauseと同じく進行中のアクションを止め、押下状態を持ち越さない（時間が止まるので慣性の移動は残す）。
+		SuspendGameplayForMenu(false, false);
+		// 画面のどこをクリックしても閉じられるようカーソルを出す。ゲームパッドの○はEnhanced Input（停止中も有効）で受ける。
+		if (PC->GetLocalPlayer())
+			ApplyMenuInputMode(Widget, false);
+	}
+
+	// 非停止型は入力モード・Gameplay Mappingを変えない（移動・視点・Hold中のガジェットを壊さない）。
+	return true;
+}
+
+void UBoarUIFlowComponent::EndTutorialPresentation(UUserWidget* Widget)
+{
+	auto* PC = GetController();
+	if (!Widget || Widget != TutorialWidget)
+		return;
+
+	const bool bWasPausing = bTutorialPauses;
+	TutorialWidget = nullptr;
+	bTutorialPauses = false;
+
+	if (PC && TutorialConfirmContext)
+		PC->RemoveOwnedMappingContext(TutorialConfirmContext);
+	TutorialConfirmContext = nullptr;
+
+	if (!bWasPausing || !PC)
+		return;
+
+	// 説明中に押していたキーを復帰後のGameplayへ持ち越さない。
+	RestoreGameplayInput(false);
+	ReleasePause(EBoarPauseReason::Tutorial, false);
+
+	// 引き継いだPause・Stage終了の画面・到着演出などが入力を持っている間は、その入力状態を上書きしない。
+	if (!HasOpenMenu() && !PC->bGameplayInputBlocked && PC->GetLocalPlayer())
+		ApplyGameInputMode();
+}
+
+bool UBoarUIFlowComponent::OpenPauseMenuFromTutorial(bool bOpenLoadout)
+{
+	if (!IsTutorialPausing() || PauseWidget)
+		return false;
+
+	{
+		TGuardValue<bool> HandOffGuard(bTutorialHandOff, true);
+		OpenPauseMenu();
+	}
+
+	if (!PauseWidget)
+		return false;
+
+	if (bOpenLoadout)
+		OpenLoadoutMenu();
+
+	return true;
 }
 
 bool UBoarUIFlowComponent::CanOpenStageSelection() const
@@ -53,6 +189,7 @@ bool UBoarUIFlowComponent::OpenStageSelection(UUserWidget* Menu)
 
 	// Game入力とUI入力を両立させ、マウスとゲームパッドの両方で選択できるようにする。
 	ApplyMenuInputMode(Menu, false);
+	NotifyTutorialMenuChanged();
 	return true;
 }
 
@@ -81,6 +218,7 @@ void UBoarUIFlowComponent::CloseStageSelection(UUserWidget* Menu, bool bLevelEnd
 		return;
 
 	ApplyGameInputMode();
+	NotifyTutorialMenuChanged();
 }
 
 void UBoarUIFlowComponent::SuspendGameplayForMenu(bool bMarkMenuOpen, bool bStopMovement)
@@ -174,6 +312,9 @@ void UBoarUIFlowComponent::Shutdown()
 {
 	// Level終了時の後始末ではUI SEを鳴らさない。
 	TGuardValue<int32> MuteGuard(UISoundMute, UISoundMute + 1);
+	// 表示側が先に片付けていなくても、Tutorialの停止理由・確認入力を次のLevelへ残さない。
+	if (TutorialWidget)
+		EndTutorialPresentation(TutorialWidget);
 	if (bFacilityMenuOpen)
 		CloseLoadoutMenu();
 
@@ -240,6 +381,9 @@ void UBoarUIFlowComponent::OpenLoadoutMenu()
 	// 既存UI入力ContextとPauseを維持し、戻る操作で親画面へ戻します。
 	ApplyMenuInputMode(LoadoutWidget, false);
 	LoadoutWidget->FocusInitialChoice();
+	if (PC->TutorialPresenter)
+		PC->TutorialPresenter->RegisterFocusTarget(BoarTutorialFocusTarget::LoadoutMenu, LoadoutWidget);
+	NotifyTutorialMenuChanged();
 }
 
 // 親画面の可視状態と復帰先フォーカスを記録し、図鑑表示中の移動・視点入力を抑えます。
@@ -394,6 +538,8 @@ void UBoarUIFlowComponent::CloseLoadoutMenu()
 
 	PlayFlowSound(EBoarUISound::Cancel);
 	LoadoutWidget->OnClosed.RemoveDynamic(this, &UBoarUIFlowComponent::CloseLoadoutMenu);
+	if (PC->TutorialPresenter)
+		PC->TutorialPresenter->UnregisterFocusTarget(BoarTutorialFocusTarget::LoadoutMenu, LoadoutWidget);
 	LoadoutWidget->RemoveFromParent();
 	LoadoutWidget = nullptr;
 
@@ -408,6 +554,8 @@ void UBoarUIFlowComponent::CloseLoadoutMenu()
 		PauseWidget->SetVisibility(PauseChildVisibility);
 		PauseWidget->FocusLoadoutChoice();
 	}
+
+	NotifyTutorialMenuChanged();
 }
 
 void UBoarUIFlowComponent::OpenPauseMenu()
@@ -419,15 +567,19 @@ void UBoarUIFlowComponent::OpenPauseMenu()
 	const auto* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ABoarGameMode>() : nullptr;
 
 	// Lobby/Title、終了演出、他のPauseとの競合、および多重生成を防ぎます。
+	// 停止型Tutorialの表示中は、説明側からの引継ぎ（OpenPauseMenuFromTutorial）でだけ開きます。
+	// 非停止型の説明は表示中でも開け、説明は表示側が中断して表示待ちへ戻します。
+	const bool bPausedByOthers = UGameplayStatics::IsGamePaused(this) && HeldPauseReasons == EBoarPauseReason::None;
 	if (!PC->IsLocalController() || PauseWidget || !PC->PauseWidgetClass || PC->bGameplayInputBlocked ||
 		StageSelectionMenu || PC->bLevelTransitionRequested ||
-		!Mode || !Mode->CanAdvanceStage() || UGameplayStatics::IsGamePaused(this))
+		!Mode || !Mode->CanAdvanceStage() || bPausedByOthers || (IsTutorialPausing() && !bTutorialHandOff))
 		return;
 
 	auto* Widget = CreateWidget<UBoarPauseWidget>(PC, PC->PauseWidgetClass);
 	if (!Widget)
 		return;
-	if (!PC->SetPause(true))
+	// Tutorialの停止中に開く場合も、Pause Menuの停止理由を先に取得しておく（Tutorialを閉じても途切れない）。
+	if (!AcquirePause(EBoarPauseReason::PauseMenu))
 		return;
 
 	PauseWidget = Widget;
@@ -445,6 +597,15 @@ void UBoarUIFlowComponent::OpenPauseMenu()
 	Widget->AddToViewport(BoarUILayer::PauseMenu);
 	ApplyMenuInputMode(Widget, false);
 	Widget->FocusInitialChoice();
+
+	// Menu強調（Tutorial C）の対象。座標ではなくWidgetを渡し、表示側が現在の位置を追う。
+	if (PC->TutorialPresenter)
+	{
+		PC->TutorialPresenter->RegisterFocusTarget(BoarTutorialFocusTarget::PauseLoadout, Widget->GetLoadoutButton());
+		PC->TutorialPresenter->RegisterFocusTarget(BoarTutorialFocusTarget::PauseSettings, Widget->GetSettingsButton());
+	}
+
+	NotifyTutorialMenuChanged();
 }
 
 void UBoarUIFlowComponent::ResumeFromPause()
@@ -457,14 +618,11 @@ void UBoarUIFlowComponent::ResumeFromPause()
 
 	// 別の停止要求が残るとSetPauseの戻り値だけでは復帰を判定できない。操作できる画面を残す。
 	TGuardValue<bool> ResumeGuard(bResumingPause, true);
-	if (UGameplayStatics::IsGamePaused(this))
+	// Pause Menuの停止理由だけを解放する。停止型Tutorialが残っていればWorldは止まったまま。
+	if (!ReleasePause(EBoarPauseReason::PauseMenu, true))
 	{
-		PC->SetPause(false);
-		if (UGameplayStatics::IsGamePaused(this))
-		{
-			UE_LOG(LogREBoarGetch, Warning, TEXT("[Pause] 停止が続いているためメニューを維持します。"));
-			return;
-		}
+		UE_LOG(LogREBoarGetch, Warning, TEXT("[Pause] 停止が続いているためメニューを維持します。"));
+		return;
 	}
 
 	PlayFlowSound(EBoarUISound::Close);
@@ -473,12 +631,24 @@ void UBoarUIFlowComponent::ResumeFromPause()
 	RemoveLobbyExitConfirmation();
 	CloseSettingsMenu();
 	CloseLoadoutMenu();
+	if (PC->TutorialPresenter)
+	{
+		PC->TutorialPresenter->UnregisterFocusTarget(BoarTutorialFocusTarget::PauseLoadout, PauseWidget->GetLoadoutButton());
+		PC->TutorialPresenter->UnregisterFocusTarget(BoarTutorialFocusTarget::PauseSettings, PauseWidget->GetSettingsButton());
+	}
 	PauseWidget->RemoveFromParent();
 	PauseWidget = nullptr;
 	PC->RemoveOwnedMappingContext(PC->UIMappingContext);
 	PC->AddOwnedMappingContext(PC->DefaultMappingContext, BoarInputPriority::Default);
 	RestoreGameplayInput(true);
-	ApplyGameInputMode();
+
+	// 停止型Tutorialが残る場合は、その説明へ入力を戻す（Gameplayはまだ再開しない）。
+	if (IsTutorialPausing() && PC->GetLocalPlayer())
+		ApplyMenuInputMode(TutorialWidget, false);
+	else
+		ApplyGameInputMode();
+
+	NotifyTutorialMenuChanged();
 }
 
 void UBoarUIFlowComponent::LeaveStageFromPause()
@@ -598,6 +768,10 @@ void UBoarUIFlowComponent::OpenFacilityMenu(bool bArchive)
 		EncyclopediaWidget->FocusInitialChoice();
 	else
 		LoadoutWidget->FocusInitialChoice();
+
+	if (!bArchive && PC->TutorialPresenter)
+		PC->TutorialPresenter->RegisterFocusTarget(BoarTutorialFocusTarget::LoadoutMenu, LoadoutWidget);
+	NotifyTutorialMenuChanged();
 }
 
 void UBoarUIFlowComponent::OpenArchiveDisplaySelection()
@@ -641,6 +815,7 @@ void UBoarUIFlowComponent::OpenArchiveDisplaySelection()
 	// 展示選択は決定・戻る・削除・スロット切替をすべて画面側のキー処理で受けるため、ゲーム側へ入力を通さないUI Onlyにします。
 	ApplyMenuInputMode(ArchiveSelectionWidget, true);
 	ArchiveSelectionWidget->FocusInitialChoice();
+	NotifyTutorialMenuChanged();
 }
 
 void UBoarUIFlowComponent::CloseArchiveDisplaySelection()
@@ -675,4 +850,5 @@ void UBoarUIFlowComponent::CloseFacilityMenuInput()
 	bFacilityAddedUIContext = false;
 	RestoreGameplayInput(true);
 	ApplyGameInputMode();
+	NotifyTutorialMenuChanged();
 }

@@ -17,6 +17,10 @@ public:
 	/** 装備画面から戻った際、開く前の操作へフォーカスを戻します。 */
 	void FocusLoadoutChoice();
 	void FocusLobbyChoice();
+	/** TutorialのMenu強調の対象（装備画面を開くButton）。WBPに無ければnull。 */
+	UWidget* GetLoadoutButton() const;
+	/** TutorialのMenu強調の対象（設定を開くButton）。WBPに無ければnull。 */
+	UWidget* GetSettingsButton() const;
 
 protected:
 	virtual void NativeConstruct() override;

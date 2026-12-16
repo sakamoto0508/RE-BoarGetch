@@ -21,7 +21,10 @@ enum class EBoarTutorialPresentation : uint8
 UENUM(BlueprintType)
 enum class EBoarTutorialCompletion : uint8
 {
-	/** 確認入力（○相当）で閉じたら確認済み。 */
+	/**
+	 * 確認入力で閉じたら確認済み。閉じる入力は停止型だけに出します（ゲームパッドは○、キーボード・マウス操作は左クリック）。
+	 * 非停止型には閉じる入力を割り当てず（Gameplayの入力を奪わない）、本文の長さから決めた表示時間を表示し終えたら閉じます。
+	 */
 	Confirm,
 	/** 表示時間（DisplayDuration）を最後まで表示し終えたら確認済み。研究所入場の通信などの例外用。 */
 	Timed,
@@ -90,7 +93,7 @@ struct REBOARGETCH_API FBoarTutorialDefinition
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial")
 	int32 Priority = 0;
 
-	/** 読んでいる間Gameplayを止める停止型か。停止そのものは後続の表示・停止制御が行い、ここでは指定だけを持ちます。 */
+	/** 読んでいる間Gameplayを止める停止型か。停止はUIFlowの停止理由（Tutorial）として表示側が取得・解放します。MenuFocusでは使いません。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial")
 	bool bPausesGameplay = false;
 
@@ -98,9 +101,12 @@ struct REBOARGETCH_API FBoarTutorialDefinition
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial")
 	EBoarTutorialCompletion Completion = EBoarTutorialCompletion::Confirm;
 
-	/** Timedの表示時間。表示側がこの時間を表示し終えたら正常終了を通知します。 */
+	/**
+	 * Timed：表示時間。表示し終えたら正常終了（確認済み）。0なら本文の長さから表示側が決めます（Presenterの読む時間の設定）。
+	 * Practice：表示を下げるまでの時間。時間で下げても実践完了にはしません（0なら成功するまで出し続けます）。
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial",
-		meta = (ClampMin = "0.0", Units = "s", EditCondition = "Completion == EBoarTutorialCompletion::Timed"))
+		meta = (ClampMin = "0.0", Units = "s", EditCondition = "Completion != EBoarTutorialCompletion::Confirm"))
 	float DisplayDuration = 0.f;
 
 	/** 説明を出してよい場所の区分。 */
@@ -112,6 +118,14 @@ struct REBOARGETCH_API FBoarTutorialDefinition
 		meta = (EditCondition = "Scope != EBoarTutorialScope::Anywhere"))
 	FName ScopeId;
 
-	/** 定義として使える内容か（ID・文言・時間）。使えない定義の表示要求は受け付けません。 */
+	/**
+	 * MenuFocusで強調する対象の名前（例：Pause.Loadout）。開いているMenuが同じ名前で対象Widgetを登録している間だけ表示します。
+	 * 座標ではなく登録されたWidgetの現在の位置を追うので、Menuの配置変更・再構築に追従します。
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial",
+		meta = (EditCondition = "Presentation == EBoarTutorialPresentation::MenuFocus"))
+	FName FocusTargetId;
+
+	/** 定義として使える内容か（ID・文言・強調対象）。使えない定義の表示要求は受け付けません。 */
 	bool IsUsable() const;
 };

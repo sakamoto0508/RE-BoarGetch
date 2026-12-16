@@ -17,6 +17,16 @@
 #include "Tutorial/BoarTutorialCatalog.h"
 #include "Tutorial/BoarTutorialComponent.h"
 #include "Tutorial/BoarTutorialSettingsStore.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/PlayerState.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
+#include "InputTriggers.h"
+#include "Player/BoarPlayerController.h"
+#include "Tutorial/BoarTutorialPresenterComponent.h"
+#include "UI/Common/BoarInputDisplayLibrary.h"
+#include "UI/Common/BoarUIFlowComponent.h"
+#include "UI/Tutorial/BoarTutorialWidget.h"
 
 namespace TutorialTests
 {
@@ -101,19 +111,17 @@ bool FBoarTutorialDefinitionTest::RunTest(const FString& Parameters)
 	TestNull(TEXT("空IDは引かない"), Catalog->FindDefinition(NAME_None));
 	TestNull(TEXT("無いIDは引かない"), Catalog->FindDefinition(TEXT("Tutorial.Test.Missing")));
 
-	// 空ID・重複ID・文言なし・時間の無い時間経過型を、それぞれ1件ずつ報告する。
+	// 空ID・重複ID・文言なしを、それぞれ1件ずつ報告する。時間0の時間経過型は、表示側が本文の長さから時間を決めるので誤りではない。
 	FBoarTutorialDefinition NoMessage = MakeDefinition(TEXT("Tutorial.Test.NoMessage"));
 	NoMessage.Message = FText::GetEmpty();
-	FBoarTutorialDefinition NoDuration = MakeDefinition(TEXT("Tutorial.Test.NoDuration"), 0, EBoarTutorialCompletion::Timed);
-	Catalog->Definitions = {MakeDefinition(NAME_None), MakeDefinition(Id), MakeDefinition(Id), MakeDefinition(Id), NoMessage, NoDuration};
+	FBoarTutorialDefinition AutoDuration = MakeDefinition(TEXT("Tutorial.Test.AutoDuration"), 0, EBoarTutorialCompletion::Timed);
+	Catalog->Definitions = {MakeDefinition(NAME_None), MakeDefinition(Id), MakeDefinition(Id), MakeDefinition(Id), NoMessage, AutoDuration};
 	Errors.Reset();
 	UBoarTutorialCatalog::CollectDefinitionErrors(Catalog->Definitions, Errors);
-	TestEqual(TEXT("空ID・重複（同じIDは1回）・文言なし・時間なしの4件"), Errors.Num(), 4);
+	TestEqual(TEXT("空ID・重複（同じIDは1回）・文言なしの3件"), Errors.Num(), 3);
 	TestNull(TEXT("重複したIDは、どちらを使うか決められないので引かない"), Catalog->FindDefinition(Id));
 	TestFalse(TEXT("文言の無い定義は使わない"), NoMessage.IsUsable());
-	TestFalse(TEXT("時間の無い時間経過型は使わない"), NoDuration.IsUsable());
-	NoDuration.DisplayDuration = 2.f;
-	TestTrue(TEXT("時間を設定した時間経過型は使える"), NoDuration.IsUsable());
+	TestTrue(TEXT("時間0の時間経過型は本文の長さから時間を決めて使える"), AutoDuration.IsUsable());
 	return true;
 }
 
@@ -429,6 +437,405 @@ bool FBoarTutorialQueueTest::RunTest(const FString& Parameters)
 		StageTutorial->EndPlay(EEndPlayReason::RemovedFromWorld);
 	}
 
+	return true;
+}
+
+
+namespace TutorialTests
+{
+	/** Tutorial表示の検証用の世界：Stage進行の無いGameModeと、Pawnを持つローカルのPlayerController。 */
+	struct FPresenterWorld
+	{
+		ABoarPlayerController* PC = nullptr;
+		UBoarUIFlowComponent* Flow = nullptr;
+		UBoarTutorialComponent* Tutorial = nullptr;
+		UBoarTutorialPresenterComponent* Presenter = nullptr;
+
+		explicit FPresenterWorld(UWorld* World)
+		{
+			const FURL URL(nullptr, TEXT("?game=/Script/Engine.GameModeBase"), TRAVEL_Absolute);
+			World->SetGameMode(URL);
+			World->InitializeActorsForPlay(URL);
+			PC = World->SpawnActor<ABoarPlayerController>();
+			ACharacter* Pawn = World->SpawnActor<ACharacter>();
+			if (!PC || !Pawn)
+				return;
+			// 停止はPlayerStateを停止者として記録するため、通常のログインと同じく用意する。
+			PC->InitPlayerState();
+			PC->SetAsLocalPlayerController();
+			PC->SetPawn(Pawn);
+			Flow = PC->GetUIFlow();
+			Tutorial = PC->Tutorial;
+			Presenter = PC->TutorialPresenter;
+		}
+
+		bool IsValid() const { return PC && Flow && Tutorial && Presenter && PC->PlayerState; }
+		bool IsPaused() const { return UGameplayStatics::IsGamePaused(PC); }
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarTutorialPauseTest, "REBoarGetch.Spec.Tutorial.Pause",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FBoarTutorialPauseTest::RunTest(const FString& Parameters)
+{
+	using namespace TutorialTests;
+	const FTutorialInstance Fixture;
+	const FPresenterWorld Scene(Fixture.World);
+	if (!TestTrue(TEXT("検証用のController"), Scene.IsValid()))
+		return false;
+	UBoarUIFlowComponent* Flow = Scene.Flow;
+	ABoarPlayerController* PC = Scene.PC;
+	ON_SCOPE_EXIT { if (UGameplayStatics::IsGamePaused(PC)) PC->SetPause(false); };
+
+	// Tutorial → 通常Pause の順に重ね、Tutorialを先に外しても止まったまま（引継ぎで再開の隙間が無い）。
+	TestTrue(TEXT("Tutorialの停止を取得"), Flow->AcquirePause(EBoarPauseReason::Tutorial));
+	TestTrue(TEXT("Worldが止まる"), Scene.IsPaused());
+	TestTrue(TEXT("Pause Menuの停止を重ねて取得"), Flow->AcquirePause(EBoarPauseReason::PauseMenu));
+	TestTrue(TEXT("Tutorialの停止だけを解放"), Flow->ReleasePause(EBoarPauseReason::Tutorial, false));
+	TestTrue(TEXT("Pause Menuの理由が残る間は止まったまま"), Scene.IsPaused());
+	TestFalse(TEXT("解放した理由は持たない"), Flow->HoldsPause(EBoarPauseReason::Tutorial));
+	TestTrue(TEXT("最後の理由を解放"), Flow->ReleasePause(EBoarPauseReason::PauseMenu, true));
+	TestFalse(TEXT("理由が無くなって再開"), Scene.IsPaused());
+
+	// 逆の順序（通常Pause → Tutorial）でも、相手の理由を外さない。
+	Flow->AcquirePause(EBoarPauseReason::PauseMenu);
+	Flow->AcquirePause(EBoarPauseReason::Tutorial);
+	Flow->ReleasePause(EBoarPauseReason::PauseMenu, true);
+	TestTrue(TEXT("Tutorialが残る間は止まったまま"), Scene.IsPaused());
+	Flow->ReleasePause(EBoarPauseReason::Tutorial, false);
+	TestFalse(TEXT("両方解放して再開"), Scene.IsPaused());
+
+	TestTrue(TEXT("持っていない理由の解放は何もしない"), Flow->ReleasePause(EBoarPauseReason::Tutorial, false));
+	TestFalse(TEXT("止めていないWorldを動かさない（止まらない）"), Scene.IsPaused());
+
+	// UIFlowの外で止められている（Editorの一時停止など）間は取得せず、その停止も解除しない。
+	if (!TestTrue(TEXT("外部の停止"), PC->SetPause(true)))
+		return false;
+	TestFalse(TEXT("外部の停止の上には重ねない"), Flow->AcquirePause(EBoarPauseReason::Tutorial));
+	Flow->ReleasePause(EBoarPauseReason::Tutorial, false);
+	TestTrue(TEXT("取得していない停止は解除しない"), Scene.IsPaused());
+	TestFalse(TEXT("外部停止中は停止型の説明を始めない"),
+		Flow->BeginTutorialPresentation(NewObject<UBoarTutorialWidget>(PC), true, nullptr));
+	TestFalse(TEXT("始めなかった説明は保持しない"), Flow->TutorialWidget != nullptr);
+	PC->SetPause(false);
+
+	// 停止型の説明：Gameplay入力を止め、閉じたら自分の理由だけを戻す。
+	auto* Widget = NewObject<UBoarTutorialWidget>(PC);
+	auto* Other = NewObject<UBoarTutorialWidget>(PC);
+	TestTrue(TEXT("停止型の説明を開始"), Flow->BeginTutorialPresentation(Widget, true, nullptr));
+	TestTrue(TEXT("停止中"), Scene.IsPaused() && Flow->IsTutorialPausing());
+	TestTrue(TEXT("Gameplay入力を止める"), Flow->BlocksGameplayInput());
+	TestFalse(TEXT("主要な説明は同時に1件"), Flow->BeginTutorialPresentation(Other, false, nullptr));
+	Flow->EndTutorialPresentation(Other);
+	TestTrue(TEXT("別の説明の終了では解放しない"), Scene.IsPaused());
+	Flow->EndTutorialPresentation(Widget);
+	TestFalse(TEXT("閉じたら再開"), Scene.IsPaused() || Flow->IsTutorialPausing());
+	TestFalse(TEXT("入力の停止も戻す"), Flow->BlocksGameplayInput());
+	Flow->EndTutorialPresentation(Widget);
+	TestFalse(TEXT("二重の終了は何もしない"), Scene.IsPaused());
+
+	// 非停止型：Worldも入力も止めない。
+	TestTrue(TEXT("非停止型の説明を開始"), Flow->BeginTutorialPresentation(Widget, false, nullptr));
+	TestFalse(TEXT("止めない"), Scene.IsPaused() || Flow->BlocksGameplayInput());
+	Flow->EndTutorialPresentation(Widget);
+
+	// 通常Pauseを取得中の停止型の説明：説明を閉じてもPauseは続く。
+	Flow->AcquirePause(EBoarPauseReason::PauseMenu);
+	TestTrue(TEXT("Pause中にも停止理由を重ねられる"), Flow->BeginTutorialPresentation(Widget, true, nullptr));
+	Flow->EndTutorialPresentation(Widget);
+	TestTrue(TEXT("説明を閉じても通常Pauseは解除しない"), Scene.IsPaused() && Flow->HoldsPause(EBoarPauseReason::PauseMenu));
+	Flow->ReleasePause(EBoarPauseReason::PauseMenu, true);
+
+	// Level終了：表示側が片付ける前でも停止理由を残さない。
+	Flow->BeginTutorialPresentation(Widget, true, nullptr);
+	Flow->Shutdown();
+	TestFalse(TEXT("Shutdownで停止型の説明を解放"), Scene.IsPaused() || Flow->IsTutorialPausing());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarTutorialPresenterTest, "REBoarGetch.Spec.Tutorial.Presenter",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FBoarTutorialPresenterTest::RunTest(const FString& Parameters)
+{
+	using namespace TutorialTests;
+	const FTutorialInstance Fixture;
+	const FPresenterWorld Scene(Fixture.World);
+	if (!TestTrue(TEXT("検証用のController"), Scene.IsValid()))
+		return false;
+	UBoarGameInstance* Instance = Fixture.Instance;
+	UBoarTutorialComponent* Tutorial = Scene.Tutorial;
+	UBoarTutorialPresenterComponent* Presenter = Scene.Presenter;
+	UBoarUIFlowComponent* Flow = Scene.Flow;
+	ON_SCOPE_EXIT { Presenter->Shutdown(); if (Scene.IsPaused()) Scene.PC->SetPause(false); };
+
+	const FName Stop(TEXT("Tutorial.Test.Stop"));
+	const FName Continue(TEXT("Tutorial.Test.Continue"));
+	const FName Timed(TEXT("Tutorial.Test.Timed"));
+	const FName Focus(TEXT("Tutorial.Test.Focus"));
+	const FName Target(TEXT("Test.Target"));
+	FBoarTutorialDefinition StopDef = MakeDefinition(Stop, 5);
+	StopDef.bPausesGameplay = true;
+	// 非停止型は閉じる入力を持たない：時間経過（時間0＝本文の長さから）で閉じる。
+	FBoarTutorialDefinition ContinueDef = MakeDefinition(Continue, 0, EBoarTutorialCompletion::Timed);
+	const FName Practice(TEXT("Tutorial.Test.Practice"));
+	FBoarTutorialDefinition PracticeDef = MakeDefinition(Practice, 0, EBoarTutorialCompletion::Practice);
+	PracticeDef.Presentation = EBoarTutorialPresentation::ControlGuide;
+	PracticeDef.DisplayDuration = 2.f;
+	const FName Label(TEXT("Tutorial.Test.Label"));
+	FBoarTutorialDefinition LabelDef = MakeDefinition(Label);
+	LabelDef.bPausesGameplay = true;
+	FBoarTutorialDefinition TimedDef = MakeDefinition(Timed, 0, EBoarTutorialCompletion::Timed);
+	TimedDef.bPausesGameplay = true;
+	TimedDef.DisplayDuration = 1.f;
+	FBoarTutorialDefinition FocusDef = MakeDefinition(Focus, 0, EBoarTutorialCompletion::Practice);
+	FocusDef.Presentation = EBoarTutorialPresentation::MenuFocus;
+	FocusDef.FocusTargetId = Target;
+
+	auto* Catalog = NewObject<UBoarTutorialCatalog>();
+	Catalog->Definitions = {StopDef, ContinueDef, TimedDef, FocusDef, PracticeDef, LabelDef};
+	Tutorial->Catalog = Catalog;
+	Tutorial->BeginPlay();
+	Presenter->bCreateWidgetWithoutViewport = true;
+	Presenter->ConfirmAcceptDelay = 0.3f;
+
+	// 表示Widgetが無い間は出さず、止めず、要求は表示待ちに残す（作れないWidgetで止めたままにしない）。
+	Presenter->WidgetClass = nullptr;
+	Presenter->BeginPlay();
+	TestTrue(TEXT("受付"), Tutorial->RequestTutorial(Stop));
+	TestFalse(TEXT("Widgetが無ければ表示しない"), Presenter->IsPresenting());
+	TestFalse(TEXT("止めない"), Scene.IsPaused());
+	TestEqual(TEXT("表示待ちに残る"), Tutorial->GetQueuedTutorialIds(), TArray<FName>{Stop});
+
+	// 停止型の確認入力：表示直後と連打は受け付けず、1回だけ確認済みにする。
+	Presenter->WidgetClass = UBoarTutorialWidget::StaticClass();
+	Tutorial->PresentNext();
+	if (!TestTrue(TEXT("停止型を表示"), Presenter->IsPresenting() && Presenter->GetActiveWidget()))
+		return false;
+	TestTrue(TEXT("停止型は止める"), Scene.IsPaused() && Flow->IsTutorialPausing());
+	TestTrue(TEXT("停止型は画面のどこを左クリックしても閉じられる"), Presenter->GetActiveWidget()->GetVisibility() == ESlateVisibility::Visible);
+	Presenter->ConfirmActive();
+	TestTrue(TEXT("表示直後の確認（前の画面の押しっぱなし）は受け付けない"), Presenter->IsPresenting());
+	Presenter->TickPresentation(0.31f);
+	TestTrue(TEXT("停止中でも実時間で経過する"), Presenter->ShownElapsed >= 0.3f);
+
+	// 終了通知の中で次の要求を出しても、新しい表示を閉じない。
+	bool bRequestedInEnd = false;
+	const FDelegateHandle EndHandle = Tutorial->OnPresentationEnded.AddLambda([&](FName Id, int32, EBoarTutorialEndReason)
+	{
+		if (Id == Stop && !bRequestedInEnd)
+			bRequestedInEnd = Tutorial->RequestTutorial(Continue);
+	});
+	Presenter->ConfirmActive();
+	Presenter->ConfirmActive();
+	Tutorial->OnPresentationEnded.Remove(EndHandle);
+	TestTrue(TEXT("確認で確認済み"), Instance->IsTutorialAcknowledged(Stop));
+	TestTrue(TEXT("終了通知の中の要求を受け付けた"), bRequestedInEnd);
+	TestEqual(TEXT("次の説明を表示（古い終了で閉じない）"), Tutorial->GetActiveTutorialId(), Continue);
+	TestTrue(TEXT("次の説明のWidgetがある"), Presenter->GetActiveWidget() != nullptr);
+	TestFalse(TEXT("非停止型なので再開している（自分の停止理由を解放）"), Scene.IsPaused() || Flow->HoldsPause(EBoarPauseReason::Tutorial));
+	TestFalse(TEXT("非停止型はGameplay入力を止めない"), Flow->BlocksGameplayInput());
+	TestTrue(TEXT("非停止型はクリックをGameplayへ通す（左クリックはガジェット使用のまま）"), Presenter->GetActiveWidget()->GetVisibility() == ESlateVisibility::SelfHitTestInvisible);
+	TestFalse(TEXT("非停止型は閉じる入力を持たない（確認入力のMapping Contextを追加しない）"), UBoarTutorialPresenterComponent::IsConfirmable(ContinueDef));
+	TestTrue(TEXT("非停止型には閉じる操作を表示しない"), Presenter->GetActiveWidget()->GetConfirmLabel().IsEmpty());
+	Presenter->TickPresentation(0.5f);
+	Presenter->ConfirmActive();
+	TestEqual(TEXT("非停止型は確認入力では閉じない"), Tutorial->GetActiveTutorialId(), Continue);
+	TestEqual(TEXT("時間0の時間経過型は本文の長さから時間を決める"), Presenter->GetAutoCloseSeconds(ContinueDef), Presenter->GetReadingSeconds(ContinueDef.Message));
+
+	// 通常Pauseが開いたら非停止型の説明は中断し、確認済みにせず表示待ちへ戻す。
+	Flow->AcquirePause(EBoarPauseReason::PauseMenu);
+	Presenter->HandleMenuStateChanged();
+	TestFalse(TEXT("Pause中は非停止型を続けない"), Presenter->IsPresenting());
+	TestFalse(TEXT("中断は確認済みにしない"), Instance->IsTutorialAcknowledged(Continue));
+	TestEqual(TEXT("表示待ちへ戻る"), Tutorial->GetQueuedTutorialIds(), TArray<FName>{Continue});
+	Flow->ReleasePause(EBoarPauseReason::PauseMenu, true);
+	Presenter->HandleMenuStateChanged();
+	TestEqual(TEXT("Pauseを閉じたら再表示"), Tutorial->GetActiveTutorialId(), Continue);
+
+	// OFF：表示中を中断し、表示待ちを捨て、確認済みを増やさない。
+	Instance->SetAutoTutorialEnabled(false);
+	TestFalse(TEXT("OFFで表示を閉じる"), Presenter->IsPresenting() || Presenter->GetActiveWidget());
+	TestFalse(TEXT("OFFは確認済みにしない"), Instance->IsTutorialAcknowledged(Continue));
+	TestTrue(TEXT("表示待ちを捨てる"), Tutorial->GetQueuedTutorialIds().IsEmpty());
+	TestFalse(TEXT("OFFでも止めたままにしない"), Scene.IsPaused());
+	Instance->SetAutoTutorialEnabled(true);
+	TestFalse(TEXT("ONで古い表示待ちを戻さない"), Presenter->IsPresenting());
+
+	// 非停止型の時間経過型：本文の長さから決めた時間を表示し終えたら確認済み。
+	TestTrue(TEXT("非停止型の時間経過型を受付"), Tutorial->RequestTutorial(Continue));
+	Presenter->TickPresentation(Presenter->GetReadingSeconds(ContinueDef.Message) + 0.1f);
+	TestTrue(TEXT("表示し終えて確認済み"), Instance->IsTutorialAcknowledged(Continue));
+	TestFalse(TEXT("閉じる"), Presenter->IsPresenting());
+
+	// 非停止型の実践型：実践の成功までは閉じず、設定した時間で下げても実践完了にしない（表示待ちにも戻さない）。
+	TestTrue(TEXT("実践型を受付"), Tutorial->RequestTutorial(Practice));
+	TestFalse(TEXT("実践型は止めない"), Scene.IsPaused());
+	Presenter->ConfirmActive();
+	Presenter->TickPresentation(1.f);
+	TestEqual(TEXT("確認入力・時間不足では下げない"), Tutorial->GetActiveTutorialId(), Practice);
+	Presenter->TickPresentation(1.1f);
+	TestFalse(TEXT("時間で下げる"), Presenter->IsPresenting());
+	TestFalse(TEXT("時間で下げても実践完了にしない"), Instance->IsTutorialCompleted(Practice));
+	TestFalse(TEXT("時間で下げても確認済みにしない"), Instance->IsTutorialAcknowledged(Practice));
+	TestTrue(TEXT("表示待ちへ戻さない"), Tutorial->GetQueuedTutorialIds().IsEmpty());
+	TestTrue(TEXT("実践型を再び受付"), Tutorial->RequestTutorial(Practice));
+	TestTrue(TEXT("実践の成功で完了"), Tutorial->ReportPracticeCompleted(Practice));
+	TestTrue(TEXT("実践完了を保存"), Instance->IsTutorialCompleted(Practice));
+
+	// 停止型の確認型：入力機器の切替で、表示中の閉じる操作の表記を差し替える（ゲームパッドは○、キーボード・マウス操作は左クリック）。
+	TestTrue(TEXT("停止型を受付"), Tutorial->RequestTutorial(Label));
+	TestTrue(TEXT("停止型は閉じる入力を持つ"), UBoarTutorialPresenterComponent::IsConfirmable(LabelDef));
+	Scene.PC->NotifyInputDevice(true);
+	const FString PadLabel = Presenter->GetActiveWidget()->GetConfirmLabel().ToString();
+	Scene.PC->NotifyInputDevice(false);
+	const FString KeyLabel = Presenter->GetActiveWidget()->GetConfirmLabel().ToString();
+	TestEqual(TEXT("ゲームパッドは○"), PadLabel, FString(TEXT("○")));
+	TestEqual(TEXT("キーボード・マウス操作は左クリック"), KeyLabel, FString(TEXT("左クリック")));
+	Presenter->TickPresentation(0.31f);
+	Presenter->ConfirmActive();
+	TestTrue(TEXT("停止型は確認入力で確認済み"), Instance->IsTutorialAcknowledged(Label));
+	TestFalse(TEXT("閉じたら再開"), Scene.IsPaused() || Flow->HoldsPause(EBoarPauseReason::Tutorial));
+
+	// 本文の長さから決める表示時間は、Editorの最短・最長の間に収まる。
+	TestEqual(TEXT("短い文は最短"), Presenter->GetReadingSeconds(FText::FromString(TEXT("短い"))), Presenter->ReadingMinSeconds);
+	TestEqual(TEXT("長い文は最長"), Presenter->GetReadingSeconds(FText::FromString(FString::ChrN(400, TEXT('あ')))), Presenter->ReadingMaxSeconds);
+
+	// 時間経過型（停止型）：Worldが止まっていても実時間で表示し終え、途中の中断は確認済みにしない。
+	TestTrue(TEXT("時間経過型を受付"), Tutorial->RequestTutorial(Timed));
+	TestTrue(TEXT("時間経過型は止める"), Scene.IsPaused());
+	Presenter->ConfirmActive();
+	Presenter->TickPresentation(0.5f);
+	TestTrue(TEXT("確認入力・時間不足では閉じない"), Presenter->IsPresenting());
+	Presenter->TickPresentation(0.6f);
+	TestTrue(TEXT("表示し終えて確認済み"), Instance->IsTutorialAcknowledged(Timed));
+	TestFalse(TEXT("閉じたら再開"), Scene.IsPaused());
+
+	// Menu強調：対象が無い間は表示待ち、閉じても完了にせず、実践成功の通知で完了。
+	TestTrue(TEXT("Menu強調を受付"), Tutorial->RequestTutorial(Focus));
+	TestFalse(TEXT("対象が無ければ出さない"), Presenter->IsPresenting());
+	auto* TargetWidget = NewObject<UBoarTutorialWidget>(Scene.PC);
+	Presenter->RegisterFocusTarget(Target, TargetWidget);
+	TestEqual(TEXT("対象が登録されたら表示"), Tutorial->GetActiveTutorialId(), Focus);
+	TestFalse(TEXT("Menu強調は自分では止めない"), Scene.IsPaused());
+	Presenter->TickPresentation(0.5f);
+	Presenter->ConfirmActive();
+	TestTrue(TEXT("確認入力では閉じない"), Presenter->IsPresenting());
+	Presenter->UnregisterFocusTarget(Target, TargetWidget);
+	TestFalse(TEXT("対象が消えたら中断"), Presenter->IsPresenting());
+	TestFalse(TEXT("中断は完了にしない"), Instance->IsTutorialCompleted(Focus));
+	Presenter->RegisterFocusTarget(Target, TargetWidget);
+	TestEqual(TEXT("対象が戻れば再表示"), Tutorial->GetActiveTutorialId(), Focus);
+	TestTrue(TEXT("実践成功の通知"), Tutorial->ReportPracticeCompleted(Focus));
+	TestTrue(TEXT("実践完了を保存"), Instance->IsTutorialCompleted(Focus));
+	TestFalse(TEXT("強調を閉じる"), Presenter->IsPresenting());
+
+	// Level終了：表示中の停止型を中断として返し、停止を残さない。
+	const FName Late(TEXT("Tutorial.Test.Late"));
+	FBoarTutorialDefinition LateDef = MakeDefinition(Late);
+	LateDef.bPausesGameplay = true;
+	Catalog->Definitions.Add(LateDef);
+	TestTrue(TEXT("停止型を受付"), Tutorial->RequestTutorial(Late));
+	TestTrue(TEXT("停止中"), Scene.IsPaused());
+	Presenter->Shutdown();
+	TestFalse(TEXT("Shutdownで再開"), Scene.IsPaused() || Flow->IsTutorialPausing());
+	TestFalse(TEXT("Shutdownは確認済みにしない"), Instance->IsTutorialAcknowledged(Late));
+	TestFalse(TEXT("Shutdown後は表示しない"), Presenter->IsPresenting() || Presenter->TickerHandle.IsValid());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarInputDisplayTest, "REBoarGetch.Spec.Tutorial.InputDisplay",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FBoarInputDisplayTest::RunTest(const FString& Parameters)
+{
+	auto* Gadget = NewObject<UInputAction>();
+	auto* Modifier = NewObject<UInputAction>();
+	auto* Unmapped = NewObject<UInputAction>();
+	auto* High = NewObject<UInputMappingContext>();
+	auto* Low = NewObject<UInputMappingContext>();
+
+	// 同時押し：L1（Modifier）を押しながら□。キーボードはShift＋左クリック。
+	Low->MapKey(Modifier, EKeys::Gamepad_LeftShoulder);
+	Low->MapKey(Modifier, EKeys::LeftShift);
+	auto MapChord = [&](UInputMappingContext* Context, const FKey& Key)
+	{
+		FEnhancedActionKeyMapping& Mapping = Context->MapKey(Gadget, Key);
+		auto* Chord = NewObject<UInputTriggerChordAction>(Context);
+		Chord->ChordAction = Modifier;
+		Mapping.Triggers.Add(Chord);
+	};
+	MapChord(Low, EKeys::Gamepad_FaceButton_Left);
+	MapChord(Low, EKeys::LeftMouseButton);
+	// 優先するContextの割り当てを先に出し、同じキーは1回だけ。
+	High->MapKey(Gadget, EKeys::Gamepad_RightTrigger);
+	High->MapKey(Gadget, EKeys::Gamepad_RightTrigger);
+
+	const TArray<const UInputMappingContext*> Contexts{High, Low};
+	const TArray<FBoarInputKeyDisplay> Pad = UBoarInputDisplayLibrary::ResolveActionKeys(Gadget, Contexts, true);
+	if (!TestEqual(TEXT("ゲームパッドの割り当て（重複なし）"), Pad.Num(), 2))
+		return false;
+	TestEqual(TEXT("優先するContextが先"), Pad[0].Label.ToString(), FString(TEXT("R2")));
+	TestEqual(TEXT("同時押しの表記"), Pad[1].Label.ToString(), FString(TEXT("L1 + □")));
+	TestEqual(TEXT("同時押しの相手のキー"), Pad[1].ChordKey, EKeys::Gamepad_LeftShoulder);
+
+	const TArray<FBoarInputKeyDisplay> Keyboard = UBoarInputDisplayLibrary::ResolveActionKeys(Gadget, Contexts, false);
+	TestEqual(TEXT("キーボード・マウスはゲームパッドと分ける"), Keyboard.Num(), 1);
+	TestEqual(TEXT("マウスの表記"), UBoarInputDisplayLibrary::JoinLabels(Keyboard).ToString(), FString(TEXT("Shift + 左クリック")));
+
+	TestEqual(TEXT("割り当てが無ければ未設定"),
+		UBoarInputDisplayLibrary::JoinLabels(UBoarInputDisplayLibrary::ResolveActionKeys(Unmapped, Contexts, true)).ToString(),
+		UBoarInputDisplayLibrary::GetUnassignedLabel().ToString());
+	TestTrue(TEXT("Actionが無ければ空"), UBoarInputDisplayLibrary::ResolveActionKeys(nullptr, Contexts, true).IsEmpty());
+	TestEqual(TEXT("UIの決定は○"), UBoarInputDisplayLibrary::GetKeyLabel(EKeys::Gamepad_FaceButton_Right).ToString(), FString(TEXT("○")));
+	TestFalse(TEXT("未対応のキーも空欄にしない"), UBoarInputDisplayLibrary::GetKeyLabel(EKeys::F7).IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarTutorialReentrancyTest, "REBoarGetch.Spec.Tutorial.Reentrancy",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FBoarTutorialReentrancyTest::RunTest(const FString& Parameters)
+{
+	using namespace TutorialTests;
+	const FTutorialInstance Fixture;
+	UBoarGameInstance* Instance = Fixture.Instance;
+	const FName Old(TEXT("Tutorial.Test.BeforeReset"));
+	const FName New(TEXT("Tutorial.Test.DuringReset"));
+
+	// 初期化の通知の中で別の確認を保存しても、初期化前のIDを新しい進行へ載せ直さない。
+	TestTrue(TEXT("初期化前の確認"), Instance->SaveTutorialAcknowledged(Old));
+	bool bSavedInNotify = false;
+	const FDelegateHandle Handle = Instance->OnProgressChanged.AddLambda([&]
+	{
+		if (!bSavedInNotify)
+		{
+			bSavedInNotify = true;
+			Instance->SaveTutorialAcknowledged(New);
+		}
+	});
+	TestTrue(TEXT("初期化"), Instance->ResetProgress());
+	Instance->OnProgressChanged.Remove(Handle);
+	TestTrue(TEXT("通知の中で保存した"), bSavedInNotify);
+	TestFalse(TEXT("初期化前のIDは戻らない"), Instance->IsTutorialAcknowledged(Old));
+	TestTrue(TEXT("通知の中の確認は残る"), Instance->IsTutorialAcknowledged(New));
+	const UBoarSaveGame* Saved = Fixture.LoadSlot();
+	TestTrue(TEXT("ディスクにも初期化前のIDは無い"), Saved && !Saved->AcknowledgedTutorialIds.Contains(Old));
+
+	// 開発時の表示確認は、終えても確認済み・保存にしない。
+	const FPresenterWorld Scene(Fixture.World);
+	if (!TestTrue(TEXT("検証用のController"), Scene.IsValid()))
+		return false;
+	int32 Saves = 0;
+	Instance->OnProgressChanged.AddLambda([&Saves] { ++Saves; });
+	const FName Preview(TEXT("Tutorial.Dev.Preview"));
+	int32 PreviewHandle = 0;
+	Scene.Tutorial->OnPresentationRequested.AddLambda([&PreviewHandle](const FBoarTutorialDefinition&, int32 InHandle) { PreviewHandle = InHandle; });
+	TestTrue(TEXT("表示確認を受付"), Scene.Tutorial->RequestPreview(MakeDefinition(Preview)));
+	TestTrue(TEXT("表示確認を正常終了"), PreviewHandle != 0 && Scene.Tutorial->NotifyPresentationFinished(PreviewHandle));
+	TestFalse(TEXT("表示確認は確認済みにしない"), Instance->IsTutorialAcknowledged(Preview));
+	TestEqual(TEXT("表示確認では保存しない"), Saves, 0);
 	return true;
 }
 

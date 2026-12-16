@@ -59,6 +59,16 @@ const FBoarTutorialDefinition* UBoarTutorialComponent::FindDefinition(FName Tuto
 	return Catalog->FindDefinition(TutorialId);
 }
 
+const FBoarTutorialDefinition* UBoarTutorialComponent::ResolveDefinition(const FQueuedRequest& Request) const
+{
+	return Request.PreviewDefinition ? Request.PreviewDefinition.Get() : FindDefinition(Request.TutorialId);
+}
+
+bool UBoarTutorialComponent::IsQueued(FName TutorialId) const
+{
+	return Queue.ContainsByPredicate([TutorialId](const FQueuedRequest& Queued) { return Queued.TutorialId == TutorialId; });
+}
+
 bool UBoarTutorialComponent::IsScopeValid(const FBoarTutorialDefinition& Definition) const
 {
 	const UWorld* World = GetWorld();
@@ -102,14 +112,15 @@ bool UBoarTutorialComponent::IsRequestValid(const FQueuedRequest& Request) const
 	if (!Instance || !Instance->IsAutoTutorialEnabled())
 		return false;
 
-	const FBoarTutorialDefinition* Definition = FindDefinition(Request.TutorialId);
+	const FBoarTutorialDefinition* Definition = ResolveDefinition(Request);
 	if (!Definition || !Definition->IsUsable())
 		return false;
 
 	// 確認型は確認済みで、実践型は実践完了で役目を終える（実践型は説明を閉じただけでは終わらない）。
-	const bool bDone = Definition->Completion == EBoarTutorialCompletion::Practice
+	// 開発時の表示確認は保存しないので、確認済みかどうかも見ない。
+	const bool bDone = !Request.PreviewDefinition && (Definition->Completion == EBoarTutorialCompletion::Practice
 		? Instance->IsTutorialCompleted(Request.TutorialId)
-		: Instance->IsTutorialAcknowledged(Request.TutorialId);
+		: Instance->IsTutorialAcknowledged(Request.TutorialId));
 	if (bDone || !IsScopeValid(*Definition))
 		return false;
 
@@ -123,8 +134,7 @@ bool UBoarTutorialComponent::RequestTutorial(FName TutorialId, FBoarTutorialCond
 		return false;
 
 	// 同じ説明の多重登録を防ぐ。表示中と表示待ちのどちらにあっても新しく受け付けない。
-	if (ActiveTutorialId == TutorialId
-		|| Queue.ContainsByPredicate([TutorialId](const FQueuedRequest& Queued) { return Queued.TutorialId == TutorialId; }))
+	if (ActiveTutorialId == TutorialId || IsQueued(TutorialId))
 		return false;
 
 	FQueuedRequest Request;
@@ -134,11 +144,59 @@ bool UBoarTutorialComponent::RequestTutorial(FName TutorialId, FBoarTutorialCond
 	if (!IsRequestValid(Request))
 		return false;
 
+	// 条件の実行中に同じIDが再入で登録された場合も、二重に積まない。
+	if (ActiveTutorialId == TutorialId || IsQueued(TutorialId))
+		return false;
+
 	Request.Priority = FindDefinition(TutorialId)->Priority;
 	Request.Sequence = NextSequence++;
 	Queue.Add(MoveTemp(Request));
 	PresentNext();
 	return true;
+}
+
+#if !UE_BUILD_SHIPPING
+bool UBoarTutorialComponent::RequestPreview(const FBoarTutorialDefinition& Definition)
+{
+	if (Definition.TutorialId.IsNone() || ActiveTutorialId == Definition.TutorialId || IsQueued(Definition.TutorialId))
+		return false;
+
+	FQueuedRequest Request;
+	Request.TutorialId = Definition.TutorialId;
+	Request.PreviewDefinition = MakeShared<const FBoarTutorialDefinition>(Definition);
+	if (!IsRequestValid(Request))
+		return false;
+
+	Request.Priority = Definition.Priority;
+	Request.Sequence = NextSequence++;
+	Queue.Add(MoveTemp(Request));
+	PresentNext();
+	return true;
+}
+#endif
+
+void UBoarTutorialComponent::RemoveInvalidRequests()
+{
+	// 条件はGameplay側の関数なので、その中から要求・取消が再入し得る。参照を持ったまま条件を実行せず、
+	// 写しで確かめてから受付順（Sequence）で探し直して取り除く。
+	TArray<uint64> Sequences;
+	for (const FQueuedRequest& Queued : Queue)
+		Sequences.Add(Queued.Sequence);
+
+	for (const uint64 Sequence : Sequences)
+	{
+		auto Matches = [Sequence](const FQueuedRequest& Queued) { return Queued.Sequence == Sequence; };
+		const FQueuedRequest* Found = Queue.FindByPredicate(Matches);
+		if (!Found)
+			continue;
+
+		const FQueuedRequest Copy = *Found;
+		if (IsRequestValid(Copy))
+			continue;
+
+		UE_LOG(LogREBoarGetch, Log, TEXT("[Tutorial] %s は表示の条件を満たさなくなったため破棄しました。"), *Copy.TutorialId.ToString());
+		Queue.RemoveAll(Matches);
+	}
 }
 
 void UBoarTutorialComponent::PresentNext()
@@ -148,16 +206,25 @@ void UBoarTutorialComponent::PresentNext()
 		return;
 
 	TGuardValue<bool> PresentingGuard(bPresenting, true);
+	bStopPresenting = false;
 
 	// 表示側が未接続なら表示を始めず、要求は表示待ちのまま残す（確認済みにもしない）。
-	while (!Active.IsSet() && OnPresentationRequested.IsBound())
+	while (!Active.IsSet() && OnPresentationRequested.IsBound() && !bStopPresenting)
 	{
+		// 待っている間に確認済み・条件の消失・OFF・場所の変化があり得るため、選ぶ前に有効な要求だけにする。
+		// 今は出せない（演出中など）が条件を満たしている要求は、捨てずに残して表示側の復帰を待つ。
+		RemoveInvalidRequests();
+
 		int32 Next = INDEX_NONE;
 		for (int32 Index = 0; Index < Queue.Num(); ++Index)
 		{
 			const FQueuedRequest& Candidate = Queue[Index];
-			if (Next == INDEX_NONE || Candidate.Priority > Queue[Next].Priority
-				|| (Candidate.Priority == Queue[Next].Priority && Candidate.Sequence < Queue[Next].Sequence))
+			if (Next != INDEX_NONE && (Candidate.Priority < Queue[Next].Priority
+				|| (Candidate.Priority == Queue[Next].Priority && Candidate.Sequence > Queue[Next].Sequence)))
+				continue;
+
+			const FBoarTutorialDefinition* Definition = ResolveDefinition(Candidate);
+			if (Definition && (!CanPresent.IsBound() || CanPresent.Execute(*Definition)))
 				Next = Index;
 		}
 
@@ -167,19 +234,20 @@ void UBoarTutorialComponent::PresentNext()
 		FQueuedRequest Request = MoveTemp(Queue[Next]);
 		Queue.RemoveAt(Next);
 
-		// 待っている間に確認済み・条件の消失・OFF・場所の変化があり得るため、表示の直前に確かめ直す。
+		// 選んだ後に条件を実行し直すのは、選ぶまでの間（表示側の問い合わせ）に状況が変わっていないかの確認。
 		if (!IsRequestValid(Request))
 		{
 			UE_LOG(LogREBoarGetch, Log, TEXT("[Tutorial] %s は表示の条件を満たさなくなったため破棄しました。"), *Request.TutorialId.ToString());
 			continue;
 		}
 
-		const FBoarTutorialDefinition Definition = *FindDefinition(Request.TutorialId);
+		const FBoarTutorialDefinition Definition = *ResolveDefinition(Request);
 		ActiveTutorialId = Request.TutorialId;
 		ActivePresentationHandle = ++LastPresentationHandle;
 		Active = MoveTemp(Request);
 
 		// 表示を要求しただけでは確認済みにしない。表示側からの正常終了を待つ。
+		// 通知の中で表示側が同期的に終了・中断・次の要求をしても、状態は通知前に確定済みなので、続きはこのループが拾う。
 		OnPresentationRequested.Broadcast(Definition, ActivePresentationHandle);
 	}
 }
@@ -205,15 +273,21 @@ bool UBoarTutorialComponent::NotifyPresentationFinished(int32 PresentationHandle
 		return false;
 
 	// 確認型は正常に閉じた時点で確認済み。実践型は閉じただけでは完了にしない（成功通知はReportPracticeCompleted）。
+	// 開発時の表示確認は保存しない。
 	const FName TutorialId = ActiveTutorialId;
-	const FBoarTutorialDefinition* Definition = FindDefinition(TutorialId);
-	if (Definition && Definition->Completion != EBoarTutorialCompletion::Practice)
+	const FBoarTutorialDefinition* Definition = ResolveDefinition(Active.GetValue());
+	if (Definition && !Active->PreviewDefinition && Definition->Completion != EBoarTutorialCompletion::Practice)
 	{
+		// 保存の成否は確認の事実と別。失敗時はGameInstanceが保存待ちとして持ち、次の保存で書く。
 		if (UBoarGameInstance* Instance = GetBoarGameInstance())
 			Instance->SaveTutorialAcknowledged(TutorialId);
 	}
 
-	EndActive(EBoarTutorialEndReason::Finished);
+	// 保存の通知（進行の変更）の中から同じ表示が終了・中断され、次の表示が始まっている場合がある。
+	// そのときは新しい表示を誤って閉じないよう、ここでは何もしない（確認の記録は済んでいる）。
+	if (Active.IsSet() && ActivePresentationHandle == PresentationHandle)
+		EndActive(EBoarTutorialEndReason::Finished);
+
 	PresentNext();
 	return true;
 }
@@ -227,8 +301,13 @@ bool UBoarTutorialComponent::NotifyPresentationInterrupted(int32 PresentationHan
 	EndActive(EBoarTutorialEndReason::Interrupted);
 
 	// 中断は正常終了ではないので確認済みにしない。戻すときは元の受付順のまま待たせ、表示側の再開（PresentNext）を待つ。
-	if (bRequeue)
+	// 終了通知の中から同じIDが新しく要求されていれば、そちらを残す。
+	if (bRequeue && ActiveTutorialId != Interrupted.TutorialId && !IsQueued(Interrupted.TutorialId))
 		Queue.Add(MoveTemp(Interrupted));
+
+	// 表示要求の通知の中から戻された場合、同じPresentNextの中で出し直し続けないようにする。
+	if (bRequeue && bPresenting)
+		bStopPresenting = true;
 
 	return true;
 }
@@ -238,9 +317,11 @@ bool UBoarTutorialComponent::ReportPracticeCompleted(FName TutorialId)
 	if (TutorialId.IsNone())
 		return false;
 
-	// 実際の成功は表示設定と無関係の事実なので、OFFでも記録する。
+	// 実際の成功は表示設定と無関係の事実なので、OFFでも記録する。開発時の表示確認の項目は保存しない。
+	const bool bPreview = (Active.IsSet() && ActiveTutorialId == TutorialId && Active->PreviewDefinition)
+		|| Queue.ContainsByPredicate([TutorialId](const FQueuedRequest& Queued) { return Queued.TutorialId == TutorialId && Queued.PreviewDefinition; });
 	UBoarGameInstance* Instance = GetBoarGameInstance();
-	const bool bSaved = Instance && Instance->SaveTutorialCompleted(TutorialId);
+	const bool bSaved = !bPreview && Instance && Instance->SaveTutorialCompleted(TutorialId);
 
 	Queue.RemoveAll([TutorialId](const FQueuedRequest& Queued) { return Queued.TutorialId == TutorialId; });
 	if (ActiveTutorialId == TutorialId)
@@ -271,9 +352,15 @@ void UBoarTutorialComponent::CancelAll(EBoarTutorialEndReason Reason)
 
 void UBoarTutorialComponent::RevalidateRequests()
 {
-	Queue.RemoveAll([this](const FQueuedRequest& Queued) { return !IsRequestValid(Queued); });
+	RemoveInvalidRequests();
 
-	if (Active.IsSet() && !IsRequestValid(Active.GetValue()))
+	if (!Active.IsSet())
+		return;
+
+	// 条件の実行中に表示中が入れ替わり得るため、確かめた表示と同じHandleのときだけ終える。
+	const int32 Handle = ActivePresentationHandle;
+	const FQueuedRequest Copy = Active.GetValue();
+	if (!IsRequestValid(Copy) && Active.IsSet() && ActivePresentationHandle == Handle)
 	{
 		EndActive(EBoarTutorialEndReason::Invalidated);
 		PresentNext();

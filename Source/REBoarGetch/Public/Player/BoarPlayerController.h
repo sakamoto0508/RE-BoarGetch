@@ -23,6 +23,9 @@ class UGadgetComponent;
 class ABoarPlayerCharacter;
 struct FStageRunData;
 
+/** 最後に使った入力機器（ゲームパッドかどうか）が変わった通知。UIの操作表記の切り替えに使います。 */
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnBoarInputDeviceChanged, bool /*bGamepad*/);
+
 // ローカルプレイヤーの入力と画面UIを仲介するControllerです。
 // Enhanced InputのActionを受け取り、実際の移動・ジャンプ・ガジェット処理は
 // Possess中のABoarPlayerCharacterへ委譲します。また、Character/GameModeの変更通知を
@@ -66,12 +69,29 @@ public:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Tutorial")
 	TObjectPtr<class UBoarTutorialComponent> Tutorial;
+	/**
+	 * チュートリアルの表示側です。表示要求を受けてWidgetを出し、停止型ならUIFlowへ停止理由を要求し、確認入力・時間経過で終了を返します。
+	 * 確認済みの保存や表示の要否はTutorialが、停止・入力モードはUIFlowが決めます。
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Tutorial")
+	TObjectPtr<class UBoarTutorialPresenterComponent> TutorialPresenter;
 	/** 最後のキー入力がゲームパッドだったか。UIの操作表記（PlayStation式／キーボード）の切り替えにだけ使い、入力処理は変えません。 */
 	UFUNCTION(BlueprintPure, Category = "Input")
 	bool WasLastInputGamepad() const { return bLastInputGamepad; }
 
 	/** UI側（UI Only入力中のWidget）で受けた入力機器を記録します。 */
-	void NotifyInputDevice(bool bGamepad) { bLastInputGamepad = bGamepad; }
+	void NotifyInputDevice(bool bGamepad);
+	/** 入力機器が変わった通知（変わったときだけ）。 */
+	FOnBoarInputDeviceChanged OnInputDeviceChanged;
+	/**
+	 * 操作の表記に使うMapping Contextを、有効なもの→優先度の高いものの順に返します。
+	 * Pause中に外れているGameplay用Contextも含めるので、Pause中でも通常操作の説明に使えます。
+	 */
+	void GetInputDisplayContexts(TArray<const UInputMappingContext*>& OutContexts) const;
+	/** Stage進行・到着演出などによるGameplay入力の停止中か（Menuによる停止は含みません）。 */
+	bool IsGameplayInputBlocked() const { return bGameplayInputBlocked; }
+	/** Level遷移を要求済みか。 */
+	bool IsLevelTransitionRequested() const { return bLevelTransitionRequested; }
 	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
 	/** 勝利演出中に通常HUDを隠します。 */
 	void SetPlayerHUDHidden(bool bHideHUD);

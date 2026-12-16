@@ -142,8 +142,8 @@ private:
 	friend class UBoarUIAuthoringLibrary;
 	/**
 	 * 候補をディスクへ保存し、成功したときだけ正本として公開します。
-	 * bIncludeUnsavedTutorialは、保存待ちのTutorialの確認・完了を候補へ加えるか（加えて保存できたら保存待ちを空にする）。
-	 * 進行の初期化だけは古い確認を混ぜないようfalseで呼びます。
+	 * bIncludeUnsavedTutorialは、保存待ちのTutorialの確認・完了を候補へ加えるか。進行の初期化だけは古い確認を混ぜないようfalseで呼びます。
+	 * どちらでも保存に成功したら、購読者へ通知する前に保存待ちを空にします（加えた分は書けた・初期化では捨てる）。失敗時は残します。
 	 */
 	bool SaveCandidate(UBoarSaveGame* Candidate, bool bIncludeUnsavedTutorial = true);
 	/** SaveTutorialAcknowledged・SaveTutorialCompletedの共通処理。bCompletedで記録先の集合を選びます。 */

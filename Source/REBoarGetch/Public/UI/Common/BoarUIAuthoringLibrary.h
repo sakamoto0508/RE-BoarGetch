@@ -197,6 +197,19 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
 	static int32 PlayVerificationFeedback(UUserWidget* Widget, FName Tag);
 
+	/** 確認用：Tutorialの表示の終了演出を始めます（Style 0=正常終了 1=実践成功 2=中断）。撮影で出現から終了までを連続で描くためです。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|UI Authoring")
+	static bool HideVerificationTutorial(UUserWidget* Widget, uint8 Style);
+
+	/**
+	 * 検証用：Tutorialの共通表示（UBoarTutorialWidget）へ内容を差し込んで表示状態にします（オフスクリーン撮影用）。
+	 * FocusOwnerを渡すと、Tutorial表示をFocusOwnerのRoot Canvasへ全面で重ね、FocusOwner内のFocusWidgetNameを強調します
+	 * （Menuと強調を1枚で撮影するため。撮影はFocusOwnerを描画します）。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool ShowVerificationTutorial(UUserWidget* Widget, uint8 Presentation, const FText& Message, const FText& InputLabel,
+		const FText& ConfirmLabel, bool bConfirmWithMouse, bool bConfirmable, bool bDimBackground, UUserWidget* FocusOwner, FName FocusWidgetName);
+
 	/** 検証用：引数の無いUFUNCTION（NextStageなど）をWidgetで呼び出します。見つからなければfalse。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
 	static bool CallVerificationFunction(UObject* Target, FName FunctionName);

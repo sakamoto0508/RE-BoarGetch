@@ -59,6 +59,8 @@
 #include "UI/Gameplay/CageHealthWidget.h"
 #include "Components/WidgetComponent.h"
 #include "Widgets/SOverlay.h"
+#include "Components/CanvasPanel.h"
+#include "UI/Tutorial/BoarTutorialWidget.h"
 #include "Widgets/Images/SImage.h"
 #include "Engine/Texture2D.h"
 #include "UObject/StrongObjectPtr.h"
@@ -620,6 +622,62 @@ int32 UBoarUIAuthoringLibrary::AddVerificationEntries(UUserWidget* Widget, FName
 int32 UBoarUIAuthoringLibrary::PlayVerificationFeedback(UUserWidget* Widget, FName Tag)
 {
 	return UBoarCRTFeedbackLibrary::PlayCRTFeedback(Widget, Tag);
+}
+
+bool UBoarUIAuthoringLibrary::HideVerificationTutorial(UUserWidget* Widget, uint8 Style)
+{
+	auto* Tutorial = Cast<UBoarTutorialWidget>(Widget);
+	if (!Tutorial || Style > static_cast<uint8>(EBoarTutorialHideStyle::Abort))
+		return false;
+
+	Tutorial->HidePresentation(static_cast<EBoarTutorialHideStyle>(Style));
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::ShowVerificationTutorial(UUserWidget* Widget, uint8 Presentation, const FText& Message, const FText& InputLabel,
+	const FText& ConfirmLabel, bool bConfirmWithMouse, bool bConfirmable, bool bDimBackground, UUserWidget* FocusOwner, FName FocusWidgetName)
+{
+	auto* Tutorial = Cast<UBoarTutorialWidget>(Widget);
+	if (!Tutorial || Presentation > static_cast<uint8>(EBoarTutorialPresentation::MenuFocus))
+		return false;
+
+	FBoarTutorialWidgetContent Content;
+	Content.Definition.Presentation = static_cast<EBoarTutorialPresentation>(Presentation);
+	Content.Definition.Message = Message;
+	Content.InputLabel = InputLabel;
+	Content.ConfirmLabel = ConfirmLabel;
+	Content.bConfirmWithMouse = bConfirmWithMouse;
+	Content.bConfirmable = bConfirmable;
+	Content.bDimBackground = bDimBackground;
+
+	if (FocusOwner)
+	{
+		// Root（SafeZoneなど）の下の最初のCanvasへ重ねる。
+		UCanvasPanel* Canvas = nullptr;
+		if (FocusOwner->WidgetTree)
+			FocusOwner->WidgetTree->ForEachWidget([&Canvas](UWidget* Candidate)
+			{
+				if (!Canvas)
+					Canvas = Cast<UCanvasPanel>(Candidate);
+			});
+		UWidget* Target = FocusOwner->WidgetTree ? FocusOwner->WidgetTree->FindWidget(FocusWidgetName) : nullptr;
+		if (!Canvas || !Target)
+			return false;
+
+		if (Tutorial->GetParent() != Canvas)
+		{
+			UCanvasPanelSlot* Slot = Canvas->AddChildToCanvas(Tutorial);
+			Slot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
+			Slot->SetOffsets(FMargin(0.f));
+			Slot->SetZOrder(1000);
+		}
+		Content.FocusTarget = Target;
+		// 撮影ではViewportへ追加しないため、強調の対象の表示判定からViewportの条件を外す。
+		Tutorial->SetFocusRequiresViewport(false);
+	}
+
+	Tutorial->ShowPresentation(Content);
+	return true;
 }
 
 bool UBoarUIAuthoringLibrary::CallVerificationFunction(UObject* Target, FName FunctionName)

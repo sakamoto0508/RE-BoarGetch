@@ -32,6 +32,7 @@
 #include "Audio/BoarAudioManagerSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Tutorial/BoarTutorialComponent.h"
+#include "Tutorial/BoarTutorialPresenterComponent.h"
 
 ABoarPlayerController::ABoarPlayerController()
 {
@@ -44,6 +45,7 @@ ABoarPlayerController::ABoarPlayerController()
 	HUDPresenter = CreateDefaultSubobject<UBoarHUDPresenterComponent>(TEXT("HUDPresenter"));
 	GameplayCamera = CreateDefaultSubobject<UBoarGameplayCameraComponent>(TEXT("GameplayCamera"));
 	Tutorial = CreateDefaultSubobject<UBoarTutorialComponent>(TEXT("Tutorial"));
+	TutorialPresenter = CreateDefaultSubobject<UBoarTutorialPresenterComponent>(TEXT("TutorialPresenter"));
 }
 
 void ABoarPlayerController::BeginPlay()
@@ -144,6 +146,10 @@ void ABoarPlayerController::OnUnPossess()
 
 void ABoarPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	// Tutorialの表示（停止理由・確認入力・Widget）を先に片付け、UIFlowのPause解除と順序が入れ替わっても残らないようにする。
+	if (TutorialPresenter)
+		TutorialPresenter->Shutdown();
+
 	if (UIFlow)
 		UIFlow->Shutdown();
 
@@ -807,7 +813,10 @@ void ABoarPlayerController::AddOwnedMappingContext(UInputMappingContext* Context
 	if (!Subsystem || !Context || Subsystem->HasMappingContext(Context))
 		return;
 
-	Subsystem->AddMappingContext(Context, Priority);
+	// 追加の時点で押されていたキーは、一度離すまでどのActionにも入れない（押しっぱなしで追加先の操作が誤って始まらない）。
+	FModifyContextOptions Options;
+	Options.bIgnoreAllPressedKeysUntilRelease = true;
+	Subsystem->AddMappingContext(Context, Priority, Options);
 	OwnedMappingContexts.AddUnique(Context);
 }
 
@@ -818,7 +827,12 @@ void ABoarPlayerController::RemoveOwnedMappingContext(UInputMappingContext* Cont
 
 	const ULocalPlayer* LocalPlayer = GetLocalPlayer();
 	if (auto* Subsystem = LocalPlayer ? LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr)
-		Subsystem->RemoveMappingContext(Context);
+	{
+		// 外した時点で押されていたキー（停止型Tutorialを閉じた左クリックなど）は、一度離すまで下位のGameplay操作へ渡さない。
+		FModifyContextOptions Options;
+		Options.bIgnoreAllPressedKeysUntilRelease = true;
+		Subsystem->RemoveMappingContext(Context, Options);
+	}
 }
 
 void ABoarPlayerController::OpenFacilityMenu(bool bArchive)
@@ -883,6 +897,32 @@ bool ABoarPlayerController::IsPauseMenuOpen() const
 // ゲーム入力の機器だけを記録し、処理は通常どおり親へ渡します（Gameplayの入力挙動は変えません）。
 bool ABoarPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
-	bLastInputGamepad = Params.Key.IsGamepadKey();
+	NotifyInputDevice(Params.Key.IsGamepadKey());
 	return Super::InputKey(Params);
+}
+
+void ABoarPlayerController::NotifyInputDevice(bool bGamepad)
+{
+	if (bLastInputGamepad == bGamepad)
+		return;
+
+	bLastInputGamepad = bGamepad;
+	OnInputDeviceChanged.Broadcast(bGamepad);
+}
+
+void ABoarPlayerController::GetInputDisplayContexts(TArray<const UInputMappingContext*>& OutContexts) const
+{
+	// BoarInputPriorityの高い順（UI > Facility > Global > Default）。現在有効なContextの割り当てを先に見せる。
+	const UInputMappingContext* const Known[] = {UIMappingContext, FacilityMappingContext, GlobalMappingContext, DefaultMappingContext};
+
+	TArray<const UInputMappingContext*> Inactive;
+	for (const UInputMappingContext* Context : Known)
+	{
+		if (!Context)
+			continue;
+		const bool bActive = OwnedMappingContexts.Contains(Context);
+		(bActive ? OutContexts : Inactive).AddUnique(Context);
+	}
+
+	OutContexts.Append(Inactive);
 }

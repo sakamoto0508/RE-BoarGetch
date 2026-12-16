@@ -19,6 +19,8 @@ namespace CRTFeedbackTags
 	inline const FName Equip(TEXT("Equip"));
 	/** 設定値を変更した（連続して変わるので、発光だけに使い信号の乱れには使いません）。 */
 	inline const FName Change(TEXT("Change"));
+	/** Tutorialの説明の表示開始・終了（研究所からの通信の受信と切断）。 */
+	inline const FName TutorialSignal(TEXT("TutorialSignal"));
 
 	/**
 	 * 画面のC++が送るタグか。WBPのFeedbackTagsがこれ以外なら、打ち間違いとして警告します。
@@ -31,7 +33,8 @@ namespace CRTFeedbackTags
 		if (Base.Split(TEXT("."), &Left, nullptr))
 			Base = Left;
 		const FName BaseName(*Base);
-		return BaseName == Select || BaseName == Unlock || BaseName == Assign || BaseName == Equip || BaseName == Change;
+		return BaseName == Select || BaseName == Unlock || BaseName == Assign || BaseName == Equip || BaseName == Change
+			|| BaseName == TutorialSignal;
 	}
 }
 

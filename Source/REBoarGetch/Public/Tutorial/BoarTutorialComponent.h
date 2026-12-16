@@ -18,6 +18,12 @@ DECLARE_MULTICAST_DELEGATE_TwoParams(FOnBoarTutorialPresentationRequested, const
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnBoarTutorialPresentationEnded, FName /*TutorialId*/, int32 /*PresentationHandle*/, EBoarTutorialEndReason /*Reason*/);
 
 /**
+ * 表示側が「今この説明を画面に出せるか」を答えます（演出中・Menu中・強調対象が無いなど）。出せない要求は捨てずに表示待ちへ残します。
+ * 表示待ちを選ぶ途中で呼ばれるため、答えるだけにして、この中から要求・終了・中断を呼ばないでください。
+ */
+DECLARE_DELEGATE_RetVal_OneParam(bool, FBoarTutorialPresentableQuery, const FBoarTutorialDefinition& /*Definition*/);
+
+/**
  * ローカルプレイヤーのチュートリアル表示要求を受け付け、優先度順の表示待ちと表示中の1件を管理します。
  * Gameplay側は意味のある出来事（初捕獲・解放確定など）を受けて RequestTutorial を呼び、表示の要否判断はここで行います。
  * 確認済み・完了済みの正本はGameInstance（SaveGame）にあり、ここではキャッシュしません。表示待ち・表示中はRuntime専用でLevelをまたぎません。
@@ -35,6 +41,8 @@ public:
 	FOnBoarTutorialPresentationRequested OnPresentationRequested;
 	/** 表示中の説明が終わった通知。 */
 	FOnBoarTutorialPresentationEnded OnPresentationEnded;
+	/** 表示側が今出せるかの問い合わせ。未Bindなら常に出せるとみなします。 */
+	FBoarTutorialPresentableQuery CanPresent;
 
 	/**
 	 * 説明の表示を要求します。受け付けた（表示を始めた、または表示待ちに入れた）ときtrue。
@@ -71,6 +79,16 @@ public:
 	int32 GetActivePresentationHandle() const { return ActivePresentationHandle; }
 	/** 表示待ちのTutorialIdを、表示する順に返します。 */
 	TArray<FName> GetQueuedTutorialIds() const;
+	/** 表示待ちがあるか。表示側は、あるときだけ表示できる状態への復帰を見張ります。 */
+	bool HasQueuedRequests() const { return !Queue.IsEmpty(); }
+
+#if !UE_BUILD_SHIPPING
+	/**
+	 * 開発時の表示確認用。Catalogを通さず定義を直接表示待ちへ入れます。確認済み・完了済みの判定と保存を一切行わないため、
+	 * 何度でも表示でき、通常プレイの進捗に混ざりません。自動表示OFF・場所・優先度・表示側の可否は通常どおり適用します。
+	 */
+	bool RequestPreview(const FBoarTutorialDefinition& Definition);
+#endif
 
 protected:
 	virtual void BeginPlay() override;
@@ -78,6 +96,7 @@ protected:
 
 private:
 	friend class FBoarTutorialQueueTest;
+	friend class FBoarTutorialPresenterTest;
 
 	/** 表示待ちの1件。表示の直前に条件を確かめ直すため、要求時の条件も持ちます。 */
 	struct FQueuedRequest
@@ -89,6 +108,8 @@ private:
 		FBoarTutorialCondition Condition;
 		/** 条件付きで要求されたか。結び付けたUObjectが破棄されると条件は未Bindになり、そのときは条件を失ったとみなします。 */
 		bool bHasCondition = false;
+		/** 開発時の表示確認の定義。設定されていればCatalogを引かず、確認済みの判定・保存もしません。 */
+		TSharedPtr<const FBoarTutorialDefinition> PreviewDefinition;
 	};
 
 	/** 全チュートリアルの定義。PlayerControllerのBlueprintで設定します。未設定なら要求を受け付けません。 */
@@ -105,12 +126,19 @@ private:
 	uint64 NextSequence = 0;
 	/** PresentNextの処理中。表示側が同期的に終了を返したときの再入を、外側のループに任せます。 */
 	bool bPresenting = false;
+	/** PresentNextの処理中に、表示要求の通知の中から表示待ちへ戻された。同じ処理の中で出し直し続けないよう、ループを抜けます。 */
+	bool bStopPresenting = false;
 	/** 定義未設定の報告済み。要求のたびにログを出さないようにします。 */
 	mutable bool bMissingCatalogReported = false;
 	FDelegateHandle AutoTutorialChangedHandle;
 
 	UBoarGameInstance* GetBoarGameInstance() const;
 	const FBoarTutorialDefinition* FindDefinition(FName TutorialId) const;
+	/** 要求の定義（開発時の表示確認ならその定義、通常はCatalogの定義）。 */
+	const FBoarTutorialDefinition* ResolveDefinition(const FQueuedRequest& Request) const;
+	/** 表示待ちから、条件を満たさなくなった要求を取り除きます。条件の中から再入して表示待ちが変わっても壊れないよう、1件ずつ確かめます。 */
+	void RemoveInvalidRequests();
+	bool IsQueued(FName TutorialId) const;
 	/** 自動表示ON・定義あり・未確認／未完了・場所・条件のすべてを満たすか。 */
 	bool IsRequestValid(const FQueuedRequest& Request) const;
 	/** 定義の場所区分（Stage・Facility）とScopeIdが現在のWorldに合うか。 */

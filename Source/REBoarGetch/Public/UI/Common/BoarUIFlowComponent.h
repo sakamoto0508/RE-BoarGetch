@@ -15,6 +15,21 @@ class UBoarSettingsWidget;
 class UBoarEncyclopediaWidget;
 class UBoarConfirmationWidget;
 class UBoarArchiveSelectionWidget;
+class UInputMappingContext;
+
+/**
+ * Gameplayを止めている理由です。WorldのPause（PlayerController::SetPause）はUIFlowが1つだけ持ち、理由が1つでも残る間は解除しません。
+ * 片方の画面を閉じても、もう片方の停止まで解けないようにするためです。取得していない理由は解除しません。
+ */
+enum class EBoarPauseReason : uint8
+{
+	None = 0,
+	/** 通常のPause Menu（設定・装備などの子画面を含む）。 */
+	PauseMenu = 1 << 0,
+	/** 停止型のTutorial説明。 */
+	Tutorial = 1 << 1,
+};
+ENUM_CLASS_FLAGS(EBoarPauseReason);
 
 /** ローカルメニューの生成・親子関係・フォーカス・入力切替を管理します。ステージ終了UIはControllerが担当します。 */
 UCLASS()
@@ -78,7 +93,54 @@ class REBOARGETCH_API UBoarUIFlowComponent : public UActorComponent
 	void CloseStageSelection(UUserWidget* Menu, bool bLevelEnding);
 	bool IsStageSelectionOpen() const { return StageSelectionMenu != nullptr; }
 
+	/** 入力・画面を持つMenu（Pause・設定・装備・図鑑・施設メニュー・確認・ステージ選択）のどれかが開いているか。 */
+	bool HasOpenMenu() const;
+	/** この理由でGameplayを止めているか。 */
+	bool HoldsPause(EBoarPauseReason Reason) const { return EnumHasAnyFlags(HeldPauseReasons, Reason); }
+	/** 停止型のTutorial説明がGameplayを止めているか。 */
+	bool IsTutorialPausing() const { return TutorialWidget != nullptr && bTutorialPauses; }
+	/**
+	 * Tutorialの表示に伴う停止・入力状態を引き受けます（Widgetの生成・表示・閉じる判断は表示側）。
+	 * bPauseGameplayなら停止理由Tutorialを取得し、Gameplay入力を止めて説明へ入力を向けます。取得できなければ何も変えずにfalse。
+	 * 非停止型では入力モード・Gameplay Mappingを変えず、ConfirmContext（確認入力）だけを高い優先度で足します。
+	 */
+	bool BeginTutorialPresentation(UUserWidget* Widget, bool bPauseGameplay, UInputMappingContext* ConfirmContext);
+	/** BeginTutorialPresentationで引き受けた状態を戻します（冪等）。自分の停止理由だけを解放し、他のMenu・Stage終了の入力状態は変えません。 */
+	void EndTutorialPresentation(UUserWidget* Widget);
+	/**
+	 * 停止型Tutorialの表示中に、停止を途切れさせずに通常Pauseを開きます（必要ならLoadoutも）。
+	 * Pause Menuの停止理由を先に取得するので、呼び出し側がこの後Tutorialを閉じてもGameplayは再開しません。
+	 */
+	bool OpenPauseMenuFromTutorial(bool bOpenLoadout);
+
   private:
+	friend class FBoarTutorialPauseTest;
+	friend class FBoarTutorialPresenterTest;
+
+	/** 現在取得している停止理由。 */
+	EBoarPauseReason HeldPauseReasons = EBoarPauseReason::None;
+	/**
+	 * 停止理由を取得します。最初の理由でWorldをPauseします。UIFlow以外の停止（取得していないPause）中は重ねずにfalse。
+	 */
+	bool AcquirePause(EBoarPauseReason Reason);
+	/**
+	 * 停止理由を解放し、最後の理由ならWorldのPauseを解除します。取得していない理由なら何もしません。
+	 * 解除できなかった（別の停止が残る）とき、bKeepOnFailureなら理由を持ち続けてfalse（Pause Menuを残して再試行させる）。
+	 */
+	bool ReleasePause(EBoarPauseReason Reason, bool bKeepOnFailure);
+	/** Menuの開閉を表示側（Tutorial）へ知らせます。表示中の説明の継続・表示待ちの再開を判断させるためです。 */
+	void NotifyTutorialMenuChanged();
+
+	/** 表示中のTutorial（停止・入力を引き受けた画面）。表示と破棄は表示側が持ちます。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UUserWidget> TutorialWidget;
+	/** Tutorialの確認入力用に追加したMapping Context。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UInputMappingContext> TutorialConfirmContext;
+	/** 表示中のTutorialが停止型か。 */
+	bool bTutorialPauses = false;
+	/** OpenPauseMenuFromTutorialの処理中。Tutorial表示中でも通常Pauseを開いてよい唯一の経路です。 */
+	bool bTutorialHandOff = false;
 	/** Pause解除のコールバックから同じ画面を二重に閉じないための処理中フラグ。 */
 	bool bResumingPause = false;
 

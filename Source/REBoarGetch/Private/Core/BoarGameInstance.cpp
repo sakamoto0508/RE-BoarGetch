@@ -111,12 +111,10 @@ bool UBoarGameInstance::SaveCandidate(UBoarSaveGame* Candidate, bool bIncludeUns
 	const bool bNewUnlocks = !Progress || Candidate->UnlockedGadgetIds.Num() > Progress->UnlockedGadgetIds.Num();
 	Progress = Candidate;
 
-	// 保存待ちだった確認・完了は、この保存でディスクへ書けた。
-	if (bIncludeUnsavedTutorial)
-	{
-		UnsavedAcknowledgedTutorialIds.Reset();
-		UnsavedCompletedTutorialIds.Reset();
-	}
+	// 保存待ちだった確認・完了は、この保存でディスクへ書けた（初期化では捨てた）。
+	// 購読者への通知より前に空にする。通知の中で次の保存が走っても、初期化前のIDを新しい進行へ載せ直さない。
+	UnsavedAcknowledgedTutorialIds.Reset();
+	UnsavedCompletedTutorialIds.Reset();
 
 	// 新しい進行が元のスロットへ書けた時点で、退避の案内は役目を終える。
 	UnreadableSaveBackupName.Reset();
@@ -173,9 +171,8 @@ bool UBoarGameInstance::ResetProgress()
 	if (!SaveCandidate(CreateInitialProgress(), false))
 		return false;
 
-	// Progressの外にある、前の進行を前提にした一時的な選択も捨てる。失敗時は保存待ちの確認も含めて元のまま残す。
-	UnsavedAcknowledgedTutorialIds.Reset();
-	UnsavedCompletedTutorialIds.Reset();
+	// Progressの外にある、前の進行を前提にした一時的な選択も捨てる（保存待ちの確認はSaveCandidateが成功時に捨て済み）。
+	// 失敗時は保存待ちの確認も含めて元のまま残す。
 	ClearTestGadget();
 	OnArchiveDisplaysChanged.Broadcast();
 	UE_LOG(LogREBoarGetch, Log, TEXT("[Save] 進行データを初期状態に戻しました（スロット %s）。"), *SaveSlotName);
