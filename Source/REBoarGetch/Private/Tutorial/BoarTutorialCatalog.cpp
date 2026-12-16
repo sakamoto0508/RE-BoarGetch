@@ -67,6 +67,12 @@ void UBoarTutorialCatalog::CollectDefinitionErrors(const TArray<FBoarTutorialDef
 			if (Definition.Completion == EBoarTutorialCompletion::Confirm)
 				OutErrors.Add(FText::Format(NSLOCTEXT("BoarTutorial", "FocusConfirm", "{0}: Menu強調は確認入力をMenuの決定に譲るため、Practice（操作成功で完了）かTimedにしてください。"), Id));
 		}
+
+		// 閉じた後の画面への引継ぎは、確認入力で閉じる停止型だけが持てる（他の方式には閉じる入力が無い）。
+		if (Definition.AfterConfirm != EBoarTutorialConfirmAction::None
+			&& (Definition.Presentation == EBoarTutorialPresentation::MenuFocus || !Definition.bPausesGameplay
+				|| Definition.Completion != EBoarTutorialCompletion::Confirm))
+			OutErrors.Add(FText::Format(NSLOCTEXT("BoarTutorial", "AfterConfirm", "{0}: AfterConfirm は停止型（bPausesGameplay）の確認型（Confirm）の説明だけに設定できます。"), Id));
 	}
 }
 

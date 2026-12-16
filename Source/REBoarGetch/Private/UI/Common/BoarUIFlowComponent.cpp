@@ -82,6 +82,65 @@ bool UBoarUIFlowComponent::ReleasePause(EBoarPauseReason Reason, bool bKeepOnFai
 	return false;
 }
 
+void UBoarUIFlowComponent::SetLoadoutFocusTargets(bool bRegister)
+{
+	auto* PC = GetController();
+	UBoarTutorialPresenterComponent* Presenter = PC ? PC->TutorialPresenter.Get() : nullptr;
+	if (LoadoutWidget)
+		LoadoutWidget->OnTutorialTargetsChanged.RemoveAll(this);
+
+	// 強調は「装備画面」だけでなく「選ぶべき1項目」も指す。候補を選ぶ段階ではガジェットごとの項目（例：アミ）、
+	// 候補を先に選んで装備先を待つ段階ではスロットの一覧を登録する。項目は表示（AddToViewport）後の今のものを使う。
+	TArray<TPair<FName, TWeakObjectPtr<UWidget>>> Current;
+	if (bRegister && Presenter && LoadoutWidget)
+	{
+		FName PendingGadget;
+		if (UWidget* Slots = LoadoutWidget->GetPendingSlotsTarget(PendingGadget))
+		{
+			Current.Emplace(BoarTutorialFocusTarget::LoadoutSlotsFor(PendingGadget), Slots);
+		}
+		else
+		{
+			TArray<TPair<FName, UWidget*>> Entries;
+			LoadoutWidget->GetCandidateEntries(Entries);
+			for (const TPair<FName, UWidget*>& Entry : Entries)
+				Current.Emplace(BoarTutorialFocusTarget::LoadoutGadget(Entry.Key), Entry.Value);
+		}
+	}
+
+	// 新しい対象を先に登録してから古い対象を外す。外したときに中断された強調は、最後の通知で優先度順に出し直す。
+	bool bChanged = false;
+	for (const TPair<FName, TWeakObjectPtr<UWidget>>& Entry : Current)
+		if (!LoadoutItemTargets.Contains(Entry))
+		{
+			Presenter->RegisterFocusTarget(Entry.Key, Entry.Value.Get());
+			bChanged = true;
+		}
+	for (const TPair<FName, TWeakObjectPtr<UWidget>>& Old : LoadoutItemTargets)
+		if (Presenter && !Current.Contains(Old))
+		{
+			Presenter->UnregisterFocusTarget(Old.Key, Old.Value.Get());
+			bChanged = true;
+		}
+	LoadoutItemTargets = MoveTemp(Current);
+
+	if (!Presenter || !LoadoutWidget)
+		return;
+
+	if (bRegister)
+	{
+		Presenter->RegisterFocusTarget(BoarTutorialFocusTarget::LoadoutMenu, LoadoutWidget);
+		LoadoutWidget->OnTutorialTargetsChanged.AddUObject(this, &UBoarUIFlowComponent::RefreshLoadoutFocusTargets);
+		// 開いた直後の登録は呼び出し側がMenuの変化として通知する。画面の中での入れ替えはここで通知する。
+		if (bChanged)
+			NotifyTutorialMenuChanged();
+	}
+	else
+	{
+		Presenter->UnregisterFocusTarget(BoarTutorialFocusTarget::LoadoutMenu, LoadoutWidget);
+	}
+}
+
 void UBoarUIFlowComponent::NotifyTutorialMenuChanged()
 {
 	auto* PC = GetController();
@@ -385,8 +444,7 @@ void UBoarUIFlowComponent::OpenLoadoutMenu()
 	// 既存UI入力ContextとPauseを維持し、戻る操作で親画面へ戻します。
 	ApplyMenuInputMode(LoadoutWidget, false);
 	LoadoutWidget->FocusInitialChoice();
-	if (PC->TutorialPresenter)
-		PC->TutorialPresenter->RegisterFocusTarget(BoarTutorialFocusTarget::LoadoutMenu, LoadoutWidget);
+	SetLoadoutFocusTargets(true);
 	NotifyTutorialMenuChanged();
 }
 
@@ -606,8 +664,7 @@ void UBoarUIFlowComponent::CloseLoadoutMenu()
 
 	PlayFlowSound(EBoarUISound::Cancel);
 	LoadoutWidget->OnClosed.RemoveDynamic(this, &UBoarUIFlowComponent::CloseLoadoutMenu);
-	if (PC->TutorialPresenter)
-		PC->TutorialPresenter->UnregisterFocusTarget(BoarTutorialFocusTarget::LoadoutMenu, LoadoutWidget);
+	SetLoadoutFocusTargets(false);
 	LoadoutWidget->RemoveFromParent();
 	LoadoutWidget = nullptr;
 
@@ -837,8 +894,8 @@ void UBoarUIFlowComponent::OpenFacilityMenu(bool bArchive)
 	else
 		LoadoutWidget->FocusInitialChoice();
 
-	if (!bArchive && PC->TutorialPresenter)
-		PC->TutorialPresenter->RegisterFocusTarget(BoarTutorialFocusTarget::LoadoutMenu, LoadoutWidget);
+	if (!bArchive)
+		SetLoadoutFocusTargets(true);
 	NotifyTutorialMenuChanged();
 }
 

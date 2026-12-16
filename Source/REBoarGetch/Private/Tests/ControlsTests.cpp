@@ -173,6 +173,10 @@ bool FBoarControlsCatalogTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("移動はWを単独で出さない"), Controls->GetEntryInputLabel(0, false).ToString(), FString(TEXT("WASD / 矢印キー")));
 	TestEqual(TEXT("ジャンプ（ゲームパッド）"), Controls->GetEntryInputLabel(2, true).ToString(), KeyLabel(EKeys::Gamepad_FaceButton_Bottom));
 	TestEqual(TEXT("ジャンプ（キーボード）"), Controls->GetEntryInputLabel(2, false).ToString(), KeyLabel(EKeys::SpaceBar));
+	TestEqual(TEXT("ダッシュ（ゲームパッド）"), Controls->GetEntryInputLabel(3, true).ToString(), KeyLabel(EKeys::Gamepad_LeftShoulder));
+	TestEqual(TEXT("ダッシュ（キーボード）"), Controls->GetEntryInputLabel(3, false).ToString(), KeyLabel(EKeys::LeftShift));
+	TestEqual(TEXT("ガチャメカを使う（ゲームパッド）"), Controls->GetEntryInputLabel(4, true).ToString(), KeyLabel(EKeys::Gamepad_RightTrigger));
+	TestEqual(TEXT("ガチャメカを使う（キーボード）"), Controls->GetEntryInputLabel(4, false).ToString(), KeyLabel(EKeys::LeftMouseButton));
 	TestEqual(TEXT("インタラクト（キーボード）"), Controls->GetEntryInputLabel(7, false).ToString(), KeyLabel(EKeys::E));
 	TestEqual(TEXT("インタラクト（ゲームパッド）"), Controls->GetEntryInputLabel(7, true).ToString(), KeyLabel(EKeys::Gamepad_FaceButton_Right));
 	TestTrue(TEXT("ポーズはEscを含む"), Controls->GetEntryInputLabel(6, false).ToString().Contains(KeyLabel(EKeys::Escape)));

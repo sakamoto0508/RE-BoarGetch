@@ -11,6 +11,7 @@ class AGadgetBase;
 
 /** 自動テスト用の専用スロット・一時設定ファイルを設定する準備処理（TutorialTests.cpp）。 */
 namespace TutorialTests { struct FTutorialInstance; }
+namespace Stage01TutorialTests { struct FStage01Instance; }
 
 /** ガジェット解放や展示設定など、進行データの個別トピックを引数なしで通知する型。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnGadgetsUnlocked);
@@ -139,6 +140,7 @@ private:
 	friend class FBoarTutorialSettingsTest;
 	friend class FBoarTutorialQueueTest;
 	friend struct TutorialTests::FTutorialInstance;
+	friend struct Stage01TutorialTests::FStage01Instance;
 	friend class UBoarUIAuthoringLibrary;
 	/**
 	 * 候補をディスクへ保存し、成功したときだけ正本として公開します。

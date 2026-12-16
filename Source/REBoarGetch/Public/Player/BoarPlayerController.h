@@ -75,6 +75,12 @@ public:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Tutorial")
 	TObjectPtr<class UBoarTutorialPresenterComponent> TutorialPresenter;
+	/**
+	 * Stage 1 の初見チュートリアルの接続役です。Gameplay・UIの通知を受けて、どの説明を要求するかだけを決めます。
+	 * 対象のStage（StageId一致）とLobby（Clear報酬の説明）以外では何もしません。
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Tutorial")
+	TObjectPtr<class UBoarStage01TutorialComponent> Stage01Tutorial;
 	/** 最後のキー入力がゲームパッドだったか。UIの操作表記（PlayStation式／キーボード）の切り替えにだけ使い、入力処理は変えません。 */
 	UFUNCTION(BlueprintPure, Category = "Input")
 	bool WasLastInputGamepad() const { return bLastInputGamepad; }

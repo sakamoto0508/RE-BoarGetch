@@ -25,6 +25,18 @@ namespace BoarTutorialFocusTarget
 	inline const FName PauseSettings(TEXT("Pause.Settings"));
 	/** 装備画面（Pause・Gadget Labのどちらから開いた場合も）。 */
 	inline const FName LoadoutMenu(TEXT("Loadout.Menu"));
+
+	/** 装備画面の候補一覧で、GadgetIdのガジェットを選ぶ項目（例：Loadout.Gadget.Net）。画面全体ではなく、選ぶべき1項目だけを指すためです。 */
+	inline FName LoadoutGadget(FName GadgetId)
+	{
+		return GadgetId.IsNone() ? NAME_None : FName(*(TEXT("Loadout.Gadget.") + GadgetId.ToString()));
+	}
+
+	/** 装備画面で、GadgetIdのガジェットを先に選んで装備先を待っている間のスロット一覧（例：Loadout.Slots.Net）。 */
+	inline FName LoadoutSlotsFor(FName GadgetId)
+	{
+		return GadgetId.IsNone() ? NAME_None : FName(*(TEXT("Loadout.Slots.") + GadgetId.ToString()));
+	}
 }
 
 /**
@@ -75,6 +87,7 @@ protected:
 
 private:
 	friend class FBoarTutorialPresenterTest;
+	friend class FBoarStage01TutorialTest;
 
 	/** 共通の説明Widget（A・B・Cの見せ方を中で切り替えます）。未設定なら説明を出さず、要求は表示待ちのまま残します。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Tutorial")
@@ -176,6 +189,8 @@ private:
 	void HandleInputDeviceChanged(bool bGamepad);
 	void RefreshInputLabels();
 	FText ResolveInputLabel(const UInputAction* Action, bool bGamepad) const;
+	/** 文言中の {TargetCaptureCount} を、今のStageの目標捕獲数（StageConfig）で置き換えます。Stage以外では元の文言を返します。 */
+	FText FormatMessage(const FText& Message) const;
 	/** 閉じる入力の表記。bOutMouseはマウスのボタン（左クリック）で閉じるか。 */
 	FText ResolveConfirmLabel(bool bGamepad, bool& bOutMouse) const;
 

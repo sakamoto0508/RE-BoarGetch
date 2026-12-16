@@ -32,6 +32,21 @@ enum class EBoarTutorialCompletion : uint8
 	Practice,
 };
 
+/**
+ * 停止型の確認入力で閉じた後に続ける画面。説明の文言が指す画面へ、Gameplayを一瞬も再開させずに引き継ぐためのものです。
+ * 引き継げなかったときは通常どおり閉じてGameplayへ戻ります（進行不能にしない）。
+ */
+UENUM(BlueprintType)
+enum class EBoarTutorialConfirmAction : uint8
+{
+	/** 閉じるだけ。 */
+	None,
+	/** Pause Menuを開く（「ポーズメニューから装備しよう」など、開く場所そのものを教える説明）。 */
+	OpenPauseMenu,
+	/** Pause Menuの装備画面まで開く。 */
+	OpenLoadout,
+};
+
 /** 説明を出してよい場所の区分。要求の受付時と表示の直前に、現在のWorldと照合します。 */
 UENUM(BlueprintType)
 enum class EBoarTutorialScope : uint8
@@ -96,6 +111,14 @@ struct REBOARGETCH_API FBoarTutorialDefinition
 	/** 読んでいる間Gameplayを止める停止型か。停止はUIFlowの停止理由（Tutorial）として表示側が取得・解放します。MenuFocusでは使いません。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial")
 	bool bPausesGameplay = false;
+
+	/**
+	 * 確認入力で閉じた後に開く画面。停止型の確認型（Confirm・bPausesGameplay）だけで使い、停止理由はPauseへ途切れずに引き継ぎます。
+	 * 説明は閉じた時点で確認済みです（画面を開けなかった場合も、閉じたこと自体は確認として扱います）。
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial",
+		meta = (EditCondition = "bPausesGameplay && Completion == EBoarTutorialCompletion::Confirm"))
+	EBoarTutorialConfirmAction AfterConfirm = EBoarTutorialConfirmAction::None;
 
 	/** 正常終了の方式。確認済み（Confirm・Timed）と実践完了（Practice）のどちらを記録するかを決めます。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial")

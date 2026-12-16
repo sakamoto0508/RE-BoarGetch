@@ -86,6 +86,8 @@ void UBoarLoadoutPresenter::RebuildCatalog()
 {
 	Candidates.Reset();
 	Candidates.Add(nullptr);
+	// 一覧を作り直すと添字が変わり得るため、装備先待ちの候補は取り消す。
+	PendingCandidate = INDEX_NONE;
 
 	if (!Progress)
 		return;
@@ -128,6 +130,12 @@ FBoarLoadoutEntryViewData UBoarLoadoutPresenter::GetSlot(int32 Index) const
 	return Data;
 }
 
+FName UBoarLoadoutPresenter::GetCandidateGadgetId(int32 Index) const
+{
+	const auto* Def = Candidates.IsValidIndex(Index) ? Definition(Candidates[Index]) : nullptr;
+	return Def ? Def->GadgetId : NAME_None;
+}
+
 FBoarLoadoutEntryViewData UBoarLoadoutPresenter::GetCandidate(int32 Index) const
 {
 	if (!Progress || !Candidates.IsValidIndex(Index))
@@ -162,6 +170,7 @@ int32 UBoarLoadoutPresenter::ChooseSlot(int32 Index)
 		return INDEX_NONE;
 
 	SelectedSlot = Index;
+	bSlotChosen = true;
 	int32 CandidateIndex = Gadgets ? Candidates.IndexOfByKey(Gadgets->GetGadgetSlotClass(Index)) : 0;
 	return CandidateIndex == INDEX_NONE ? 0 : CandidateIndex;
 }
@@ -172,6 +181,7 @@ bool UBoarLoadoutPresenter::ChooseLabMode(int32 Index)
 		return false;
 
 	LabMode = static_cast<EBoarLabMode>(Index);
+	PendingCandidate = INDEX_NONE;
 	return true;
 }
 
@@ -258,6 +268,16 @@ FBoarLoadoutActionResult UBoarLoadoutPresenter::ChooseCandidate(int32 Index)
 		SetStatus(LOCTEXT("EquipLocked", "未解放のGadgetは装備できません。Gadget Labで解放してください。"), true);
 		return Result;
 	}
+	// スロットを決める前に候補を選んだら、装備先を勝手に決めずにスロットを選ばせる（選んだスロットへ装備する）。
+	if (!bSlotChosen)
+	{
+		PendingCandidate = Index;
+		SetStatus(LOCTEXT("ChooseTargetSlot", "装備するスロットを選んでください。"));
+		Result.bFocusSlots = true;
+		return Result;
+	}
+	PendingCandidate = INDEX_NONE;
+
 	if (!Gadgets->SetGadgetSlot(SelectedSlot, Candidates[Index]))
 	{
 		SetStatus(LOCTEXT("EquipFailed", "装備を変更できませんでした。"), true);

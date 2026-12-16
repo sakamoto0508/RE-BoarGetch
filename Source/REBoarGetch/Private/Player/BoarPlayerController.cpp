@@ -33,6 +33,7 @@
 #include "Engine/GameInstance.h"
 #include "Tutorial/BoarTutorialComponent.h"
 #include "Tutorial/BoarTutorialPresenterComponent.h"
+#include "Tutorial/BoarStage01TutorialComponent.h"
 
 ABoarPlayerController::ABoarPlayerController()
 {
@@ -46,6 +47,7 @@ ABoarPlayerController::ABoarPlayerController()
 	GameplayCamera = CreateDefaultSubobject<UBoarGameplayCameraComponent>(TEXT("GameplayCamera"));
 	Tutorial = CreateDefaultSubobject<UBoarTutorialComponent>(TEXT("Tutorial"));
 	TutorialPresenter = CreateDefaultSubobject<UBoarTutorialPresenterComponent>(TEXT("TutorialPresenter"));
+	Stage01Tutorial = CreateDefaultSubobject<UBoarStage01TutorialComponent>(TEXT("Stage01Tutorial"));
 }
 
 void ABoarPlayerController::BeginPlay()

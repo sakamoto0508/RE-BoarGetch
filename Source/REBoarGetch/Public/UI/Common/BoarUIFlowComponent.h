@@ -131,6 +131,7 @@ class REBOARGETCH_API UBoarUIFlowComponent : public UActorComponent
   private:
 	friend class FBoarTutorialPauseTest;
 	friend class FBoarTutorialPresenterTest;
+	friend class FBoarStage01TutorialTest;
 	friend class FBoarControlsMenuFlowTest;
 
 	/** 現在取得している停止理由。 */
@@ -146,6 +147,12 @@ class REBOARGETCH_API UBoarUIFlowComponent : public UActorComponent
 	bool ReleasePause(EBoarPauseReason Reason, bool bKeepOnFailure);
 	/** Menuの開閉を表示側（Tutorial）へ知らせます。表示中の説明の継続・表示待ちの再開を判断させるためです。 */
 	void NotifyTutorialMenuChanged();
+	/**
+	 * 装備画面全体と、その時点で選ぶべき項目（候補一覧のガジェットごとの項目、または装備先待ちのスロット一覧）を強調対象として登録・解除します
+	 * （Pause・Gadget Labの両経路で共通）。画面側の項目が入れ替わるたびに登録し直します。
+	 */
+	void SetLoadoutFocusTargets(bool bRegister);
+	void RefreshLoadoutFocusTargets() { SetLoadoutFocusTargets(true); }
 
 	/** 表示中のTutorial（停止・入力を引き受けた画面）。表示と破棄は表示側が持ちます。 */
 	UPROPERTY(Transient)
@@ -215,6 +222,8 @@ class REBOARGETCH_API UBoarUIFlowComponent : public UActorComponent
 	/** 現在開いているガジェット編成画面。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UBoarLoadoutWidget> LoadoutWidget;
+	/** 装備画面の項目として強調対象へ登録中のもの（作り直された古い項目を確実に外すため）。 */
+	TArray<TPair<FName, TWeakObjectPtr<UWidget>>> LoadoutItemTargets;
 
 	/** 現在開いているポーズ画面。 */
 	UPROPERTY(Transient)

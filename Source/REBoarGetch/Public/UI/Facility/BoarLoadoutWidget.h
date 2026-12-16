@@ -27,6 +27,17 @@ public:
 	void FocusInitialChoice();
 	/** AddToViewport前に指定します。Pauseから開く場合は装備変更だけを使用します。 */
 	void SetLabContext(bool bEnabled) { bRequestedLabContext = bEnabled; }
+	/**
+	 * 候補一覧の項目を、そのGadgetIdと組で返します（Tutorialの強調で「アミの項目」だけを指すため）。
+	 * 空の候補（解除）は含めません。画面の構築（AddToViewport）後に呼んでください。
+	 */
+	void GetCandidateEntries(TArray<TPair<FName, class UWidget*>>& OutEntries) const;
+	/**
+	 * 候補を先に選んで装備先のスロットを待っている間だけ、スロットの一覧とその候補のGadgetIdを返します（それ以外はnullptr）。
+	 */
+	class UWidget* GetPendingSlotsTarget(FName& OutGadgetId) const;
+	/** 強調対象になり得る項目（候補一覧の作り直し・装備先待ちの開始と終了）が変わったときの通知。 */
+	FSimpleMulticastDelegate OnTutorialTargetsChanged;
 
 protected:
 	virtual void NativeConstruct() override;

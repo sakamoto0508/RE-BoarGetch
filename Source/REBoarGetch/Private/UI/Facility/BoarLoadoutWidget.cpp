@@ -118,6 +118,26 @@ void UBoarLoadoutWidget::NativeTick(const FGeometry& Geometry, float DeltaTime)
 	}
 }
 
+void UBoarLoadoutWidget::GetCandidateEntries(TArray<TPair<FName, UWidget*>>& OutEntries) const
+{
+	OutEntries.Reset();
+	if (!Presenter)
+		return;
+
+	for (int32 Index = 0; Index < CandidateEntries.Num(); ++Index)
+	{
+		const FName GadgetId = Presenter->GetCandidateGadgetId(Index);
+		if (!GadgetId.IsNone() && CandidateEntries[Index])
+			OutEntries.Emplace(GadgetId, CandidateEntries[Index]);
+	}
+}
+
+UWidget* UBoarLoadoutWidget::GetPendingSlotsTarget(FName& OutGadgetId) const
+{
+	OutGadgetId = Presenter ? Presenter->GetCandidateGadgetId(Presenter->GetPendingCandidate()) : NAME_None;
+	return OutGadgetId.IsNone() ? nullptr : SlotsPanel.Get();
+}
+
 void UBoarLoadoutWidget::FocusInitialChoice()
 {
 	if (Presenter && SlotEntries.IsValidIndex(Presenter->GetSelectedSlot()))
@@ -161,6 +181,9 @@ void UBoarLoadoutWidget::RebuildCandidates()
 		Entry->OnFocused.AddUniqueDynamic(this, &UBoarLoadoutWidget::PreviewCandidate);
 		CandidatesPanel->AddChild(Entry);
 	}
+
+	// 項目を作り直したので、強調対象の登録を新しい項目へ移させる。
+	OnTutorialTargetsChanged.Broadcast();
 }
 
 void UBoarLoadoutWidget::RefreshCandidateMarkers()
@@ -186,7 +209,14 @@ void UBoarLoadoutWidget::ChooseSlot(int32 Index)
 	if (Presenter->IsLabContext() && Presenter->GetLabMode() != EBoarLabMode::Equip)
 		ChooseLabMode(static_cast<int32>(EBoarLabMode::Equip));
 
+	// 候補を先に選んでいたら、決めたスロットへその候補を装備する（結果の表示は候補を選んだときと同じ）。
+	const int32 Pending = Presenter->GetPendingCandidate();
 	const int32 CandidateIndex = Presenter->ChooseSlot(Index);
+	if (Pending != INDEX_NONE)
+	{
+		ChooseCandidate(Pending);
+		return;
+	}
 	RefreshSlots();
 	RefreshCandidateMarkers();
 
@@ -200,9 +230,12 @@ void UBoarLoadoutWidget::ChooseCandidate(int32 Index)
 	if (!Presenter)
 		return;
 
+	const int32 PendingBefore = Presenter->GetPendingCandidate();
 	const auto Result = Presenter->ChooseCandidate(Index);
 	if (Result.bRefreshCandidates)
 		RebuildCandidates();
+	if (Presenter->GetPendingCandidate() != PendingBefore)
+		OnTutorialTargetsChanged.Broadcast();
 
 	// 解放の成功（判定と保存はPresenter・Subsystemが済ませた後）だけを、ゴールドの発光で見せる。
 	if (Result.bUnlocked)

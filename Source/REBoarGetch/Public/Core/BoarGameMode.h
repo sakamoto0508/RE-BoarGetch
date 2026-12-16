@@ -130,6 +130,8 @@ private:
 	friend class FBoarFirstClearRewardTest;
 	friend class FBoarTutorialSaveTest;
 	friend class FBoarTutorialQueueTest;
+	friend class FBoarStage01TutorialTest;
+	friend class FBoarStage01TutorialScopeTest;
 	/**
 	 * Clear確定時に、StageConfigの初回Clear報酬をRunへ確定します（1回だけ・保存とNEW判定の前）。
 	 * Clear直前の保存済み進行で報酬IDが未取得のときだけ、SpecialCoinIdsとFirstClearRewardCoinIdへ追加します。

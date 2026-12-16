@@ -1,0 +1,139 @@
+"""Stage 1 初見チュートリアルの文言を、本番Catalogの定義どおりの表示（A・B・C）でPNGへ描画する確認用スクリプトです。
+
+  sh Tools/Verification/run_ue_gui.sh C:/UnrealGames/REBoarGetch/SourceArt/Tutorial/Scripts/render_stage01.py
+
+出力: Saved/Verification/Tutorial/Stage01/<name>.png（Stage 1のスクリーンショットを背景に重ねます）
+文言・表示方式・停止の有無は DA_TutorialCatalog から読みます（ここに文言を持たない）。
+アミの入力表記は IMC_Default の IA_Gadget の割り当てから、ゲームと同じ表記関数で組み立てます（割り当てが無ければ「未設定」）。
+装備画面のアミの項目の強調は、項目が実行時のガジェット一覧から作られるためここでは描けません（PIEで確認）。
+"""
+import json
+import os
+import unreal
+
+L = unreal.BoarUIAuthoringLibrary
+DT = 1.0 / 60.0
+ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+OUT = os.path.join(ROOT, 'Saved', 'Verification', 'Tutorial', 'Stage01')
+BACKGROUND = os.path.join(ROOT, 'SourceArt', 'StageIntroduction', 'Screenshots', 'L_Stage01', '3_landmark1_mid.png')
+TUTORIAL = '/Game/BP/WBP/Tutorial/WBP_Tutorial_CRT.WBP_Tutorial_CRT_C'
+PAUSE = '/Game/BP/WBP/Menu/WBP_PauseMenu_CRT.WBP_PauseMenu_CRT_C'
+CATALOG = '/Game/Tutorial/DA_TutorialCatalog'
+IMC = '/Game/Input/IMC_Default'
+PREFIX = 'Tutorial.Stage01.'
+UNASSIGNED = '未設定'  # UBoarInputDisplayLibrary::GetUnassignedLabel と同じ文言（Pythonから呼べないため）
+
+P = unreal.BoarTutorialPresentation
+KIND = {P.CONTROL_GUIDE: 0, P.COMMUNICATION: 1, P.MENU_FOCUS: 2}
+
+# name, TutorialId, 入力表記の種類（kbm/pad）
+SHOTS = [
+    ('1_EquipNet_kbm', 'EquipNet', 'kbm'),
+    ('1_EquipNet_pad', 'EquipNet', 'pad'),
+    ('2_LoadoutFocus_pause', 'LoadoutFocus', 'kbm'),
+    ('3_UseNet_kbm', 'UseNet', 'kbm'),
+    ('3_UseNet_pad', 'UseNet', 'pad'),
+    ('4_Controls', 'Controls', 'kbm'),
+    ('5_ApproachBoar_kbm', 'ApproachBoar', 'kbm'),
+    ('6_FirstCapture_pad', 'FirstCapture', 'pad'),
+    ('7_CageDamage_kbm', 'CageDamage', 'kbm'),
+    ('8_HealPickup_pad', 'HealPickup', 'pad'),
+    ('9_CoinReward', 'CoinReward', 'kbm'),
+]
+
+rep = {'shots': {}}
+TARGET_COUNT = unreal.load_asset('/Game/DataAssets/StageConfig/DA_Stage01Config').get_editor_property('target_capture_count')
+
+
+def is_gamepad(key):
+    return 'gamepad' in str(key.get_editor_property('key_name')).lower()
+
+
+def input_label(action, pad):
+    """ゲームと同じ表記関数（GetKeyLabel）で、IMC_Defaultの割り当てを並べる。"""
+    if action is None:
+        return ''
+    imc = unreal.load_asset(IMC)
+    labels = []
+    for m in imc.get_editor_property('default_key_mappings').get_editor_property('mappings'):
+        if m.get_editor_property('action') != action:
+            continue
+        key = m.get_editor_property('key')
+        if is_gamepad(key) == pad:
+            labels.append(str(unreal.BoarInputDisplayLibrary.get_key_label(key)))
+    return ' / '.join(labels) if labels else UNASSIGNED
+
+
+def render(widget, name):
+    path = os.path.join(OUT, name + '.png')
+    ok = L.render_widget_to_png(widget, unreal.Vector2D(1920, 1080), path, DT, 60, BACKGROUND, 1.0)
+    unreal.log_warning('[Stage01Render] %s (%s)' % (name, ok))
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    unreal.SystemLibrary.execute_console_command(None, 'Boar.UI.CRT 1')
+    catalog = unreal.load_asset(CATALOG)
+    defs = {str(d.get_editor_property('tutorial_id')): d for d in catalog.get_editor_property('definitions')}
+    cls = unreal.load_class(None, TUTORIAL)
+    tmp = os.path.join(OUT, 'tmp.png')
+
+    # 起動直後の1枚目は枠のTextureが間に合わず抜けることがあるため、同じ背景で捨てる1枚を先に描く。
+    warm = L.create_verification_widget(cls)
+    L.render_widget_to_png(warm, unreal.Vector2D(1920, 1080), tmp, DT, 1, BACKGROUND, 1.0)
+    L.show_verification_tutorial(warm, 1, 'warm', '', '○', False, True, True, None, 'None')
+    L.render_widget_to_png(warm, unreal.Vector2D(1920, 1080), tmp, DT, 30, BACKGROUND, 1.0)
+    warm.remove_from_parent()
+
+    for name, short, device in SHOTS:
+        d = defs.get(PREFIX + short)
+        if d is None:
+            unreal.log_error('[Stage01Render] definition missing: ' + short)
+            continue
+        pad = device == 'pad'
+        kind = KIND[d.get_editor_property('presentation')]
+        # 表示時と同じく、目標捕獲数はStage 1の設定から差し込む。
+        msg = str(d.get_editor_property('message')).replace('{TargetCaptureCount}', str(TARGET_COUNT))
+        key = input_label(d.get_editor_property('input_action'), pad)
+        pauses = d.get_editor_property('pauses_gameplay')
+        confirmable = pauses and d.get_editor_property('completion') == unreal.BoarTutorialCompletion.CONFIRM and kind != 2
+        confirm = ('○' if pad else '左クリック') if confirmable else ''
+        mouse = confirmable and not pad
+        rep['shots'][name] = {'id': short, 'kind': kind, 'input': key, 'confirm': confirm, 'pauses': pauses}
+
+        if kind == 2:
+            # Pause Menuの［装備］Buttonを指す（本番のFocusTargetIdはPause.Loadout）。
+            pause_cls = unreal.load_class(None, PAUSE)
+            target = unreal.get_default_object(pause_cls).get_editor_property('loadout_button_name')
+            pause = L.create_verification_widget(pause_cls)
+            L.render_widget_to_png(pause, unreal.Vector2D(1920, 1080), tmp, DT, 1, BACKGROUND, 1.0)
+            tut = L.create_verification_widget(cls)
+            if not L.show_verification_tutorial(tut, 2, msg, '', '', False, False, False, pause, target):
+                unreal.log_error('[Stage01Render] focus target not found')
+                continue
+            render(pause, name)
+            pause.remove_from_parent()
+            tut.remove_from_parent()
+            continue
+
+        w = L.create_verification_widget(cls)
+        L.render_widget_to_png(w, unreal.Vector2D(1920, 1080), tmp, DT, 1, BACKGROUND, 1.0)
+        if not L.show_verification_tutorial(w, kind, msg, key, confirm, mouse, confirmable, pauses, None, 'None'):
+            unreal.log_error('[Stage01Render] show failed: ' + name)
+            continue
+        render(w, name)
+        w.remove_from_parent()
+
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    with open(os.path.join(OUT, 'render_stage01.json'), 'w', encoding='utf-8') as f:
+        json.dump(rep, f, ensure_ascii=False, indent=1)
+    unreal.SystemLibrary.execute_console_command(None, 'Boar.UI.CRT -1')
+    unreal.log_warning('[Stage01Render] COMPLETE')
+
+
+try:
+    main()
+finally:
+    if '-RetroQuit' in unreal.SystemLibrary.get_command_line():
+        unreal.SystemLibrary.quit_editor()

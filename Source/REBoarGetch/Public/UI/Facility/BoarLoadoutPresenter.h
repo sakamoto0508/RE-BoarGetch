@@ -101,11 +101,18 @@ class REBOARGETCH_API UBoarLoadoutPresenter : public UObject
 	void RebuildCatalog();
 	FBoarLoadoutEntryViewData GetSlot(int32 Index) const;
 	FBoarLoadoutEntryViewData GetCandidate(int32 Index) const;
+	/** 候補のGadgetId。空の候補（解除）・範囲外・定義の無いガジェットはNone。 */
+	FName GetCandidateGadgetId(int32 Index) const;
 	int32 ChooseSlot(int32 Index);
 	/** モード切替行の添字（EBoarLabModeの値）で操作を切り替えます。Lab以外の画面と範囲外の添字は拒否します。 */
 	bool ChooseLabMode(int32 Index);
 	FText GetLabModeStatus() const;
 	FBoarLoadoutActionResult ChooseCandidate(int32 Index);
+	/** スロットより先に選ばれ、装備先のスロットを待っている候補の添字。無ければINDEX_NONE。 */
+	int32 GetPendingCandidate() const
+	{
+		return PendingCandidate;
+	}
 
   private:
 	FBoarLoadoutEntryViewData BuildDetails(TSubclassOf<AGadgetBase> Class) const;
@@ -130,6 +137,10 @@ class REBOARGETCH_API UBoarLoadoutPresenter : public UObject
 
 	/** 現在編集している装備枠の添字。 */
 	int32 SelectedSlot = 0;
+	/** この画面でスロットを一度でも決定したか。決める前に候補を選んだら、装備先を勝手に決めずにスロットを選ばせます。 */
+	bool bSlotChosen = false;
+	/** 装備先のスロットを待っている候補の添字（INDEX_NONEなら無し）。 */
+	int32 PendingCandidate = INDEX_NONE;
 	/** 研究所での操作モード。 */
 	EBoarLabMode LabMode = EBoarLabMode::Equip;
 	/** 研究所の解放・試用操作を表示できる画面か。 */

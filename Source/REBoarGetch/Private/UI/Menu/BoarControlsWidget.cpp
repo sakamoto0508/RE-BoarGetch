@@ -15,8 +15,9 @@
 
 namespace
 {
-	float Clamp01(float Value) { return FMath::Clamp(Value, 0.f, 1.f); }
-	float EaseOut(float Value) { Value = 1.f - Clamp01(Value); return 1.f - Value * Value * Value; }
+	// Unity Buildで説明Widgetの同名の補助関数と同じ翻訳単位になっても衝突しないよう、画面固有の名前にしています。
+	float ControlsClamp01(float Value) { return FMath::Clamp(Value, 0.f, 1.f); }
+	float ControlsEaseOut(float Value) { Value = 1.f - ControlsClamp01(Value); return 1.f - Value * Value * Value; }
 
 	/** 枠が上下に開く前・閉じた後の、1本の線に見える高さの比率。 */
 	constexpr float LineScale = 0.035f;
@@ -203,29 +204,29 @@ void UBoarControlsWidget::ApplyFx()
 	{
 		const float T = Fx.IntroDuration > 0.f ? PhaseAge / Fx.IntroDuration : 1.f;
 		// 線が伸びる → 枠が上下に開く → 本文が安定、の順。最初の3割だけ水平に乱す。
-		ScanWidth = FMath::Max(0.02f, EaseOut(T / 0.35f));
-		Open = FMath::Lerp(LineScale, 1.f, EaseOut((T - 0.25f) / 0.5f));
-		Content = Clamp01((T - 0.5f) / 0.5f);
-		Scan = 1.f - Clamp01((T - 0.6f) / 0.4f);
+		ScanWidth = FMath::Max(0.02f, ControlsEaseOut(T / 0.35f));
+		Open = FMath::Lerp(LineScale, 1.f, ControlsEaseOut((T - 0.25f) / 0.5f));
+		Content = ControlsClamp01((T - 0.5f) / 0.5f);
+		Scan = 1.f - ControlsClamp01((T - 0.6f) / 0.4f);
 		Jitter = T < 0.3f ? FMath::Sin(PhaseAge * 140.f) * Fx.NoiseOffset * (1.f - T / 0.3f) : 0.f;
-		Backdrop = Clamp01(T / 0.5f);
+		Backdrop = ControlsClamp01(T / 0.5f);
 	}
 	else if (Phase == EPhase::Outro)
 	{
 		const float T = Fx.OutroDuration > 0.f ? PhaseAge / Fx.OutroDuration : 1.f;
 		// 本文が消え、枠が1本の線へ潰れ、残光が縮む（信号の切断）。
-		Content = 1.f - Clamp01(T / 0.35f);
-		Open = FMath::Lerp(1.f, LineScale, EaseOut((T - 0.2f) / 0.5f));
-		Scan = Clamp01((T - 0.3f) / 0.2f) * (1.f - Clamp01((T - 0.75f) / 0.25f));
-		ScanWidth = 1.f - EaseOut((T - 0.6f) / 0.4f) * 0.98f;
-		Backdrop = 1.f - Clamp01(T);
+		Content = 1.f - ControlsClamp01(T / 0.35f);
+		Open = FMath::Lerp(1.f, LineScale, ControlsEaseOut((T - 0.2f) / 0.5f));
+		Scan = ControlsClamp01((T - 0.3f) / 0.2f) * (1.f - ControlsClamp01((T - 0.75f) / 0.25f));
+		ScanWidth = 1.f - ControlsEaseOut((T - 0.6f) / 0.4f) * 0.98f;
+		Backdrop = 1.f - ControlsClamp01(T);
 	}
 
 	if (SwitchAge >= 0.f && Fx.SwitchDuration > 0.f)
 	{
 		// タブ切替：本文が一瞬暗くなり、水平にずれてから戻る。
 		const float T = SwitchAge / Fx.SwitchDuration;
-		Content *= FMath::Lerp(0.25f, 1.f, EaseOut(T));
+		Content *= FMath::Lerp(0.25f, 1.f, ControlsEaseOut(T));
 		Jitter += FMath::Sin(SwitchAge * 160.f) * Fx.NoiseOffset * (1.f - T);
 		Scan = FMath::Max(Scan, 0.6f * (1.f - T));
 	}

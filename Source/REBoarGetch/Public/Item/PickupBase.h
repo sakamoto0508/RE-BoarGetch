@@ -12,6 +12,10 @@ class REBOARGETCH_API APickupBase : public AActor
 {
 	GENERATED_BODY()
 
+public:
+	/** 取得が確定済みか（吸い込み演出の途中もtrue）。外から「まだ拾える状態か」を確かめるための読み取り専用の窓口です。 */
+	bool IsPickupCollected() const { return HasCollected(); }
+
 protected:
 	/** 効果の適用中や取得後の再入は拒否します。成功通知で自身が破棄される場合があります。 */
 	bool AttemptPickup(AActor* Collector);

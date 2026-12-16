@@ -17,6 +17,7 @@
 #include "Presentation/StageFlow/LobbyArrivalPresentationComponent.h"
 #include "Presentation/StageFlow/StageClearPresentationComponent.h"
 #include "Presentation/StageFlow/StageIntroductionPresentationComponent.h"
+#include "Stage/StageConfig.h"
 #include "Tutorial/BoarTutorialCatalog.h"
 #include "Tutorial/BoarTutorialComponent.h"
 #include "UI/Common/BoarInputDisplayLibrary.h"
@@ -292,6 +293,7 @@ void UBoarTutorialPresenterComponent::HandlePresentationRequested(const FBoarTut
 	}
 
 	ActiveDefinition = Definition;
+	ActiveDefinition.Message = FormatMessage(Definition.Message);
 	ActiveHandle = PresentationHandle;
 	bClosing = false;
 	ShownElapsed = 0.f;
@@ -338,7 +340,7 @@ void UBoarTutorialPresenterComponent::HandlePresentationRequested(const FBoarTut
 	const ABoarPlayerController* PC = GetController();
 	const bool bGamepad = PC && PC->WasLastInputGamepad();
 	FBoarTutorialWidgetContent Content;
-	Content.Definition = Definition;
+	Content.Definition = ActiveDefinition;
 	Content.InputLabel = ResolveInputLabel(Definition.InputAction, bGamepad);
 	if (bConfirmable)
 		Content.ConfirmLabel = ResolveConfirmLabel(bGamepad, Content.bConfirmWithMouse);
@@ -418,11 +420,17 @@ void UBoarTutorialPresenterComponent::ConfirmActive()
 	if (ActiveHandle == 0 || bClosing || !IsConfirmable(ActiveDefinition) || ShownElapsed < ConfirmAcceptDelay)
 		return;
 
-	bClosing = true;
-	const int32 Handle = ActiveHandle;
 	if (UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
 		if (auto* Audio = GI->GetSubsystem<UBoarAudioManagerSubsystem>())
 			Audio->PlayUISound(this, EBoarUISound::Confirm);
+
+	// 文言が指す画面（Pause・装備画面）へ、停止を途切れさせずに引き継ぐ。開けなければ通常どおり閉じてGameplayへ戻る。
+	if (ActiveDefinition.AfterConfirm != EBoarTutorialConfirmAction::None
+		&& FinishAndOpenPauseMenu(ActiveDefinition.AfterConfirm == EBoarTutorialConfirmAction::OpenLoadout))
+		return;
+
+	bClosing = true;
+	const int32 Handle = ActiveHandle;
 
 	// 正常終了はTutorialComponentが確認済みにし、終了通知（HandlePresentationEnded）で表示を片付ける。
 	UBoarTutorialComponent* Tutorial = GetTutorial();
@@ -447,6 +455,20 @@ bool UBoarTutorialPresenterComponent::FinishAndOpenPauseMenu(bool bOpenLoadout)
 		ClearActive(false, EBoarTutorialHideStyle::Normal);
 
 	return true;
+}
+
+FText UBoarTutorialPresenterComponent::FormatMessage(const FText& Message) const
+{
+	// 文言の数値はStageの設定から差し込む（文言側へ直書きしない）。Stage以外では元の文言のまま出す。
+	const UWorld* World = GetWorld();
+	const auto* Mode = World ? World->GetAuthGameMode<ABoarGameMode>() : nullptr;
+	const UStageConfig* Config = Mode ? Mode->GetStageConfig() : nullptr;
+	if (!Config)
+		return Message;
+
+	FFormatNamedArguments Args;
+	Args.Add(TEXT("TargetCaptureCount"), FText::AsNumber(Config->TargetCaptureCount));
+	return FText::Format(Message, Args);
 }
 
 FText UBoarTutorialPresenterComponent::ResolveInputLabel(const UInputAction* Action, bool bGamepad) const

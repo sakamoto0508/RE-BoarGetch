@@ -97,6 +97,8 @@ protected:
 private:
 	friend class FBoarTutorialQueueTest;
 	friend class FBoarTutorialPresenterTest;
+	friend class FBoarStage01TutorialTest;
+	friend class FBoarStage01TutorialScopeTest;
 
 	/** 表示待ちの1件。表示の直前に条件を確かめ直すため、要求時の条件も持ちます。 */
 	struct FQueuedRequest
