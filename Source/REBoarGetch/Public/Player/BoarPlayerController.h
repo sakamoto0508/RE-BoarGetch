@@ -192,6 +192,7 @@ private:
 	friend class UBoarUIFlowComponent;
 	friend class FCaptureCameraInputLockTest;
 	friend class FBoarFacilityInteractionTest;
+	friend class FBoarControlsMenuFlowTest;
 
 	/** 画面遷移とメニューの入力モードを担当するコンポーネント。 */
 	UPROPERTY(Transient)
@@ -231,6 +232,10 @@ private:
 	/** 音量等の設定を表示するWidgetクラス。 */
 	UPROPERTY(EditDefaultsOnly, Category = "UI")
 	TSubclassOf<UBoarSettingsWidget> SettingsWidgetClass;
+
+	/** 設定画面から開く操作一覧（Titleと同じWBP_Controls_CRT）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "UI")
+	TSubclassOf<class UBoarControlsWidget> ControlsWidgetClass;
 
 	/** ガジェット装備を編集するWidgetクラス。 */
 	UPROPERTY(EditDefaultsOnly, Category = "UI")

@@ -61,4 +61,17 @@ public:
 
 	/** 割り当てが無いActionの代わりに出す文字。 */
 	static FText GetUnassignedLabel();
+
+	/**
+	 * 操作一覧の1項目分の入力表記を、実際のMappingからまとめて作ります。
+	 * - 方向をModifier（Swizzle・Negate）で割り当てた複数のキーは1つにまとめる（W・A・S・D →「WASD」、矢印4つ →「矢印キー」、方向キー4つ →「方向キー」）。
+	 * - Actionsが複数あれば（装備スロット1〜4など）1つの表記に並べ、HoldActionがあれば「押しながら」の相手を前に付ける（「Ctrl + 1 / 2 / 3 / 4」）。
+	 * - 割り当てが1つも無い、またはHoldActionが割り当てられていない機器では「未設定」（架空のキーは出さない）。
+	 */
+	static FText FormatControlLabel(TConstArrayView<const UInputAction*> Actions, const UInputAction* HoldAction,
+		TConstArrayView<const UInputMappingContext*> ContextsInPriorityOrder, bool bGamepad);
+
+	/** 割り当てが1つでもあるか（未設定の表示を区別するため）。 */
+	static bool HasControlKeys(TConstArrayView<const UInputAction*> Actions, const UInputAction* HoldAction,
+		TConstArrayView<const UInputMappingContext*> ContextsInPriorityOrder, bool bGamepad);
 };

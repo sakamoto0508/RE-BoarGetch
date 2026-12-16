@@ -12,6 +12,7 @@ class UWidget;
 class UBoarPauseWidget;
 class UBoarLoadoutWidget;
 class UBoarSettingsWidget;
+class UBoarControlsWidget;
 class UBoarEncyclopediaWidget;
 class UBoarConfirmationWidget;
 class UBoarArchiveSelectionWidget;
@@ -61,6 +62,20 @@ class REBOARGETCH_API UBoarUIFlowComponent : public UActorComponent
 
 	UFUNCTION()
 	void CloseSettingsMenu();
+
+	/**
+	 * 設定画面から操作一覧を開きます。設定画面は隠して残し、閉じたらReturnFocusへFocusを戻します。
+	 * Pause中ならPauseの停止理由をそのまま保ち、操作一覧のためにGameplay用Mapping Contextは有効にしません。
+	 */
+	void OpenControlsMenu(UUserWidget* ParentMenu, UWidget* ReturnFocus, bool bGamepad);
+
+	/** 操作一覧だけを閉じて設定画面へ戻します（冪等）。bImmediateなら終了演出を省きます（Level終了）。 */
+	void CloseControlsMenu(bool bImmediate = false);
+
+	UFUNCTION()
+	void HandleControlsClosed();
+
+	bool IsControlsOpen() const { return ControlsWidget != nullptr; }
 
 	void OpenPauseMenu();
 	/** 時間停止が解除された場合だけ画面と入力ロックを戻す。解除できなければ再試行用に残す。 */
@@ -116,6 +131,7 @@ class REBOARGETCH_API UBoarUIFlowComponent : public UActorComponent
   private:
 	friend class FBoarTutorialPauseTest;
 	friend class FBoarTutorialPresenterTest;
+	friend class FBoarControlsMenuFlowTest;
 
 	/** 現在取得している停止理由。 */
 	EBoarPauseReason HeldPauseReasons = EBoarPauseReason::None;
@@ -165,6 +181,24 @@ class REBOARGETCH_API UBoarUIFlowComponent : public UActorComponent
 	/** 現在開いているロビー退出確認画面。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UBoarConfirmationWidget> LobbyExitConfirmation;
+
+	/** 現在開いている操作一覧。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UBoarControlsWidget> ControlsWidget;
+
+	/** 操作一覧を閉じたときに表示を復元する親画面（設定画面）。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UUserWidget> ControlsParent;
+
+	/** 操作一覧を閉じたときにフォーカスを戻すWidget。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> ControlsReturnFocus;
+
+	/** 操作一覧を閉じるときに戻す親画面の表示状態。 */
+	ESlateVisibility ControlsParentVisibility = ESlateVisibility::SelfHitTestInvisible;
+
+	/** 設定画面の「操作一覧」から開く要求。 */
+	void HandleControlsRequested(UWidget* ReturnFocus, bool bGamepad);
 
 	/** 現在開いている設定画面。 */
 	UPROPERTY(Transient)

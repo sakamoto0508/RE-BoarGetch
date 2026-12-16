@@ -1,14 +1,18 @@
 // Tutorialの出現 → 表示中 → 終了の連番（render_tutorial.py の Saved/Verification/Tutorial/seq）からGIFを作ります。
-//   node SourceArt/Tutorial/Scripts/make_tutorial_gifs.js
+//   node SourceArt/Tutorial/Scripts/make_tutorial_gifs.js            （Tutorial）
+//   node SourceArt/Tutorial/Scripts/make_tutorial_gifs.js Controls   （操作一覧：render_controls.py の Saved/Verification/Controls/seq）
 // 出力: Saved/Verification/Tutorial/<name>.gif（パネルの周りを切り出して縮小、約30fps）
 // PNGの読み込みとGIFの書き出しはTitleMovieのcompose_preview.jsと同じ方式（外部ライブラリなし）。
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 
-const DIR = path.join(__dirname, '..', '..', '..', 'Saved', 'Verification', 'Tutorial');
+const SET = process.argv[2] === 'Controls' ? 'Controls' : 'Tutorial';
+const DIR = path.join(__dirname, '..', '..', '..', 'Saved', 'Verification', SET);
 // name: [x, y, w, h, 縮小率]
-const CROPS = {
+const CROPS = SET === 'Controls' ? {
+  controls_open_switch_close: [320, 80, 1280, 920, 0.5],
+} : {
   A_guide_kbm: [520, 680, 880, 260, 0.75],
   B_comm_stop_pad: [400, 600, 1120, 340, 0.6],
   C_focus_success: [620, 330, 1100, 320, 0.6],

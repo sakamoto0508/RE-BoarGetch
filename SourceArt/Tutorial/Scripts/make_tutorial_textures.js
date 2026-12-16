@@ -134,3 +134,23 @@ write('T_Tutorial_Marker', 32, 32, (x, y) => {
 	const inside = x >= 6 && Math.abs(y - 16) <= (28 - x) * 12 / 22;
 	return inside ? 1 : 0;
 });
+
+// ---- 設定の行アイコン（48px）。音量の行（T_CRT_IconMusic など）と同じ大きさ・線の太さで並べる。
+// 操作一覧：開いた冊子と本文の線。
+write('T_Tutorial_IconManual', 48, 48, (x, y) => {
+	const inPage = (x0, x1) => x >= x0 && x <= x1 && y >= 10 && y <= 38;
+	const page = inPage(6, 22.5) || inPage(25.5, 42);
+	const border = page && (x < 9 || x > 39 || y < 13 || y > 35 || (x > 19.5 && x < 28.5));
+	const lines = page && !border && [18, 24, 30].some(l => Math.abs(y - l) < 1.3) && ((x > 11 && x < 19) || (x > 29 && x < 37));
+	return border || lines ? 1 : 0;
+});
+// チュートリアル：吹き出しと「i」。
+write('T_Tutorial_IconGuide', 48, 48, (x, y) => {
+	const rx = 19, ry = 14, cx = 24, cy = 21;
+	const d = Math.hypot((x - cx) / rx, (y - cy) / ry);
+	const ring = d <= 1 && d >= 0.8;
+	const tail = y > 31 && y < 42 && x > 12 && x < 22 && (x - 12) > (y - 31) * 0.9 && (x - 12) < (y - 31) * 0.9 + 4.5;
+	const dot = Math.hypot(x - 24, y - 13.5) < 2.4;
+	const stem = x > 22 && x < 26 && y > 18 && y < 29;
+	return ring || tail || dot || stem ? 1 : 0;
+});

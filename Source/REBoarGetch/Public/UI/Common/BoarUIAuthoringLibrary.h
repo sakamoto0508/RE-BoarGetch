@@ -197,6 +197,25 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
 	static int32 PlayVerificationFeedback(UUserWidget* Widget, FName Tag);
 
+	/** 確認用：操作一覧を表示状態にします（bGamepadは最初のタブ）。オフスクリーン撮影用です。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|UI Authoring")
+	static bool ShowVerificationControls(UUserWidget* Widget, bool bGamepad);
+
+	/** 確認用：操作一覧の終了演出を始めます（撮影で出現から終了までを連続で描くため）。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|UI Authoring")
+	static bool DismissVerificationControls(UUserWidget* Widget);
+
+	/**
+	 * 確認用：Widgetの中の部品の有効・無効を切り替えます。Editorの撮影ではGameInstanceが無く、
+	 * 設定値を持たない行（Tutorial ON/OFFなど）が無効表示になるため、実行時と同じ見た目で撮るために使います。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|UI Authoring")
+	static bool SetVerificationWidgetEnabled(UUserWidget* Widget, FName WidgetName, bool bEnabled);
+
+	/** 確認用：タイトルのオプションパネルを開いた状態にします（オフスクリーン撮影用）。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|UI Authoring")
+	static bool OpenVerificationTitleOptions(UUserWidget* Widget);
+
 	/** 確認用：Tutorialの表示の終了演出を始めます（Style 0=正常終了 1=実践成功 2=中断）。撮影で出現から終了までを連続で描くためです。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|UI Authoring")
 	static bool HideVerificationTutorial(UUserWidget* Widget, uint8 Style);

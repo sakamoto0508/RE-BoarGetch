@@ -6,7 +6,9 @@
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Engine/GameInstance.h"
+#include "Core/BoarGameInstance.h"
 #include "Player/BoarPlayerController.h"
+#include "Title/BoarTitlePlayerController.h"
 #include "UI/CRT/BoarCRTFeedbackLibrary.h"
 
 // AudioSubsystemの現在値を表示してから変更通知を接続し、初期表示で設定変更が起きるのを避けます。
@@ -29,6 +31,22 @@ void UBoarSettingsWidget::NativeConstruct()
 		EncyclopediaButton->OnClicked.AddUniqueDynamic(this, &UBoarSettingsWidget::OpenEncyclopedia);
 		EncyclopediaButton->OnHovered.AddUniqueDynamic(this, &UBoarSettingsWidget::FocusEncyclopedia);
 	}
+
+	if (TutorialButton)
+	{
+		TutorialButton->OnClicked.AddUniqueDynamic(this, &UBoarSettingsWidget::ToggleTutorial);
+		TutorialButton->OnHovered.AddUniqueDynamic(this, &UBoarSettingsWidget::FocusTutorial);
+	}
+	if (ControlsButton)
+	{
+		ControlsButton->OnClicked.AddUniqueDynamic(this, &UBoarSettingsWidget::OpenControls);
+		ControlsButton->OnHovered.AddUniqueDynamic(this, &UBoarSettingsWidget::FocusControls);
+	}
+	// TitleとPauseの両方で変えられるため、どちらで変えても開いている画面の表示を揃える。
+	if (auto* Instance = Cast<UBoarGameInstance>(GetGameInstance()))
+		AutoTutorialChangedHandle = Instance->OnAutoTutorialEnabledChanged.AddUObject(this, &UBoarSettingsWidget::HandleAutoTutorialChanged);
+	ObservedGamepad.Reset();
+	RefreshTutorialChoice();
 
 	for (USlider* Slider : {BGMSlider.Get(), SESlider.Get()})
 	{
@@ -65,6 +83,20 @@ void UBoarSettingsWidget::NativeDestruct()
 		EncyclopediaButton->OnClicked.RemoveDynamic(this, &UBoarSettingsWidget::OpenEncyclopedia);
 		EncyclopediaButton->OnHovered.RemoveDynamic(this, &UBoarSettingsWidget::FocusEncyclopedia);
 	}
+
+	if (TutorialButton)
+	{
+		TutorialButton->OnClicked.RemoveDynamic(this, &UBoarSettingsWidget::ToggleTutorial);
+		TutorialButton->OnHovered.RemoveDynamic(this, &UBoarSettingsWidget::FocusTutorial);
+	}
+	if (ControlsButton)
+	{
+		ControlsButton->OnClicked.RemoveDynamic(this, &UBoarSettingsWidget::OpenControls);
+		ControlsButton->OnHovered.RemoveDynamic(this, &UBoarSettingsWidget::FocusControls);
+	}
+	if (auto* Instance = Cast<UBoarGameInstance>(GetGameInstance()))
+		Instance->OnAutoTutorialEnabledChanged.Remove(AutoTutorialChangedHandle);
+	AutoTutorialChangedHandle.Reset();
 
 	// 閉じる操作を通らずに画面が破棄された場合（Level遷移・終了）も、変更済みの音量を残す。
 	SaveVolumes();
@@ -196,6 +228,70 @@ void UBoarSettingsWidget::OpenEncyclopedia()
 {
 	if (auto* PC = Cast<ABoarPlayerController>(GetOwningPlayer()))
 		PC->OpenEncyclopedia(this, EncyclopediaButton);
+}
+
+void UBoarSettingsWidget::ToggleTutorial()
+{
+	// 値の正本はGameInstance。同じ値なら通知も保存もしない（GameInstance側で判定）。
+	if (auto* Instance = Cast<UBoarGameInstance>(GetGameInstance()))
+		Instance->SetAutoTutorialEnabled(!Instance->IsAutoTutorialEnabled());
+	RefreshTutorialChoice();
+	static const FName ChangeTutorial(TEXT("Change.Tutorial"));
+	UBoarCRTFeedbackLibrary::PlayCRTFeedback(this, ChangeTutorial);
+}
+
+void UBoarSettingsWidget::HandleAutoTutorialChanged(bool bEnabled) { RefreshTutorialChoice(); }
+
+void UBoarSettingsWidget::RefreshTutorialChoice()
+{
+	const auto* Instance = Cast<UBoarGameInstance>(GetGameInstance());
+	// GameInstanceが無い（Editorでの表示確認）ときは既定のONを表示し、変更は受け付けない。
+	const bool bEnabled = !Instance || Instance->IsAutoTutorialEnabled();
+	if (TutorialButton)
+		TutorialButton->SetIsEnabled(Instance != nullptr);
+
+	auto Apply = [this](bool bSelected, UWidget* Fill, UTextBlock* Label)
+	{
+		if (Fill)
+			Fill->SetVisibility(bSelected ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+		if (Label)
+			Label->SetColorAndOpacity(bSelected ? ChoiceSelectedColor : ChoiceNormalColor);
+	};
+	Apply(bEnabled, TutorialOnSelected, TutorialOnText);
+	Apply(!bEnabled, TutorialOffSelected, TutorialOffText);
+}
+
+void UBoarSettingsWidget::FocusTutorial() { if (TutorialButton) TutorialButton->SetKeyboardFocus(); }
+
+void UBoarSettingsWidget::OpenControls()
+{
+	SaveVolumes();
+	OnControlsRequested.Broadcast(ControlsButton, WasLastInputGamepad());
+}
+
+void UBoarSettingsWidget::FocusControls() { if (ControlsButton) ControlsButton->SetKeyboardFocus(); }
+
+bool UBoarSettingsWidget::WasLastInputGamepad() const
+{
+	if (ObservedGamepad.IsSet())
+		return ObservedGamepad.GetValue();
+	if (const auto* Player = Cast<ABoarPlayerController>(GetOwningPlayer()))
+		return Player->WasLastInputGamepad();
+	if (const auto* Title = Cast<ABoarTitlePlayerController>(GetOwningPlayer()))
+		return Title->WasLastInputGamepad();
+	return false;
+}
+
+FReply UBoarSettingsWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& KeyEvent)
+{
+	ObservedGamepad = KeyEvent.GetKey().IsGamepadKey();
+	return Super::NativeOnPreviewKeyDown(Geometry, KeyEvent);
+}
+
+FReply UBoarSettingsWidget::NativeOnPreviewMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& MouseEvent)
+{
+	ObservedGamepad = false;
+	return Super::NativeOnPreviewMouseButtonDown(Geometry, MouseEvent);
 }
 
 void UBoarSettingsWidget::FocusEncyclopedia() { if (EncyclopediaButton) EncyclopediaButton->SetKeyboardFocus(); }

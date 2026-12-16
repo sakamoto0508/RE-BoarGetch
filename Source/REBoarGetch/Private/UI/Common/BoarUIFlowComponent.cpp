@@ -10,6 +10,7 @@
 #include "UI/Menu/BoarPauseWidget.h"
 #include "UI/Facility/BoarLoadoutWidget.h"
 #include "UI/Menu/BoarSettingsWidget.h"
+#include "UI/Menu/BoarControlsWidget.h"
 #include "UI/Common/BoarConfirmationWidget.h"
 #include "UI/Facility/BoarEncyclopediaWidget.h"
 #include "UI/Facility/BoarArchiveSelectionWidget.h"
@@ -29,14 +30,14 @@ bool UBoarUIFlowComponent::BlocksGameplayInput() const
 {
 	// 画面の寿命に入力抑制を結び付け、子画面を閉じても親メニューの抑制は残す。
 	// 停止型のTutorialも説明を読む間はGameplay入力を受け付けない（非停止型は移動・視点・ガジェットを妨げない）。
-	return bFacilityMenuOpen || PauseWidget || SettingsWidget || EncyclopediaWidget || ArchiveSelectionWidget ||
+	return bFacilityMenuOpen || PauseWidget || SettingsWidget || ControlsWidget || EncyclopediaWidget || ArchiveSelectionWidget ||
 		StageSelectionMenu || IsTutorialPausing();
 }
 
 bool UBoarUIFlowComponent::HasOpenMenu() const
 {
-	return bFacilityMenuOpen || PauseWidget || SettingsWidget || LoadoutWidget || EncyclopediaWidget || ArchiveSelectionWidget
-		|| LobbyExitConfirmation || StageSelectionMenu;
+	return bFacilityMenuOpen || PauseWidget || SettingsWidget || ControlsWidget || LoadoutWidget || EncyclopediaWidget
+		|| ArchiveSelectionWidget || LobbyExitConfirmation || StageSelectionMenu;
 }
 
 bool UBoarUIFlowComponent::AcquirePause(EBoarPauseReason Reason)
@@ -320,6 +321,7 @@ void UBoarUIFlowComponent::Shutdown()
 
 	CloseArchiveDisplaySelection();
 	CloseEncyclopedia();
+	CloseControlsMenu(true);
 	CloseSettingsMenu();
 	ResumeFromPause();
 }
@@ -329,7 +331,7 @@ void UBoarUIFlowComponent::TogglePauseMenu()
 	auto* PC = GetController();
 	if (!PC)
 		return;
-	if (PauseWidget || SettingsWidget || EncyclopediaWidget || ArchiveSelectionWidget)
+	if (PauseWidget || SettingsWidget || ControlsWidget || EncyclopediaWidget || ArchiveSelectionWidget)
 		HandleMenuBack();
 	else
 		OpenPauseMenu();
@@ -349,6 +351,8 @@ void UBoarUIFlowComponent::HandleMenuBack()
 
 	if (EncyclopediaWidget)
 		CloseEncyclopedia();
+	else if (ControlsWidget)
+		CloseControlsMenu();
 	else if (LobbyExitConfirmation)
 		ResolveLobbyExit(false);
 	else if (SettingsWidget)
@@ -491,6 +495,7 @@ void UBoarUIFlowComponent::OpenSettingsMenu(UUserWidget* ParentMenu, UWidget* Re
 	SettingsReturnFocus = ReturnFocus;
 	SettingsParentVisibility = ParentMenu->GetVisibility();
 	SettingsWidget->OnClosed.AddUniqueDynamic(this, &UBoarUIFlowComponent::CloseSettingsMenu);
+	SettingsWidget->OnControlsRequested.AddUObject(this, &UBoarUIFlowComponent::HandleControlsRequested);
 	ParentMenu->SetVisibility(ESlateVisibility::Collapsed);
 	SettingsWidget->AddToViewport(BoarUILayer::Menu);
 
@@ -511,7 +516,10 @@ void UBoarUIFlowComponent::CloseSettingsMenu()
 	PlayFlowSound(EBoarUISound::Cancel);
 	TGuardValue<int32> MuteGuard(UISoundMute, UISoundMute + 1);
 	CloseEncyclopedia();
+	// 子画面の操作一覧を先に閉じる（親の設定画面と一緒に消えるので演出は省く）。
+	CloseControlsMenu(true);
 	SettingsWidget->OnClosed.RemoveDynamic(this, &UBoarUIFlowComponent::CloseSettingsMenu);
+	SettingsWidget->OnControlsRequested.RemoveAll(this);
 	SettingsWidget->RemoveFromParent();
 	SettingsWidget = nullptr;
 
@@ -526,6 +534,66 @@ void UBoarUIFlowComponent::CloseSettingsMenu()
 
 	SettingsParent = nullptr;
 	SettingsReturnFocus = nullptr;
+}
+
+void UBoarUIFlowComponent::HandleControlsRequested(UWidget* ReturnFocus, bool bGamepad)
+{
+	OpenControlsMenu(SettingsWidget, ReturnFocus, bGamepad);
+}
+
+void UBoarUIFlowComponent::OpenControlsMenu(UUserWidget* ParentMenu, UWidget* ReturnFocus, bool bGamepad)
+{
+	auto* PC = GetController();
+	if (!PC || !PC->IsLocalController() || !ParentMenu || ParentMenu != SettingsWidget || ControlsWidget || EncyclopediaWidget
+		|| !PC->ControlsWidgetClass || PC->bLevelTransitionRequested)
+		return;
+
+	ControlsWidget = CreateWidget<UBoarControlsWidget>(PC, PC->ControlsWidgetClass);
+	if (!ControlsWidget)
+		return;
+
+	ControlsParent = ParentMenu;
+	ControlsReturnFocus = ReturnFocus;
+	ControlsParentVisibility = ParentMenu->GetVisibility();
+	ControlsWidget->OnClosed.AddUniqueDynamic(this, &UBoarUIFlowComponent::HandleControlsClosed);
+	ParentMenu->SetVisibility(ESlateVisibility::Collapsed);
+	ControlsWidget->AddToViewport(BoarUILayer::Menu);
+	ControlsWidget->Open(bGamepad);
+
+	// 設定画面と同じ入力モード（PauseならGame and UIで「戻る」「Pause」が効く）。停止理由・Mapping Contextは変えない。
+	ApplyMenuInputMode(ControlsWidget, !PauseWidget);
+	ControlsWidget->SetKeyboardFocus();
+	PlayFlowSound(EBoarUISound::Open);
+}
+
+void UBoarUIFlowComponent::HandleControlsClosed()
+{
+	CloseControlsMenu(false);
+}
+
+void UBoarUIFlowComponent::CloseControlsMenu(bool bImmediate)
+{
+	auto* PC = GetController();
+	if (!ControlsWidget)
+		return;
+
+	PlayFlowSound(EBoarUISound::Cancel);
+	ControlsWidget->OnClosed.RemoveDynamic(this, &UBoarUIFlowComponent::HandleControlsClosed);
+	ControlsWidget->Dismiss(bImmediate);
+	ControlsWidget = nullptr;
+
+	// 親（設定画面）の表示は必ず戻す。入力モードとFocusは、親がまだ画面にあるときだけ戻す。
+	if (IsValid(ControlsParent))
+		ControlsParent->SetVisibility(ControlsParentVisibility);
+	if (PC && IsValid(ControlsParent) && ControlsParent->IsInViewport())
+	{
+		ApplyMenuInputMode(ControlsParent, !PauseWidget);
+		if (IsValid(ControlsReturnFocus))
+			ControlsReturnFocus->SetUserFocus(PC);
+	}
+
+	ControlsParent = nullptr;
+	ControlsReturnFocus = nullptr;
 }
 
 void UBoarUIFlowComponent::CloseLoadoutMenu()

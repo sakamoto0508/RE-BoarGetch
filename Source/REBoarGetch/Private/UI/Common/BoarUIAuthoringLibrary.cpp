@@ -61,6 +61,8 @@
 #include "Widgets/SOverlay.h"
 #include "Components/CanvasPanel.h"
 #include "UI/Tutorial/BoarTutorialWidget.h"
+#include "UI/Menu/BoarControlsWidget.h"
+#include "UI/Menu/BoarTitleOptionsWidget.h"
 #include "Widgets/Images/SImage.h"
 #include "Engine/Texture2D.h"
 #include "UObject/StrongObjectPtr.h"
@@ -622,6 +624,46 @@ int32 UBoarUIAuthoringLibrary::AddVerificationEntries(UUserWidget* Widget, FName
 int32 UBoarUIAuthoringLibrary::PlayVerificationFeedback(UUserWidget* Widget, FName Tag)
 {
 	return UBoarCRTFeedbackLibrary::PlayCRTFeedback(Widget, Tag);
+}
+
+bool UBoarUIAuthoringLibrary::ShowVerificationControls(UUserWidget* Widget, bool bGamepad)
+{
+	auto* Controls = Cast<UBoarControlsWidget>(Widget);
+	if (!Controls)
+		return false;
+
+	Controls->Open(bGamepad);
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::DismissVerificationControls(UUserWidget* Widget)
+{
+	auto* Controls = Cast<UBoarControlsWidget>(Widget);
+	if (!Controls)
+		return false;
+
+	Controls->Dismiss(false);
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::SetVerificationWidgetEnabled(UUserWidget* Widget, FName WidgetName, bool bEnabled)
+{
+	UWidget* Child = Widget && Widget->WidgetTree ? Widget->WidgetTree->FindWidget(WidgetName) : nullptr;
+	if (!Child)
+		return false;
+
+	Child->SetIsEnabled(bEnabled);
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::OpenVerificationTitleOptions(UUserWidget* Widget)
+{
+	auto* Options = Cast<UBoarTitleOptionsWidget>(Widget);
+	if (!Options)
+		return false;
+
+	Options->OpenPanel();
+	return true;
 }
 
 bool UBoarUIAuthoringLibrary::HideVerificationTutorial(UUserWidget* Widget, uint8 Style)

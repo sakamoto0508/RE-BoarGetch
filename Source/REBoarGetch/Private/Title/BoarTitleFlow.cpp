@@ -71,11 +71,13 @@ bool FBoarTitleFlow::CancelResetConfirm() { return Advance(EBoarTitleState::Rese
 bool FBoarTitleFlow::BeginReset() { return Advance(EBoarTitleState::ResetConfirm, EBoarTitleState::Resetting); }
 bool FBoarTitleFlow::FinishReset() { return Advance(EBoarTitleState::Resetting, EBoarTitleState::ResetResult); }
 bool FBoarTitleFlow::CloseResetResult() { return Advance(EBoarTitleState::ResetResult, EBoarTitleState::Options); }
+bool FBoarTitleFlow::OpenControls() { return Advance(EBoarTitleState::Options, EBoarTitleState::Controls); }
+bool FBoarTitleFlow::CloseControls() { return Advance(EBoarTitleState::Controls, EBoarTitleState::Options); }
 
 bool FBoarTitleFlow::IsOptionsActive() const
 {
 	return State == EBoarTitleState::Options || State == EBoarTitleState::ResetConfirm
-		|| State == EBoarTitleState::Resetting || State == EBoarTitleState::ResetResult;
+		|| State == EBoarTitleState::Resetting || State == EBoarTitleState::ResetResult || State == EBoarTitleState::Controls;
 }
 
 bool FBoarTitleFlow::Advance(EBoarTitleState From, EBoarTitleState To)
