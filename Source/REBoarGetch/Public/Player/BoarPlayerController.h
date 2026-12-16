@@ -199,6 +199,7 @@ private:
 	friend class FCaptureCameraInputLockTest;
 	friend class FBoarFacilityInteractionTest;
 	friend class FBoarControlsMenuFlowTest;
+	friend class FBoarStage01TutorialTest;
 
 	/** 画面遷移とメニューの入力モードを担当するコンポーネント。 */
 	UPROPERTY(Transient)

@@ -145,6 +145,16 @@ void UBoarTutorialWidget::ApplyCompactLayout(bool bCompact)
 	CommunicationMessageText->SetWrapTextAt(bCompact && DefaultMessageWrap > 0.f ? FMath::Min(CompactMessageWrap, DefaultMessageWrap) : DefaultMessageWrap);
 }
 
+void UBoarTutorialWidget::SetMessage(const FText& Message)
+{
+	if (GuideMessageText)
+		GuideMessageText->SetText(Message);
+	if (CommunicationMessageText)
+		CommunicationMessageText->SetText(Message);
+	if (FocusMessageText)
+		FocusMessageText->SetText(Message);
+}
+
 void UBoarTutorialWidget::SetInputLabels(const FText& InInputLabel, const FText& InConfirmLabel, bool bInConfirmWithMouse)
 {
 	InputLabel = InInputLabel;

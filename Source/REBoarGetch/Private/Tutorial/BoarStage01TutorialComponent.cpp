@@ -8,6 +8,7 @@
 #include "Core/BoarGameMode.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Gadget/BoarGadgetSubsystem.h"
 #include "Gadget/GadgetBase.h"
 #include "Gadget/GadgetComponent.h"
 #include "Gadget/GadgetDataAsset.h"
@@ -98,6 +99,47 @@ bool UBoarStage01TutorialComponent::HasSavedClearReward() const
 	return false;
 }
 
+bool UBoarStage01TutorialComponent::IsPauseGuideNeeded() const
+{
+	// Pauseから装備する説明（EquipNet）を確認済みの古いセーブは、Pauseの開き方を知っているとみなして繰り返さない。
+	const UBoarGameInstance* Instance = GetBoarGameInstance();
+	return Instance && !Instance->IsTutorialCompleted(BoarStage01Tutorial::OpenPause)
+		&& !Instance->IsTutorialAcknowledged(BoarStage01Tutorial::EquipNet);
+}
+
+bool UBoarStage01TutorialComponent::IsCoinUsageKnown() const
+{
+	// 3つの説明はどれも「コインを集めると研究所で新しいガチャメカを解放できる」を伝える。どれかを見ていれば繰り返さない。
+	return IsAcknowledged(BoarStage01Tutorial::CoinUsage) || IsAcknowledged(BoarStage01Tutorial::CoinReward)
+		|| IsAcknowledged(BoarStage01Tutorial::LabGuide);
+}
+
+bool UBoarStage01TutorialComponent::HasUnlockableGadget() const
+{
+	// 解放できるかは保存済みのコイン数と解放済みIDから決める（今回の挑戦の未保存のコインは含めない）。
+	const UBoarGameInstance* Instance = GetBoarGameInstance();
+	const auto* Gadgets = Instance ? Instance->GetSubsystem<UBoarGadgetSubsystem>() : nullptr;
+	if (!Gadgets)
+		return false;
+
+	for (const TSubclassOf<AGadgetBase>& Class : Gadgets->GetCatalog())
+	{
+		const UGadgetDataAsset* Definition = Class ? Class.GetDefaultObject()->GetGadgetDefinition() : nullptr;
+		if (Definition && Gadgets->CanUnlockGadget(Definition->GadgetId))
+			return true;
+	}
+
+	return false;
+}
+
+bool UBoarStage01TutorialComponent::IsLabGuideAvailable() const
+{
+	const UBoarGameInstance* Instance = GetBoarGameInstance();
+	const UBoarSaveGame* Progress = Instance ? Instance->GetProgress() : nullptr;
+	return Progress && Progress->ClearedStageIds.Contains(StageId) && HasUnlockableGadget()
+		&& !IsAcknowledged(BoarStage01Tutorial::LabGuide);
+}
+
 void UBoarStage01TutorialComponent::BeginPlay()
 {
 	Super::BeginPlay();
@@ -144,6 +186,9 @@ void UBoarStage01TutorialComponent::BeginPlay()
 		for (TActorIterator<ACage> It(World); It; ++It)
 			BindCage(*It);
 
+		// フィールドのコインは取得の成立（Runへの記録）で知る。接触・出現・取得の要求だけでは説明しない。
+		SpecialCoinRecordedHandle = Mode->OnSpecialCoinRecorded.AddUObject(this, &UBoarStage01TutorialComponent::HandleSpecialCoinRecorded);
+
 		// 回復アイテムは捕獲の処理の中で静的に生成されるため、出す側を変えずにWorldの生成通知で知る。
 		ActorSpawnedHandle = World->AddOnActorSpawnedHandler(
 			FOnActorSpawned::FDelegate::CreateUObject(this, &UBoarStage01TutorialComponent::HandleActorSpawned));
@@ -169,10 +214,15 @@ void UBoarStage01TutorialComponent::EndPlay(const EEndPlayReason::Type EndPlayRe
 	{
 		World->RemoveOnActorSpawnedHandler(ActorSpawnedHandle);
 		World->GetTimerManager().ClearTimer(ApproachTimer);
+		World->GetTimerManager().ClearTimer(CoinUsageTimer);
 	}
 
 	if (ABoarGameMode* Mode = BoundMode.Get())
+	{
 		Mode->OnCapturedBoarCountChanged.RemoveDynamic(this, &UBoarStage01TutorialComponent::HandleHousedCountChanged);
+		Mode->OnSpecialCoinRecorded.Remove(SpecialCoinRecordedHandle);
+	}
+	SpecialCoinRecordedHandle.Reset();
 
 	for (const TPair<TWeakObjectPtr<ACage>, float>& Cage : LastCageHp)
 		if (ACage* Bound = Cage.Key.Get())
@@ -226,9 +276,16 @@ void UBoarStage01TutorialComponent::EvaluateStandingRequests()
 	TWeakObjectPtr<UBoarStage01TutorialComponent> WeakThis(this);
 	if (bLobbyActive)
 	{
-		// Clearの確定と報酬コインの保存が両方そろってから。Lobby到着演出の間は表示側が待たせる。
+		// 研究所への案内は、Clearの保存と、保存済みのコインで実際に解放できるガチャメカがそろったときだけ（解放できると誤認させない）。
+		// 用途の説明も含むので、案内を出すときは用途の説明を重ねない。Lobby到着演出の間は表示側が待たせる。
+		Tutorial->RequestTutorial(BoarStage01Tutorial::LabGuide, FBoarTutorialCondition::CreateWeakLambda(this,
+			[WeakThis] { return WeakThis.IsValid() && WeakThis->IsLabGuideAvailable(); }));
+
+		// 解放できるものが無い間は、報酬コインの用途だけを説明する（Clearの確定と報酬コインの保存が両方そろってから）。
+		// フィールドで用途の説明を見ていれば繰り返さない。
 		Tutorial->RequestTutorial(BoarStage01Tutorial::CoinReward, FBoarTutorialCondition::CreateWeakLambda(this,
-			[WeakThis] { return WeakThis.IsValid() && WeakThis->HasSavedClearReward(); }));
+			[WeakThis] { return WeakThis.IsValid() && WeakThis->HasSavedClearReward() && !WeakThis->IsCoinUsageKnown()
+				&& !WeakThis->IsLabGuideAvailable(); }));
 		return;
 	}
 
@@ -237,9 +294,20 @@ void UBoarStage01TutorialComponent::EvaluateStandingRequests()
 
 	if (!IsNetEquippedAndSaved())
 	{
-		// すでに手元にアミがあれば「装備しよう」は不要（古いセーブ・既定装備）。装備画面の強調は保存の成功まで続ける。
-		Tutorial->RequestTutorial(BoarStage01Tutorial::EquipNet, FBoarTutorialCondition::CreateWeakLambda(this,
-			[WeakThis] { return WeakThis.IsValid() && !WeakThis->IsNetEquipped(); }));
+		if (IsPauseGuideNeeded())
+		{
+			// 初見：Pauseの開き方から教える（手元にアミがあっても、保存済みの装備に無ければ装備画面まで案内する）。
+			// 実際のPause入力でPause Menuが開いたら完了し、そのまま装備画面の強調へ進む。
+			Tutorial->RequestTutorial(BoarStage01Tutorial::OpenPause, FBoarTutorialCondition::CreateWeakLambda(this,
+				[WeakThis] { return WeakThis.IsValid() && !WeakThis->IsNetEquippedAndSaved() && WeakThis->IsPauseGuideNeeded(); }));
+		}
+		else
+		{
+			// Pauseの開き方は知っている：すでに手元にアミがあれば「装備しよう」は不要（古いセーブ・既定装備）。
+			Tutorial->RequestTutorial(BoarStage01Tutorial::EquipNet, FBoarTutorialCondition::CreateWeakLambda(this,
+				[WeakThis] { return WeakThis.IsValid() && !WeakThis->IsNetEquipped(); }));
+		}
+		// 装備画面の強調は保存の成功まで続ける。
 
 		// Menu強調はPause・装備画面が開いている間だけ出る（開いていなければ表示待ちのまま、Gameplayを止めない）。
 		const FBoarTutorialCondition NeedsSave = FBoarTutorialCondition::CreateWeakLambda(this,
@@ -376,6 +444,33 @@ void UBoarStage01TutorialComponent::RequestHealPickup(TWeakObjectPtr<AHealPickup
 	// 出現に成功したアイテムだけ。表示待ちの間に拾われた・消えたら、その説明は取り下げる。
 	RequestAfterEvent(BoarStage01Tutorial::HealPickup, FBoarTutorialCondition::CreateWeakLambda(this,
 		[Pickup] { return Pickup.IsValid() && !Pickup->IsPickupCollected(); }));
+}
+
+void UBoarStage01TutorialComponent::HandleSpecialCoinRecorded(FName CoinId)
+{
+	UWorld* World = GetWorld();
+	const UBoarGameInstance* Instance = GetBoarGameInstance();
+	if (!World || !bStageActive || !Instance || !Instance->IsAutoTutorialEnabled() || IsCoinUsageKnown())
+		return;
+
+	// 取得の発光・SE・数の表示を先に見せる。2枚目を続けて拾っても要求は1回（同じIDは多重に積まれない）。
+	FTimerManager& Timers = World->GetTimerManager();
+	if (Timers.IsTimerActive(CoinUsageTimer))
+		return;
+
+	if (CoinUsageDelay > 0.f)
+		Timers.SetTimer(CoinUsageTimer, this, &UBoarStage01TutorialComponent::RequestCoinUsage, CoinUsageDelay, false);
+	else
+		CoinUsageTimer = Timers.SetTimerForNextTick(this, &UBoarStage01TutorialComponent::RequestCoinUsage);
+}
+
+void UBoarStage01TutorialComponent::RequestCoinUsage()
+{
+	// 取得は今回の挑戦の記録で、まだ保存されていない。説明の確認済みはコインの保存と別に記録する（未確定のコインを保存しない）。
+	if (!bStageActive || IsCoinUsageKnown())
+		return;
+	if (UBoarTutorialComponent* Tutorial = GetTutorial())
+		Tutorial->RequestTutorial(BoarStage01Tutorial::CoinUsage);
 }
 
 void UBoarStage01TutorialComponent::UpdateApproachTimer()

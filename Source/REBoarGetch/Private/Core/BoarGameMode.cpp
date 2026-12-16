@@ -15,6 +15,7 @@
 #include "BoarGameInstance.h"
 #include "BoarSaveGame.h"
 #include "Tutorial/BoarTutorialComponent.h"
+#include "Tutorial/BoarTutorialPresenterComponent.h"
 #include "Gadget/GadgetComponent.h"
 #include "Capture/CapturePresentationComponent.h"
 #include "Presentation/StageFlow/StageClearPresentationComponent.h"
@@ -520,6 +521,11 @@ void ABoarGameMode::CompleteStageIntroduction()
 	StartStageBGM();
 	UE_LOG(LogREBoarGetch, Log, TEXT("[StageInit] プレイ中: ステージ進行を有効化"));
 	RefreshHousedBoarCount();
+
+	// 開始演出（Skip・Retry・演出なしの即時開始を含む）の間に表示待ちになった説明を、Playingになった時点で出す。
+	if (auto* PC = Cast<ABoarPlayerController>(GetWorld()->GetFirstPlayerController()))
+		if (PC->TutorialPresenter)
+			PC->TutorialPresenter->HandleGameplayStateChanged();
 }
 
 void ABoarGameMode::StartStageBGM()
@@ -630,6 +636,8 @@ bool ABoarGameMode::RecordSpecialCoin(FName CoinId)
 		return false;
 
 	StageRunData.SpecialCoinIds.Add(CoinId);
+	// 今回の挑戦で取得が成立した通知（未保存。永続化はClear保存で行う）。
+	OnSpecialCoinRecorded.Broadcast(CoinId);
 	return true;
 }
 

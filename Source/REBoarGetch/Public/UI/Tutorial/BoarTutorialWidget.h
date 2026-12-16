@@ -108,6 +108,8 @@ public:
 	void ShowPresentation(const FBoarTutorialWidgetContent& Content);
 	/** 入力機器の切り替えで、入力表記だけを差し替えます。 */
 	void SetInputLabels(const FText& InputLabel, const FText& ConfirmLabel, bool bConfirmWithMouse);
+	/** 表示中の本文だけを差し替えます（本文中の入力表記を、使用デバイスの切替に合わせるため）。演出はやり直しません。 */
+	void SetMessage(const FText& Message);
 	/** 終了演出を再生してからViewportから外します（実時間）。以後このWidgetからは通知しません。 */
 	void HidePresentation(EBoarTutorialHideStyle Style = EBoarTutorialHideStyle::Normal);
 	/** 停止型でクリックされた通知。 */

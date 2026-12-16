@@ -67,6 +67,10 @@ void UBoarTutorialPresenterComponent::BeginPlay()
 		Tutorial->OnPresentationRequested.AddUObject(this, &UBoarTutorialPresenterComponent::HandlePresentationRequested);
 		Tutorial->OnPresentationEnded.AddUObject(this, &UBoarTutorialPresenterComponent::HandlePresentationEnded);
 		Tutorial->CanPresent.BindUObject(this, &UBoarTutorialPresenterComponent::CanPresent);
+		// 表示側より後に作られたComponent（Stage別の接続役）や演出中の要求は、受付時に出せず表示待ちへ残る。
+		// その時点で見直しを始めないと、Menuの開閉などの別の通知が来るまで表示されない。
+		Tutorial->OnRequestQueued.RemoveAll(this);
+		Tutorial->OnRequestQueued.AddUObject(this, &UBoarTutorialPresenterComponent::UpdateTicker);
 	}
 
 	PC->OnInputDeviceChanged.Remove(DeviceChangedHandle);
@@ -101,6 +105,7 @@ void UBoarTutorialPresenterComponent::Shutdown()
 	{
 		Tutorial->OnPresentationRequested.RemoveAll(this);
 		Tutorial->OnPresentationEnded.RemoveAll(this);
+		Tutorial->OnRequestQueued.RemoveAll(this);
 		if (Tutorial->CanPresent.IsBoundToObject(this))
 			Tutorial->CanPresent.Unbind();
 	}
@@ -127,6 +132,17 @@ bool UBoarTutorialPresenterComponent::IsConfirmable(const FBoarTutorialDefinitio
 	// 閉じる入力は停止型の確認型だけ。非停止型は左クリック（ガジェット）・○（Interact）などGameplayの入力を奪わないよう、
 	// 閉じる入力を割り当てず、時間経過・実践成功で閉じる。Menu強調は対象の操作（決定）を優先する。
 	return PausesGameplay(Definition) && Definition.Completion == EBoarTutorialCompletion::Confirm;
+}
+
+bool UBoarTutorialPresenterComponent::CompletesOnPauseMenu(const FBoarTutorialDefinition& Definition)
+{
+	return PausesGameplay(Definition) && Definition.Completion == EBoarTutorialCompletion::Practice
+		&& Definition.AfterConfirm == EBoarTutorialConfirmAction::OpenPauseMenu;
+}
+
+bool UBoarTutorialPresenterComponent::EmbedsInputLabel(const FBoarTutorialDefinition& Definition)
+{
+	return Definition.InputAction && Definition.Message.ToString().Contains(TEXT("{Input}"));
 }
 
 float UBoarTutorialPresenterComponent::GetReadingSeconds(const FText& Message) const
@@ -193,6 +209,10 @@ bool UBoarTutorialPresenterComponent::CanPresent(const FBoarTutorialDefinition& 
 	// Menu強調は対象のMenuが開いている間だけ（Pause中でもよい）。それ以外はGameplay向けの説明。
 	if (Definition.Presentation == EBoarTutorialPresentation::MenuFocus)
 		return FindFocusTarget(Definition.FocusTargetId) != nullptr;
+
+	// Pause入力で閉じる説明は、押す入力を今のデバイスで表示できるときだけ（割り当てが無いと閉じる手段が分からず止まったままになる）。
+	if (CompletesOnPauseMenu(Definition) && ResolveInputLabel(Definition.InputAction, PC->WasLastInputGamepad()).IsEmpty())
+		return false;
 
 	return IsGameplayPresentable();
 }
@@ -263,6 +283,64 @@ void UBoarTutorialPresenterComponent::HandleMenuStateChanged()
 		Tutorial->PresentNext();
 }
 
+void UBoarTutorialPresenterComponent::HandleGameplayStateChanged()
+{
+	// 判断はMenuの開閉と同じ（表示中は続けられるか、表示待ちは出せるか）。
+	HandleMenuStateChanged();
+}
+
+bool UBoarTutorialPresenterComponent::HandlePauseInput()
+{
+	if (ActiveHandle == 0 || !CompletesOnPauseMenu(ActiveDefinition))
+		return false;
+
+	// 表示直後の押下（読む前の連打）と終了処理中の押下は受け付けないが、通常のPause処理へも流さない（停止型はPauseを重ねない）。
+	if (bClosing || ShownElapsed < ConfirmAcceptDelay)
+		return true;
+
+	if (UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
+		if (auto* Audio = GI->GetSubsystem<UBoarAudioManagerSubsystem>())
+			Audio->PlayUISound(this, EBoarUISound::Confirm);
+
+	// 通常Pauseの停止理由を先に取得してからPause Menuを開く。開けたら完了処理（HandlePauseMenuOpened）で説明の停止理由を外す。
+	UBoarUIFlowComponent* Flow = GetUIFlow();
+	if (Flow && Flow->OpenPauseMenuFromTutorial(false))
+	{
+		HandlePauseMenuOpened();
+		return true;
+	}
+
+	// Pause Menuを開けない（Widget未設定・Stage終了間際など）なら、完了にせず閉じてGameplayへ戻す。説明で永久に止めない。
+	UE_LOG(LogREBoarGetch, Warning, TEXT("[Tutorial] %s: Pause Menuを開けなかったため、%s を完了にせず閉じてGameplayへ戻します。"),
+		*GetNameSafe(GetOwner()), *ActiveDefinition.TutorialId.ToString());
+	AbortActive(false);
+	return true;
+}
+
+void UBoarTutorialPresenterComponent::HandlePauseMenuOpened()
+{
+	UBoarTutorialComponent* Tutorial = GetTutorial();
+	if (!Tutorial)
+		return;
+
+	// 表示中・表示待ちの「Pauseを開こう」を集めてから完了にする（完了の通知の中で表示待ちが入れ替わるため）。
+	TArray<FName> Completed;
+	if (ActiveHandle != 0 && !bClosing && CompletesOnPauseMenu(ActiveDefinition))
+		Completed.Add(ActiveDefinition.TutorialId);
+	for (const FName Id : Tutorial->GetQueuedTutorialIds())
+		if (const FBoarTutorialDefinition* Definition = Tutorial->FindTutorialDefinition(Id); Definition && CompletesOnPauseMenu(*Definition))
+			Completed.AddUnique(Id);
+
+	for (const FName Id : Completed)
+	{
+		if (ActiveHandle != 0 && ActiveDefinition.TutorialId == Id)
+			bClosing = true;
+
+		// 表示中なら実践成功として閉じ（停止理由はPause Menuが持っているのでGameplayは再開しない）、続けて装備の強調などを出す。
+		Tutorial->ReportPracticeCompleted(Id);
+	}
+}
+
 UBoarTutorialWidget* UBoarTutorialPresenterComponent::CreatePresentationWidget()
 {
 	ABoarPlayerController* PC = GetController();
@@ -292,8 +370,11 @@ void UBoarTutorialPresenterComponent::HandlePresentationRequested(const FBoarTut
 		return;
 	}
 
+	const ABoarPlayerController* OwnerPC = GetController();
 	ActiveDefinition = Definition;
-	ActiveDefinition.Message = FormatMessage(Definition.Message);
+	ActiveRawMessage = Definition.Message;
+	ActiveDefinition.Message = FormatMessage(Definition.Message,
+		ResolveInputLabel(Definition.InputAction, OwnerPC && OwnerPC->WasLastInputGamepad()));
 	ActiveHandle = PresentationHandle;
 	bClosing = false;
 	ShownElapsed = 0.f;
@@ -341,7 +422,8 @@ void UBoarTutorialPresenterComponent::HandlePresentationRequested(const FBoarTut
 	const bool bGamepad = PC && PC->WasLastInputGamepad();
 	FBoarTutorialWidgetContent Content;
 	Content.Definition = ActiveDefinition;
-	Content.InputLabel = ResolveInputLabel(Definition.InputAction, bGamepad);
+	// 本文に入力表記を埋め込んだ説明では、同じ表記をチップでも出さない。
+	Content.InputLabel = EmbedsInputLabel(Definition) ? FText::GetEmpty() : ResolveInputLabel(Definition.InputAction, bGamepad);
 	if (bConfirmable)
 		Content.ConfirmLabel = ResolveConfirmLabel(bGamepad, Content.bConfirmWithMouse);
 	Content.bConfirmable = bConfirmable;
@@ -380,6 +462,7 @@ void UBoarTutorialPresenterComponent::ClearActive(bool bImmediate, EBoarTutorial
 	Widget = nullptr;
 	ActiveHandle = 0;
 	ActiveDefinition = FBoarTutorialDefinition();
+	ActiveRawMessage = FText::GetEmpty();
 	bClosing = false;
 	ShownElapsed = 0.f;
 
@@ -457,18 +540,20 @@ bool UBoarTutorialPresenterComponent::FinishAndOpenPauseMenu(bool bOpenLoadout)
 	return true;
 }
 
-FText UBoarTutorialPresenterComponent::FormatMessage(const FText& Message) const
+FText UBoarTutorialPresenterComponent::FormatMessage(const FText& Message, const FText& InputLabel) const
 {
-	// 文言の数値はStageの設定から差し込む（文言側へ直書きしない）。Stage以外では元の文言のまま出す。
+	// 文言の数値・入力表記はStageの設定と現在のMappingから差し込む（文言側へ直書きしない）。
+	// 差し込む値が無い引数は残さず、元の文言をそのまま出す（Stage以外では目標捕獲数を置き換えない）。
 	const UWorld* World = GetWorld();
 	const auto* Mode = World ? World->GetAuthGameMode<ABoarGameMode>() : nullptr;
 	const UStageConfig* Config = Mode ? Mode->GetStageConfig() : nullptr;
-	if (!Config)
-		return Message;
 
 	FFormatNamedArguments Args;
-	Args.Add(TEXT("TargetCaptureCount"), FText::AsNumber(Config->TargetCaptureCount));
-	return FText::Format(Message, Args);
+	if (Config)
+		Args.Add(TEXT("TargetCaptureCount"), FText::AsNumber(Config->TargetCaptureCount));
+	if (!InputLabel.IsEmpty())
+		Args.Add(TEXT("Input"), InputLabel);
+	return Args.IsEmpty() ? Message : FText::Format(Message, Args);
 }
 
 FText UBoarTutorialPresenterComponent::ResolveInputLabel(const UInputAction* Action, bool bGamepad) const
@@ -490,7 +575,18 @@ void UBoarTutorialPresenterComponent::RefreshInputLabels()
 	const bool bGamepad = PC->WasLastInputGamepad();
 	bool bMouse = false;
 	const FText ConfirmLabel = IsConfirmable(ActiveDefinition) ? ResolveConfirmLabel(bGamepad, bMouse) : FText::GetEmpty();
-	Widget->SetInputLabels(ResolveInputLabel(ActiveDefinition.InputAction, bGamepad), ConfirmLabel, bMouse);
+	const FText InputLabel = ResolveInputLabel(ActiveDefinition.InputAction, bGamepad);
+
+	// 本文に埋め込んだ入力表記も、使用デバイスに合わせて差し込み直す（チップは出さない）。
+	FBoarTutorialDefinition Raw = ActiveDefinition;
+	Raw.Message = ActiveRawMessage;
+	const bool bEmbedded = EmbedsInputLabel(Raw);
+	if (bEmbedded)
+	{
+		ActiveDefinition.Message = FormatMessage(ActiveRawMessage, InputLabel);
+		Widget->SetMessage(ActiveDefinition.Message);
+	}
+	Widget->SetInputLabels(bEmbedded ? FText::GetEmpty() : InputLabel, ConfirmLabel, bMouse);
 }
 
 FText UBoarTutorialPresenterComponent::ResolveConfirmLabel(bool bGamepad, bool& bOutMouse) const

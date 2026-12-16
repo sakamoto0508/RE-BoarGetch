@@ -43,6 +43,11 @@ public:
 	FOnBoarTutorialPresentationEnded OnPresentationEnded;
 	/** 表示側が今出せるかの問い合わせ。未Bindなら常に出せるとみなします。 */
 	FBoarTutorialPresentableQuery CanPresent;
+	/**
+	 * 表示待ちへ要求が入った通知（新しい受付・中断からの戻し）。すぐ表示できなかった要求の表示を、表示側が見張り始めるためのものです。
+	 * 表示側より後に作られたComponentの要求や、演出中に受け付けた要求を、Menuの開閉まで放置しないようにします。
+	 */
+	FSimpleMulticastDelegate OnRequestQueued;
 
 	/**
 	 * 説明の表示を要求します。受け付けた（表示を始めた、または表示待ちに入れた）ときtrue。
@@ -81,6 +86,8 @@ public:
 	TArray<FName> GetQueuedTutorialIds() const;
 	/** 表示待ちがあるか。表示側は、あるときだけ表示できる状態への復帰を見張ります。 */
 	bool HasQueuedRequests() const { return !Queue.IsEmpty(); }
+	/** Catalogの定義。表示待ち・表示中の項目の扱い（Pause入力での実践完了など）を表示側が判断するために使います。 */
+	const FBoarTutorialDefinition* FindTutorialDefinition(FName TutorialId) const { return FindDefinition(TutorialId); }
 
 #if !UE_BUILD_SHIPPING
 	/**
@@ -147,5 +154,7 @@ private:
 	bool IsScopeValid(const FBoarTutorialDefinition& Definition) const;
 	/** 表示中の説明を終え、表示側へ通知します。表示中でなければ何もしません。 */
 	void EndActive(EBoarTutorialEndReason Reason);
+	/** 表示待ちが残っていれば OnRequestQueued を通知します。 */
+	void NotifyRequestQueued();
 	void HandleAutoTutorialChanged(bool bEnabled);
 };

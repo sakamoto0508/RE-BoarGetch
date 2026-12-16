@@ -152,6 +152,7 @@ bool UBoarTutorialComponent::RequestTutorial(FName TutorialId, FBoarTutorialCond
 	Request.Sequence = NextSequence++;
 	Queue.Add(MoveTemp(Request));
 	PresentNext();
+	NotifyRequestQueued();
 	return true;
 }
 
@@ -171,6 +172,7 @@ bool UBoarTutorialComponent::RequestPreview(const FBoarTutorialDefinition& Defin
 	Request.Sequence = NextSequence++;
 	Queue.Add(MoveTemp(Request));
 	PresentNext();
+	NotifyRequestQueued();
 	return true;
 }
 #endif
@@ -309,7 +311,15 @@ bool UBoarTutorialComponent::NotifyPresentationInterrupted(int32 PresentationHan
 	if (bRequeue && bPresenting)
 		bStopPresenting = true;
 
+	NotifyRequestQueued();
 	return true;
+}
+
+void UBoarTutorialComponent::NotifyRequestQueued()
+{
+	// すぐに表示できず表示待ちに残った要求だけを知らせる（表示を始めた・破棄された要求では見張らない）。
+	if (!Queue.IsEmpty())
+		OnRequestQueued.Broadcast();
 }
 
 bool UBoarTutorialComponent::ReportPracticeCompleted(FName TutorialId)

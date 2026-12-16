@@ -18,6 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOG = '/Game/Tutorial/DA_TutorialCatalog'
 DEV_CATALOG = '/Game/Tutorial/Dev/DA_TutorialCatalog_DevCheck'
 IA_GADGET = '/Game/Input/Actions/IA_Gadget'
+IA_PAUSE = '/Game/Input/Actions/IA_Pause'
 STAGE_ID = 'Stage01'
 PREFIX = 'Tutorial.Stage01.'
 
@@ -26,7 +27,9 @@ C = unreal.BoarTutorialCompletion
 S = unreal.BoarTutorialScope
 A = unreal.BoarTutorialConfirmAction
 
-# 優先度（大きいほど先）：緊急（檻の被弾）> 捕獲の結果 > 装備（Menu強調 > 案内）> アミの使い方 > 状況（接近・回復）> 補足（操作一覧・コイン）。
+# 優先度（大きいほど先）：緊急（檻の被弾）> 捕獲の結果 > 装備（Menu強調 > Pauseの開き方 > 案内）> アミの使い方 > 状況（接近・回復）
+# > 補足（コインの用途 > 研究所の案内 > 操作一覧・報酬コイン）。
+# 本文の {Input} は InputAction の現在の入力表記（ゲームパッド・キーボードの実際の割り当て）に置き換わる。
 # Stage終了・遷移はTutorial側が全件を取り下げるので、ここでの優先度より常に上になる。
 DEFINITIONS = [
     dict(id='CageDamage', presentation=P.COMMUNICATION, priority=300, pause=True, completion=C.CONFIRM,
@@ -40,6 +43,10 @@ DEFINITIONS = [
          focus='Loadout.Gadget.Net', message='アミを選ぼう'),
     dict(id='LoadoutFocus', presentation=P.MENU_FOCUS, priority=210, pause=False, completion=C.PRACTICE,
          focus='Pause.Loadout', message='「ガチャメカ装備」からアミを装備しよう'),
+    # 確認入力（○・左クリック）ではなく、実際のPause入力でPause Menuが開いたら完了する停止型の実践。
+    dict(id='OpenPause', presentation=P.COMMUNICATION, priority=205, pause=True, completion=C.PRACTICE,
+         after=A.OPEN_PAUSE_MENU, action=IA_PAUSE,
+         message='まずはイノシシを捕まえるための準備をしよう！\n{Input}を押してポーズメニューを開こう。'),
     dict(id='EquipNet', presentation=P.COMMUNICATION, priority=200, pause=True, completion=C.CONFIRM,
          after=A.OPEN_PAUSE_MENU,
          message='まずはアミを装備しよう！ ポーズメニューからガチャメカの装備を変更できるぞ。'),
@@ -49,11 +56,18 @@ DEFINITIONS = [
          action=IA_GADGET, message='イノシシにアミを使って捕まえよう！'),
     dict(id='HealPickup', presentation=P.COMMUNICATION, priority=120, pause=True, completion=C.CONFIRM,
          message='回復アイテムが出現したぞ！ 拾うとHPを回復できる。'),
+    # フィールドでコインを初めて拾ったとき（取得の成立後、発光・SEを見せてから）。
+    dict(id='CoinUsage', presentation=P.COMMUNICATION, priority=60, pause=False, completion=C.TIMED, duration=5.5,
+         message='スペシャルコインを見つけたな！\n集めたコインの枚数に応じて、研究所で新しいガチャメカを解放できるぞ！'),
     dict(id='Controls', presentation=P.COMMUNICATION, priority=50, pause=False, completion=C.TIMED, duration=4.5,
          message='操作方法を忘れたら、オプションの操作一覧で確認できるぞ！'),
     # Lobbyで出す（Stage 1 Clearと報酬コインの保存が条件。どの施設で出すかはC++が決める）。
     dict(id='CoinReward', presentation=P.COMMUNICATION, priority=50, pause=False, completion=C.TIMED, duration=5.0,
          scope=S.ANYWHERE, message='スペシャルコインを集めると、新しいガチャメカを解放できるぞ！'),
+    # Lobbyで出す（Stage 1 Clearの保存と、保存済みのコインで実際に解放できるガチャメカがあることが条件。C++が判定する）。
+    dict(id='LabGuide', presentation=P.COMMUNICATION, priority=55, pause=False, completion=C.TIMED, duration=6.0,
+         scope=S.ANYWHERE,
+         message='ステージクリアおめでとう！\n手に入れたスペシャルコインで、新しいガチャメカを解放できるぞ。ガジェット研究所へ向かおう！'),
 ]
 
 rep = {'catalog': CATALOG, 'written': [], 'kept': []}

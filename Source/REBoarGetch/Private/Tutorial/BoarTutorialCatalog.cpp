@@ -69,10 +69,17 @@ void UBoarTutorialCatalog::CollectDefinitionErrors(const TArray<FBoarTutorialDef
 		}
 
 		// 閉じた後の画面への引継ぎは、確認入力で閉じる停止型だけが持てる（他の方式には閉じる入力が無い）。
+		// 例外は「実際のPause入力でPause Menuを開く」停止型の実践：Pause入力そのものが閉じる操作になる。
+		const bool bPausePractice = Definition.AfterConfirm == EBoarTutorialConfirmAction::OpenPauseMenu
+			&& Definition.Completion == EBoarTutorialCompletion::Practice;
 		if (Definition.AfterConfirm != EBoarTutorialConfirmAction::None
 			&& (Definition.Presentation == EBoarTutorialPresentation::MenuFocus || !Definition.bPausesGameplay
-				|| Definition.Completion != EBoarTutorialCompletion::Confirm))
-			OutErrors.Add(FText::Format(NSLOCTEXT("BoarTutorial", "AfterConfirm", "{0}: AfterConfirm は停止型（bPausesGameplay）の確認型（Confirm）の説明だけに設定できます。"), Id));
+				|| (Definition.Completion != EBoarTutorialCompletion::Confirm && !bPausePractice)))
+			OutErrors.Add(FText::Format(NSLOCTEXT("BoarTutorial", "AfterConfirm", "{0}: AfterConfirm は停止型（bPausesGameplay）の確認型（Confirm）か、Pause Menuを開く停止型の実践（Practice・OpenPauseMenu）だけに設定できます。"), Id));
+
+		// Pause入力で終わる実践は、押す入力を表示できないと閉じる手段が分からない。
+		if (bPausePractice && Definition.bPausesGameplay && !Definition.InputAction)
+			OutErrors.Add(FText::Format(NSLOCTEXT("BoarTutorial", "PausePracticeInput", "{0}: Pause Menuを開く実践には、Pauseの入力Action（InputAction）を設定してください。"), Id));
 	}
 }
 

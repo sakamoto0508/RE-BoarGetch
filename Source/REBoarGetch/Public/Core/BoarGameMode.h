@@ -11,6 +11,9 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
 	int32, CurrentCount,
 	int32, TargetCount);
 
+/** 今回の挑戦で特別コインの取得が成立した（未保存）。引数はSpecialCoinId。 */
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnBoarSpecialCoinRecorded, FName);
+
 // ゲームのルール全体を管理します。
 // 現在収容数、挑戦中記録、フレーム終端の終了判定、保存と演出の順序を管理します。
 /** ステージの開始、捕獲確定、勝敗判定、結果の保存を管理する。 */
@@ -99,6 +102,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Stage")
 	bool RetryClearSave();
 	bool RecordSpecialCoin(FName CoinId);
+	/**
+	 * 今回の挑戦で特別コインの取得が成立した通知（RecordSpecialCoinの成功時、CoinIdを渡す）。
+	 * まだ保存されていない（Clear保存で永続化する）ので、受け取り側は永続取得として扱わないでください。
+	 */
+	FOnBoarSpecialCoinRecorded OnSpecialCoinRecorded;
 	UFUNCTION(BlueprintPure, Category = "REBoarGetch|Stage")
 	FText GetInitializationError() const { return InitializationError; }
 

@@ -457,6 +457,10 @@ void ABoarPlayerController::RefreshGameplayInputBlock()
 	SetIgnoreMoveInput(bBlocked);
 	SetIgnoreLookInput(bBlocked);
 	FlushPressedKeys();
+
+	// 操作を解放した時点で、演出の間に表示待ちになった説明を出す（次の見直しまで待たせない）。
+	if (!bBlocked && TutorialPresenter)
+		TutorialPresenter->HandleGameplayStateChanged();
 }
 
 void ABoarPlayerController::HandleStageGameOver()
@@ -551,8 +555,19 @@ void ABoarPlayerController::TogglePauseMenu()
 	if (LobbyArrivalPresentation && LobbyArrivalPresentation->IsPresentationActive())
 		return;
 
-	if (UIFlow)
-		UIFlow->TogglePauseMenu();
+	// 「Pauseを開こう」の説明（Gameplayを止めている）を表示中は、説明側が通常Pauseへの引継ぎと完了を行う。
+	if (TutorialPresenter && TutorialPresenter->HandlePauseInput())
+		return;
+
+	if (!UIFlow)
+		return;
+
+	const bool bWasPauseOpen = UIFlow->IsPauseMenuOpen();
+	UIFlow->TogglePauseMenu();
+
+	// 実際のPause入力でPause Menuが開いたことは、Pause操作の実践の成功（説明が出る前に自分で開いた場合も含む）。
+	if (!bWasPauseOpen && UIFlow->IsPauseMenuOpen() && TutorialPresenter)
+		TutorialPresenter->HandlePauseMenuOpened();
 }
 
 void ABoarPlayerController::HandleMenuBack()

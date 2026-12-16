@@ -33,15 +33,16 @@ enum class EBoarTutorialCompletion : uint8
 };
 
 /**
- * 停止型の確認入力で閉じた後に続ける画面。説明の文言が指す画面へ、Gameplayを一瞬も再開させずに引き継ぐためのものです。
- * 引き継げなかったときは通常どおり閉じてGameplayへ戻ります（進行不能にしない）。
+ * 停止型の説明から引き継ぐ画面。説明の文言が指す画面へ、Gameplayを一瞬も再開させずに引き継ぐためのものです。
+ * 確認型（Confirm）：確認入力で閉じた後に開きます。引き継げなかったときは通常どおり閉じてGameplayへ戻ります（進行不能にしない）。
+ * 実践型（Practice、OpenPauseMenuのみ）：確認入力を持たず、プレイヤーが実際のPause入力でPause Menuを開けたら実践完了になります。
  */
 UENUM(BlueprintType)
 enum class EBoarTutorialConfirmAction : uint8
 {
 	/** 閉じるだけ。 */
 	None,
-	/** Pause Menuを開く（「ポーズメニューから装備しよう」など、開く場所そのものを教える説明）。 */
+	/** Pause Menuを開く（「ポーズメニューから装備しよう」など、開く場所そのものを教える説明）。実践型ではPause入力そのものを教えます。 */
 	OpenPauseMenu,
 	/** Pause Menuの装備画面まで開く。 */
 	OpenLoadout,
@@ -96,7 +97,10 @@ struct REBOARGETCH_API FBoarTutorialDefinition
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial")
 	EBoarTutorialPresentation Presentation = EBoarTutorialPresentation::Communication;
 
-	/** 表示する説明文。ボタン名は書かず、InputActionから現在のMappingで解決して表示します。 */
+	/**
+	 * 表示する説明文。ボタン名は書かず、InputActionから現在のMappingで解決して表示します。
+	 * 本文中の {Input} は、その解決した入力表記に置き換わります（このときは本文の横の入力チップを出しません）。
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial", meta = (MultiLine = "true"))
 	FText Message;
 
@@ -113,11 +117,12 @@ struct REBOARGETCH_API FBoarTutorialDefinition
 	bool bPausesGameplay = false;
 
 	/**
-	 * 確認入力で閉じた後に開く画面。停止型の確認型（Confirm・bPausesGameplay）だけで使い、停止理由はPauseへ途切れずに引き継ぎます。
-	 * 説明は閉じた時点で確認済みです（画面を開けなかった場合も、閉じたこと自体は確認として扱います）。
+	 * 停止型の説明から引き継ぐ画面。停止理由はPauseへ途切れずに引き継ぎます。
+	 * 確認型（Confirm）：確認入力で閉じた後に開きます。説明は閉じた時点で確認済みです（画面を開けなかった場合も、閉じたこと自体は確認として扱います）。
+	 * 実践型（Practice）：OpenPauseMenuだけ。確認入力を出さず、実際のPause入力でPause Menuが開いたら実践完了です（InputActionにPauseを設定）。
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial",
-		meta = (EditCondition = "bPausesGameplay && Completion == EBoarTutorialCompletion::Confirm"))
+		meta = (EditCondition = "bPausesGameplay && Completion != EBoarTutorialCompletion::Timed"))
 	EBoarTutorialConfirmAction AfterConfirm = EBoarTutorialConfirmAction::None;
 
 	/** 正常終了の方式。確認済み（Confirm・Timed）と実践完了（Practice）のどちらを記録するかを決めます。 */

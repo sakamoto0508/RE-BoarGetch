@@ -73,6 +73,26 @@ public:
 	/** UIFlowのMenuの開閉通知。表示中の説明を続けられるか、表示待ちを出せるかを見直します。 */
 	void HandleMenuStateChanged();
 
+	/**
+	 * Gameplayを出せる状況が変わった通知（Stage開始演出の終了・Playing開始・操作の解放）。表示待ちがあれば、その時点で表示を試みます。
+	 * 通知の無い変化は表示待ちの見直し（Ticker）が拾うので、ここは「操作できるようになった瞬間に出す」ための近道です。
+	 */
+	void HandleGameplayStateChanged();
+
+	/**
+	 * Pause入力（通常のPauseと同じAction）を受けたときに、PlayerControllerが通常のPause処理より先に呼びます。
+	 * 「Pauseを開こう」の停止型実践を表示中なら、通常Pauseの停止理由を先に取得してPause Menuを開き、開けたら実践完了にして説明を閉じます
+	 * （Gameplayを一瞬も再開させない）。開けなければ完了にせず説明を閉じ、Gameplayへ戻します（永久停止にしない）。
+	 * この説明を表示中でなければ何もせずfalse（通常のPause処理へ）。表示中なら入力を消費してtrue。
+	 */
+	bool HandlePauseInput();
+
+	/**
+	 * 実際のPause入力でPause Menuが開いた通知。「Pauseを開こう」の実践（表示中・表示待ち）を完了にします。
+	 * 説明が出る前に自分で開いた場合も、操作は成功しているので完了です。確認入力からの引継ぎ（FinishAndOpenPauseMenu）では呼びません。
+	 */
+	void HandlePauseMenuOpened();
+
 	/** Level終了・Controller破棄で、表示中の説明・停止理由・確認入力・Tickerを残さず片付けます（冪等）。 */
 	void Shutdown();
 
@@ -139,8 +159,10 @@ private:
 	/** Menu強調の対象（Menu側が登録）。 */
 	TMap<FName, TWeakObjectPtr<UWidget>> FocusTargets;
 
-	/** 表示中の定義と表示Handle。表示していなければHandleは0。 */
+	/** 表示中の定義と表示Handle。表示していなければHandleは0。Messageは差し込み済みの文言です。 */
 	FBoarTutorialDefinition ActiveDefinition;
+	/** 表示中の定義の差し込み前の文言。使用デバイスが変わったときに入力表記を差し込み直します。 */
+	FText ActiveRawMessage;
 	int32 ActiveHandle = 0;
 	/** 表示中の説明を閉じる処理を始めた（二重の確認・Button・時間経過を受け付けない）。 */
 	bool bClosing = false;
@@ -172,6 +194,8 @@ private:
 	static bool PausesGameplay(const FBoarTutorialDefinition& Definition);
 	/** 確認入力・クリックで閉じる説明か。停止型の確認型だけ（非停止型・時間経過型・実践型・Menu強調は閉じる入力を持たない）。 */
 	static bool IsConfirmable(const FBoarTutorialDefinition& Definition);
+	/** 実際のPause入力でPause Menuを開けたら完了する停止型の実践か。 */
+	static bool CompletesOnPauseMenu(const FBoarTutorialDefinition& Definition);
 	/**
 	 * 表示を時間で下げるまでの秒数（0なら時間では下げない）。
 	 * 時間経過型（0なら本文の長さから）と、閉じる入力の無い非停止型の確認型は正常終了、実践型（DisplayDurationが正のとき）は完了にせず下げます。
@@ -189,8 +213,13 @@ private:
 	void HandleInputDeviceChanged(bool bGamepad);
 	void RefreshInputLabels();
 	FText ResolveInputLabel(const UInputAction* Action, bool bGamepad) const;
-	/** 文言中の {TargetCaptureCount} を、今のStageの目標捕獲数（StageConfig）で置き換えます。Stage以外では元の文言を返します。 */
-	FText FormatMessage(const FText& Message) const;
+	/**
+	 * 文言中の {TargetCaptureCount} を今のStageの目標捕獲数（StageConfig）で、{Input} を説明する操作の現在の入力表記で置き換えます。
+	 * Stage以外では目標捕獲数を置き換えません。
+	 */
+	FText FormatMessage(const FText& Message, const FText& InputLabel) const;
+	/** 本文に入力表記（{Input}）を埋め込む定義か。埋め込むときは本文の横の入力チップを出しません。 */
+	static bool EmbedsInputLabel(const FBoarTutorialDefinition& Definition);
 	/** 閉じる入力の表記。bOutMouseはマウスのボタン（左クリック）で閉じるか。 */
 	FText ResolveConfirmLabel(bool bGamepad, bool& bOutMouse) const;
 
