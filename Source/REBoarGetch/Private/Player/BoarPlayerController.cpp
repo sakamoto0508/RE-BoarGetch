@@ -452,7 +452,12 @@ void ABoarPlayerController::RefreshGameplayInputBlock()
 	bGameplayInputBlocked = bBlocked;
 
 	if (bBlocked)
+	{
 		bIsGadgetModifierHeld = false;
+		// 停止中は入力解放を受け取らないため、Hold使用（レーダー等）はここで終える。OneShotは既存の完了・中断経路に任せる。
+		if (ABoarPlayerCharacter* PlayerCharacter = GetBoarCharacter())
+			PlayerCharacter->StopGadgetUse();
+	}
 
 	SetIgnoreMoveInput(bBlocked);
 	SetIgnoreLookInput(bBlocked);
@@ -703,6 +708,13 @@ void ABoarPlayerController::GadgetStarted()
 	if (!CanProcessGameplayInput())
 		return;
 
+	// Pause・Tutorial停止などから押しっぱなしで復帰した入力では使用を始めない。一度離して押し直す必要がある。
+	if (bGadgetPressNeedsRelease)
+	{
+		UE_LOG(LogREBoarGetch, Log, TEXT("[Input] 復帰前から押されていたガジェット入力のため、使用を開始しません"));
+		return;
+	}
+
 	if (ABoarPlayerCharacter* PlayerCharacter = GetBoarCharacter())
 	{
 		UE_LOG(LogREBoarGetch, Log, TEXT("[Input] ガジェット入力開始"));
@@ -915,7 +927,26 @@ bool ABoarPlayerController::IsPauseMenuOpen() const
 bool ABoarPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
 	NotifyInputDevice(Params.Key.IsGamepadKey());
+
+	// 押下済みキーを捨てた後は、使用ボタンの新しい押下か解放を受け取ってから使用開始を受け付ける。
+	// Repeat（押し続け）は押しっぱなしのまま復帰した入力なので解除しない。Enhanced Inputの評価より先に判定する。
+	if (bGadgetPressNeedsRelease && (Params.Event == IE_Pressed || Params.Event == IE_Released) && IsGadgetKey(Params.Key))
+		bGadgetPressNeedsRelease = false;
+
 	return Super::InputKey(Params);
+}
+
+void ABoarPlayerController::FlushPressedKeys()
+{
+	Super::FlushPressedKeys();
+	bGadgetPressNeedsRelease = true;
+}
+
+bool ABoarPlayerController::IsGadgetKey(const FKey& Key) const
+{
+	const ULocalPlayer* LocalPlayer = GetLocalPlayer();
+	const auto* Subsystem = LocalPlayer ? LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr;
+	return Subsystem && GadgetAction && Subsystem->QueryKeysMappedToAction(GadgetAction).Contains(Key);
 }
 
 void ABoarPlayerController::NotifyInputDevice(bool bGamepad)

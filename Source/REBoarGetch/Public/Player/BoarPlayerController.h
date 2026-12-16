@@ -99,6 +99,8 @@ public:
 	/** Level遷移を要求済みか。 */
 	bool IsLevelTransitionRequested() const { return bLevelTransitionRequested; }
 	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
+	/** 押下済みキーを捨てたら、ガジェットの使用ボタンは新しく押すまで使用を開始しません。 */
+	virtual void FlushPressedKeys() override;
 	/** 勝利演出中に通常HUDを隠します。 */
 	void SetPlayerHUDHidden(bool bHideHUD);
 	/** GameOver演出中に通常HUDをフェードアウトします（1で元に戻ります）。 */
@@ -200,6 +202,16 @@ private:
 	friend class FBoarFacilityInteractionTest;
 	friend class FBoarControlsMenuFlowTest;
 	friend class FBoarStage01TutorialTest;
+	friend class FBoarRadarHoldLifecycleTest;
+
+	/**
+	 * 押下済みキーを捨てた（Pause・Tutorial停止・入力停止からの復帰、Level開始など）後、ガジェットの使用ボタンが
+	 * 新しく押される（または一度離される）までガジェット使用を開始しないためのフラグです。
+	 * Gamepadのボタンは押し続けるとRepeat入力で押下状態へ戻るため、押しっぱなしのまま復帰した入力を新規押下と区別します。
+	 */
+	bool bGadgetPressNeedsRelease = false;
+	/** KeyがIA_Gadgetに割り当てられているか（現在のMapping）。 */
+	bool IsGadgetKey(const FKey& Key) const;
 
 	/** 画面遷移とメニューの入力モードを担当するコンポーネント。 */
 	UPROPERTY(Transient)

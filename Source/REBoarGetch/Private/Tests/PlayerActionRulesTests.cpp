@@ -58,6 +58,16 @@ bool FPlayerActionRulesPermissionTest::RunTest(const FString& Parameters)
 	AirNet.bAirNetDropActive = true;
 	TestFalse(TEXT("空中アミ中はSlotを切り替えない"), FPlayerActionRules::CanSwitchGadgetSlot(AirNet));
 
+	// 移動可能なHold（レーダー）を静止して構えている間だけ、カメラの左右へ身体を旋回させる。
+	TestTrue(TEXT("Hold・静止・入力なしは旋回する"), FPlayerActionRules::ShouldTurnTowardCameraWhileHolding(Hold, false, true));
+	TestFalse(TEXT("移動入力があれば移動方向を優先"), FPlayerActionRules::ShouldTurnTowardCameraWhileHolding(Hold, true, true));
+	TestFalse(TEXT("慣性で動いている間は移動方向を優先"), FPlayerActionRules::ShouldTurnTowardCameraWhileHolding(Hold, false, false));
+	TestFalse(TEXT("移動を止める使用（アミ）は対象外"), FPlayerActionRules::ShouldTurnTowardCameraWhileHolding(OneShot, false, true));
+	TestFalse(TEXT("使用していなければ旋回しない"), FPlayerActionRules::ShouldTurnTowardCameraWhileHolding(Free, false, true));
+	FPlayerActionStatus HoldStunned = Hold;
+	HoldStunned.bStunned = true;
+	TestFalse(TEXT("Stun中は旋回しない"), FPlayerActionRules::ShouldTurnTowardCameraWhileHolding(HoldStunned, false, true));
+
 	// 通常移動・空中アミ操舵・被弾は条件が異なるため、旧Characterの判定を同じ入力で比較する。
 	for (bool bStageAllowed : {false, true})
 	for (bool bStunned : {false, true})

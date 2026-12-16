@@ -37,6 +37,14 @@ bool FPlayerActionRules::CanSwitchGadgetSlot(const FPlayerActionStatus& Status)
 	return Status.bGadgetUseIsHold && !Status.bAirNetDropActive;
 }
 
+bool FPlayerActionRules::ShouldTurnTowardCameraWhileHolding(const FPlayerActionStatus& Status, bool bHasMoveInput, bool bStationary)
+{
+	if (IsGameplayBlocked(Status) || !Status.bGadgetInUse || !Status.bGadgetUseIsHold || !Status.bGadgetUseAllowsMovement)
+		return false;
+
+	return !bHasMoveInput && bStationary;
+}
+
 bool FPlayerActionRules::IsActionLocked(const FPlayerActionStatus& Status)
 {
 	return IsGameplayBlocked(Status) || Status.bGadgetInUse;

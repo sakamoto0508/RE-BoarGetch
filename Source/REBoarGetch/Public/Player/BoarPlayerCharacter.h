@@ -130,6 +130,7 @@ private:
 	friend class FBoarNetStunInterruptTest;
 	friend class FBoarPlayerStunLockTest;
 	friend class FCaptureCameraInputLockTest;
+	friend class FBoarRadarHoldLifecycleTest;
 	/** ステージ開始時のキャラクター初期化を済ませたか。 */
 	bool bStageInitialized = false;
 
@@ -491,6 +492,20 @@ private:
 	/** Yaw回転速度。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Movement",meta = (AllowPrivateAccess = "true"))
 	float RotationRate = 720.f;
+
+	/**
+	 * 移動可能なHold型ガジェット（ボアレーダー等）を静止して構えている間、カメラの左右へ身体を向ける補間速度です。
+	 * 大きいほど速く追従します。0では旋回しません。
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Player|Gadget", meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
+	float HoldUseStationaryTurnInterpSpeed = 8.0f;
+
+	/** 水平速度がこの値（cm/s）未満で移動入力がないとき、Hold使用中の静止として扱います。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Player|Gadget", meta = (AllowPrivateAccess = "true", ClampMin = "0.0", Units = "cm/s"))
+	float HoldUseStationarySpeedThreshold = 20.0f;
+
+	/** 移動可能なHold型ガジェットを静止して構えている間、身体のYawをカメラのYawへ滑らかに合わせます。 */
+	void TickHoldUseFacing(float DeltaSeconds);
 
 	/** ジャンプ速度。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Movement",meta = (AllowPrivateAccess = "true"))

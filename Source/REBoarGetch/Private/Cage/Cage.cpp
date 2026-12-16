@@ -279,6 +279,12 @@ int32 ACage::GetCapturedBoarCount() const
 	return Count;
 }
 
+bool ACage::IsBoarHoused(const ABoarBase* Boar) const
+{
+	return IsValid(Boar) && Boar->IsCaptured() &&
+		CapturedBoars.ContainsByPredicate([Boar](const TObjectPtr<ABoarBase>& Housed) { return Housed.Get() == Boar; });
+}
+
 void ACage::AppendHousedBoarUniqueIds(TArray<FName>& Out) const
 {
 	for (const ABoarBase* Boar : CapturedBoars)
