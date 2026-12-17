@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'Saved' / 'Verification'
 SAVE_DIR = ROOT / 'Saved' / 'SaveGames'
 ISOLATED_SAVED = OUT / 'PieSmokeUser' / 'Saved'
-LEVELS = ['/Game/Level/L_Stage01', '/Game/Level/L_GadgetLab', '/Game/Level/L_GadgetTest_Net', '/Game/Level/L_Archive']
+LEVELS = ['/Game/REBoarGetch/Levels/Stage01/L_Stage01', '/Game/REBoarGetch/Levels/L_GadgetLab', '/Game/REBoarGetch/Levels/Test/L_GadgetTest_Net', '/Game/REBoarGetch/Levels/L_Archive']
 # run_ue_gui.sh checks that these all passed before treating the run as successful.
 REQUIRED = (['Runtime Save directory is isolated by -UserDir']
             + [level + ': persistent progress unchanged' for level in LEVELS]
@@ -202,7 +202,7 @@ def tick(delta):
                 deadline = time.monotonic() + 90
             else:
                 record('Save files unchanged on disk', initial_saves == disk_saves())
-                editor.load_level('/Game/Level/L_Stage01')
+                editor.load_level('/Game/REBoarGetch/Levels/Stage01/L_Stage01')
                 finish(complete=True)
     except Exception:
         finish(traceback.format_exc())

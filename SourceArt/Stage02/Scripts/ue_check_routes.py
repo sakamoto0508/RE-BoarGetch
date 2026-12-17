@@ -2,7 +2,7 @@
 import json, math, os, sys, unreal
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import s02_layout as L
-w = unreal.EditorLoadingAndSavingUtils.load_map('/Game/Level/L_Stage02')
+w = unreal.EditorLoadingAndSavingUtils.load_map('/Game/REBoarGetch/Levels/Stage02/L_Stage02')
 def path(a, b):
     pa = unreal.Vector(a[0], a[1], L.height(*a) + 60); pb = unreal.Vector(b[0], b[1], L.height(*b) + 60)
     p = unreal.NavigationSystemV1.find_path_to_location_synchronously(w, pa, pb)

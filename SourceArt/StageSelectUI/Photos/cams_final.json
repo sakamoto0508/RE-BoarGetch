@@ -1,4 +1,4 @@
 {
- "T_StagePhoto_Stage01": ["/Game/Level/L_Stage01", 120, 1500, 420, -6, -90, 80],
- "T_StagePhoto_Stage02": ["/Game/Level/L_Stage02", -5000, -3500, 2600, -22, 35, 70]
+ "T_StagePhoto_Stage01": ["/Game/REBoarGetch/Levels/Stage01/L_Stage01", 120, 1500, 420, -6, -90, 80],
+ "T_StagePhoto_Stage02": ["/Game/REBoarGetch/Levels/Stage02/L_Stage02", -5000, -3500, 2600, -22, 35, 70]
 }

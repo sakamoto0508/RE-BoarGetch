@@ -1,8 +1,8 @@
-// Git管理外（Content/InportAssets）の音声が、この環境にそろっているかを確かめます。Unreal Editorは不要です。
+// Git管理外（Content/REBoarGetch/Audio）の音声が、この環境にそろっているかを確かめます。Unreal Editorは不要です。
 //   node SourceArt/Audio/Scripts/check_external_audio.js
 // 確かめること
-//   1. SourceArt/Audio/ExternalAudio.json に挙げた音声の .uasset が Content/InportAssets にあるか（status が asset / redirector のもの）。
-//   2. Config/*.ini と、Gitで管理しているアセット（.uasset / .umap）が参照する /Game/InportAssets/Audio/... が、すべて一覧に載っているか。
+//   1. SourceArt/Audio/ExternalAudio.json に挙げた音声の .uasset が Content/REBoarGetch/Audio にあるか（status が asset / redirector のもの）。
+//   2. Config/*.ini と、Gitで管理しているアセット（.uasset / .umap）が参照する /Game/REBoarGetch/Audio/... が、すべて一覧に載っているか。
 //      載っていない参照は、新しい環境で再現できない音声です。一覧へ追加してください。
 // 問題が1つでもあれば終了コード1で終わります。
 const fs = require('fs');
@@ -33,13 +33,13 @@ const note = (ref, from) => {
   if (!found.has(name)) found.set(name, new Set());
   found.get(name).add(from);
 };
-const pathRe = /\/Game\/InportAssets\/Audio\/[^\s"'.,)\x00]+/g;
+const pathRe = /\/Game\/REBoarGetch\/Audio\/[^\s"'.,)\x00]+/g;
 
 for (const f of fs.readdirSync(path.join(ROOT, 'Config')).filter(f => f.endsWith('.ini')))
   for (const m of fs.readFileSync(path.join(ROOT, 'Config', f), 'utf8').matchAll(pathRe))
     note(m[0], `Config/${f}`);
 
-const tracked = execFileSync('git', ['-C', ROOT, 'ls-files', '-z', '--', 'Content/*.uasset', 'Content/*.umap'])
+const tracked = execFileSync('git', ['-C', ROOT, 'ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', 'Content/*.uasset', 'Content/*.umap'])
   .toString('utf8').split('\0').filter(Boolean);
 for (const rel of tracked) {
   const file = path.join(ROOT, rel);
@@ -57,8 +57,9 @@ for (const rel of tracked) {
 
 // アセットの名前表では、末尾の「_数字」が名前から分けて保存されます（j_19 → j と 19）。一覧に「名前_数字」があれば同じものとみなします。
 const isListed = name => listed.has(name) || manifest.some(e => e.asset.startsWith(name + '_') && /^\d+$/.test(e.asset.slice(name.length + 1)));
+const localAudio = new Set(execFileSync('git', ['-C', ROOT, 'ls-files', '--others', '--ignored', '--exclude-standard', '-z', '--', 'Content/REBoarGetch/Audio']).toString('utf8').split('\0').filter(Boolean).map(p => '/Game/' + p.slice('Content/'.length, -'.uasset'.length)));
 for (const [name, from] of found)
-  if (!isListed(name))
+  if (!isListed(name) && (localAudio.has(name) || !fs.existsSync(toFile(name))))
     problems.push(`一覧に無い参照: ${name}  ← ${[...from].join(' / ')}`);
 
 const present = manifest.filter(e => e.status !== 'missing' && fs.existsSync(toFile(e.asset))).length;

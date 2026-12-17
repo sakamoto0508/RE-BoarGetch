@@ -8,11 +8,11 @@ import unreal
 
 OVERLAY_VALUES = {
     # Weak：走査線とノイズがはっきり分かるが、文字の読みやすさは落とさない程度。
-    '/Game/UI/CRT/MI_UI_CRT_Overlay_Weak': {
+    '/Game/REBoarGetch/UI/CRT/MI_UI_CRT_Overlay_Weak': {
         'ScanlineIntensity': 0.30, 'ScanlinePeriod': 3.0, 'ScanlineSpeed': 0.0, 'NoiseIntensity': 0.09,
         'NoiseScale': 2.0, 'NoiseSpeed': 20.0, 'RollIntensity': 0.06, 'RollSpeed': 0.10, 'FlickerIntensity': 0.0},
     # Medium：ブラウン管の質感が前に出る強さ。走査線がゆっくり流れ、わずかに明滅する。
-    '/Game/UI/CRT/MI_UI_CRT_Overlay_Medium': {
+    '/Game/REBoarGetch/UI/CRT/MI_UI_CRT_Overlay_Medium': {
         'ScanlineIntensity': 0.48, 'ScanlinePeriod': 3.0, 'ScanlineSpeed': 6.0, 'NoiseIntensity': 0.14,
         'NoiseScale': 2.0, 'NoiseSpeed': 24.0, 'RollIntensity': 0.12, 'RollSpeed': 0.14, 'FlickerIntensity': 0.05},
 }

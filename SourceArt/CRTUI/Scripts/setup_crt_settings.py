@@ -18,7 +18,7 @@ import unreal
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import crt_common as C  # noqa: E402
 
-W = '/Game/BP/Widget/'
+W = '/Game/REBoarGetch/BP/Widget/'
 OUT = {'errors': []}
 SIGNAL = unreal.BoarCRTSignal
 WHITE = (0.94, 0.98, 1.0, 1.0)
@@ -158,7 +158,7 @@ def build_settings(frame_class):
 # ---------------------------------------------------------------- PlayerController
 def wire_controllers():
     settings = cls('WBP_Settings_CRT')
-    for path in ('/Game/BP/Title/BP_PC_Title', '/Game/BP/Lobby/BP_PC_Lobby', '/Game/BP/Player/BP_BoarPlayerController'):
+    for path in ('/Game/REBoarGetch/BP/Title/BP_PC_Title', '/Game/REBoarGetch/BP/Lobby/BP_PC_Lobby', '/Game/REBoarGetch/BP/Player/BP_BoarPlayerController'):
         bp = unreal.load_asset(path)
         d = C.cdo(bp)
         before = {p: str(d.get_editor_property(p).get_name() if d.get_editor_property(p) else None)

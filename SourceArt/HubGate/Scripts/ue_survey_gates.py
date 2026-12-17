@@ -5,7 +5,7 @@ Writes Logs/ue_survey_gates.json. Saves nothing."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = os.environ.get('HUBGATE_LEVEL', '/Game/Level/L_Lobby_Redesign')
+LEVEL = os.environ.get('HUBGATE_LEVEL', '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign')
 rep = {'actors': []}
 
 
@@ -65,7 +65,7 @@ try:
             rep.setdefault('others', []).append({'label': a.get_actor_label(), 'class': a.get_class().get_name(),
                                                  'loc': vec(a.get_actor_location()), 'rot': rot(a.get_actor_rotation()),
                                                  'bounds_origin': vec(o), 'bounds_extent': vec(e)})
-    pc = unreal.load_class(None, '/Game/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C') if unreal.EditorAssetLibrary.does_asset_exist('/Game/BP/Player/BP_PlayerCharacter') else None
+    pc = unreal.load_class(None, '/Game/REBoarGetch/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C') if unreal.EditorAssetLibrary.does_asset_exist('/Game/REBoarGetch/BP/Player/BP_PlayerCharacter') else None
     if pc:
         cdo = unreal.get_default_object(pc)
         cap = cdo.get_editor_property('capsule_component')

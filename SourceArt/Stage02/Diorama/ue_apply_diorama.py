@@ -1,10 +1,10 @@
 """Import the Stage 2 diorama and register Stage 2 in the Stage Select (headless commandlet, editor closed):
   sh Tools/Verification/run_ue_py.sh C:/UnrealGames/REBoarGetch/SourceArt/Stage02/Diorama/ue_apply_diorama.py
 
-1. FBX/SM_*.fbx -> /Game/UI/StagePreview/Meshes (vertex colours replaced from the FBX, no collision, no Nanite)
-2. /Game/UI/StagePreview/M_Preview_VertexColor + MI_Preview_Diorama: built by ue_apply_diorama_lighting.py (unlit, vertex colour x
+1. FBX/SM_*.fbx -> /Game/REBoarGetch/UI/StagePreview/Meshes (vertex colours replaced from the FBX, no collision, no Nanite)
+2. /Game/REBoarGetch/UI/StagePreview/M_Preview_VertexColor + MI_Preview_Diorama: built by ue_apply_diorama_lighting.py (unlit, vertex colour x
    key/fill/ambient fake lighting, all parameters on the MI shared by Stage 1 and 2)
-3. /Game/UI/StagePreview/BP_Stage02_Diorama (ABoarStagePreviewActor): island + props (yaw 45, north away from the
+3. /Game/REBoarGetch/UI/StagePreview/BP_Stage02_Diorama (ABoarStagePreviewActor): island + props (yaw 45, north away from the
    capture camera); the camera is framed from the parts' bounds at runtime (ABoarStagePreviewActor C++ defaults)
 4. BP_Stage01_Diorama: left as it was (an earlier run's 3D pedestal part and asset are removed again)
 5. DA_Stage02StageConfig: DisplayName 段丘牧場, PreviewActorClass = BP_Stage02_Diorama (unlock condition untouched)
@@ -18,7 +18,7 @@ import ue_apply_diorama_lighting as lighting
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(HERE), 'Logs', 'ue_apply_diorama.json')
-BASE = '/Game/UI/StagePreview'
+BASE = '/Game/REBoarGetch/UI/StagePreview'
 MESHES = BASE + '/Meshes'
 ML = unreal.MaterialEditingLibrary
 AS = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
@@ -138,7 +138,7 @@ def run():
     R['stage1_parts_after'] = len(parts)
 
     # StageConfig
-    cfg = unreal.load_asset('/Game/DataAssets/StageConfig/DA_Stage02StageConfig')
+    cfg = unreal.load_asset('/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage02StageConfig')
     cfg.set_editor_property('display_name', '段丘牧場')
     cfg.set_editor_property('preview_actor_class', bp.generated_class())
     save(cfg)
@@ -146,9 +146,9 @@ def run():
     R['stage02']['unlock'] = str(cfg.get_editor_property('unlock_condition').get_editor_property('required_cleared_stage_id'))
 
     # Stage Select catalog (the entrance BP; L_Lobby's instance has no override)
-    ent = unreal.load_asset('/Game/BP/Lobby/BP_StageEntrance_Stage01')
+    ent = unreal.load_asset('/Game/REBoarGetch/BP/Lobby/BP_StageEntrance_Stage01')
     ecdo = unreal.get_default_object(ent.generated_class())
-    s1cfg = unreal.load_asset('/Game/DataAssets/StageConfig/DA_TestStageConfig')
+    s1cfg = unreal.load_asset('/Game/REBoarGetch/DataAssets/StageConfig/DA_TestStageConfig')
     cat = [c for c in ecdo.get_editor_property('stage_catalog') if c]
     if cfg not in cat:
         cat.append(cfg)

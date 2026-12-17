@@ -166,7 +166,7 @@ bool FCaptureRumbleComponentTest::RunTest(const FString& Parameters)
 	using namespace CaptureRumbleTests;
 
 	const auto ControllerClass = LoadClass<ABoarPlayerController>(
-		nullptr, TEXT("/Game/BP/Player/BP_BoarPlayerController.BP_BoarPlayerController_C"));
+		nullptr, TEXT("/Game/REBoarGetch/BP/Player/BP_BoarPlayerController.BP_BoarPlayerController_C"));
 	if (!TestNotNull(TEXT("既存PlayerController BP"), ControllerClass))
 		return false;
 

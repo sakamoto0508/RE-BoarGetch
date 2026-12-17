@@ -21,7 +21,7 @@ bool FStageSelectPresenterTest::RunTest(const FString& Parameters)
 		Stage->StageId = Id;
 		Stage->DisplayName = FText::FromName(Id);
 		Stage->UnlockCondition.RequiredClearedStageId = Required;
-		Stage->Level = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Level/Stage1.Stage1")));
+		Stage->Level = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/REBoarGetch/Levels/Stage1.Stage1")));
 		return Stage;
 	};
 	auto* First = MakeStage(TEXT("S1"));

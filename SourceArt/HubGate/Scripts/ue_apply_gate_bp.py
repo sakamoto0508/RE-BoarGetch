@@ -4,8 +4,8 @@ Trigger, portal surface, chevrons, sounds and gameplay logic are untouched. Writ
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BP = '/Game/BP/Lobby/BP_StageEntrance_Stage01'
-MESH = '/Game/Lobby/Meshes/SM_HubGate_Stage'
+BP = '/Game/REBoarGetch/BP/Lobby/BP_StageEntrance_Stage01'
+MESH = '/Game/REBoarGetch/Levels/Lobby/Meshes/SM_HubGate_Stage'
 report = {}
 try:
     bp = unreal.load_asset(BP)
@@ -31,7 +31,7 @@ try:
                        'rot': str(frame.get_editor_property('relative_rotation')),
                        'scale': str(frame.get_editor_property('relative_scale3d'))}
     # Level instance must follow the template (no per-instance override on FrameMesh)
-    unreal.EditorLoadingAndSavingUtils.load_map('/Game/Level/L_Lobby')
+    unreal.EditorLoadingAndSavingUtils.load_map('/Game/REBoarGetch/Levels/Unused/L_Lobby')
     ea = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     a = next(x for x in ea.get_all_level_actors() if x.get_actor_label() == 'Stage01_UIEntrance')
     c = next(x for x in a.get_components_by_class(unreal.StaticMeshComponent) if x.get_name().startswith('FrameMesh'))

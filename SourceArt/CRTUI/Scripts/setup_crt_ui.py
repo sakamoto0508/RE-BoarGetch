@@ -4,12 +4,12 @@
   （エディタを閉じた状態で実行。Textureは先に node SourceArt/CRTUI/build_textures.js で生成）
 
 作成するもの（既存Assetは削除・上書きしません。旧HUD WBP_PlayerHUD は比較用にそのまま残します）
-  /Game/UI/CRT/Textures/T_CRT_*             ガジェット枠・発光Mask
-  /Game/UI/CRT/M_UI_CRT_Overlay             常時の走査線・微細ノイズ（UI、Translucent）
-  /Game/UI/CRT/M_UI_CRT_SignalEffect        Retainer Box用の信号演出（RGB分離・水平Glitch）
-  /Game/UI/CRT/M_UI_CRT_Glow                選択・成功・警告の発光（UI、Additive）
-  /Game/UI/CRT/MI_UI_CRT_Overlay_Weak / _Medium、MI_UI_CRT_Glow_Focus / _Capture / _Warning
-  /Game/BP/Widget/WBP_PlayerHUD_CRT         新HUD（WBP_PlayerHUDを複製して再構成）
+  /Game/REBoarGetch/UI/CRT/Textures/T_CRT_*             ガジェット枠・発光Mask
+  /Game/REBoarGetch/UI/CRT/M_UI_CRT_Overlay             常時の走査線・微細ノイズ（UI、Translucent）
+  /Game/REBoarGetch/UI/CRT/M_UI_CRT_SignalEffect        Retainer Box用の信号演出（RGB分離・水平Glitch）
+  /Game/REBoarGetch/UI/CRT/M_UI_CRT_Glow                選択・成功・警告の発光（UI、Additive）
+  /Game/REBoarGetch/UI/CRT/MI_UI_CRT_Overlay_Weak / _Medium、MI_UI_CRT_Glow_Focus / _Capture / _Warning
+  /Game/REBoarGetch/BP/Widget/WBP_PlayerHUD_CRT         新HUD（WBP_PlayerHUDを複製して再構成）
   BP_BoarPlayerController                   PlayerHUDWidgetClass=新HUD、LegacyPlayerHUDWidgetClass=旧HUD
 結果は Saved/Verification/CRTUI/setup_result.json に書きます。
 """
@@ -24,13 +24,13 @@ import tune_overlay  # noqa: E402
 
 ROOT = pathlib.Path(unreal.Paths.project_dir()).resolve()
 SRC = ROOT / 'SourceArt/CRTUI'
-DST = '/Game/UI/CRT'
+DST = '/Game/REBoarGetch/UI/CRT'
 TEX_DST = DST + '/Textures'
-OLD_HUD = '/Game/BP/Widget/WBP_PlayerHUD'
-NEW_HUD = '/Game/BP/Widget/WBP_PlayerHUD_CRT'
-PC_BP = '/Game/BP/Player/BP_BoarPlayerController'
-DELA = '/Game/UI/Fonts/DelaGothicOne_Font'
-MPLUS = '/Game/UI/Fonts/MPLUS1p_Font'
+OLD_HUD = '/Game/REBoarGetch/BP/Widget/WBP_PlayerHUD'
+NEW_HUD = '/Game/REBoarGetch/BP/Widget/WBP_PlayerHUD_CRT'
+PC_BP = '/Game/REBoarGetch/BP/Player/BP_BoarPlayerController'
+DELA = '/Game/REBoarGetch/UI/Fonts/DelaGothicOne_Font'
+MPLUS = '/Game/REBoarGetch/UI/Fonts/MPLUS1p_Font'
 WHITE = '/Engine/EngineResources/WhiteSquareTexture'
 
 E = unreal.EditorAssetLibrary

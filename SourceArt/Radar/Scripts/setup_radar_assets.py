@@ -14,11 +14,11 @@ import unreal
 
 ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 LOG_DIR = os.path.join(ROOT, 'SourceArt', 'Radar', 'Logs')
-DA_DIR = '/Game/DataAssets/Gadget'
+DA_DIR = '/Game/REBoarGetch/DataAssets/Gadget'
 DA_NAME = 'DA_Gadget_BoarRadar'
-BP_DIR = '/Game/BP/Gadget'
+BP_DIR = '/Game/REBoarGetch/BP/Gadget'
 BP_NAME = 'BP_BoarRadarGadget'
-IMC_PATH = '/Game/Input/IMC_Default'
+IMC_PATH = '/Game/REBoarGetch/Input/IMC_Default'
 
 result = {'ok': False, 'changed': []}
 assets = unreal.AssetToolsHelpers.get_asset_tools()

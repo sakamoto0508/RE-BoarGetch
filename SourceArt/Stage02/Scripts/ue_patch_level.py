@@ -16,7 +16,7 @@ import importlib, s02_layout, s02_dressing
 importlib.reload(s02_layout); importlib.reload(s02_dressing)
 import s02_dressing as D
 
-DST = '/Game/Level/L_Stage02'
+DST = '/Game/REBoarGetch/Levels/Stage02/L_Stage02'
 ROOT = os.path.dirname(HERE)
 args = unreal.SystemLibrary.get_command_line()
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)

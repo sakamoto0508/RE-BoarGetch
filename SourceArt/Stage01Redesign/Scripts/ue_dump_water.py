@@ -2,7 +2,7 @@
 import json, os, sys, unreal
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import s01r_layout as L
-w = unreal.EditorLoadingAndSavingUtils.load_map('/Game/Level/L_Stage01')
+w = unreal.EditorLoadingAndSavingUtils.load_map('/Game/REBoarGetch/Levels/Stage01/L_Stage01')
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 out = {'world': w.get_path_name(), 'actors': []}
 for a in eas.get_all_level_actors():

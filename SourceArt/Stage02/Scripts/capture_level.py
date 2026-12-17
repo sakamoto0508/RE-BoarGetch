@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 args = unreal.SystemLibrary.get_command_line().split()
 opt = {t.split('=', 1)[0][4:]: t.split('=', 1)[1] for t in args if t.startswith('-S02') and '=' in t}
-LEVEL = opt.get('Level', '/Game/Level/L_Stage02')
+LEVEL = opt.get('Level', '/Game/REBoarGetch/Levels/Stage02/L_Stage02')
 TAG = opt.get('Tag', 'before')
 OUT = ROOT / 'Screenshots' / TAG
 OUT.mkdir(parents=True, exist_ok=True)

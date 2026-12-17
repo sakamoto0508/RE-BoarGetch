@@ -1,6 +1,6 @@
 // GameOver UI textures: renders each part as a transparent PNG with headless Chrome.
 //   node SourceArt/GameOverUI/build_textures.js
-// Output: SourceArt/GameOverUI/Textures/*.png (imported to /Game/UI/GameOver by GameOverUISetup.py)
+// Output: SourceArt/GameOverUI/Textures/*.png (imported to /Game/REBoarGetch/UI/GameOver by GameOverUISetup.py)
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');

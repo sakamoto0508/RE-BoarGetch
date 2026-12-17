@@ -22,7 +22,7 @@ import unreal
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import crt_common as C  # noqa: E402
 
-W = '/Game/BP/Widget/'
+W = '/Game/REBoarGetch/BP/Widget/'
 OUT = {'errors': []}
 GLOW = C.DST + '/M_UI_CRT_Glow'
 SIGNAL = unreal.BoarCRTSignal
@@ -377,7 +377,7 @@ def build_archive_selection(frame_class, card_class):
 
 
 def wire_controllers():
-    lobby = unreal.load_asset('/Game/BP/Lobby/BP_PC_Lobby')
+    lobby = unreal.load_asset('/Game/REBoarGetch/BP/Lobby/BP_PC_Lobby')
     d = C.cdo(lobby)
     OUT['pc_lobby_before'] = {p: str(d.get_editor_property(p).get_name() if d.get_editor_property(p) else None)
                               for p in ('player_hud_widget_class', 'loadout_widget_class', 'encyclopedia_widget_class', 'archive_selection_widget_class')}

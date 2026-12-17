@@ -4,7 +4,7 @@ Writes Logs/ue_survey_tiles_exposure.json."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_Lobby_Redesign'
+LEVEL = '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'
 PREFIX = ('Port_DirectionTile_', 'StageApproach', 'HubFloor_Routes', 'LobbyFloor')
 PP_KEYS = ['auto_exposure_method', 'auto_exposure_bias', 'auto_exposure_min_brightness', 'auto_exposure_max_brightness',
            'auto_exposure_apply_physical_camera_exposure', 'auto_exposure_speed_up', 'auto_exposure_speed_down',

@@ -1,6 +1,6 @@
 // CRT UI（HUD代表画面）のTexture：各部品を透明PNGとしてheadless Chromeで描きます。
 //   node SourceArt/CRTUI/build_textures.js [Texture名 ...]   （名前を渡すと、そのTextureだけを描き直します）
-// 出力: SourceArt/CRTUI/Textures/*.png（SourceArt/CRTUI/Scripts/setup_crt_ui.py が /Game/UI/CRT/Textures へImport）
+// 出力: SourceArt/CRTUI/Textures/*.png（SourceArt/CRTUI/Scripts/setup_crt_ui.py が /Game/REBoarGetch/UI/CRT/Textures へImport）
 // 走査線・ノイズはMaterial（プロシージャル）で描くため、Textureには焼き込みません。
 const fs = require('fs');
 const path = require('path');

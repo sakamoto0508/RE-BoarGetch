@@ -1,6 +1,6 @@
 """CRT UI：World Space UI（檻HPゲージ・施設サイン）を、固定カメラのEditorビューポートで撮影します（PIEは使いません。何も保存しません）。
 
-  sh Tools/Verification/run_ue_gui.sh "$PWD/SourceArt/CRTUI/Scripts/capture_world_ui.py" -WUITag=before [-WUIGauge=/Game/BP/Widget/WBP_CageHealth] [-WUISet=cage|signs|all]
+  sh Tools/Verification/run_ue_gui.sh "$PWD/SourceArt/CRTUI/Scripts/capture_world_ui.py" -WUITag=before [-WUIGauge=/Game/REBoarGetch/BP/Widget/WBP_CageHealth] [-WUISet=cage|signs|all]
 出力: Saved/Verification/CRTUI/c5/<Tag>/<名前>.png
 
 - RetroRenderはプラグインのRetroRenderActorを一時的に置き、ゲームの既定（PS1＋CRT Overlay）をEditorプレビューで再現します（Levelは保存しません）。
@@ -14,7 +14,7 @@ ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 args = unreal.SystemLibrary.get_command_line().split()
 arg = lambda k, d: next((t.split('=', 1)[1] for t in args if t.startswith('-' + k + '=')), d)
 TAG = arg('WUITag', 'before')
-GAUGE = arg('WUIGauge', '/Game/BP/Widget/WBP_CageHealth')
+GAUGE = arg('WUIGauge', '/Game/REBoarGetch/BP/Widget/WBP_CageHealth')
 SET = arg('WUISet', 'all')
 QUICK = arg('WUIQuick', '0') == '1'
 # default：GaugeMaterialを外し、WidgetComponentの既定Material（Widget3DPassThrough_Masked）で撮ります（変更前の再現用）。
@@ -177,12 +177,12 @@ def run():
     os.makedirs(OUT, exist_ok=True)
     unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).editor_set_game_view(True)
     if SET in ('cage', 'all'):
-        yield from cage_level('/Game/Level/L_Stage01', 'cage_s1', True)
+        yield from cage_level('/Game/REBoarGetch/Levels/Stage01/L_Stage01', 'cage_s1', True)
         if not QUICK:
-            yield from cage_level('/Game/Level/L_Stage02', 'cage_s2', False)
+            yield from cage_level('/Game/REBoarGetch/Levels/Stage02/L_Stage02', 'cage_s2', False)
     if SET in ('signs', 'all'):
-        yield from sign_level('/Game/Level/L_GadgetLab_Redesign_ArtPass', 'sign_lab')
-        yield from sign_level('/Game/Level/L_Archive_Redesign_ArtPass', 'sign_archive')
+        yield from sign_level('/Game/REBoarGetch/Levels/GadgetLab/L_GadgetLab_Redesign_ArtPass', 'sign_lab')
+        yield from sign_level('/Game/REBoarGetch/Levels/Archive/L_Archive_Redesign_ArtPass', 'sign_archive')
 
 
 def finish(err=None):

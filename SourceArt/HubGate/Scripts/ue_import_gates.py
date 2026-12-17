@@ -1,5 +1,5 @@
 """Import the lobby gate series as NEW assets (headless commandlet). Existing gates, BPs and levels are untouched.
-Meshes  -> /Game/Lobby/Meshes/HubGates/<SM_HubGate_*>   (from FBX/Gates, UCX collision + SOCKET_ empties)
+Meshes  -> /Game/REBoarGetch/Levels/Lobby/Meshes/HubGates/<SM_HubGate_*>   (from FBX/Gates, UCX collision + SOCKET_ empties)
 Slots   -> existing MI_HubGate_White / Navy / Yellow / BluePanel (the lobby walls and props use them) are only
            loaded, never edited; new assets are created once: MI_HubGate_Cyan (child of M_HubGate_Neon, restrained
            intensity) and M_HubGate_Glass (translucent). A rerun re-imports the meshes but keeps the materials.
@@ -8,8 +8,8 @@ import os, json, glob, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FBX_DIR = os.path.join(ROOT, 'FBX', 'Gates')
-MESH_DIR, MAT_DIR = '/Game/Lobby/Meshes/HubGates', '/Game/Lobby/Materials/HubGate'
-FLAT = '/Game/InportAssets/LevelPrototyping/Materials/M_FlatCol'
+MESH_DIR, MAT_DIR = '/Game/REBoarGetch/Levels/Lobby/Meshes/HubGates', '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate'
+FLAT = '/Game/ThirdParty/LevelPrototyping/Materials/M_FlatCol'
 eal, mel = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 rep = {'materials': {}, 'meshes': {}}

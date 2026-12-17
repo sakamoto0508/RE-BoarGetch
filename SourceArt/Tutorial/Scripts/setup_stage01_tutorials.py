@@ -15,10 +15,10 @@ import traceback
 import unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CATALOG = '/Game/Tutorial/DA_TutorialCatalog'
-DEV_CATALOG = '/Game/Tutorial/Dev/DA_TutorialCatalog_DevCheck'
-IA_GADGET = '/Game/Input/Actions/IA_Gadget'
-IA_PAUSE = '/Game/Input/Actions/IA_Pause'
+CATALOG = '/Game/REBoarGetch/Levels/Tutorial/DA_TutorialCatalog'
+DEV_CATALOG = '/Game/REBoarGetch/Levels/Tutorial/Dev/DA_TutorialCatalog_DevCheck'
+IA_GADGET = '/Game/REBoarGetch/Input/Actions/IA_Gadget'
+IA_PAUSE = '/Game/REBoarGetch/Input/Actions/IA_Pause'
 STAGE_ID = 'Stage01'
 PREFIX = 'Tutorial.Stage01.'
 

@@ -1,6 +1,6 @@
 // Tutorial（A操作ガイド・BのCRT通信・CのMenu強調）の枠・装飾の絵をPNGで書き出します。白＋透明度の絵で、色はUMGで付けます。
 //   node SourceArt/Tutorial/Scripts/make_tutorial_textures.js
-// 出力: SourceArt/Tutorial/Textures/T_Tutorial_*.png（ue_setup_tutorial.pyが /Game/UI/Tutorial/Textures へImport）
+// 出力: SourceArt/Tutorial/Textures/T_Tutorial_*.png（ue_setup_tutorial.pyが /Game/REBoarGetch/UI/Tutorial/Textures へImport）
 // 外部ライブラリを使わず、距離関数を4x4で標本化してアンチエイリアスします。
 //
 // 枠（Frame*）は9-sliceで伸ばすため、角の32px（Margin 0.25）に形と強い発光を入れ、辺の中央は弱い発光にします。

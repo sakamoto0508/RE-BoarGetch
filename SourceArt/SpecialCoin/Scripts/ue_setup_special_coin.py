@@ -21,12 +21,12 @@ import os, sys, json, traceback, unreal
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _ARGS = sys.argv[1:] + unreal.SystemLibrary.get_command_line().split()
 STEP = next((a.split('=', 1)[1] for a in _ARGS if a.startswith('-coinstep=')), None) or next((a for a in sys.argv[1:] if a in ('assets', 'niagara', 'wire')), 'assets')
-ART = '/Game/Art/Meshes/SpecialCoin'
+ART = '/Game/REBoarGetch/Art/Meshes/SpecialCoin'
 VFX = '/Game/REBoarGetch/Art/VFX/SpecialCoin'
-BP_DIR, BP_NAME = '/Game/BP/SpecialCoin', 'BP_SpecialCoin'
-ICON = '/Game/UI/Result/T_Result_IconCoin'
-GAMEMODE = '/Game/BP/GameMode/BP_BoarGameMode'
-STAGE_CONFIG = '/Game/DataAssets/StageConfig/DA_Stage01Config'
+BP_DIR, BP_NAME = '/Game/REBoarGetch/BP/SpecialCoin', 'BP_SpecialCoin'
+ICON = '/Game/REBoarGetch/UI/Result/T_Result_IconCoin'
+GAMEMODE = '/Game/REBoarGetch/BP/GameMode/BP_BoarGameMode'
+STAGE_CONFIG = '/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage01Config'
 COIN_DEF = ('Stage01_Coin_001', 'Stage01_CoinSpawn_001')
 TRIGGER_RADIUS = 60.0   # cm。コイン半径25cm＋手を伸ばした程度。見張り台の上でPlayerが触れる大きさ
 E, MEL = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary

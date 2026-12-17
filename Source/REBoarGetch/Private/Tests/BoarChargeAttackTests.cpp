@@ -91,7 +91,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarAttackBindingTest, "REBoarGetch.Spec.BoarC
 
 bool FBoarAttackBindingTest::RunTest(const FString& Parameters)
 {
-	const UStateTree* Tree = LoadObject<UStateTree>(nullptr, TEXT("/Game/AI/Boar/ST_Boar_Normal.ST_Boar_Normal"));
+	const UStateTree* Tree = LoadObject<UStateTree>(nullptr, TEXT("/Game/REBoarGetch/AI/Boar/ST_Boar_Normal.ST_Boar_Normal"));
 	if (!TestTrue(TEXT("既存StateTreeをリンクできる"), Tree && Tree->IsReadyToRun()))
 		return false;
 
@@ -150,7 +150,7 @@ bool FBoarCageAttackTest::RunTest(const FString& Parameters)
 		GEngine->DestroyWorldContext(World);
 	};
 
-	const auto CageClass = LoadClass<ACage>(nullptr, TEXT("/Game/BP/Cage/BP_Cage.BP_Cage_C"));
+	const auto CageClass = LoadClass<ACage>(nullptr, TEXT("/Game/REBoarGetch/BP/Cage/BP_Cage.BP_Cage_C"));
 	if (!TestNotNull(TEXT("既存の檻BP"), CageClass))
 		return false;
 	auto* Cage = World->SpawnActor<ACage>(CageClass, FVector::ZeroVector, FRotator::ZeroRotator);

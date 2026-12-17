@@ -1,6 +1,6 @@
 // Result UI textures: renders each part as a transparent PNG with headless Chrome.
 //   node SourceArt/ResultUI/build_textures.js
-// Output: SourceArt/ResultUI/Textures/*.png (imported to /Game/UI/Result by ResultUISetup.py).
+// Output: SourceArt/ResultUI/Textures/*.png (imported to /Game/REBoarGetch/UI/Result by ResultUISetup.py).
 // Static English text (CAPTURE REPORT / RESULT / STAGE CLEAR / NEW) is baked; Japanese and numbers stay UMG text.
 const fs = require('fs');
 const path = require('path');

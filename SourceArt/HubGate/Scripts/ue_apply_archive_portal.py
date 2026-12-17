@@ -14,10 +14,10 @@ Writes Logs/ue_apply_archive_portal.json."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_Archive_Redesign_ArtPass'
-BP_SRC, BP_DST = '/Game/BP/Lobby/BP_Portal_ReturnToLobby', '/Game/BP/Lobby/BP_Portal_ReturnToLobby_ArchiveArtPass'
-G = '/Game/Lobby/Meshes/HubGates/'
-FIELD_MI = '/Game/Lobby/Materials/HubPortal/MI_HubPortal_Field_Default'
+LEVEL = '/Game/REBoarGetch/Levels/Archive/L_Archive_Redesign_ArtPass'
+BP_SRC, BP_DST = '/Game/REBoarGetch/BP/Lobby/BP_Portal_ReturnToLobby', '/Game/REBoarGetch/BP/Lobby/BP_Portal_ReturnToLobby_ArchiveArtPass'
+G = '/Game/REBoarGetch/Levels/Lobby/Meshes/HubGates/'
+FIELD_MI = '/Game/REBoarGetch/Levels/Lobby/Materials/HubPortal/MI_HubPortal_Field_Default'
 LABEL = 'ReturnToLobby'
 K, DEPTH = 0.64, 0.45          # gate scale (width / height) and depth scale
 FRAME_LOC = (20.0, 0.0, -140.0)  # actor root is 140 cm above the floor

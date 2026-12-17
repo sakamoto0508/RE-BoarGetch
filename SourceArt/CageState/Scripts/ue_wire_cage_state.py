@@ -7,7 +7,7 @@
 """
 import os, json, traceback, unreal
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BP = '/Game/BP/Cage/BP_Cage'
+BP = '/Game/REBoarGetch/BP/Cage/BP_Cage'
 PROPS = ['frame_state_material', 'short_circuit_vfx', 'reconstruct_vfx', 'restore_ring_vfx', 'reconstruct_sound',
          'lamp_material_slots', 'warning_lamp_material_slots', 'disabled_base_height', 'keep_visible_when_broken_tag',
          'source_color_parameter_names', 'state_vfx_scale', 'timings', 'break_camera_effect', 'break_camera_effect_scale']

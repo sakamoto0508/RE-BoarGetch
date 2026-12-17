@@ -10,9 +10,9 @@ Log: SourceArt/RecoveryBattery/Logs/ue_setup_recovery_battery_bp.json
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BP_DIR, BP_NAME = '/Game/BP/Item', 'BP_RecoveryBatteryCell'
-MESH = '/Game/Art/Meshes/RecoveryBattery/SM_RecoveryBatteryCell'
-GAMEMODE = '/Game/BP/GameMode/BP_BoarGameMode'
+BP_DIR, BP_NAME = '/Game/REBoarGetch/BP/Item', 'BP_RecoveryBatteryCell'
+MESH = '/Game/REBoarGetch/Art/Meshes/RecoveryBattery/SM_RecoveryBatteryCell'
+GAMEMODE = '/Game/REBoarGetch/BP/GameMode/BP_BoarGameMode'
 E = unreal.EditorAssetLibrary
 TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
 SDS = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)

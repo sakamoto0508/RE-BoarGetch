@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import s01r_layout as L
 
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
-les.load_level('/Game/Level/L_Stage01')
+les.load_level('/Game/REBoarGetch/Levels/Stage01/L_Stage01')
 world = unreal.EditorLevelLibrary.get_editor_world()
 nav = unreal.NavigationSystemV1.get_navigation_system(world)
 unreal.log('[S01] navsys=%s %s' % (nav, [m for m in dir(unreal.NavigationSystemV1) if 'project' in m or 'random' in m]))

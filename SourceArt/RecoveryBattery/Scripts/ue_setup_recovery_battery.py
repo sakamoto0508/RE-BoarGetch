@@ -12,7 +12,7 @@ M_RecoveryBatteryCell を作り直すときは .uasset を先にディスクか�
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ART = '/Game/Art/Meshes/RecoveryBattery'
+ART = '/Game/REBoarGetch/Art/Meshes/RecoveryBattery'
 MESH = 'SM_RecoveryBatteryCell'
 MASTER = 'M_RecoveryBatteryCell'
 E, MEL = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary

@@ -5,7 +5,7 @@ sys.path.insert(0, HERE)
 import s02_layout as L
 ROOT = os.path.dirname(HERE)
 r = {}
-w = unreal.EditorLoadingAndSavingUtils.load_map('/Game/Level/L_Stage02')
+w = unreal.EditorLoadingAndSavingUtils.load_map('/Game/REBoarGetch/Levels/Stage02/L_Stage02')
 r['world'] = w.get_path_name()
 r['gm_override'] = str(w.get_world_settings().get_editor_property('default_game_mode'))
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -25,15 +25,15 @@ vs = unreal.get_editor_subsystem(unreal.EditorValidatorSubsystem)
 st = unreal.ValidateAssetsSettings()
 st.set_editor_property('skip_excluded_directories', False)
 st.set_editor_property('show_if_no_failures', True)
-paths = ['/Game/Level/L_Stage02', '/Game/BP/GameMode/BP_GM_Stage02', '/Game/Stage02/Meshes/SM_S02_Terrain',
-         '/Game/Stage02/Meshes/SM_S02_RiverWater', '/Game/Stage02/Meshes/SM_S02_PondWater']
+paths = ['/Game/REBoarGetch/Levels/Stage02/L_Stage02', '/Game/REBoarGetch/BP/GameMode/BP_GM_Stage02', '/Game/REBoarGetch/Levels/Stage02/Meshes/SM_S02_Terrain',
+         '/Game/REBoarGetch/Levels/Stage02/Meshes/SM_S02_RiverWater', '/Game/REBoarGetch/Levels/Stage02/Meshes/SM_S02_PondWater']
 res = vs.validate_assets_with_settings([unreal.EditorAssetLibrary.find_asset_data(p) for p in paths], st)
 d = res[1] if isinstance(res, tuple) else res
 r['validation'] = {k: getattr(d, k) for k in ('num_requested', 'num_checked', 'num_valid', 'num_invalid', 'num_warnings', 'num_unable_to_validate')}
 
 reg = unreal.AssetRegistryHelpers.get_asset_registry()
 opts = unreal.AssetRegistryDependencyOptions(include_soft_package_references=True, include_hard_package_references=True)
-deps = reg.get_dependencies('/Game/Level/L_Stage02', opts) or []
+deps = reg.get_dependencies('/Game/REBoarGetch/Levels/Stage02/L_Stage02', opts) or []
 r['deps'] = sorted(str(x) for x in deps if str(x).startswith('/Game'))
 
 pts = {'cage': L.CAGE, 'start': L.START, 'ridge_top': (3250, -1500), 'terrace': (300, 3300), 'west_bank': (450, -3300),

@@ -9,9 +9,9 @@ Log: SourceArt/RecoveryBattery/Logs/ue_wire_heal_pickup.json
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GAMEMODE = '/Game/BP/GameMode/BP_BoarGameMode'
-PICKUP = '/Game/BP/Item/BP_RecoveryBatteryCell.BP_RecoveryBatteryCell_C'
-LEVELS = ['/Game/Level/L_Stage01', '/Game/Level/L_Stage02']
+GAMEMODE = '/Game/REBoarGetch/BP/GameMode/BP_BoarGameMode'
+PICKUP = '/Game/REBoarGetch/BP/Item/BP_RecoveryBatteryCell.BP_RecoveryBatteryCell_C'
+LEVELS = ['/Game/REBoarGetch/Levels/Stage01/L_Stage01', '/Game/REBoarGetch/Levels/Stage02/L_Stage02']
 E = unreal.EditorAssetLibrary
 rep = {}
 

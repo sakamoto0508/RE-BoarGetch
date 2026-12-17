@@ -1,6 +1,6 @@
 """Give blocking props real (simple) collision. Full editor only: StaticMeshEditorSubsystem is None in the commandlet.
 - Own props: one box each.
-- Pack meshes without simple collision: duplicated to /Game/InportAssets/Stage01Redesign/Meshes/Reused (originals untouched);
+- Pack meshes without simple collision: duplicated to /Game/REBoarGetch/Levels/Stage01/Redesign/Meshes/Reused (originals untouched);
   rocks/cliffs/logs use their low-poly shape (complex as simple), barrel/bucket/crate get a box.
 s01r_dressing.REUSED maps the originals to these copies."""
 import os, sys, unreal

@@ -1,10 +1,10 @@
 """Lobby floor pass on L_Lobby_Redesign (headless; run with the editor closed). Re-runnable. L_Lobby is never opened.
-1. Materials (new): /Game/Lobby/Materials/HubFloor/
+1. Materials (new): /Game/REBoarGetch/Levels/Lobby/Materials/HubFloor/
      M_HubFloor_Tile / MI_HubFloor_Tile   lit floor: 300 cm world-aligned tiles, thin pale-blue seams, small navy plates
                                           at the seam crossings, a faint per-tile tint and a few pale-blue accent tiles
      M_HubHolo_Beam / MI_HubHolo_Beam     additive, unlit, two-sided light cone: fades upward, scrolling scan lines and
                                           one rising band
-2. Meshes: FBX/SM_HubFloor_ProjectorPad / _HoloEmitter / _HoloBeam -> /Game/Lobby/Meshes/HubFloor.
+2. Meshes: FBX/SM_HubFloor_ProjectorPad / _HoloEmitter / _HoloBeam -> /Game/REBoarGetch/Levels/Lobby/Meshes/HubFloor.
 3. Level (copy only): the white floor actors (LobbyFloor, LobbyArt_Ref_Surface_Ivory, LobbyArt_Surface_Ivory) get MI_HubFloor_Tile
    as a per-actor override (the shared MI_Hub_White asset is not changed). Each of the four sunken equipment beds gets
    a projector pad (fitted to the bed's navy surface, kept clear of the wall skirting), the emitter and the beam;
@@ -16,8 +16,8 @@ Writes Logs/ue_apply_floor.json."""
 import os, json, math, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_Lobby_Redesign'
-MAT_DIR, GATE_MATS, MESH_DIR = '/Game/Lobby/Materials/HubFloor', '/Game/Lobby/Materials/HubGate', '/Game/Lobby/Meshes/HubFloor'
+LEVEL = '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'
+MAT_DIR, GATE_MATS, MESH_DIR = '/Game/REBoarGetch/Levels/Lobby/Materials/HubFloor', '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate', '/Game/REBoarGetch/Levels/Lobby/Meshes/HubFloor'
 MESHES = ['SM_HubFloor_ProjectorPad', 'SM_HubFloor_HoloEmitter', 'SM_HubFloor_HoloBeam']
 FLOOR_ACTORS = ['LobbyFloor', 'LobbyArt_Ref_Surface_Ivory', 'LobbyArt_Surface_Ivory']  # LobbyFloor is the main walkable floor (z 0)
 PAD_INRADIUS = 300 * math.cos(math.radians(22.5))  # SM_HubFloor_ProjectorPad, flat sides on the axes
@@ -112,7 +112,7 @@ def instance(name, parent):
 
 def build_materials():
     base = (0.86, 0.89, 0.93)
-    white = unreal.load_asset('/Game/Lobby/Materials/MI_Hub_White')
+    white = unreal.load_asset('/Game/REBoarGetch/Levels/Lobby/Materials/MI_Hub_White')
     try:
         c = mel.get_material_instance_vector_parameter_value(white, 'Base Color')
         if c.r + c.g + c.b > 0.3:

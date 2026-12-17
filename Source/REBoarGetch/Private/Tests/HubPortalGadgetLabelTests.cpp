@@ -17,7 +17,7 @@ bool FBoarHubPortalGadgetLabelTest::RunTest(const FString& Parameters)
 	// 実在しないSlotを使い、ユーザーのセーブに触れない。
 	auto* Instance = NewObject<UBoarGameInstance>(GEngine);
 	Instance->SaveSlotName = TEXT("REBoarGetch_Automation_") + FGuid::NewGuid().ToString();
-	const auto NetClass = LoadClass<AGadgetBase>(nullptr, TEXT("/Game/BP/Gadget/BP_NetGadget.BP_NetGadget_C"));
+	const auto NetClass = LoadClass<AGadgetBase>(nullptr, TEXT("/Game/REBoarGetch/BP/Gadget/BP_NetGadget.BP_NetGadget_C"));
 	if (!TestNotNull(TEXT("Existing catalog gadget"), NetClass))
 		return false;
 

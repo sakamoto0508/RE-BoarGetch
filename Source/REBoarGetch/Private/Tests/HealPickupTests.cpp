@@ -46,7 +46,7 @@ bool FBoarHealPickupTest::RunTest(const FString& Parameters)
 
 	// 出現させるBPが既存の回復処理の子で、見た目のMeshを持ち、それ自体は何にも当たらないこと。
 	const TSubclassOf<AHealPickup> BatteryClass = LoadClass<AHealPickup>(
-		nullptr, TEXT("/Game/BP/Item/BP_RecoveryBatteryCell.BP_RecoveryBatteryCell_C"));
+		nullptr, TEXT("/Game/REBoarGetch/BP/Item/BP_RecoveryBatteryCell.BP_RecoveryBatteryCell_C"));
 	if (TestNotNull(TEXT("BP_RecoveryBatteryCellはAHealPickupの子"), BatteryClass.Get()))
 	{
 		const AHealPickup* Defaults = BatteryClass->GetDefaultObject<AHealPickup>();
@@ -62,7 +62,7 @@ bool FBoarHealPickupTest::RunTest(const FString& Parameters)
 	}
 
 	const auto PlayerClass = LoadClass<ABoarPlayerCharacter>(
-		nullptr, TEXT("/Game/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C"));
+		nullptr, TEXT("/Game/REBoarGetch/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C"));
 	if (!TestNotNull(TEXT("既存Player BP"), PlayerClass))
 		return false;
 

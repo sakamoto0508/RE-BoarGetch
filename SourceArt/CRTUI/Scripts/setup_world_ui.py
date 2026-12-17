@@ -21,11 +21,11 @@ import unreal
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import crt_common as C  # noqa: E402
 
-WORLD = '/Game/UI/World'
+WORLD = '/Game/REBoarGetch/UI/World'
 TEX = WORLD + '/Textures'
 E, MEL, L = C.E, C.MEL, C.L
-GAUGE_OLD = '/Game/BP/Widget/WBP_CageHealth'
-GAUGE_NEW = '/Game/BP/Widget/WBP_CageHealth_CRT'
+GAUGE_OLD = '/Game/REBoarGetch/BP/Widget/WBP_CageHealth'
+GAUGE_NEW = '/Game/REBoarGetch/BP/Widget/WBP_CageHealth_CRT'
 GAMMA = 2.2
 
 
@@ -121,7 +121,7 @@ def cage_gauge_widget(rim):
 
 
 def assign_cage(wbp, mi):
-    bp = unreal.load_asset('/Game/BP/Cage/BP_Cage')
+    bp = unreal.load_asset('/Game/REBoarGetch/BP/Cage/BP_Cage')
     cls = wbp.generated_class()
     sub = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
     count = 0

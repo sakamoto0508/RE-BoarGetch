@@ -26,10 +26,10 @@ UI = unreal.BoarUIAuthoringLibrary
 RING_SRC = '/Game/REBoarGetch/Art/VFX/Cage/NS_CageRestoreRing'
 VFX_DIR = '/Game/REBoarGetch/Art/VFX/HealPickup'
 RESTORE = VFX_DIR + '/NS_HealPickupRestore'
-BP = '/Game/BP/Item/BP_RecoveryBatteryCell'
-GAMEMODE = '/Game/BP/GameMode/BP_BoarGameMode'
-HUD = '/Game/BP/Widget/WBP_PlayerHUD_CRT'
-CRT = '/Game/UI/CRT'
+BP = '/Game/REBoarGetch/BP/Item/BP_RecoveryBatteryCell'
+GAMEMODE = '/Game/REBoarGetch/BP/GameMode/BP_BoarGameMode'
+HUD = '/Game/REBoarGetch/BP/Widget/WBP_PlayerHUD_CRT'
+CRT = '/Game/REBoarGetch/UI/CRT'
 RECOVER_MI = 'MI_UI_CRT_Glow_Recover'
 rep = {}
 

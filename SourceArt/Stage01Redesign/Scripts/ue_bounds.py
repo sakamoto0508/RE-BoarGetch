@@ -1,5 +1,5 @@
 import unreal
-B = '/Game/InportAssets/LPRiverForest/Meshes/'
+B = '/Game/ThirdParty/LPRiverForest/Meshes/'
 for n in ['Rocks/SM_LPRock0%d' % i for i in range(1, 9)] + ['Rocks/SM_LPRockPebble0%d' % i for i in (1, 2, 3)] + ['Rocks/SM_LPRockSlab01', 'Trees/SM_LPTreeLog01', 'Cliffs/SM_LPCliffRock01', 'Cliffs/SM_LPCliffRock02', 'Cliffs/SM_LPCliffRock03', 'Trees/SM_LPTree01', 'Trees/SM_LPPineTree01', 'Plants/SM_LPBush01', 'HeroProps/SM_LPFence01']:
     m = unreal.load_asset(B + n)
     b = m.get_bounding_box()

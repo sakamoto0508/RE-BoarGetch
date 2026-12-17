@@ -25,9 +25,9 @@ import unreal
 
 PROJECT_DIR = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 OUT_DIR = os.path.join(PROJECT_DIR, 'SourceArt/PlayerTransfer/Preview/frames')
-LOBBY = '/Game/Level/L_Lobby_Redesign'
-STAGE = '/Game/Level/L_Stage01'
-TITLE = '/Game/Level/L_Title'
+LOBBY = '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'
+STAGE = '/Game/REBoarGetch/Levels/Stage01/L_Stage01'
+TITLE = '/Game/REBoarGetch/Levels/Title/L_Title'
 DEFAULT_RES = '960x540'
 WARMUP_TICKS = 240
 """Levelを開いてから、シェーダー・ストリーミング・到着演出が落ち着くまで待つTick数（8秒）。"""
@@ -50,7 +50,7 @@ SHADER_WARMUP_SECONDS = 15.0
 Style = unreal.BoarLevelTransitionStyle
 
 PINNED_ASSETS = [
-    '/Game/DataAssets/Presentation/DA_PlayerTransfer',
+    '/Game/REBoarGetch/DataAssets/Presentation/DA_PlayerTransfer',
     '/Game/REBoarGetch/Art/VFX/PlayerTransfer/NS_PlayerTransfer',
     '/Game/REBoarGetch/Art/VFX/PlayerTransfer/M_PlayerTransferForm',
     '/Game/REBoarGetch/Art/VFX/PlayerTransfer/M_PlayerTransferScan',

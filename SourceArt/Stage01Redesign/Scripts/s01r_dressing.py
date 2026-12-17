@@ -3,9 +3,9 @@ import math
 from s01r_layout import *  # noqa: F401,F403  (layout constants and terrain functions)
 from s01r_layout import _hash
 
-LP = '/Game/InportAssets/LPRiverForest/Meshes/'
-FH = '/Game/InportAssets/Farm_House/Meshes/KitBash/'
-RD = '/Game/InportAssets/Stage01Redesign/Meshes/'
+LP = '/Game/ThirdParty/LPRiverForest/Meshes/'
+FH = '/Game/ThirdParty/Farm_House/Meshes/KitBash/'
+RD = '/Game/REBoarGetch/Levels/Stage01/Redesign/Meshes/'
 TREES = ['Trees/SM_LPTree01', 'Trees/SM_LPTree02', 'Trees/SM_LPTree03', 'Trees/SM_LPTree04', 'Trees/SM_LPTree05']
 PINES = ['Trees/SM_LPPineTree01', 'Trees/SM_LPPineTree02', 'Trees/SM_LPPineTree03']
 # Pack meshes that ship without simple collision (characters walk through them). Placed as copies with collision

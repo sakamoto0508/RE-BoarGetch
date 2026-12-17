@@ -88,7 +88,7 @@ bool FStageIntroductionDirectorHitchTest::RunTest(const FString& Parameters)
 	};
 
 	UClass* DirectorClass = LoadClass<AStageIntroductionPresentationDirector>(nullptr,
-		TEXT("/Game/BP/Presentation/BP_StageIntroductionPresentation.BP_StageIntroductionPresentation_C"));
+		TEXT("/Game/REBoarGetch/BP/Presentation/BP_StageIntroductionPresentation.BP_StageIntroductionPresentation_C"));
 	if (!TestNotNull(TEXT("開始演出DirectorのBP"), DirectorClass))
 		return false;
 

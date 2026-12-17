@@ -1,19 +1,19 @@
 """AKI-163 Red Boar hit reaction: asset setup, idempotent. Run headless after building C++ (editor closed):
   Source/REBoarGetch/Verification/run_ue_py.sh C:/UnrealGames/REBoarGetch/SourceArt/HitReaction/Scripts/HitReactionSetupAssets.py
 - Imports SourceArt/HitReaction/Player_HitKnockdown.fbx onto the player skeleton
-  -> /Game/Animation/Player/HitReaction/A_Player_HitKnockdown (no root motion; played as a FullBody slot dynamic montage).
-- Imports SourceArt/HitReaction/Audio/*.wav -> /Game/REBoarGetch/Art/Audio/Player/.
-- Creates /Game/DataAssets/Camera/DA_PlayerHitCameraEffect (ACF Camera Effect Preset: Impulse away from the attacker + short FOV punch).
+  -> /Game/REBoarGetch/Animation/Player/HitReaction/A_Player_HitKnockdown (no root motion; played as a FullBody slot dynamic montage).
+- Imports SourceArt/HitReaction/Audio/*.wav -> /Game/REBoarGetch/Audio/SE/Player/.
+- Creates /Game/REBoarGetch/DataAssets/Camera/DA_PlayerHitCameraEffect (ACF Camera Effect Preset: Impulse away from the attacker + short FOV punch).
 The Niagara systems are built by PlayerHitNiagara.py.  Writes Saved/HitReactionSetupAssets.json (re-reads every saved value)."""
 import unreal, json, traceback
 E = unreal.EditorAssetLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 SRC = 'C:/UnrealGames/REBoarGetch/SourceArt/HitReaction/'
-ANIM_DIR = '/Game/Animation/Player/HitReaction'
+ANIM_DIR = '/Game/REBoarGetch/Animation/Player/HitReaction'
 ANIM = ANIM_DIR + '/A_Player_HitKnockdown'
-AUDIO = '/Game/REBoarGetch/Art/Audio/Player'
-SKEL = '/Game/InportAssets/Player/GreatSwordSlash_UE_Skeleton'
-CAM_DIR = '/Game/DataAssets/Camera'
+AUDIO = '/Game/REBoarGetch/Audio/SE/Player'
+SKEL = '/Game/REBoarGetch/Characters/Player/Imported/GreatSwordSlash_UE_Skeleton'
+CAM_DIR = '/Game/REBoarGetch/DataAssets/Camera'
 CAM = CAM_DIR + '/DA_PlayerHitCameraEffect'
 SFX = ['SFX_PlayerHit_Impact', 'SFX_PlayerStun_Dizzy']
 OUT = {}

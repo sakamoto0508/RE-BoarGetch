@@ -22,7 +22,7 @@ namespace BoarRadarDebug
 		TEXT("1でボアレーダーの探知範囲・正面・対象・強度の内訳を開発用に表示します（プレイヤー向けHUDには出しません）。"));
 
 	/** 検証用BPの既定パスです。引数でClassのパスを渡すと、そちらを使います。 */
-	static const TCHAR* DefaultRadarClassPath = TEXT("/Game/BP/Gadget/BP_BoarRadarGadget.BP_BoarRadarGadget_C");
+	static const TCHAR* DefaultRadarClassPath = TEXT("/Game/REBoarGetch/BP/Gadget/BP_BoarRadarGadget.BP_BoarRadarGadget_C");
 
 	static FAutoConsoleCommandWithWorldAndArgs CmdEquip(
 		TEXT("boar.Radar.DebugEquip"),

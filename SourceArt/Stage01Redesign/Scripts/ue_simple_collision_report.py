@@ -3,7 +3,7 @@ import unreal
 sms = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
-assert les.load_level('/Game/Level/L_Stage01')
+assert les.load_level('/Game/REBoarGetch/Levels/Stage01/L_Stage01')
 seen = {}
 for a in eas.get_all_level_actors():
     if isinstance(a, unreal.StaticMeshActor) and a.static_mesh_component.static_mesh and \

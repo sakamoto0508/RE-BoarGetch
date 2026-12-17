@@ -17,10 +17,10 @@ DT = 1.0 / 60.0
 ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 OUT = os.path.join(ROOT, 'Saved', 'Verification', 'Tutorial', 'Stage01')
 BACKGROUND = os.path.join(ROOT, 'SourceArt', 'StageIntroduction', 'Screenshots', 'L_Stage01', '3_landmark1_mid.png')
-TUTORIAL = '/Game/BP/WBP/Tutorial/WBP_Tutorial_CRT.WBP_Tutorial_CRT_C'
-PAUSE = '/Game/BP/WBP/Menu/WBP_PauseMenu_CRT.WBP_PauseMenu_CRT_C'
-CATALOG = '/Game/Tutorial/DA_TutorialCatalog'
-IMCS = ['/Game/Input/IMC_Default', '/Game/Input/IMC_Global']
+TUTORIAL = '/Game/REBoarGetch/BP/WBP/Tutorial/WBP_Tutorial_CRT.WBP_Tutorial_CRT_C'
+PAUSE = '/Game/REBoarGetch/BP/WBP/Menu/WBP_PauseMenu_CRT.WBP_PauseMenu_CRT_C'
+CATALOG = '/Game/REBoarGetch/Levels/Tutorial/DA_TutorialCatalog'
+IMCS = ['/Game/REBoarGetch/Input/IMC_Default', '/Game/REBoarGetch/Input/IMC_Global']
 PREFIX = 'Tutorial.Stage01.'
 UNASSIGNED = '未設定'  # UBoarInputDisplayLibrary::GetUnassignedLabel と同じ文言（Pythonから呼べないため）
 
@@ -47,7 +47,7 @@ SHOTS = [
 ]
 
 rep = {'shots': {}}
-TARGET_COUNT = unreal.load_asset('/Game/DataAssets/StageConfig/DA_Stage01Config').get_editor_property('target_capture_count')
+TARGET_COUNT = unreal.load_asset('/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage01Config').get_editor_property('target_capture_count')
 
 
 def is_gamepad(key):

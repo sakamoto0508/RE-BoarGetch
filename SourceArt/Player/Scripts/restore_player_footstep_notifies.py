@@ -1,6 +1,6 @@
 """Player歩行・走行アニメーションの足音Notify（AnimNotify_BoarFootstep）を、記録済みの配置どおりに復元する。
 
-`Content/InportAssets/` はGit管理外のため、外部Playerアセットを導入・再インポートした後にこのスクリプトを手動で実行する。
+`Content/ThirdParty/` はGit管理外のため、外部Playerアセットを導入・再インポートした後にこのスクリプトを手動で実行する。
 - 接地時刻は推定し直さない。下の FOOTSTEPS に記録した時刻・足Boneをそのまま使う（2026-11-19に配置しPIE確認待ちの値）。
 - 先に4本すべてを検査し、1本でも想定と違えば何も変更せずに停止する（Asset欠落・Skeleton違い・長さ違い）。
 - 既に同じNotify（同じClass・時刻・FootBone）があれば追加しない。何度実行しても各Sequenceは2個のまま。
@@ -21,12 +21,12 @@ import unreal
 
 NOTIFY_CLASS_PATH = "/Script/REBoarGetch.AnimNotify_BoarFootstep"
 TRACK = "Footstep"
-SKELETON = "/Game/InportAssets/Player/GreatSwordSlash_UE_Skeleton.GreatSwordSlash_UE_Skeleton"
+SKELETON = "/Game/REBoarGetch/Characters/Player/Imported/GreatSwordSlash_UE_Skeleton.GreatSwordSlash_UE_Skeleton"
 TIME_TOLERANCE = 0.002   # 秒。同一Notifyとみなす時刻の差
 LENGTH_TOLERANCE = 0.01  # 割合。再インポートで長さが変わっていたら記録時刻が無効なので停止する
 
 # 対象フォルダ。通常は変更しない（検証用に一時コピー先を指す場合だけ環境変数で上書きする）。
-ANIM_ROOT = os.environ.get("BOAR_FOOTSTEP_ANIM_ROOT", "/Game/InportAssets/Animation").rstrip("/")
+ANIM_ROOT = os.environ.get("BOAR_FOOTSTEP_ANIM_ROOT", "/Game/REBoarGetch/Animation/Imported").rstrip("/")
 
 # アニメーション名 → (記録時の長さ秒, [(発火時刻秒, 足Bone)])。時刻は2026-11-19につま先＋足首の接地判定で求めた値。
 FOOTSTEPS = {f"{ANIM_ROOT}/{name}": value for name, value in {
@@ -72,7 +72,7 @@ def main():
     anims = {}
     for path, (length, steps) in FOOTSTEPS.items():
         if not unreal.EditorAssetLibrary.does_asset_exist(path):
-            report["problems"].append(f"{path} がありません。外部Playerアセット（Content/InportAssets/Animation）を導入してください。")
+            report["problems"].append(f"{path} がありません。外部Playerアセット（Content/REBoarGetch/Animation/Imported）を導入してください。")
             continue
         anim = unreal.load_asset(path)
         if not isinstance(anim, unreal.AnimSequence):

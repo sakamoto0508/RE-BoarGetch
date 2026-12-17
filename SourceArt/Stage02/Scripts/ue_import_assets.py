@@ -1,22 +1,22 @@
-"""Import the Stage 2 generated meshes (terrain, river, pond) into /Game/Stage02/Meshes (headless commandlet).
+"""Import the Stage 2 generated meshes (terrain, river, pond) into /Game/REBoarGetch/Levels/Stage02/Meshes (headless commandlet).
 UnrealEditor-Cmd <uproject> -run=pythonscript -script=<this>
 Reuses the existing Stage 1 ground/water material instances (no new master materials). Terrain: complex-as-simple
-collision (walkable faceted ground). Water: visual only. Saves only assets under /Game/Stage02 (tracked; /Game/InportAssets is git-ignored)."""
+collision (walkable faceted ground). Water: visual only. Saves only assets under /Game/REBoarGetch/Levels/Stage02 (tracked; /Game/ThirdParty is git-ignored)."""
 import os, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FBX = os.path.join(ROOT, 'FBX')
-DST = '/Game/Stage02/Meshes'
+DST = '/Game/REBoarGetch/Levels/Stage02/Meshes'
 eal = unreal.EditorAssetLibrary
 sms = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.EditorStaticMeshLibrary
 
 UE_MATS = {
-    'Grass': '/Game/Stage01/Ground/Materials/MI_Grass_Stage01',
-    'GrassLight': '/Game/InportAssets/Stage01Redesign/Materials/MI_S01R_GrassLight',
-    'Cliff': '/Game/Stage01/Quality/Materials/MI_S01_Nature_Cliff',
-    'Shore': '/Game/Stage01/Ground/Materials/MI_Ground_Stage01_Damp',
-    'Path': '/Game/Stage01/Ground/Materials/MI_Ground_Stage01_Dry',
-    'Water': '/Game/Stage01/Art/Materials/MI_Stage01_ShallowWater',
+    'Grass': '/Game/REBoarGetch/Levels/Stage01/Ground/Materials/MI_Grass_Stage01',
+    'GrassLight': '/Game/REBoarGetch/Levels/Stage01/Redesign/Materials/MI_S01R_GrassLight',
+    'Cliff': '/Game/REBoarGetch/Levels/Stage01/Quality/Materials/MI_S01_Nature_Cliff',
+    'Shore': '/Game/REBoarGetch/Levels/Stage01/Ground/Materials/MI_Ground_Stage01_Damp',
+    'Path': '/Game/REBoarGetch/Levels/Stage01/Ground/Materials/MI_Ground_Stage01_Dry',
+    'Water': '/Game/REBoarGetch/Levels/Stage01/Art/Materials/MI_Stage01_ShallowWater',
 }
 
 

@@ -704,7 +704,7 @@ bool UBoarTutorialPresenterComponent::TickPresentation(float DeltaTime)
 // 表示確認の定義はCatalogを通さず、確認済み・完了済みの判定と保存を一切行わないので、通常プレイの進捗に混ざりません。
 namespace BoarTutorialDevCheck
 {
-	const TCHAR* CatalogPath = TEXT("/Game/Tutorial/Dev/DA_TutorialCatalog_DevCheck.DA_TutorialCatalog_DevCheck");
+	const TCHAR* CatalogPath = TEXT("/Game/REBoarGetch/Levels/Tutorial/Dev/DA_TutorialCatalog_DevCheck.DA_TutorialCatalog_DevCheck");
 
 	ABoarPlayerController* FindPlayer(UWorld* World)
 	{

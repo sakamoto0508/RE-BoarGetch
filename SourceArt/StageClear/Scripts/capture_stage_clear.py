@@ -21,7 +21,7 @@ import traceback
 
 import unreal
 
-STAGE = '/Game/Level/L_Stage01'
+STAGE = '/Game/REBoarGetch/Levels/Stage01/L_Stage01'
 STAGE_WARMUP_TICKS = 450
 """開始演出（全景・特徴的な場所）が終わるまで待つTick数（15秒）。"""
 SPOT_SETTLE_TICKS = 45
@@ -54,7 +54,7 @@ SPOTS = {
 """-StageClearSpot で選べる撮影位置。空のときは開始地点のまま撮る。"""
 
 PINNED_ASSETS = [
-    '/Game/DataAssets/Presentation/DA_PlayerTransfer',
+    '/Game/REBoarGetch/DataAssets/Presentation/DA_PlayerTransfer',
     '/Game/REBoarGetch/Art/VFX/PlayerTransfer/NS_PlayerTransfer',
     '/Game/REBoarGetch/Art/VFX/PlayerTransfer/M_PlayerTransferForm',
     '/Game/REBoarGetch/Art/VFX/PlayerTransfer/M_PlayerTransferScan',

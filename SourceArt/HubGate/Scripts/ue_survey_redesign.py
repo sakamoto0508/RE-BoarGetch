@@ -4,7 +4,7 @@ Writes Logs/redesign_survey.json."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_Lobby_Redesign'
+LEVEL = '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'
 COLUMN_XY = [(-650, -610), (-650, 610), (650, -610), (650, 610)]
 rep = {'columns': [], 'nature': [], 'floor': {}, 'lights': []}
 try:

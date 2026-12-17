@@ -1,9 +1,9 @@
 import unreal
-P = ['/Game/Stage01/Quality/Materials/MI_S01_Quality_%s' % n for n in ['Blue', 'Cyan', 'Glass', 'Ivory', 'Machine', 'Yellow', 'Stone']] + \
-    ['/Game/Stage01/Quality/Materials/MI_S01_Nature_%s' % n for n in ['Cliff', 'Rock', 'Leaves', 'Trunk']] + \
-    ['/Game/Stage01/Blockout/Materials/MI_Stage01_Blockout_%s' % n for n in ['Wood', 'White', 'Blue', 'Amber', 'Path', 'Rock', 'Grass']] + \
-    ['/Game/Stage01/Ground/Materials/' + n for n in ['MI_Grass_Stage01', 'MI_Ground_Stage01_Dry', 'MI_Ground_Stage01_Damp', 'MI_S01_Ground_Turf', 'MI_S01_Ground_TurfLight', 'MI_S01_Ground_DrySoil', 'MI_S01_Ground_DampSoil']] + \
-    ['/Game/Stage01/Art/Materials/MI_Stage01_ShallowWater', '/Game/Stage01/Art/Materials/MI_Stage01_Grass', '/Game/InportAssets/LPRiverForest/Materials/Trees/MI_TreeWood']
+P = ['/Game/REBoarGetch/Levels/Stage01/Quality/Materials/MI_S01_Quality_%s' % n for n in ['Blue', 'Cyan', 'Glass', 'Ivory', 'Machine', 'Yellow', 'Stone']] + \
+    ['/Game/REBoarGetch/Levels/Stage01/Quality/Materials/MI_S01_Nature_%s' % n for n in ['Cliff', 'Rock', 'Leaves', 'Trunk']] + \
+    ['/Game/REBoarGetch/Levels/Stage01/Blockout/Materials/MI_Stage01_Blockout_%s' % n for n in ['Wood', 'White', 'Blue', 'Amber', 'Path', 'Rock', 'Grass']] + \
+    ['/Game/REBoarGetch/Levels/Stage01/Ground/Materials/' + n for n in ['MI_Grass_Stage01', 'MI_Ground_Stage01_Dry', 'MI_Ground_Stage01_Damp', 'MI_S01_Ground_Turf', 'MI_S01_Ground_TurfLight', 'MI_S01_Ground_DrySoil', 'MI_S01_Ground_DampSoil']] + \
+    ['/Game/REBoarGetch/Levels/Stage01/Art/Materials/MI_Stage01_ShallowWater', '/Game/REBoarGetch/Levels/Stage01/Art/Materials/MI_Stage01_Grass', '/Game/ThirdParty/LPRiverForest/Materials/Trees/MI_TreeWood']
 for p in P:
     m = unreal.load_asset(p)
     if not m:

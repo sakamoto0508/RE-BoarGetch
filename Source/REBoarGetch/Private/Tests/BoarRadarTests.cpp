@@ -369,9 +369,9 @@ bool FBoarRadarHoldLifecycleTest::RunTest(const FString& Parameters)
 		return false;
 	ON_SCOPE_EXIT { DestroyTestWorld(World); };
 
-	const auto PlayerClass = LoadClass<ABoarPlayerCharacter>(nullptr, TEXT("/Game/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C"));
-	const auto NetClass = LoadClass<AGadgetBase>(nullptr, TEXT("/Game/BP/Gadget/BP_NetGadget.BP_NetGadget_C"));
-	const auto RadarClass = LoadClass<AGadgetBase>(nullptr, TEXT("/Game/BP/Gadget/BP_BoarRadarGadget.BP_BoarRadarGadget_C"));
+	const auto PlayerClass = LoadClass<ABoarPlayerCharacter>(nullptr, TEXT("/Game/REBoarGetch/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C"));
+	const auto NetClass = LoadClass<AGadgetBase>(nullptr, TEXT("/Game/REBoarGetch/BP/Gadget/BP_NetGadget.BP_NetGadget_C"));
+	const auto RadarClass = LoadClass<AGadgetBase>(nullptr, TEXT("/Game/REBoarGetch/BP/Gadget/BP_BoarRadarGadget.BP_BoarRadarGadget_C"));
 	if (!TestNotNull(TEXT("既存Player BP"), PlayerClass) || !TestNotNull(TEXT("既存Net BP"), NetClass)
 		|| !TestNotNull(TEXT("検証用Radar BP"), RadarClass))
 		return false;

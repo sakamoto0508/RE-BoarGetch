@@ -81,17 +81,17 @@ FORM_SECONDS = 0.30
 FLASH_SECONDS = 0.55
 TAIL_SECONDS = 0.50
 # 開始：既存の転送音（ステージ開始演出で使用済み）。実体化：Stage Clearの「転送完了」音（同じ転送技術の到着として再利用）。
-START_SOUND = '/Game/REBoarGetch/Art/Audio/Capture/SFX_Capture_Transfer'
-MATERIALIZE_SOUND = '/Game/InportAssets/Audio/SE/Cyber15-4__mp3cut_net_'
+START_SOUND = '/Game/REBoarGetch/Audio/SE/Capture/SFX_Capture_Transfer'
+MATERIALIZE_SOUND = '/Game/REBoarGetch/Audio/SE/Cyber15-4__mp3cut_net_'
 
-DA_DIR, DA_NAME = '/Game/DataAssets/Presentation', 'DA_PlayerTransfer'
-BP_DIR = '/Game/BP/Presentation'
+DA_DIR, DA_NAME = '/Game/REBoarGetch/DataAssets/Presentation', 'DA_PlayerTransfer'
+BP_DIR = '/Game/REBoarGetch/BP/Presentation'
 LOBBY_BP = 'BP_LobbyArrivalPresentation'
 STAGE_BP = BP_DIR + '/BP_StageIntroductionPresentation'
 STAGE_CLEAR_BP = BP_DIR + '/BP_StageClearPresentation'
-CONTROLLER = '/Game/BP/Player/BP_BoarPlayerController'
+CONTROLLER = '/Game/REBoarGetch/BP/Player/BP_BoarPlayerController'
 # Boarの捕獲演出（CapturePresentationComponent）を持つController。捕獲のデータ化も同じ潰れる転送にする。
-CAPTURE_CONTROLLERS = [CONTROLLER, '/Game/BP/Lobby/BP_PC_Lobby']
+CAPTURE_CONTROLLERS = [CONTROLLER, '/Game/REBoarGetch/BP/Lobby/BP_PC_Lobby']
 
 FLOAT, INT, COLOR = '/Script/Niagara.NiagaraFloat', '/Script/Niagara.NiagaraInt32', '/Script/CoreUObject.LinearColor'
 VEC3 = '/Script/CoreUObject.Vector3f'

@@ -18,12 +18,12 @@ bool FBoarPlayerJumpLimitTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("ControllerのC++既定は制限なし"), GetDefault<ABoarPlayerController>()->GetMaxJumpCountLimit(), 0);
 
 	// LobbyのControllerは二段ジャンプを禁止する。
-	const UClass* LobbyController = LoadClass<ABoarPlayerController>(nullptr, TEXT("/Game/BP/Lobby/BP_PC_Lobby.BP_PC_Lobby_C"));
+	const UClass* LobbyController = LoadClass<ABoarPlayerController>(nullptr, TEXT("/Game/REBoarGetch/BP/Lobby/BP_PC_Lobby.BP_PC_Lobby_C"));
 	if (TestNotNull(TEXT("BP_PC_Lobbyを読み込める"), LobbyController))
 		TestEqual(TEXT("Lobbyは1回だけ跳べる"), LobbyController->GetDefaultObject<ABoarPlayerController>()->GetMaxJumpCountLimit(), 1);
 
 	// Stageで使うControllerは制限しない。
-	const UClass* StageController = LoadClass<ABoarPlayerController>(nullptr, TEXT("/Game/BP/Player/BP_BoarPlayerController.BP_BoarPlayerController_C"));
+	const UClass* StageController = LoadClass<ABoarPlayerController>(nullptr, TEXT("/Game/REBoarGetch/BP/Player/BP_BoarPlayerController.BP_BoarPlayerController_C"));
 	if (TestNotNull(TEXT("BP_BoarPlayerControllerを読み込める"), StageController))
 		TestEqual(TEXT("Stageは制限なし"), StageController->GetDefaultObject<ABoarPlayerController>()->GetMaxJumpCountLimit(), 0);
 	return true;

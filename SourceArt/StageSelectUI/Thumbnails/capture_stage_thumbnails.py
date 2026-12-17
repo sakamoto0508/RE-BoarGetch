@@ -16,8 +16,8 @@ import unreal
 
 L = unreal.BoarUIAuthoringLibrary
 DT = 1.0 / 60.0
-WIDGET = '/Game/BP/Widget/WBP_LobbyStageSelect_CRT'
-STAGES = ('/Game/DataAssets/StageConfig/DA_Stage01Config', '/Game/DataAssets/StageConfig/DA_Stage02StageConfig')
+WIDGET = '/Game/REBoarGetch/BP/Widget/WBP_LobbyStageSelect_CRT'
+STAGES = ('/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage01Config', '/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage02StageConfig')
 SAVED_DIR = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir())
 OUT = os.path.join(SAVED_DIR, 'Verification', 'StageThumbnail')
 BACKGROUND = os.path.join(SAVED_DIR, 'Screenshots', 'Retro', '20261023_183456_plaza_mid_ps1.png')
@@ -29,7 +29,7 @@ R = {'shots': []}
 def dump_material():
     """M_UI_Diorama（ジオラマをUIへ描くMaterial）の式を記録する。静止画の色・透過をこれに合わせる。"""
     ml = unreal.MaterialEditingLibrary
-    m = unreal.load_asset('/Game/UI/StagePreview/M_UI_Diorama')
+    m = unreal.load_asset('/Game/REBoarGetch/UI/StagePreview/M_UI_Diorama')
     info = {'domain': str(m.get_editor_property('material_domain')), 'blend': str(m.get_editor_property('blend_mode')), 'inputs': {}}
     seen = {}
 
@@ -113,7 +113,7 @@ def sweep(widget, key):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    unreal.EditorLoadingAndSavingUtils.load_map('/Game/Level/L_Lobby_Redesign')
+    unreal.EditorLoadingAndSavingUtils.load_map('/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign')
     unreal.SystemLibrary.execute_console_command(None, 'Boar.UI.CRT 1')
     dump_material()
     stages = [unreal.load_asset(p) for p in STAGES]

@@ -61,7 +61,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarProgressResetTest, "REBoarGetch.Spec.Progr
 bool FBoarProgressResetTest::RunTest(const FString& Parameters)
 {
 	using namespace ProgressResetTests;
-	const auto NetClass = LoadClass<AGadgetBase>(nullptr, TEXT("/Game/BP/Gadget/BP_NetGadget.BP_NetGadget_C"));
+	const auto NetClass = LoadClass<AGadgetBase>(nullptr, TEXT("/Game/REBoarGetch/BP/Gadget/BP_NetGadget.BP_NetGadget_C"));
 	if (!TestNotNull(TEXT("初期解放のガジェット"), NetClass))
 		return false;
 

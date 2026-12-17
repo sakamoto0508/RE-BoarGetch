@@ -18,13 +18,13 @@ def s(v):
 
 
 def survey_mesh():
-    sm = unreal.load_asset('/Game/Art/Meshes/Cage/SM_Cage')
+    sm = unreal.load_asset('/Game/REBoarGetch/Art/Meshes/Cage/SM_Cage')
     b = sm.get_bounding_box()
     out = {'bounds': [[b.min.x, b.min.y, b.min.z], [b.max.x, b.max.y, b.max.z]], 'tris': sm.get_num_triangles(0), 'slots': []}
     for st in sm.get_editor_property('static_materials'):
         out['slots'].append({'name': str(st.get_editor_property('material_slot_name')), 'mat': s(st.get_editor_property('material_interface'))})
     for n in ('White', 'Navy', 'Yellow', 'Glow'):
-        m = unreal.load_asset('/Game/Art/Materials/Cage/M_Cage_' + n)
+        m = unreal.load_asset('/Game/REBoarGetch/Art/Materials/Cage/M_Cage_' + n)
         out['M_Cage_' + n] = {
             'blend': str(m.get_editor_property('blend_mode')), 'shading': str(m.get_editor_property('shading_model')),
             'vec': {str(p): str(MEL.get_material_default_vector_parameter_value(m, p)) for p in MEL.get_vector_parameter_names(m)},
@@ -36,7 +36,7 @@ def survey_mesh():
 
 
 def survey_bp():
-    bp = unreal.load_asset('/Game/BP/Cage/BP_Cage')
+    bp = unreal.load_asset('/Game/REBoarGetch/BP/Cage/BP_Cage')
     sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
     lib = unreal.SubobjectDataBlueprintFunctionLibrary
     comps = []
@@ -44,7 +44,7 @@ def survey_bp():
         o = lib.get_object(lib.get_data(h))
         if o:
             comps.append({'name': o.get_name(), 'class': o.get_class().get_name()})
-    cls = unreal.load_object(None, '/Game/BP/Cage/BP_Cage.BP_Cage_C')
+    cls = unreal.load_object(None, '/Game/REBoarGetch/BP/Cage/BP_Cage.BP_Cage_C')
     cdo = unreal.get_default_object(cls)
     props = {}
     for p in ('max_hp', 'respawn_delay', 'recovery_per_second', 'recovery_delay', 'hit_sound', 'low_hp_warning_sound',
@@ -80,7 +80,7 @@ def survey_sounds(paths):
 
 def survey_maps():
     out = {}
-    for m in ('/Game/Level/L_Stage01', '/Game/Level/L_Stage02'):
+    for m in ('/Game/REBoarGetch/Levels/Stage01/L_Stage01', '/Game/REBoarGetch/Levels/Stage02/L_Stage02'):
         unreal.EditorLoadingAndSavingUtils.load_map(m)
         cages = []
         for a in unreal.EditorLevelLibrary.get_all_level_actors():

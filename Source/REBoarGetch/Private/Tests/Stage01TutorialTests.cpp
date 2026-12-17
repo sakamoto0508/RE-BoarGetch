@@ -33,12 +33,12 @@
 
 namespace Stage01TutorialTests
 {
-	const TCHAR* const CatalogPath = TEXT("/Game/Tutorial/DA_TutorialCatalog.DA_TutorialCatalog");
-	const TCHAR* const DevCatalogPath = TEXT("/Game/Tutorial/Dev/DA_TutorialCatalog_DevCheck.DA_TutorialCatalog_DevCheck");
-	const TCHAR* const Stage01ConfigPath = TEXT("/Game/DataAssets/StageConfig/DA_Stage01Config.DA_Stage01Config");
-	const TCHAR* const Stage02ConfigPath = TEXT("/Game/DataAssets/StageConfig/DA_Stage02StageConfig.DA_Stage02StageConfig");
-	const TCHAR* const NetClassPath = TEXT("/Game/BP/Gadget/BP_NetGadget.BP_NetGadget_C");
-	const TCHAR* const PlayerClassPath = TEXT("/Game/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C");
+	const TCHAR* const CatalogPath = TEXT("/Game/REBoarGetch/Levels/Tutorial/DA_TutorialCatalog.DA_TutorialCatalog");
+	const TCHAR* const DevCatalogPath = TEXT("/Game/REBoarGetch/Levels/Tutorial/Dev/DA_TutorialCatalog_DevCheck.DA_TutorialCatalog_DevCheck");
+	const TCHAR* const Stage01ConfigPath = TEXT("/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage01Config.DA_Stage01Config");
+	const TCHAR* const Stage02ConfigPath = TEXT("/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage02StageConfig.DA_Stage02StageConfig");
+	const TCHAR* const NetClassPath = TEXT("/Game/REBoarGetch/BP/Gadget/BP_NetGadget.BP_NetGadget_C");
+	const TCHAR* const PlayerClassPath = TEXT("/Game/REBoarGetch/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C");
 
 	TArray<FName> AllIds()
 	{
@@ -165,7 +165,7 @@ bool FBoarStage01TutorialCatalogTest::RunTest(const FString& Parameters)
 			Coins->Message.ToString().Contains(TEXT("レーダー")));
 
 	// Pauseの入力表記は、本番の割り当て（IMC_Global）から解決する（ゲームパッドOPTIONS・キーボードはPauseのキー）。
-	if (const UInputMappingContext* Global = LoadObject<UInputMappingContext>(nullptr, TEXT("/Game/Input/IMC_Global.IMC_Global")))
+	if (const UInputMappingContext* Global = LoadObject<UInputMappingContext>(nullptr, TEXT("/Game/REBoarGetch/Input/IMC_Global.IMC_Global")))
 	{
 		const TArray<const UInputMappingContext*> Contexts{Global};
 		TestEqual(TEXT("Pause：ゲームパッドはOPTIONS"),
@@ -213,7 +213,7 @@ bool FBoarStage01TutorialCatalogTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("装備画面の強調はPauseの強調より先"), FocusSlot->Priority > FocusNet->Priority && FocusNet->Priority > Focus->Priority);
 
 	// アミの入力表記は、本番の割り当て（IMC_Default）から解決する（ゲームパッドR2・マウス左クリック）。
-	if (const UInputMappingContext* Default = LoadObject<UInputMappingContext>(nullptr, TEXT("/Game/Input/IMC_Default.IMC_Default")))
+	if (const UInputMappingContext* Default = LoadObject<UInputMappingContext>(nullptr, TEXT("/Game/REBoarGetch/Input/IMC_Default.IMC_Default")))
 	{
 		const TArray<const UInputMappingContext*> Contexts{Default};
 		for (const FBoarTutorialDefinition* Guide : {Use, Approach})
@@ -304,7 +304,7 @@ bool FBoarStage01TutorialTest::RunTest(const FString& Parameters)
 	PC->SetAsLocalPlayerController();
 	PC->SetPawn(Player);
 	// Pauseの入力表記を本番の割り当てから解決させる（このControllerはBPの設定を持たない）。
-	PC->GlobalMappingContext = LoadObject<UInputMappingContext>(nullptr, TEXT("/Game/Input/IMC_Global.IMC_Global"));
+	PC->GlobalMappingContext = LoadObject<UInputMappingContext>(nullptr, TEXT("/Game/REBoarGetch/Input/IMC_Global.IMC_Global"));
 	if (!TestNotNull(TEXT("IMC_Global"), PC->GlobalMappingContext.Get()))
 		return false;
 	UGadgetComponent* Gadgets = Player->GetGadgetComponent();

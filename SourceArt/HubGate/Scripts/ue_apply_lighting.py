@@ -7,7 +7,7 @@ Writes Logs/ue_apply_lighting.json with before/after values."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_Lobby_Redesign'
+LEVEL = '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'
 DUMP_ONLY = '-HubLightDump' in unreal.SystemLibrary.get_command_line()
 WARM = (1.0, 0.95, 0.88)
 COOL = (0.88, 0.94, 1.0)

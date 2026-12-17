@@ -5,7 +5,7 @@
 const fs = require('fs');
 const [mode, out] = process.argv.slice(2);
 const after = mode === 'after';
-const W = '/Game/BP/Widget/';
+const W = '/Game/REBoarGetch/BP/Widget/';
 const name = (base) => W + base + (after ? '_CRT' : '');
 const entry = after ? W + 'WBP_CRTListEntry' : W + 'WBP_LoadoutEntry';
 const bg = 'C:/UnrealGames/REBoarGetch/Saved/Screenshots/Retro/20261023_183456_plaza_mid_ps1.png';

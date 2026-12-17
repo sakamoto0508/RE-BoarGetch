@@ -1,7 +1,7 @@
 """Stage選択の静止画を取り込み、StageConfig.Thumbnailへ設定する（何度実行しても同じ結果）。Editorを閉じて実行:
   sh Tools/Verification/run_ue_py.sh "$PWD/SourceArt/StageSelectUI/Thumbnails/import_stage_thumbnails.py"
 
-- SourceArt/StageSelectUI/Thumbnails/T_StageThumbnail_Stage0N.png -> /Game/UI/StagePreview/T_StageThumbnail_Stage0N
+- SourceArt/StageSelectUI/Thumbnails/T_StageThumbnail_Stage0N.png -> /Game/REBoarGetch/UI/StagePreview/T_StageThumbnail_Stage0N
   （make_thumbnails.js export で作る。1024×768 RGBA、ジオラマのRender Targetと同じ大きさ・比率）
 - DA_Stage01Config / DA_Stage02StageConfig の Thumbnail に設定する。
 - WBP_LobbyStageSelect_CRT の StageThumbnailImageWidgetName を空にする。Mission Dataの小枠（236×106）は
@@ -15,10 +15,10 @@ import unreal
 
 ROOT = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
 SRC = ROOT / 'SourceArt/StageSelectUI/Thumbnails'
-DST = '/Game/UI/StagePreview'
-STAGES = {'Stage01': '/Game/DataAssets/StageConfig/DA_Stage01Config',
-          'Stage02': '/Game/DataAssets/StageConfig/DA_Stage02StageConfig'}
-WIDGET = '/Game/BP/WBP/Lobby/WBP_LobbyStageSelect_CRT'
+DST = '/Game/REBoarGetch/UI/StagePreview'
+STAGES = {'Stage01': '/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage01Config',
+          'Stage02': '/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage02StageConfig'}
+WIDGET = '/Game/REBoarGetch/BP/WBP/Lobby/WBP_LobbyStageSelect_CRT'
 E = unreal.EditorAssetLibrary
 OUT = {}
 

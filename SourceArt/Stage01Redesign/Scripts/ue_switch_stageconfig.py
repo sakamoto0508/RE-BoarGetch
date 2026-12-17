@@ -1,7 +1,7 @@
 """Point DA_TestStageConfig.Level at the redesign level (only that field). Logs every field before/after."""
 import unreal
-DA = '/Game/DataAssets/StageConfig/DA_TestStageConfig'
-NEW = '/Game/Level/L_Stage01.L_Stage01'
+DA = '/Game/REBoarGetch/DataAssets/StageConfig/DA_TestStageConfig'
+NEW = '/Game/REBoarGetch/Levels/Stage01/L_Stage01.L_Stage01'
 FIELDS = ['stage_id', 'display_name', 'description', 'level', 'thumbnail', 'preview_actor_class', 'target_capture_count',
           'boar_spawn_entries', 'boar_spawn_definitions', 'special_coin_definitions', 'unlock_condition']
 

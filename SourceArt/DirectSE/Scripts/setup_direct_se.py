@@ -2,7 +2,7 @@
 
     sh Tools/Verification/run_ue_py.sh "$PWD/SourceArt/DirectSE/Scripts/setup_direct_se.py"
 
-- /Game/REBoarGetch/Art/Audio/DirectSE に Sound Class・Sound Mix と、用途ごとの Sound Cue を作る。
+- /Game/REBoarGetch/Audio/SE/DirectSE に Sound Class・Sound Mix と、用途ごとの Sound Cue を作る。
 - LS_Title_Intro / LS_Title_IdleLoop のAudio Trackの音源を、そのCueへ差し替える（区間の位置・音量・有効/無効は変えない）。
 - ゲームで使う画面遷移Preset（Config/DefaultGame.ini の BoarLevelTransitionSettings）の Close / Open の音を、そのCueへ差し替える。
 
@@ -16,7 +16,7 @@ import unreal
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import direct_se  # noqa: E402
 
-SEQUENCES = ['/Game/Cinematics/Title/LS_Title_Intro', '/Game/Cinematics/Title/LS_Title_IdleLoop']
+SEQUENCES = ['/Game/REBoarGetch/Cinematics/Title/LS_Title_Intro', '/Game/REBoarGetch/Cinematics/Title/LS_Title_IdleLoop']
 PRESET_DIR = '/ActionCameraFramework/Transitions/Presets/DA_ACFTransition_'
 PRESETS = ['12_DigitalGlitch', '29_HologramTransfer', '30_WireframeConversion', '32_CRTPowerOff']
 

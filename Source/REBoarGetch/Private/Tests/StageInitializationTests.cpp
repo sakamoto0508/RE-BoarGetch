@@ -123,7 +123,7 @@ bool FSpecialCoinGameplayTest::RunTest(const FString& Parameters)
 		return false;
 	Progress->SpecialCoinIds.Add(Coin->SpecialCoinId);
 	TestEqual(TEXT("保存済みだけ累計に含む"), Fixture.Instance->GetSpecialCoinCount(), 1);
-	const auto CoinClass = LoadClass<ASpecialCoin>(nullptr, TEXT("/Game/BP/SpecialCoin/BP_SpecialCoin.BP_SpecialCoin_C"));
+	const auto CoinClass = LoadClass<ASpecialCoin>(nullptr, TEXT("/Game/REBoarGetch/BP/SpecialCoin/BP_SpecialCoin.BP_SpecialCoin_C"));
 	if (!TestNotNull(TEXT("既存コインBP"), CoinClass))
 		return false;
 	const FTransform Placement(CoinLocation);
@@ -418,8 +418,8 @@ bool FBoarLoadoutInitializationFailureTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Temporary loadout is preserved"), Gadgets->IsTemporaryLoadout());
 	TestNull(TEXT("Successful empty loadout is preserved"), Gadgets->GetCurrentGadget());
 	const auto PlayerClass = LoadClass<ABoarPlayerCharacter>(
-		nullptr, TEXT("/Game/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C"));
-	const auto NetClass = LoadClass<AGadgetBase>(nullptr, TEXT("/Game/BP/Gadget/BP_NetGadget.BP_NetGadget_C"));
+		nullptr, TEXT("/Game/REBoarGetch/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C"));
+	const auto NetClass = LoadClass<AGadgetBase>(nullptr, TEXT("/Game/REBoarGetch/BP/Gadget/BP_NetGadget.BP_NetGadget_C"));
 
 	if (!TestNotNull(TEXT("Existing player Blueprint"), PlayerClass) ||
 		!TestNotNull(TEXT("Existing net Blueprint"), NetClass))
@@ -789,7 +789,7 @@ bool FBoarFirstClearRewardTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("演出の取得はRunへ記録しない"), Mode->GetStageRunData().SpecialCoinIds.IsEmpty());
 
 		auto* Director = Fixture.World->SpawnActor<AStageClearPresentationDirector>(
-			LoadClass<AStageClearPresentationDirector>(nullptr, TEXT("/Game/BP/Presentation/BP_StageClearPresentation.BP_StageClearPresentation_C")));
+			LoadClass<AStageClearPresentationDirector>(nullptr, TEXT("/Game/REBoarGetch/BP/Presentation/BP_StageClearPresentation.BP_StageClearPresentation_C")));
 		if (!TestNotNull(TEXT("勝利演出Director"), Director))
 			return false;
 		auto FindStep = [](const TArray<FBoarPresentationStep>& Steps, FName Name)

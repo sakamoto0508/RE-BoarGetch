@@ -20,8 +20,8 @@
 
 namespace ControlsTests
 {
-	const TCHAR* ControlsWidgetPath = TEXT("/Game/BP/WBP/Menu/WBP_Controls_CRT.WBP_Controls_CRT_C");
-	const TCHAR* SettingsWidgetPath = TEXT("/Game/BP/WBP/Menu/WBP_Settings_CRT.WBP_Settings_CRT_C");
+	const TCHAR* ControlsWidgetPath = TEXT("/Game/REBoarGetch/BP/WBP/Menu/WBP_Controls_CRT.WBP_Controls_CRT_C");
+	const TCHAR* SettingsWidgetPath = TEXT("/Game/REBoarGetch/BP/WBP/Menu/WBP_Settings_CRT.WBP_Settings_CRT_C");
 
 	/** Axis2Dの移動と同じ割り当て：上はSwizzle、下はSwizzle＋Negate、左はNegate、右はそのまま。 */
 	void MapDirection(UInputMappingContext* Context, const UInputAction* Action, const FKey& Key, int32 Direction)

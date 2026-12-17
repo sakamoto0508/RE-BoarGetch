@@ -3,10 +3,10 @@
   bash Tools/Verification/run_ue_py.sh SourceArt/Tutorial/Scripts/ue_setup_tutorial.py
 
 作るもの
-  /Game/BP/WBP/Tutorial/WBP_Tutorial_CRT         A（操作ガイド）・B（研究所からのCRT通信）・C（Menu強調）の共通表示
-  /Game/UI/Tutorial/Textures/T_Tutorial_*        枠・装飾・マウスの絵（make_tutorial_textures.js / make_mouse_icon.js のPNG）
-  /Game/Tutorial/DA_TutorialCatalog              本番の定義一覧（空。Stage 1などの定義は後のPhaseで追加）
-  /Game/Tutorial/Dev/DA_TutorialCatalog_DevCheck 開発時の表示確認用（Boar.Tutorial.Preview）。Cookしない
+  /Game/REBoarGetch/BP/WBP/Tutorial/WBP_Tutorial_CRT         A（操作ガイド）・B（研究所からのCRT通信）・C（Menu強調）の共通表示
+  /Game/REBoarGetch/UI/Tutorial/Textures/T_Tutorial_*        枠・装飾・マウスの絵（make_tutorial_textures.js / make_mouse_icon.js のPNG）
+  /Game/REBoarGetch/Levels/Tutorial/DA_TutorialCatalog              本番の定義一覧（空。Stage 1などの定義は後のPhaseで追加）
+  /Game/REBoarGetch/Levels/Tutorial/Dev/DA_TutorialCatalog_DevCheck 開発時の表示確認用（Boar.Tutorial.Preview）。Cookしない
 設定するもの
   BP_BoarPlayerController / BP_PC_Lobby の Tutorial.Catalog と TutorialPresenter.WidgetClass
 Log: SourceArt/Tutorial/Logs/ue_setup_tutorial.json
@@ -21,16 +21,16 @@ import unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-WIDGET_DIR, WIDGET_NAME = '/Game/BP/WBP/Tutorial', 'WBP_Tutorial_CRT'
-CATALOG_DIR, CATALOG_NAME = '/Game/Tutorial', 'DA_TutorialCatalog'
-DEV_DIR, DEV_NAME = '/Game/Tutorial/Dev', 'DA_TutorialCatalog_DevCheck'
-CONTROLLERS = ['/Game/BP/Player/BP_BoarPlayerController', '/Game/BP/Lobby/BP_PC_Lobby']
-HUD = '/Game/BP/WBP/Gameplay/WBP_PlayerHUD_CRT'
-DATA_PANEL = '/Game/UI/CRT/Textures/T_CRT_DataPanel'
-DELA = '/Game/UI/Fonts/DelaGothicOne_Font'
-MPLUS = '/Game/UI/Fonts/MPLUS1p_Font'
-ACTIONS = '/Game/Input/Actions/'
-TEX_DIR = '/Game/UI/Tutorial/Textures'
+WIDGET_DIR, WIDGET_NAME = '/Game/REBoarGetch/BP/WBP/Tutorial', 'WBP_Tutorial_CRT'
+CATALOG_DIR, CATALOG_NAME = '/Game/REBoarGetch/Levels/Tutorial', 'DA_TutorialCatalog'
+DEV_DIR, DEV_NAME = '/Game/REBoarGetch/Levels/Tutorial/Dev', 'DA_TutorialCatalog_DevCheck'
+CONTROLLERS = ['/Game/REBoarGetch/BP/Player/BP_BoarPlayerController', '/Game/REBoarGetch/BP/Lobby/BP_PC_Lobby']
+HUD = '/Game/REBoarGetch/BP/WBP/Gameplay/WBP_PlayerHUD_CRT'
+DATA_PANEL = '/Game/REBoarGetch/UI/CRT/Textures/T_CRT_DataPanel'
+DELA = '/Game/REBoarGetch/UI/Fonts/DelaGothicOne_Font'
+MPLUS = '/Game/REBoarGetch/UI/Fonts/MPLUS1p_Font'
+ACTIONS = '/Game/REBoarGetch/Input/Actions/'
+TEX_DIR = '/Game/REBoarGetch/UI/Tutorial/Textures'
 
 E = unreal.EditorAssetLibrary
 TOOLS = unreal.AssetToolsHelpers.get_asset_tools()

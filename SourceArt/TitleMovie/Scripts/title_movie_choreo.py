@@ -36,17 +36,17 @@ PIVOT_TURN_RATE = 150.0
 
 # アニメーションの論理名 → アセット。長さはUEから読む（ここでは持たない）。
 ANIMS = {
-    'boar_trot': '/Game/Animation/Boar/A_Boar_Trot',
-    'boar_run': '/Game/Animation/Boar/A_Boar_Run',
-    'boar_charge': '/Game/Animation/Boar/A_Boar_Charge',
-    'boar_alert': '/Game/Animation/Boar/A_Boar_Alert',
-    'boar_brace': '/Game/Animation/Boar/A_Boar_PivotBrace',
-    'boar_turn_l': '/Game/Animation/Boar/A_Boar_PivotTurn_L',
-    'boar_turn_r': '/Game/Animation/Boar/A_Boar_PivotTurn_R',
-    'boar_walk': '/Game/Animation/Boar/A_Boar_Walk',
-    'player_idle': '/Game/InportAssets/Animation/A_Player_Idle',
-    'player_run': '/Game/InportAssets/Animation/A_Player_Run_Net',
-    'player_swing': '/Game/InportAssets/Animation/A_Player_NetSwing',
+    'boar_trot': '/Game/REBoarGetch/Animation/Boar/A_Boar_Trot',
+    'boar_run': '/Game/REBoarGetch/Animation/Boar/A_Boar_Run',
+    'boar_charge': '/Game/REBoarGetch/Animation/Boar/A_Boar_Charge',
+    'boar_alert': '/Game/REBoarGetch/Animation/Boar/A_Boar_Alert',
+    'boar_brace': '/Game/REBoarGetch/Animation/Boar/A_Boar_PivotBrace',
+    'boar_turn_l': '/Game/REBoarGetch/Animation/Boar/A_Boar_PivotTurn_L',
+    'boar_turn_r': '/Game/REBoarGetch/Animation/Boar/A_Boar_PivotTurn_R',
+    'boar_walk': '/Game/REBoarGetch/Animation/Boar/A_Boar_Walk',
+    'player_idle': '/Game/REBoarGetch/Animation/Imported/A_Player_Idle',
+    'player_run': '/Game/REBoarGetch/Animation/Imported/A_Player_Run_Net',
+    'player_swing': '/Game/REBoarGetch/Animation/Imported/A_Player_NetSwing',
 }
 
 # ---------------------------------------------------------------- 小さな数学

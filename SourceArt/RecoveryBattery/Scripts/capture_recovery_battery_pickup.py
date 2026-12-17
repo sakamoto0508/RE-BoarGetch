@@ -19,8 +19,8 @@ import unreal
 
 PROJECT_DIR = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 OUT_DIR = os.path.join(PROJECT_DIR, 'SourceArt/RecoveryBattery/Preview/frames/pickup')
-STAGE = '/Game/Level/L_Stage01'
-BATTERY = '/Game/BP/Item/BP_RecoveryBatteryCell.BP_RecoveryBatteryCell_C'
+STAGE = '/Game/REBoarGetch/Levels/Stage01/L_Stage01'
+BATTERY = '/Game/REBoarGetch/BP/Item/BP_RecoveryBatteryCell.BP_RecoveryBatteryCell_C'
 STAGE_WARMUP_TICKS = 450
 """開始演出（全景・特徴的な場所・転送）が終わるまで待つTick数（15秒）。"""
 DAMAGE_SETTLE_TICKS = 25
@@ -38,7 +38,7 @@ SPAWN_SIDE = 50.0
 DEADLINE_SECONDS = 1800
 
 _pinned = [unreal.load_asset(p) for p in (
-    '/Game/BP/Item/BP_RecoveryBatteryCell',
+    '/Game/REBoarGetch/BP/Item/BP_RecoveryBatteryCell',
     '/Game/REBoarGetch/Art/VFX/HealPickup/NS_HealPickupRestore',
 )]
 """撮影の間ずっと読み込んだままにするAsset（温めたシェーダーを2回目まで保つため）。"""

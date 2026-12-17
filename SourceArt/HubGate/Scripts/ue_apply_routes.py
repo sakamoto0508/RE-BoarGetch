@@ -1,5 +1,5 @@
 """Floor guidance pass on L_Lobby_Redesign (headless; run with the editor closed). Re-runnable. L_Lobby is never opened.
-1. Import FBX/SM_HubFloor_Routes -> /Game/Lobby/Meshes/HubFloor (no collision) and place it at the origin
+1. Import FBX/SM_HubFloor_Routes -> /Game/REBoarGetch/Levels/Lobby/Meshes/HubFloor (no collision) and place it at the origin
    (HubFloor_Routes, folder Lobby_Visual/HubFloor).
 2. StageApproach (walkable collision top z 6) keeps its collision and only loses its visual. The four
    Port_DirectionTile_* lose their visual and their collision: their top (z 11) stood 4 cm above the route plates
@@ -12,8 +12,8 @@ Run ue_apply_plaza.py as well when the plaza mesh changes. Writes Logs/ue_apply_
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_Lobby_Redesign'
-MESH_DIR, MAT_DIR = '/Game/Lobby/Meshes/HubFloor', '/Game/Lobby/Materials/HubGate'
+LEVEL = '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'
+MESH_DIR, MAT_DIR = '/Game/REBoarGetch/Levels/Lobby/Meshes/HubFloor', '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate'
 HIDE_VISUAL_PREFIX = ('StageApproach', 'Port_DirectionTile_')
 NO_COLLISION_PREFIX = ('Port_DirectionTile_',)
 REMOVE_PREFIX = ('LobbyArt_WalkPanel', 'LobbyArt_WalkEdge', 'LobbyArt_Hub3_MainGuide', 'LobbyArt_Hub3_GadgetPath',

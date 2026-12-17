@@ -14,8 +14,8 @@ Writes Logs/ue_apply_boar_icons.json."""
 import os, json, math, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_Lobby_Redesign'
-GATE_MATS, FLOOR_MATS, FLOOR_MESH = '/Game/Lobby/Materials/HubGate', '/Game/Lobby/Materials/HubFloor', '/Game/Lobby/Meshes/HubFloor'
+LEVEL = '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'
+GATE_MATS, FLOOR_MATS, FLOOR_MESH = '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate', '/Game/REBoarGetch/Levels/Lobby/Materials/HubFloor', '/Game/REBoarGetch/Levels/Lobby/Meshes/HubFloor'
 REIMPORT = ['SM_HubFloorEmblem', 'SM_HubWall_North', 'SM_HubWall_South', 'SM_HubWall_East', 'SM_HubWall_West',
             'SM_HubFloor_Guides', 'SM_HubProp_GateStation', 'SM_HubFloor_HoloEmitter']
 HOLO = 'SM_HubFloor_HoloBoar'
@@ -40,7 +40,7 @@ rep = {}
 
 
 def find(name):
-    hits = [p for p in eal.list_assets('/Game/Lobby', recursive=True, include_folder=False) if p.split('/')[-1].split('.')[0] == name]
+    hits = [p for p in eal.list_assets('/Game/REBoarGetch/Levels/Lobby', recursive=True, include_folder=False) if p.split('/')[-1].split('.')[0] == name]
     assert len(hits) == 1, (name, hits)
     return hits[0].split('.')[0]
 

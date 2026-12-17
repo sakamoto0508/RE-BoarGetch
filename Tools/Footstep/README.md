@@ -21,13 +21,13 @@ Playerの足音を、足元の地面のSurface Typeに応じて切り替える�
 | SurfaceType4 | Wood | `PM_Footstep_Wood` | `MI_S01R_Wood*`、`MI_TreeTrunk`、`MI_PineTreeTrunk`、`MI_TreeWood` |
 | SurfaceType5 | LabFloor | `PM_Footstep_LabFloor` | Lobbyの`MI_HubFloor_Tile`・`MI_Hub_*`・`MI_HubGate_*`、Stageの`MI_S01_Quality_*`（研究施設・檻の広場） |
 
-Physical Materialは`/Game/REBoarGetch/Art/Physics/Footstep/`にあり、摩擦・反発などはエンジン既定値のままです（Surface Typeだけが異なります）。Material InstanceはPhys Materialと**Override Phys Material**の両方を設定しています（Overrideが無いと親Materialの値が使われます）。
+Physical Materialは`/Game/REBoarGetch/Physics/Footstep/`にあり、摩擦・反発などはエンジン既定値のままです（Surface Typeだけが異なります）。Material InstanceはPhys Materialと**Override Phys Material**の両方を設定しています（Overrideが無いと親Materialの値が使われます）。
 
 `InportAssets`配下のMaterial（`MI_S01R_*`、`MI_Rock*`、`MI_*Tree*`）はGit管理外のため、この割り当てはローカルにだけ残ります。別環境では`PlayerFootstepSurfaces.py`の`apply`を実行し直してください。割り当てが無い地面でも既定の足音で鳴ります。
 
 ## 音源の差し替え
 
-1. 音源をImportする（例：`/Game/REBoarGetch/Art/Audio/Player/Footstep/`）。
+1. 音源をImportする（例：`/Game/REBoarGetch/Audio/SE/Player/Footstep/`）。
 2. `BP_PlayerCharacter`のClass Defaults > **Player|Audio > Player Audio > Footstep Surface > Surface Footsteps**で、対象Surfaceの**Sounds**へ追加する。複数入れると1歩ごとに選び直し、直前と同じ音は避けます。
 3. 音量・高さは項目ごとの**Volume Multiplier**・**Pitch Multiplier**、1歩ごとの揺らぎは**Footstep Volume Variation**・**Footstep Pitch Variation**で調整します。揺らぎを持つSound Cueを使う場合は揺らぎを1〜1にして二重に揺らさないでください。
 
@@ -52,7 +52,7 @@ PFS_STEP=verify Tools/Verification/run_ue_py.sh "$(cygpath -m "$PWD/Tools/Footst
 ヘッドレスEditorではWorldがTickしないため、Mapと一緒に初めて読み込まれたPhysical MaterialがScene Queryに反映されず、地面を調べても正しい結果になりません。実際の判定は`-game`で対象Levelを開き、調査用テストで確認します（合否は出さず、Surface Typeごとの点数をログへ出します）。
 
 ```bash
-MSYS_NO_PATHCONV=1 "<Engine>/Binaries/Win64/UnrealEditor-Cmd.exe" "$(cygpath -m "$PWD/REBoarGetch.uproject")" /Game/Level/L_Stage01 \
+MSYS_NO_PATHCONV=1 "<Engine>/Binaries/Win64/UnrealEditor-Cmd.exe" "$(cygpath -m "$PWD/REBoarGetch.uproject")" /Game/REBoarGetch/Levels/Stage01/L_Stage01 \
   -game -unattended -NullRHI -nosplash -nosound "-ExecCmds=Automation RunTests REBoarGetch.Survey.FootstepSurfaces" \
   "-TestExit=Automation Test Queue Empty" -abslog="$(cygpath -m "$PWD/Saved/Verification/FootstepSurvey.log")"
 grep -a FootstepSurvey Saved/Verification/FootstepSurvey.log

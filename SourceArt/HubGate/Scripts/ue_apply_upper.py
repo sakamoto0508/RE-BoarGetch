@@ -1,15 +1,15 @@
 """Upper wall band pass on L_Lobby_Redesign (headless; run with the editor closed). Re-runnable. L_Lobby is never opened.
 1. MI_HubWall_Frost (child of M_HubGate_Neon, soft pale blue) for the frosted clerestory panes.
-2. Import FBX/SM_HubWall_Upper -> /Game/Lobby/Meshes (no collision) and reimport the rebuilt SM_HubArch_Shell (its blue
-   clerestory stripes are gone) -> /Game/Lobby/Meshes/HubCeiling.
+2. Import FBX/SM_HubWall_Upper -> /Game/REBoarGetch/Levels/Lobby/Meshes (no collision) and reimport the rebuilt SM_HubArch_Shell (its blue
+   clerestory stripes are gone) -> /Game/REBoarGetch/Levels/Lobby/Meshes/HubCeiling.
 3. Architecture_Ice (the flat pale blue clerestory boxes) only loses its visual; the asset is untouched.
 4. Place HubWall_Upper at the origin (folder Lobby_Visual/HubWalls).
 Lights and collision are not changed. Writes Logs/ue_apply_upper.json."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_Lobby_Redesign'
-MESH_DIR, CEIL_DIR, MAT_DIR = '/Game/Lobby/Meshes', '/Game/Lobby/Meshes/HubCeiling', '/Game/Lobby/Materials/HubGate'
+LEVEL = '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'
+MESH_DIR, CEIL_DIR, MAT_DIR = '/Game/REBoarGetch/Levels/Lobby/Meshes', '/Game/REBoarGetch/Levels/Lobby/Meshes/HubCeiling', '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate'
 HIDE_VISUAL = ['Architecture_Ice']
 FROST = {'NeonColor': (0.70, 0.85, 1.0), 'Intensity': 10.0}
 eal = unreal.EditorAssetLibrary

@@ -9,12 +9,12 @@ import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 mel, eal = unreal.MaterialEditingLibrary, unreal.EditorAssetLibrary
-PALETTE = {'/Game/Lobby/Materials/MI_Lobby_Ivory': (0.84, 0.88, 0.93),
-           '/Game/Lobby/Materials/MI_Lobby_Ice': (0.55, 0.72, 0.95),
-           '/Game/Lobby/Materials/MI_Lobby_Cyan': (0.02, 0.26, 0.80)}
-NEON_OLD = '/Game/Lobby/Materials/M_Lobby_CyanEdge'
-NEON_NEW = '/Game/Lobby/Materials/HubGate/MI_HubGate_NeonBlue'
-EMBLEM = '/Game/Lobby/Meshes/SM_HubFloorEmblem'
+PALETTE = {'/Game/REBoarGetch/Levels/Lobby/Materials/MI_Lobby_Ivory': (0.84, 0.88, 0.93),
+           '/Game/REBoarGetch/Levels/Lobby/Materials/MI_Lobby_Ice': (0.55, 0.72, 0.95),
+           '/Game/REBoarGetch/Levels/Lobby/Materials/MI_Lobby_Cyan': (0.02, 0.26, 0.80)}
+NEON_OLD = '/Game/REBoarGetch/Levels/Lobby/Materials/M_Lobby_CyanEdge'
+NEON_NEW = '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate/MI_HubGate_NeonBlue'
+EMBLEM = '/Game/REBoarGetch/Levels/Lobby/Meshes/SM_HubFloorEmblem'
 EMBLEM_LABEL, EMBLEM_LOC = 'LobbyArt_FloorEmblem', unreal.Vector(-330, 0, 31.3)
 rep = {'palette': {}, 'neon_swapped': [], 'level': {}}
 try:
@@ -27,9 +27,9 @@ try:
         rep['palette'][p] = {'old': [round(old.r, 3), round(old.g, 3), round(old.b, 3)], 'new': c,
                              'referencers': [str(r) for r in eal.find_package_referencers_for_asset(p, False)][:20]}
 
-    unreal.EditorLoadingAndSavingUtils.load_map('/Game/Level/L_Lobby')
+    unreal.EditorLoadingAndSavingUtils.load_map('/Game/REBoarGetch/Levels/Unused/L_Lobby')
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
-    assert world.get_path_name().startswith('/Game/Level/L_Lobby'), world.get_path_name()
+    assert world.get_path_name().startswith('/Game/REBoarGetch/Levels/Unused/L_Lobby'), world.get_path_name()
     ea = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     actors = ea.get_all_level_actors()
     neon = unreal.load_asset(NEON_NEW)

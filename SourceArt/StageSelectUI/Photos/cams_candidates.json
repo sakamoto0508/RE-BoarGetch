@@ -1,10 +1,10 @@
 {
- "s01_start_low": ["/Game/Level/L_Stage01", 120, 1500, 420, -6, -90, 80],
- "s01_start_high": ["/Game/Level/L_Stage01", 120, 2200, 900, -12, -90, 75],
- "s01_oblique": ["/Game/Level/L_Stage01", 2200, 2600, 1400, -20, -130, 70],
- "s01_windmill": ["/Game/Level/L_Stage01", -1300, -1900, 330, 3, -156, 75],
- "s02_start_low": ["/Game/Level/L_Stage02", -3395, -412, 450, -8, 10, 80],
- "s02_start_high": ["/Game/Level/L_Stage02", -4000, -500, 1100, -15, 10, 75],
- "s02_oblique": ["/Game/Level/L_Stage02", -5000, -3500, 2600, -22, 35, 70],
- "s02_ridge": ["/Game/Level/L_Stage02", 3350, 900, 977, -14, -168, 80]
+ "s01_start_low": ["/Game/REBoarGetch/Levels/Stage01/L_Stage01", 120, 1500, 420, -6, -90, 80],
+ "s01_start_high": ["/Game/REBoarGetch/Levels/Stage01/L_Stage01", 120, 2200, 900, -12, -90, 75],
+ "s01_oblique": ["/Game/REBoarGetch/Levels/Stage01/L_Stage01", 2200, 2600, 1400, -20, -130, 70],
+ "s01_windmill": ["/Game/REBoarGetch/Levels/Stage01/L_Stage01", -1300, -1900, 330, 3, -156, 75],
+ "s02_start_low": ["/Game/REBoarGetch/Levels/Stage02/L_Stage02", -3395, -412, 450, -8, 10, 80],
+ "s02_start_high": ["/Game/REBoarGetch/Levels/Stage02/L_Stage02", -4000, -500, 1100, -15, 10, 75],
+ "s02_oblique": ["/Game/REBoarGetch/Levels/Stage02/L_Stage02", -5000, -3500, 2600, -22, 35, 70],
+ "s02_ridge": ["/Game/REBoarGetch/Levels/Stage02/L_Stage02", 3350, 900, 977, -14, -168, 80]
 }

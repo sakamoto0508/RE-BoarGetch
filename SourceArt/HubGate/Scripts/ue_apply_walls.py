@@ -1,5 +1,5 @@
 """Import the wall kit and place it in L_Lobby_Redesign (headless; run with the editor closed). Re-runnable.
-Meshes -> /Game/Lobby/Meshes/SM_HubWall_{North,South,East,West}; extra MIs in /Game/Lobby/Materials/HubGate, plus
+Meshes -> /Game/REBoarGetch/Levels/Lobby/Meshes/SM_HubWall_{North,South,East,West}; extra MIs in /Game/REBoarGetch/Levels/Lobby/Materials/HubGate, plus
 M_HubScreen_Display / MI_HubScreen_Display (unlit monitor face: dark navy, faint grid, slow scanline, soft vignette)
 for the ScreenUI slot.
 Actors HubWall_<Side> at the origin, folder Lobby_Visual/HubWalls, no collision. The wall kit now dresses the parapet
@@ -9,8 +9,8 @@ Writes Logs/ue_apply_walls.json."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_Lobby_Redesign'
-MESH_DIR, MAT_DIR = '/Game/Lobby/Meshes', '/Game/Lobby/Materials/HubGate'
+LEVEL = '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'
+MESH_DIR, MAT_DIR = '/Game/REBoarGetch/Levels/Lobby/Meshes', '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate'
 SIDES = ['North', 'South', 'East', 'West']
 eal, mel = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
@@ -86,7 +86,7 @@ def mi(name, parent, vectors=None, scalars=None):
 
 
 try:
-    FLAT = '/Game/InportAssets/LevelPrototyping/Materials/M_FlatCol'
+    FLAT = '/Game/ThirdParty/LevelPrototyping/Materials/M_FlatCol'
     mats = {'White': unreal.load_asset(MAT_DIR + '/MI_HubGate_White'),
             'Navy': unreal.load_asset(MAT_DIR + '/MI_HubGate_Navy'),
             'Yellow': unreal.load_asset(MAT_DIR + '/MI_HubGate_Yellow'),

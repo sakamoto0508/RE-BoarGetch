@@ -20,20 +20,20 @@ import unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-MENU_DIR = '/Game/BP/WBP/Menu'
+MENU_DIR = '/Game/REBoarGetch/BP/WBP/Menu'
 ROW_NAME, CONTROLS_NAME = 'WBP_ControlsRow', 'WBP_Controls_CRT'
 SETTINGS = MENU_DIR + '/WBP_Settings_CRT'
-TITLE_OPTIONS = '/Game/BP/WBP/Title/WBP_TitleOptions'
-LIST_FRAME = '/Game/BP/WBP/Common/WBP_CRTListFrame'
-GAMEPLAY_PC = '/Game/BP/Player/BP_BoarPlayerController'
+TITLE_OPTIONS = '/Game/REBoarGetch/BP/WBP/Title/WBP_TitleOptions'
+LIST_FRAME = '/Game/REBoarGetch/BP/WBP/Common/WBP_CRTListFrame'
+GAMEPLAY_PC = '/Game/REBoarGetch/BP/Player/BP_BoarPlayerController'
 CONTROLLERS = [GAMEPLAY_PC]  # BP_PC_LobbyはBP_BoarPlayerControllerの子で、値を引き継ぐ
-TITLE_PC = '/Game/BP/Title/BP_PC_Title'
-TEX_DIR = '/Game/UI/Tutorial/Textures'
-CRT_TEX = '/Game/UI/CRT/Textures'
+TITLE_PC = '/Game/REBoarGetch/BP/Title/BP_PC_Title'
+TEX_DIR = '/Game/REBoarGetch/UI/Tutorial/Textures'
+CRT_TEX = '/Game/REBoarGetch/UI/CRT/Textures'
 DATA_PANEL = CRT_TEX + '/T_CRT_DataPanel'
-DELA = '/Game/UI/Fonts/DelaGothicOne_Font'
-MPLUS = '/Game/UI/Fonts/MPLUS1p_Font'
-ACTIONS = '/Game/Input/Actions/'
+DELA = '/Game/REBoarGetch/UI/Fonts/DelaGothicOne_Font'
+MPLUS = '/Game/REBoarGetch/UI/Fonts/MPLUS1p_Font'
+ACTIONS = '/Game/REBoarGetch/Input/Actions/'
 
 E = unreal.EditorAssetLibrary
 TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
@@ -75,7 +75,7 @@ ENTRIES = [
     ('MOVEMENT', '移動', '', ['IA_Move'], None),
     ('MOVEMENT', 'カメラ', '', ['IA_Look'], None),
     ('MOVEMENT', 'ジャンプ／二段ジャンプ', '空中でもう一度押すと二段ジャンプ', ['IA_Jump'], None),
-    ('MOVEMENT', 'ダッシュ', '押している間', ['/Game/Variant_Platforming/Input/Actions/IA_Dash'], None),
+    ('MOVEMENT', 'ダッシュ', '押している間', ['/Game/ThirdParty/Variant_Platforming/Input/Actions/IA_Dash'], None),
     ('GADGET', 'ガチャメカを使う', '装備中のガチャメカ', ['IA_Gadget'], None),
     ('GADGET', '装備スロットの切り替え', '押しながらスロット1〜4を選ぶ',
      ['GamePad/IA_North', 'GamePad/IA_West', 'GamePad/IA_East', 'GamePad/IA_South'], 'IA_GadgetModifier'),

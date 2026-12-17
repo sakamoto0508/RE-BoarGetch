@@ -14,7 +14,7 @@ SHOTS=$ROOT/Saved/Screenshots/WindowsEditor
 FRAMES=$ROOT/SourceArt/RecoveryBattery/Preview/frames/pickup
 mkdir -p "$SHOTS" && MARK=$ROOT/Saved/RecoveryBattery/shot_marker && touch "$MARK"
 rm -rf "$SAVE_BACKUP" && cp -r "$ROOT/Saved/SaveGames" "$SAVE_BACKUP" || exit 1
-MSYS_NO_PATHCONV=1 timeout 1800 "$ENGINE/Engine/Binaries/Win64/UnrealEditor.exe" "$(cygpath -m "$ROOT/REBoarGetch.uproject")" /Game/Level/L_Stage01 \
+MSYS_NO_PATHCONV=1 timeout 1800 "$ENGINE/Engine/Binaries/Win64/UnrealEditor.exe" "$(cygpath -m "$ROOT/REBoarGetch.uproject")" /Game/REBoarGetch/Levels/Stage01/L_Stage01 \
     -game -benchmark -fps=30 -unattended -nosplash -RenderOffscreen -Windowed -ResX=1920 -ResY=1080 -NoSound $CAPTURE_EXTRA \
     "-ExecCmds=py $(cygpath -m "$HERE/capture_recovery_battery_pickup.py")" -abslog="$(cygpath -m "$LOG")" > /dev/null 2>&1
 echo "exit $?"

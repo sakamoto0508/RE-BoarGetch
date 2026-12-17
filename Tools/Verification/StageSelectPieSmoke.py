@@ -163,7 +163,7 @@ def tick(delta):
             performance_defaults = unreal.get_default_object(unreal.load_class(None, '/Script/UnrealEd.EditorPerformanceSettings'))
             original_throttle = prop(performance_defaults, 'bThrottleCPUWhenNotForeground')
             performance_defaults.set_editor_property('bThrottleCPUWhenNotForeground', False)
-            record('Lobby level loads', editor.load_level('/Game/Level/L_Lobby'))
+            record('Lobby level loads', editor.load_level('/Game/REBoarGetch/Levels/Unused/L_Lobby'))
             editor.editor_request_begin_play()
             state = 'real'
         elif state == 'real':

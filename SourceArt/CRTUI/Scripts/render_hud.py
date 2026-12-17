@@ -2,7 +2,7 @@
 
 実行（実GPU・オフスクリーンのエディタ）:
   sh Tools/Verification/run_ue_gui.sh SourceArt/CRTUI/Scripts/render_hud.py -CRTRenderJob=<job.json>
-job.json: {"out_dir": "...", "background": "<ゲーム画面のPNG（任意）>", "shots": [{"name": "...", "widget": "/Game/BP/Widget/WBP_PlayerHUD", "level": 0,
+job.json: {"out_dir": "...", "background": "<ゲーム画面のPNG（任意）>", "shots": [{"name": "...", "widget": "/Game/REBoarGetch/BP/Widget/WBP_PlayerHUD", "level": 0,
            "health": [5,5], "capture": [0,3], "slot": 0, "signal": "Transition", "after": 0.1, "events": [...]}]}
 events: [["health", 4, 5], ["capture", 1, 3], ["slot", 2]] は描画直前に順に適用します（Focus・Warningの演出確認用）。
 出力PNGは SourceArt/CRTUI/Scripts/composite.js で背景画像に重ねて比較します。
@@ -74,7 +74,7 @@ def main():
     out_dir = job["out_dir"]
     os.makedirs(out_dir, exist_ok=True)
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
-    net = unreal.load_class(None, "/Game/BP/Gadget/BP_NetGadget.BP_NetGadget_C")
+    net = unreal.load_class(None, "/Game/REBoarGetch/BP/Gadget/BP_NetGadget.BP_NetGadget_C")
     gadgets = [net, net, net, net] if job.get("full_slots") else [net, None, None, None]
     for shot in job["shots"]:
         try:

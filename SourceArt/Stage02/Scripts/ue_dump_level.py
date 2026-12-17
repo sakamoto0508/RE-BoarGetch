@@ -1,7 +1,7 @@
 """Dump every actor of L_Stage02 (headless, saves nothing) to Logs/level_dump.json."""
 import json, os, unreal
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-unreal.EditorLoadingAndSavingUtils.load_map('/Game/Level/L_Stage02')
+unreal.EditorLoadingAndSavingUtils.load_map('/Game/REBoarGetch/Levels/Stage02/L_Stage02')
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 out = []
 for a in eas.get_all_level_actors():

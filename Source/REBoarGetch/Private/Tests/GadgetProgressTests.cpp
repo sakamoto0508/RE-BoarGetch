@@ -22,7 +22,7 @@ bool FBoarGadgetProgressTest::RunTest(const FString& Parameters)
 	// 存在しない専用スロットを使い、書き込みも禁止して、ユーザーの実際のセーブに触れないようにする。
 	auto* Instance = NewObject<UBoarGameInstance>(GEngine);
 	Instance->SaveSlotName = TEXT("REBoarGetch_Automation_") + FGuid::NewGuid().ToString();
-	const auto NetClass = LoadClass<AGadgetBase>(nullptr, TEXT("/Game/BP/Gadget/BP_NetGadget.BP_NetGadget_C"));
+	const auto NetClass = LoadClass<AGadgetBase>(nullptr, TEXT("/Game/REBoarGetch/BP/Gadget/BP_NetGadget.BP_NetGadget_C"));
 	if (!TestNotNull(TEXT("Existing catalog gadget"), NetClass))
 		return false;
 
@@ -123,7 +123,7 @@ bool FBoarGadgetProgressTest::RunTest(const FString& Parameters)
 				auto* PC = World->SpawnActor<ABoarPlayerController>();
 				// 手のSocketへの装着まで確かめるため、Skeletal Meshを持つ本編のPlayer BPを使う。
 				const auto PlayerClass = LoadClass<ABoarPlayerCharacter>(
-					nullptr, TEXT("/Game/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C"));
+					nullptr, TEXT("/Game/REBoarGetch/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C"));
 				TestNotNull(TEXT("Player blueprint"), PlayerClass);
 				auto* Player = PlayerClass ? World->SpawnActor<ABoarPlayerCharacter>(PlayerClass) : nullptr;
 				if (PC && Player)

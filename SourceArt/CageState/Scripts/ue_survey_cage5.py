@@ -4,7 +4,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MEL = unreal.MaterialEditingLibrary
 rep = {}
 try:
-    m = unreal.load_asset('/Game/InportAssets/檻/cage_color')
+    m = unreal.load_asset('/Game/REBoarGetch/Art/Meshes/Cage/cage_color')
     rep['class'] = m.get_class().get_name()
     base = m.get_base_material() if hasattr(m, 'get_base_material') else m
     rep['base'] = base.get_path_name()

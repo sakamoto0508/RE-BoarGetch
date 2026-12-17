@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path('C:/UnrealGames/REBoarGetch')
 OUT_DIR = ROOT / 'SourceArt/Stage02/Diorama/Screenshots'
-DIORAMAS = {'Stage01': '/Game/UI/StagePreview/BP_Stage01_Diorama', 'Stage02': '/Game/UI/StagePreview/BP_Stage02_Diorama'}
+DIORAMAS = {'Stage01': '/Game/REBoarGetch/UI/StagePreview/BP_Stage01_Diorama', 'Stage02': '/Game/REBoarGetch/UI/StagePreview/BP_Stage02_Diorama'}
 W, H = 2048, 1536
 ORIGIN = unreal.Vector(0, 0, -100000)
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
@@ -37,7 +37,7 @@ def srgb(v):
 
 
 def run():
-    assert les.load_level('/Game/Level/L_Lobby')
+    assert les.load_level('/Game/REBoarGetch/Levels/Unused/L_Lobby')
     yield 30
     for key, path in DIORAMAS.items():
         yield from capture(key, path)

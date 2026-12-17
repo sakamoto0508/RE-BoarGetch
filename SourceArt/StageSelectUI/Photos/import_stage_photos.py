@@ -1,7 +1,7 @@
 """Stage選択の情報パネル小枠に出すステージ写真を取り込み、StageConfig.Photoへ設定する（何度実行しても同じ結果）。Editorを閉じて実行:
   sh Tools/Verification/run_ue_py.sh "$PWD/SourceArt/StageSelectUI/Photos/import_stage_photos.py"
 
-- SourceArt/StageSelectUI/Photos/final/T_StagePhoto_Stage0N.png -> /Game/UI/StagePreview/T_StagePhoto_Stage0N
+- SourceArt/StageSelectUI/Photos/final/T_StagePhoto_Stage0N.png -> /Game/REBoarGetch/UI/StagePreview/T_StagePhoto_Stage0N
   （capture_stage_photos.py で撮影。944×424、小枠 236×106 と同じ比率）
 - DA_Stage01Config / DA_Stage02StageConfig の Photo に設定する。
 - WBP_LobbyStageSelect_CRT の StagePhotoImageWidgetName を小枠のImage（StageThumbnail）にする。
@@ -14,10 +14,10 @@ import unreal
 
 ROOT = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
 SRC = ROOT / 'SourceArt/StageSelectUI/Photos/final'
-DST = '/Game/UI/StagePreview'
-STAGES = {'Stage01': '/Game/DataAssets/StageConfig/DA_Stage01Config',
-          'Stage02': '/Game/DataAssets/StageConfig/DA_Stage02StageConfig'}
-WIDGET = '/Game/BP/WBP/Lobby/WBP_LobbyStageSelect_CRT'
+DST = '/Game/REBoarGetch/UI/StagePreview'
+STAGES = {'Stage01': '/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage01Config',
+          'Stage02': '/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage02StageConfig'}
+WIDGET = '/Game/REBoarGetch/BP/WBP/Lobby/WBP_LobbyStageSelect_CRT'
 IMAGE = 'StageThumbnail'
 E = unreal.EditorAssetLibrary
 OUT = {}

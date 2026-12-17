@@ -7,14 +7,14 @@
 #include "UI/StageSelect/BoarStagePreviewActor.h"
 
 // Stage選択ジオラマの撮影負荷の計測。値の合否は判定せず、ログへ出すだけ（実GPUの -game で実行する）。
-//   UnrealEditor.exe <uproject> /Game/Level/L_Lobby_Redesign -game -windowed -ResX=1920 -ResY=1080
+//   UnrealEditor.exe <uproject> /Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign -game -windowed -ResX=1920 -ResY=1080
 //     "-ExecCmds=Automation RunTests REBoarGetch.Perf.StageDioramaCapture" "-TestExit=Automation Test Queue Empty"
 // 回転を止めた状態（従来の静止画と同じ負荷）を基準に、毎フレーム撮影・30回/秒・15回/秒の差を比べる。
 
 namespace StageDioramaCapturePerf
 {
 	/** 計測するジオラマ（部品が多く背の高いStage 1）。 */
-	const TCHAR* DioramaClass = TEXT("/Game/UI/StagePreview/BP_Stage01_Diorama.BP_Stage01_Diorama_C");
+	const TCHAR* DioramaClass = TEXT("/Game/REBoarGetch/UI/StagePreview/BP_Stage01_Diorama.BP_Stage01_Diorama_C");
 	/** ゲームと同じく画面外に置く位置（cm）。 */
 	const FVector SpawnLocation(0, 0, -100000);
 	/** 生成直後の撮り直しが終わるまで待つフレーム数。 */

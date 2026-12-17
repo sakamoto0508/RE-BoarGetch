@@ -15,8 +15,8 @@ import unreal
 
 L = unreal.BoarUIAuthoringLibrary
 DT = 1.0 / 60.0
-WIDGET = '/Game/BP/Widget/WBP_LobbyStageSelect_CRT'
-STAGES = ('/Game/DataAssets/StageConfig/DA_Stage01Config', '/Game/DataAssets/StageConfig/DA_Stage02StageConfig')
+WIDGET = '/Game/REBoarGetch/BP/Widget/WBP_LobbyStageSelect_CRT'
+STAGES = ('/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage01Config', '/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage02StageConfig')
 SAVED_DIR = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir())
 FULL = unreal.Vector2D(1920, 1080)
 HALF = unreal.Vector2D(960, 540)
@@ -76,7 +76,7 @@ def ticking():
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    unreal.EditorLoadingAndSavingUtils.load_map('/Game/Level/L_Lobby_Redesign')
+    unreal.EditorLoadingAndSavingUtils.load_map('/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign')
     unreal.SystemLibrary.execute_console_command(None, 'Boar.UI.CRT 1')
     stages = [unreal.load_asset(p) for p in STAGES]
     if any(stage is None for stage in stages):

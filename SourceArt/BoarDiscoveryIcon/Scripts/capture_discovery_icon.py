@@ -15,7 +15,7 @@ L = unreal.BoarUIAuthoringLibrary
 ues = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 RLIB = getattr(unreal, 'RetroRenderEditorLibrary', None)
-BOARS = ['/Game/BP/Boar/BP_NormalBoar', '/Game/BP/Boar/BP_RedBoar', '/Game/BP/Boar/BP_BlueBoar']
+BOARS = ['/Game/REBoarGetch/BP/Boar/BP_NormalBoar', '/Game/REBoarGetch/BP/Boar/BP_RedBoar', '/Game/REBoarGetch/BP/Boar/BP_BlueBoar']
 state = {'gen': None, 'wait': 0, 'h': None, 'busy': False, 'deadline': time.monotonic() + 1200, 'log': []}
 
 
@@ -64,7 +64,7 @@ def pose(icons, times):
 def run():
     os.makedirs(OUT, exist_ok=True)
     unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).editor_set_game_view(True)
-    unreal.EditorLoadingAndSavingUtils.load_map('/Game/Level/L_Stage01')
+    unreal.EditorLoadingAndSavingUtils.load_map('/Game/REBoarGetch/Levels/Stage01/L_Stage01')
     yield 60
     yield from shaders()
     cage = next(a for a in eas.get_all_level_actors() if a.get_class().get_name() == 'BP_Cage_C')

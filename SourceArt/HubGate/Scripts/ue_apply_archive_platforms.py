@@ -1,6 +1,6 @@
 """Archive art pass, step 4: ramp, terrace and grand pedestal on L_Archive_Redesign_ArtPass (headless; run with the
 editor closed). Re-runnable. L_Archive_Redesign is never opened.
-1. Import FBX/SM_ArchPlatforms (build_archive_platforms.py) -> /Game/Lobby/Meshes/HubArchive (no collision).
+1. Import FBX/SM_ArchPlatforms (build_archive_platforms.py) -> /Game/REBoarGetch/Levels/Lobby/Meshes/HubArchive (no collision).
 2. The blockout primitives it replaces (Ramp_*, Terrace_*, Pedestal_Grand_*) only lose their visuals: their collision
    stays exactly as it was, so where the player can walk and stand does not change, and neither does the NavMesh.
 3. Place ArchPlatforms at the origin (folder Archive_ArtPass/Room, NoCollision).
@@ -9,8 +9,8 @@ Writes Logs/ue_apply_archive_platforms.json."""
 import os, json, collections, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_Archive_Redesign_ArtPass'
-MESH_DIR, MAT_DIR = '/Game/Lobby/Meshes/HubArchive', '/Game/Lobby/Materials/HubGate'
+LEVEL = '/Game/REBoarGetch/Levels/Archive/L_Archive_Redesign_ArtPass'
+MESH_DIR, MAT_DIR = '/Game/REBoarGetch/Levels/Lobby/Meshes/HubArchive', '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate'
 HIDE_PREFIX = ('Ramp_', 'Terrace_', 'Pedestal_Grand_')
 LABEL, MESH = 'ArchPlatforms', 'SM_ArchPlatforms'
 eal = unreal.EditorAssetLibrary
@@ -51,7 +51,7 @@ def coll(c):
 
 try:
     mats = {k: unreal.load_asset(MAT_DIR + '/MI_HubGate_' + k) for k in ['White', 'Navy', 'Yellow', 'NeonBlue', 'PanelWhite']}
-    mats['Floor'] = unreal.load_asset('/Game/Lobby/Materials/HubFloor/MI_HubFloor_Tile')
+    mats['Floor'] = unreal.load_asset('/Game/REBoarGetch/Levels/Lobby/Materials/HubFloor/MI_HubFloor_Tile')
     assert all(mats.values()), [k for k, v in mats.items() if not v]
     rep['import'] = import_mesh(MESH, mats)
 

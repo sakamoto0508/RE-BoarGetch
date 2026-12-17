@@ -1,13 +1,13 @@
 """Editor-viewport screenshots from fixed cameras (no PIE). Saves no assets.
 UnrealEditor.exe REBoarGetch.uproject -ExecutePythonScript=<this> -unattended -nosplash -RenderOffscreen -Windowed
-  -ResX=1600 -ResY=900 -NoSound -HubCapLevel=/Game/Level/L_Lobby_Redesign -HubCapTag=before [-HubCapSet=archive|gadget|pilaster|upper|ceiling|routes|plaza|portal|wall|floor|props|gateside|practice|readable|icons|top|athletic]
+  -ResX=1600 -ResY=900 -NoSound -HubCapLevel=/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign -HubCapTag=before [-HubCapSet=archive|gadget|pilaster|upper|ceiling|routes|plaza|portal|wall|floor|props|gateside|practice|readable|icons|top|athletic]
 Writes SourceArt/HubGate/Screenshots/artpass/<tag>/<cam>.png and quits."""
 import os, time, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 args = unreal.SystemLibrary.get_command_line().split()
 arg = lambda k, d: next((t.split('=', 1)[1] for t in args if t.startswith('-' + k + '=')), d)
-LEVEL, TAG = arg('HubCapLevel', '/Game/Level/L_Lobby_Redesign'), arg('HubCapTag', 'before')
+LEVEL, TAG = arg('HubCapLevel', '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'), arg('HubCapTag', 'before')
 OUT = os.path.join(ROOT, 'Screenshots', 'artpass', TAG).replace('\\', '/')
 CAMS = {  # name: (location, pitch, yaw)
     'c1_start': ((-1450, 0, 330), -8, 0),

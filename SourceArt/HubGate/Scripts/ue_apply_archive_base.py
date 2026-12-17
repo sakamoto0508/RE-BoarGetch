@@ -1,5 +1,5 @@
 """Archive art pass, step 1 (headless; run with the editor closed). Works only on a copy:
-1. /Game/Level/L_Archive_Redesign_ArtPass is created from L_Archive_Redesign (only when it does not exist yet, so a
+1. /Game/REBoarGetch/Levels/Archive/L_Archive_Redesign_ArtPass is created from L_Archive_Redesign (only when it does not exist yet, so a
    re-run never overwrites later work). L_Archive_Redesign itself is only read.
 2. The potted bushes and their planters (folder Archive_Redesign/Blockout/Nature) are removed: the lab has no nature.
 3. Every level mesh slot using the old shared lobby materials gets a per-component override to the hub palette
@@ -14,17 +14,17 @@ Re-runnable: every value is set absolutely. Writes Logs/ue_apply_archive_base.js
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC, DST = '/Game/Level/L_Archive_Redesign', '/Game/Level/L_Archive_Redesign_ArtPass'
+SRC, DST = '/Game/REBoarGetch/Levels/Unused/L_Archive_Redesign', '/Game/REBoarGetch/Levels/Archive/L_Archive_Redesign_ArtPass'
 NATURE = ('Plant-1', 'Plant1', 'Planter_Plant-1', 'Planter_Plant1')
 FLOORS = ('Floor_Nave', 'Floor_Apse')
-HG = '/Game/Lobby/Materials/HubGate/'
-REMAP = {'/Game/Lobby/Materials/M_Architecture_SoftWhite': HG + 'MI_HubGate_White',
-         '/Game/Lobby/Materials/M_Architecture_CeilingWhite': HG + 'MI_HubGate_PanelWhite',
-         '/Game/Lobby/Materials/MI_Lobby_Navy': HG + 'MI_HubGate_Navy',
-         '/Game/Lobby/Materials/MI_Lobby_Yellow': HG + 'MI_HubGate_Yellow',
-         '/Game/Lobby/Materials/MI_Lobby_Ice': HG + 'MI_Hub_PaleBlue',
-         '/Game/Lobby/Materials/M_Lobby_CyanEdge': HG + 'MI_HubGate_NeonBlue'}
-FLOOR_TILE = '/Game/Lobby/Materials/HubFloor/MI_HubFloor_Tile'
+HG = '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate/'
+REMAP = {'/Game/REBoarGetch/Levels/Lobby/Materials/M_Architecture_SoftWhite': HG + 'MI_HubGate_White',
+         '/Game/REBoarGetch/Levels/Lobby/Materials/M_Architecture_CeilingWhite': HG + 'MI_HubGate_PanelWhite',
+         '/Game/REBoarGetch/Levels/Lobby/Materials/MI_Lobby_Navy': HG + 'MI_HubGate_Navy',
+         '/Game/REBoarGetch/Levels/Lobby/Materials/MI_Lobby_Yellow': HG + 'MI_HubGate_Yellow',
+         '/Game/REBoarGetch/Levels/Lobby/Materials/MI_Lobby_Ice': HG + 'MI_Hub_PaleBlue',
+         '/Game/REBoarGetch/Levels/Lobby/Materials/M_Lobby_CyanEdge': HG + 'MI_HubGate_NeonBlue'}
+FLOOR_TILE = '/Game/REBoarGetch/Levels/Lobby/Materials/HubFloor/MI_HubFloor_Tile'
 PP_LABEL = 'ArchivePostProcess'
 eal = unreal.EditorAssetLibrary
 LES = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)

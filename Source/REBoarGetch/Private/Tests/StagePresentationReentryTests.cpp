@@ -64,9 +64,9 @@ bool FStagePresentationReentryTest::RunTest(const FString& Parameters)
 	auto* Clear = NewObject<UStageClearPresentationComponent>();
 	auto* Over = NewObject<UGameOverPresentationComponent>();
 	auto* Intro = NewObject<UStageIntroductionPresentationComponent>();
-	Verify(*Clear, Clear->Director, Clear->Phase, TEXT("/Game/BP/Presentation/BP_StageClearPresentation.BP_StageClearPresentation_C"));
-	Verify(*Over, Over->Director, Over->Phase, TEXT("/Game/BP/Presentation/BP_GameOverPresentation.BP_GameOverPresentation_C"));
-	Verify(*Intro, Intro->Director, Intro->State, TEXT("/Game/BP/Presentation/BP_StageIntroductionPresentation.BP_StageIntroductionPresentation_C"));
+	Verify(*Clear, Clear->Director, Clear->Phase, TEXT("/Game/REBoarGetch/BP/Presentation/BP_StageClearPresentation.BP_StageClearPresentation_C"));
+	Verify(*Over, Over->Director, Over->Phase, TEXT("/Game/REBoarGetch/BP/Presentation/BP_GameOverPresentation.BP_GameOverPresentation_C"));
+	Verify(*Intro, Intro->Director, Intro->State, TEXT("/Game/REBoarGetch/BP/Presentation/BP_StageIntroductionPresentation.BP_StageIntroductionPresentation_C"));
 	return true;
 }
 #endif

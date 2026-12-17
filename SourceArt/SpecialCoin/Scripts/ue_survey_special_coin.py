@@ -13,7 +13,7 @@ def path_of(o):
 
 try:
     gms = {}
-    for bp in ('/Game/BP/GameMode/BP_BoarGameMode', '/Game/BP/GameMode/BP_GM_Stage02'):
+    for bp in ('/Game/REBoarGetch/BP/GameMode/BP_BoarGameMode', '/Game/REBoarGetch/BP/GameMode/BP_GM_Stage02'):
         cls = unreal.load_object(None, bp + '.' + bp.rsplit('/', 1)[1] + '_C')
         cdo = unreal.get_default_object(cls)
         gms[bp] = {'stage_config': path_of(cdo.get_editor_property('stage_config')),
@@ -21,7 +21,7 @@ try:
     rep['gamemodes'] = gms
     cfgs = {}
     for da in ('DA_Stage01Config', 'DA_Stage02StageConfig', 'DA_TestStageConfig'):
-        a = unreal.load_asset('/Game/DataAssets/StageConfig/' + da)
+        a = unreal.load_asset('/Game/REBoarGetch/DataAssets/StageConfig/' + da)
         lvl = a.get_editor_property('level')
         cfgs[da] = {'stage_id': str(a.get_editor_property('stage_id')),
                     'level': str(lvl),
@@ -29,7 +29,7 @@ try:
                               for d in a.get_editor_property('special_coin_definitions')]}
     rep['configs'] = cfgs
     levels = {}
-    for lv in ('/Game/Level/L_Stage01', '/Game/Stage01/L_Stage01_Redesign', '/Game/Level/L_Stage02', '/Game/Stage02/L_Stage02'):
+    for lv in ('/Game/REBoarGetch/Levels/Stage01/L_Stage01', '/Game/REBoarGetch/Levels/Stage01/L_Stage01_Redesign', '/Game/REBoarGetch/Levels/Stage02/L_Stage02', '/Game/REBoarGetch/Levels/Stage02/L_Stage02'):
         if not unreal.EditorAssetLibrary.does_asset_exist(lv):
             continue
         unreal.EditorLoadingAndSavingUtils.load_map(lv)

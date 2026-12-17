@@ -1,4 +1,4 @@
-"""Lists every dependency of RetroRender on /Game/InportAssets (git-ignored in this repository).
+"""Lists every dependency of RetroRender on /Game/ThirdParty (git-ignored in this repository).
 
 UnrealEditor-Cmd REBoarGetch.uproject -run=pythonscript -script="<absolute path to Tools/RetroRender/InventoryInportAssets.py>" -unattended -nosplash -NullRHI
 Writes Tools/RetroRender/InportAssetsDependencies.json and Docs/InportAssetsDependencies.md:
@@ -13,28 +13,28 @@ import unreal
 HERE = Path(__file__).resolve().parent
 PROJECT_ROOT = HERE.parent.parent
 DOCS = PROJECT_ROOT / 'Docs'
-INPORT = '/Game/InportAssets/'
+INPORT = '/Game/ThirdParty/'
 RECORD = PROJECT_ROOT / 'Config' / 'RetroRender' / 'PatchRecord.json'
 registry = unreal.AssetRegistryHelpers.get_asset_registry()
 lib = unreal.EditorAssetLibrary
 
 MODIFIED = {
-    '/Game/InportAssets/LevelPrototyping/Materials/M_FlatCol': 'patched parent material (vertex snap)',
-    '/Game/InportAssets/LPRiverForest/Materials/M_LowPoly': 'patched parent material (vertex snap, _LP)',
-    '/Game/InportAssets/LPRiverForest/Materials/M_LowPolyGrass': 'patched parent material (vertex snap, _LP)',
-    '/Game/InportAssets/LPRiverForest/Materials/M_LowPolyWater': 'patched parent material (vertex snap, _LP)',
-    '/Game/InportAssets/LPRiverForest/Materials/Common/MPC_UnlitStrength': '+4 snap scalars (default 0)',
-    '/Game/InportAssets/Farm_House/Materials/MM_Hybrid_Trim': 'patched parent material (vertex snap)',
+    '/Game/ThirdParty/LevelPrototyping/Materials/M_FlatCol': 'patched parent material (vertex snap)',
+    '/Game/ThirdParty/LPRiverForest/Materials/M_LowPoly': 'patched parent material (vertex snap, _LP)',
+    '/Game/ThirdParty/LPRiverForest/Materials/M_LowPolyGrass': 'patched parent material (vertex snap, _LP)',
+    '/Game/ThirdParty/LPRiverForest/Materials/M_LowPolyWater': 'patched parent material (vertex snap, _LP)',
+    '/Game/ThirdParty/LPRiverForest/Materials/Common/MPC_UnlitStrength': '+4 snap scalars (default 0)',
+    '/Game/ThirdParty/Farm_House/Materials/MM_Hybrid_Trim': 'patched parent material (vertex snap)',
 }
 for name in ['M_Default_Master', 'M_Translucent_Master', 'M_Lights', 'M_Screen', 'M_Grid', 'M_Grid2']:
-    MODIFIED['/Game/InportAssets/Clinic/Materials/' + name] = 'patched parent material (vertex snap)'
+    MODIFIED['/Game/ThirdParty/Clinic/Materials/' + name] = 'patched parent material (vertex snap)'
 if RECORD.exists():
     for mi in json.loads(RECORD.read_text(encoding='utf-8')).get('reparented', []):
         MODIFIED.setdefault(mi, 'material instance reparented to M_RetroFBXPhong')
 
 # Tracked assets that RetroRender owns or patches (dependencies are followed one level deep).
-ROOTS = ['/RetroRender', '/Game/Art/Rendering/Retro', '/Game/Stage01/Ground/Materials/M_Grass_LowPoly_World',
-         '/Game/Stage01/Ground/Materials/M_Ground_LowPoly_World', '/Game/Art/Materials/Cage']
+ROOTS = ['/RetroRender', '/Game/REBoarGetch/Art/Rendering/Retro', '/Game/REBoarGetch/Levels/Stage01/Ground/Materials/M_Grass_LowPoly_World',
+         '/Game/REBoarGetch/Levels/Stage01/Ground/Materials/M_Ground_LowPoly_World', '/Game/REBoarGetch/Art/Materials/Cage']
 options = unreal.AssetRegistryDependencyOptions(include_soft_package_references=True, include_hard_package_references=True,
                                                 include_searchable_names=False, include_soft_management_references=False,
                                                 include_hard_management_references=False)
@@ -62,7 +62,7 @@ DOCS.mkdir(exist_ok=True)
 (HERE / 'InportAssetsDependencies.json').write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding='utf-8')
 lines = ['# RetroRender の InportAssets 依存', '',
          '[InventoryInportAssets.py](../Tools/RetroRender/InventoryInportAssets.py) が生成した一覧です。', '',
-         '`Content/InportAssets/` は `.gitignore` 対象のため、以下はリポジトリに含まれません。', '',
+         '`Content/ThirdParty/` は `.gitignore` 対象のため、以下はリポジトリに含まれません。', '',
          '## RetroRender が変更するパッケージ', '', '| パッケージ | 変更 | この環境に存在 |', '|---|---|---|']
 lines += ['| `%s` | %s | %s |' % (r['package'], r['change'], 'yes' if r['present'] else '**no**') for r in result['modified']]
 lines += ['', '## 追跡対象アセットから参照されるパッケージ', '', '| パッケージ | 参照元 | この環境に存在 |', '|---|---|---|']

@@ -40,7 +40,7 @@ bool FLevelTransitionStyleTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Stage entrance override starts at ACF 30"), static_cast<int32>(Entrance->Transition.Effect), 30);
 
 	// タイトルは、専用Controller（BP_PC_Title）がLobbyをメニュー遷移の演出で開く。Widgetは表示だけで、素のOpenLevelを持たない。
-	const UBlueprint* TitleController = LoadObject<UBlueprint>(nullptr, TEXT("/Game/BP/Title/BP_PC_Title.BP_PC_Title"));
+	const UBlueprint* TitleController = LoadObject<UBlueprint>(nullptr, TEXT("/Game/REBoarGetch/BP/Title/BP_PC_Title.BP_PC_Title"));
 	if (!TestNotNull(TEXT("BP_PC_Title loads"), TitleController) || !TestNotNull(TEXT("BP_PC_Title is compiled"), TitleController->GeneratedClass.Get()))
 		return false;
 
@@ -54,7 +54,7 @@ bool FLevelTransitionStyleTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Title opens L_Lobby"), Lobby.ToSoftObjectPath().ToString().Contains(TEXT("L_Lobby")));
 	}
 
-	const UBlueprint* TitleMode = LoadObject<UBlueprint>(nullptr, TEXT("/Game/BP/Title/BP_GM_Title.BP_GM_Title"));
+	const UBlueprint* TitleMode = LoadObject<UBlueprint>(nullptr, TEXT("/Game/REBoarGetch/BP/Title/BP_GM_Title.BP_GM_Title"));
 	const AGameModeBase* TitleModeDefaults = TitleMode && TitleMode->GeneratedClass ? Cast<AGameModeBase>(TitleMode->GeneratedClass->GetDefaultObject()) : nullptr;
 	if (TestNotNull(TEXT("BP_GM_Title loads"), TitleModeDefaults))
 	{
@@ -62,7 +62,7 @@ bool FLevelTransitionStyleTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("BP_GM_Title spawns no pawn"), TitleModeDefaults->DefaultPawnClass == nullptr);
 	}
 
-	const UBlueprint* Title = LoadObject<UBlueprint>(nullptr, TEXT("/Game/BP/WBP/Title/WBP_Title.WBP_Title"));
+	const UBlueprint* Title = LoadObject<UBlueprint>(nullptr, TEXT("/Game/REBoarGetch/BP/WBP/Title/WBP_Title.WBP_Title"));
 	if (!TestNotNull(TEXT("WBP_Title loads"), Title))
 		return false;
 

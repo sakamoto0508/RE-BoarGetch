@@ -18,9 +18,9 @@ ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 OUT = os.path.join(ROOT, 'Saved', 'Verification', 'Controls')
 STAGE_BG = os.path.join(ROOT, 'SourceArt', 'StageIntroduction', 'Screenshots', 'L_Stage01', '3_landmark1_mid.png')
 TITLE_BG = os.path.join(ROOT, 'Saved', 'Verification', 'CRTAudit', 'after1_1080', 'title_off.png')
-CONTROLS = '/Game/BP/WBP/Menu/WBP_Controls_CRT.WBP_Controls_CRT_C'
-SETTINGS = '/Game/BP/WBP/Menu/WBP_Settings_CRT.WBP_Settings_CRT_C'
-TITLE_OPTIONS = '/Game/BP/WBP/Title/WBP_TitleOptions.WBP_TitleOptions_C'
+CONTROLS = '/Game/REBoarGetch/BP/WBP/Menu/WBP_Controls_CRT.WBP_Controls_CRT_C'
+SETTINGS = '/Game/REBoarGetch/BP/WBP/Menu/WBP_Settings_CRT.WBP_Settings_CRT_C'
+TITLE_OPTIONS = '/Game/REBoarGetch/BP/WBP/Title/WBP_TitleOptions.WBP_TitleOptions_C'
 FULL, HD = ((1920, 1080), 1.0), ((1280, 720), 0.6667)
 
 

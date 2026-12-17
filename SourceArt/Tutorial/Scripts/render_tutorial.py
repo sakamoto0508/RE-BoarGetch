@@ -17,8 +17,8 @@ DT = 1.0 / 60.0
 ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 OUT = os.path.join(ROOT, 'Saved', 'Verification', 'Tutorial')
 BACKGROUND = os.path.join(ROOT, 'SourceArt', 'StageIntroduction', 'Screenshots', 'L_Stage01', '3_landmark1_mid.png')
-TUTORIAL = '/Game/BP/WBP/Tutorial/WBP_Tutorial_CRT.WBP_Tutorial_CRT_C'
-PAUSE = '/Game/BP/WBP/Menu/WBP_PauseMenu_CRT.WBP_PauseMenu_CRT_C'
+TUTORIAL = '/Game/REBoarGetch/BP/WBP/Tutorial/WBP_Tutorial_CRT.WBP_Tutorial_CRT_C'
+PAUSE = '/Game/REBoarGetch/BP/WBP/Menu/WBP_PauseMenu_CRT.WBP_PauseMenu_CRT_C'
 
 GUIDE, COMM, FOCUS = 0, 1, 2
 HIDE_NORMAL, HIDE_SUCCESS = 0, 1

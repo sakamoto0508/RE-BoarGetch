@@ -1,6 +1,6 @@
 // Tutorialの「クリックで閉じる」に使うマウスの絵（左ボタンを塗った白い絵、UMGで色を付けます）をPNGで書き出します。
 //   node SourceArt/Tutorial/Scripts/make_mouse_icon.js
-// 出力: SourceArt/Tutorial/Textures/T_Tutorial_MouseLeft.png（ue_setup_tutorial.pyが /Game/UI/Tutorial/Textures へImport）
+// 出力: SourceArt/Tutorial/Textures/T_Tutorial_MouseLeft.png（ue_setup_tutorial.pyが /Game/REBoarGetch/UI/Tutorial/Textures へImport）
 // 外部ライブラリを使わず、角丸の距離関数を4x4で標本化してアンチエイリアスします。
 const fs = require('fs');
 const path = require('path');

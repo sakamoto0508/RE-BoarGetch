@@ -8,7 +8,7 @@ from pathlib import Path
 import unreal
 
 assets = unreal.EditorAssetLibrary
-dest = '/Game/REBoarGetch/Art/Audio/Capture/AKI166'
+dest = '/Game/REBoarGetch/Audio/SE/Capture/AKI166'
 waves = {
     'capture_impact_v2': ('SFX_CaptureV2_Impact', .155),
     'capture_spiral_v2': ('SFX_CaptureV2_Spiral', 1.),

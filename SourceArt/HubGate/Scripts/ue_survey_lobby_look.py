@@ -6,7 +6,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 mel = unreal.MaterialEditingLibrary
 rep = {'materials': {}, 'lights': [], 'pp': {}}
 try:
-    unreal.EditorLoadingAndSavingUtils.load_map('/Game/Level/L_Lobby')
+    unreal.EditorLoadingAndSavingUtils.load_map('/Game/REBoarGetch/Levels/Unused/L_Lobby')
     ea = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     for a in ea.get_all_level_actors():
         if a.get_editor_property('hidden'):

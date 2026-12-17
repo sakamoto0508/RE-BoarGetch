@@ -18,7 +18,7 @@ SAVE_BACKUP=$ROOT/Saved/StageClear/SaveGamesBackup
 MARKER=$ROOT/Saved/StageClear/capture.marker
 rm -rf "$SAVE_BACKUP" && cp -r "$ROOT/Saved/SaveGames" "$SAVE_BACKUP" || exit 1
 touch "$MARKER"
-MSYS_NO_PATHCONV=1 timeout 1800 "$ENGINE/Engine/Binaries/Win64/UnrealEditor.exe" "$(cygpath -m "$ROOT/REBoarGetch.uproject")" /Game/Level/L_Stage01 \
+MSYS_NO_PATHCONV=1 timeout 1800 "$ENGINE/Engine/Binaries/Win64/UnrealEditor.exe" "$(cygpath -m "$ROOT/REBoarGetch.uproject")" /Game/REBoarGetch/Levels/Stage01/L_Stage01 \
     -game -benchmark -fps=30 -unattended -nosplash -RenderOffscreen -Windowed -ResX=960 -ResY=540 -NoSound \
     "-ExecCmds=py $(cygpath -m "$HERE/capture_stage_clear.py") $*" -abslog="$(cygpath -m "$LOG")" > /dev/null 2>&1
 echo "exit $?"

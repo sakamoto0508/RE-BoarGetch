@@ -3,12 +3,12 @@ Writes Logs/water_block_check.json."""
 import json, os, sys, unreal
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import s01r_layout as L
-w = unreal.EditorLoadingAndSavingUtils.load_map('/Game/Level/L_Stage01')
+w = unreal.EditorLoadingAndSavingUtils.load_map('/Game/REBoarGetch/Levels/Stage01/L_Stage01')
 # Right after load_map traces miss everything (collision not ready); validating the level first makes them hit.
 vs = unreal.get_editor_subsystem(unreal.EditorValidatorSubsystem)
 st = unreal.ValidateAssetsSettings()
 st.set_editor_property('skip_excluded_directories', False)
-vs.validate_assets_with_settings([unreal.EditorAssetLibrary.find_asset_data('/Game/Level/L_Stage01')], st)
+vs.validate_assets_with_settings([unreal.EditorAssetLibrary.find_asset_data('/Game/REBoarGetch/Levels/Stage01/L_Stage01')], st)
 
 
 def sweep(a, b, lift=0.0):

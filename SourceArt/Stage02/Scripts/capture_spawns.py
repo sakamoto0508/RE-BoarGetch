@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'Screenshots' / 'aki175'
 OUT.mkdir(parents=True, exist_ok=True)
-LEVEL = '/Game/Level/L_Stage02'
+LEVEL = '/Game/REBoarGetch/Levels/Stage02/L_Stage02'
 args = unreal.SystemLibrary.get_command_line().split()
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 ues = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)

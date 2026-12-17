@@ -77,7 +77,7 @@ bool FPresentationTimelineAssetsTest::RunTest(const FString& Parameters)
 	using namespace PresentationTimelineTests;
 
 	UClass* ClearClass = LoadClass<AStageClearPresentationDirector>(nullptr,
-		TEXT("/Game/BP/Presentation/BP_StageClearPresentation.BP_StageClearPresentation_C"));
+		TEXT("/Game/REBoarGetch/BP/Presentation/BP_StageClearPresentation.BP_StageClearPresentation_C"));
 	if (TestNotNull(TEXT("本番のクリア演出BP"), ClearClass))
 	{
 		// 段階を作るだけで実行はしない（ActionはCDOを捕まえるが呼ばない）。
@@ -97,7 +97,7 @@ bool FPresentationTimelineAssetsTest::RunTest(const FString& Parameters)
 	}
 
 	UClass* OverClass = LoadClass<AGameOverPresentationDirector>(nullptr,
-		TEXT("/Game/BP/Presentation/BP_GameOverPresentation.BP_GameOverPresentation_C"));
+		TEXT("/Game/REBoarGetch/BP/Presentation/BP_GameOverPresentation.BP_GameOverPresentation_C"));
 	if (TestNotNull(TEXT("本番のゲームオーバー演出BP"), OverClass))
 	{
 		auto* Over = GetMutableDefault<AGameOverPresentationDirector>(OverClass);

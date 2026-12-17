@@ -14,7 +14,7 @@ Fabの「Retro Render」の公開仕様を参考にした独自実装で、製�
 | Editor | Window/Tools ›「Retro Render」タブ | Look（プリセット・全パラメータの即時反映・CRT重ね・レベル追加・既定値保存・OFF）、Textures、Meshes |
 | Editor | `URetroRenderEditorLibrary` | Python／Blueprintから同じ処理を呼ぶ関数群（テクスチャ、Bake、シェーダー待ち、安全なノード削除） |
 | Assets（プラグイン同梱） | `/RetroRender`（`Plugins/RetroRender/Content`） | `M_RetroPost`、`MPC_Retro`、`DA_RetroPresets`、`MF_RetroVertexSnap(_LP)`、`MF_RetroAffine2/3`、`MF_RetroTexel`、`Materials/M_RetroFBXPhong` |
-| Assets（本プロジェクト専用） | `/Game/Art/Rendering/Retro` | `Baked/*_Retro`、比較用の`L_RetroCompare`／`M_RetroCompare` |
+| Assets（本プロジェクト専用） | `/Game/REBoarGetch/Art/Rendering/Retro` | `Baked/*_Retro`、比較用の`L_RetroCompare`／`M_RetroCompare` |
 | Scripts | `Scripts/*.py` | `SetupRetroAssets.py`（共有アセット生成）、`PatchRetroMaterials.py`（親マテリアルへの組み込み・復元）、`CheckRetroMaterials.py`（整合性チェック）、`retro_project.py`（共通：プロジェクト設定の読み込み） |
 | プロジェクト設定 | `<Project>/Config/RetroRender/` | `RetroRenderProject.json`（パッチ対象・追加MPC・検証用の情報）、`PatchRecord.json`（パッチ記録）。プラグインにはプロジェクト固有の値を書かない |
 
@@ -84,7 +84,7 @@ Fabの「Retro Render」の公開仕様を参考にした独自実装で、製�
 
 ## InportAssets（git管理外）への依存と別環境での導入
 
-`Content/InportAssets/` は `.gitignore` 対象です。Stage1自体がこのフォルダの資産（LowPolyパック、LevelPrototyping、Player/Boar、網、檻）を使うため、プロジェクトを開くには元々このフォルダが必要です。バックアップ対象の一覧は [InportAssetsDependencies.json](../../Tools/RetroRender/InportAssetsDependencies.json) にあります。依存関係を再調査する場合は、プロジェクトルートからGit Bashで [InventoryInportAssets.py](../../Tools/RetroRender/InventoryInportAssets.py) を実行します。
+`Content/ThirdParty/` は `.gitignore` 対象です。Stage1自体がこのフォルダの資産（LowPolyパック、LevelPrototyping、Player/Boar、網、檻）を使うため、プロジェクトを開くには元々このフォルダが必要です。バックアップ対象の一覧は [InportAssetsDependencies.json](../../Tools/RetroRender/InportAssetsDependencies.json) にあります。依存関係を再調査する場合は、プロジェクトルートからGit Bashで [InventoryInportAssets.py](../../Tools/RetroRender/InventoryInportAssets.py) を実行します。
 
 ```bash
 Tools/Verification/run_ue_py.sh Tools/RetroRender/InventoryInportAssets.py

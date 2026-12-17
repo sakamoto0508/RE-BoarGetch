@@ -1,6 +1,6 @@
 """CRT UI：檻HPゲージのWBPを、ゲームと同じRender Target寸法（640x100）で状態ごとにPNGへ描きます（PIEを使わない比較用）。
 
-  sh Tools/Verification/run_ue_gui.sh "$PWD/SourceArt/CRTUI/Scripts/render_cage_gauge.py" -WUIGauge=/Game/BP/Widget/WBP_CageHealth -WUITag=before
+  sh Tools/Verification/run_ue_gui.sh "$PWD/SourceArt/CRTUI/Scripts/render_cage_gauge.py" -WUIGauge=/Game/REBoarGetch/BP/Widget/WBP_CageHealth -WUITag=before
 出力: Saved/Verification/CRTUI/c5/flat/<Tag>_<状態>.png（透明背景）
 色と閾値はBP_CageのUCageVisualComponentと同じ値（C++の既定値）を使います。
 """
@@ -10,7 +10,7 @@ import unreal
 L = unreal.BoarUIAuthoringLibrary
 args = unreal.SystemLibrary.get_command_line().split()
 arg = lambda k, d: next((t.split('=', 1)[1] for t in args if t.startswith('-' + k + '=')), d)
-GAUGE = arg('WUIGauge', '/Game/BP/Widget/WBP_CageHealth')
+GAUGE = arg('WUIGauge', '/Game/REBoarGetch/BP/Widget/WBP_CageHealth')
 TAG = arg('WUITag', 'before')
 OUT = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), 'Saved/Verification/CRTUI/c5/flat')
 os.makedirs(OUT, exist_ok=True)

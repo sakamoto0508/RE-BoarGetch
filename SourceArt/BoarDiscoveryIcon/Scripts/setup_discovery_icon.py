@@ -3,7 +3,7 @@
   "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --python build_discovery_icon.py
   bash Tools/Verification/run_ue_py.sh "<絶対パス>/SourceArt/BoarDiscoveryIcon/Scripts/setup_discovery_icon.py"
 
-作るもの（/Game/UI/World/DiscoveryIcon）
+作るもの（/Game/REBoarGetch/UI/World/DiscoveryIcon）
 - T_BoarDiscoveryIcon：Blenderで描いた透過PNG。周囲が透明なので、Clampで板の外側は透明になります。
 - M_BoarDiscoveryIcon：Translucent・Unlit。UBoarDiscoveryIconComponentが渡すIconRect（板のUVでのアイコンの範囲 U0,V0,U1,V1）へ
   画像を写し、Fade（不透明度）を掛けます。ポップアップの拡大・持ち上がり・Fadeはこの2つのParameterだけで行います。
@@ -19,8 +19,8 @@ import unreal
 
 ROOT = pathlib.Path(unreal.Paths.project_dir()).resolve()
 PNG = ROOT / 'SourceArt/BoarDiscoveryIcon/Textures/T_BoarDiscoveryIcon.png'
-DST = '/Game/UI/World/DiscoveryIcon'
-BOARS = ['/Game/BP/Boar/BP_NormalBoar', '/Game/BP/Boar/BP_RedBoar', '/Game/BP/Boar/BP_BlueBoar']
+DST = '/Game/REBoarGetch/UI/World/DiscoveryIcon'
+BOARS = ['/Game/REBoarGetch/BP/Boar/BP_NormalBoar', '/Game/REBoarGetch/BP/Boar/BP_RedBoar', '/Game/REBoarGetch/BP/Boar/BP_BlueBoar']
 # カメラからの距離（cm）と大きさの倍率。プレイヤーの視認範囲（約12m）＋追従カメラの距離までは見分けやすい大きさを保ちます。
 DISTANCE_SCALE = [(0.0, 1.0), (1000.0, 1.0), (2500.0, 2.0)]
 
