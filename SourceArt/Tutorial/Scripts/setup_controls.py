@@ -621,7 +621,7 @@ def build_settings(frame_cls):
 def build_title_options(frame_cls):
     """タイトル右上の小型パネル：BGM・SE・チュートリアル・操作一覧・セーブリセット。幅・音量の行・リセットの警告色は変えない。"""
     wbp = unreal.load_asset(TITLE_OPTIONS)
-    w, h = 420, 452
+    w, h = 420, 440
     screen = find(wbp, 'PanelScreen')
     slot = screen.get_editor_property('slot')
     pos = slot.get_position()
@@ -630,9 +630,9 @@ def build_title_options(frame_cls):
         layout(wbp, name, (0, 0), (w, h))
     tutorial_row(wbp, 'OptionsPanel', True)
     controls_row(wbp, 'OptionsPanel', True)
-    frame_row(wbp, 'TutorialButton', 'TutorialEntry', (22, 196), (376, 112), frame_cls)
-    frame_row(wbp, 'ControlsButton', 'ControlsEntry', (22, 296), (376, 72), frame_cls)
-    layout(wbp, 'ResetEntry', (22, 356), (376, 76))
+    frame_row(wbp, 'TutorialButton', 'TutorialEntry', (22, 196), (376, 100), frame_cls)  # 音量の行と同じ高さ
+    frame_row(wbp, 'ControlsButton', 'ControlsEntry', (22, 284), (376, 72), frame_cls)
+    layout(wbp, 'ResetEntry', (22, 344), (376, 76))
     L.set_child_order(wbp, 'OptionsCRTOverlay', 99)
     compile_and_save(wbp)
     rep['title_options'] = L.describe_widget_blueprint(wbp)
