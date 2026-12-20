@@ -42,6 +42,8 @@ public class REBoarGetch : ModuleRules
 		if (Target.bBuildEditor)
 		{
 			PrivateDependencyModuleNames.AddRange(new string[] { "UnrealEd", "UMGEditor", "BlueprintGraph","MovieScene", "MovieSceneTracks" });
+			// AnimGraphのNode追加・Pin表示（UBoarAnimAuthoringLibrary）で使用します。
+			PrivateDependencyModuleNames.Add("AnimGraph");
 		}
 
 		PublicIncludePaths.AddRange(new string[] {

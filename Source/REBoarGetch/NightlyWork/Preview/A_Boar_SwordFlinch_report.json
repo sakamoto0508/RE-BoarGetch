@@ -1,0 +1,823 @@
+{
+ "summary": {
+  "anim": "A_Boar_SwordFlinch",
+  "frames": 27,
+  "worst_penetration_cm": -0.08,
+  "head_min_cm": 4.59,
+  "penetrating_parts": [],
+  "max_stance_float_cm": 0.06,
+  "reach_fail_frames": 0
+ },
+ "frames": [
+  {
+   "f": 0,
+   "contact": {
+    "FL": 0.03,
+    "FR": 0.03,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 16.42,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 1,
+   "contact": {
+    "FL": 0.01,
+    "FR": 0.03,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 12.48,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 2,
+   "contact": {
+    "FL": 0.02,
+    "FR": 0.02,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 8.96,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 3,
+   "contact": {
+    "FL": 0.02,
+    "FR": 0.01,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 7.74,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 4,
+   "contact": {
+    "FL": 0.02,
+    "FR": -0.0,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 5.63,
+    "lowest_part": "R_frontleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 5,
+   "contact": {
+    "FL": 0.02,
+    "FR": -0.01,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.01,
+    "head": 4.59,
+    "lowest_part": "R_frontleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 6,
+   "contact": {
+    "FL": 0.01,
+    "FR": -0.01,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.01,
+    "head": 6.52,
+    "lowest_part": "R_frontleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 7,
+   "contact": {
+    "FL": -0.08,
+    "FR": 0.0,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.08,
+    "head": 11.62,
+    "lowest_part": "frontleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 8,
+   "contact": {
+    "FL": 0.05,
+    "FR": 0.01,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 17.72,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 9,
+   "contact": {
+    "FL": 0.06,
+    "FR": 0.02,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 20.78,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 10,
+   "contact": {
+    "FL": 0.05,
+    "FR": 0.02,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 22.14,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 11,
+   "contact": {
+    "FL": 0.04,
+    "FR": 0.03,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 23.91,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 12,
+   "contact": {
+    "FL": 0.03,
+    "FR": 0.04,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 24.6,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 13,
+   "contact": {
+    "FL": 0.03,
+    "FR": 0.02,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 23.67,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 14,
+   "contact": {
+    "FL": 0.03,
+    "FR": 0.03,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 23.88,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 15,
+   "contact": {
+    "FL": 0.04,
+    "FR": 0.04,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 24.35,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 16,
+   "contact": {
+    "FL": 0.04,
+    "FR": 0.03,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 24.82,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 17,
+   "contact": {
+    "FL": 0.05,
+    "FR": 0.03,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 25.04,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 18,
+   "contact": {
+    "FL": 0.05,
+    "FR": 0.03,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 25.03,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 19,
+   "contact": {
+    "FL": 0.05,
+    "FR": 0.03,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 24.01,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 20,
+   "contact": {
+    "FL": 0.06,
+    "FR": 0.03,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 22.67,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 21,
+   "contact": {
+    "FL": 0.04,
+    "FR": 0.03,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 20.51,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 22,
+   "contact": {
+    "FL": 0.04,
+    "FR": 0.03,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 19.62,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 23,
+   "contact": {
+    "FL": 0.03,
+    "FR": 0.03,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 19.11,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 24,
+   "contact": {
+    "FL": 0.03,
+    "FR": 0.03,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 18.0,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 25,
+   "contact": {
+    "FL": 0.03,
+    "FR": 0.03,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 16.91,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  },
+  {
+   "f": 26,
+   "contact": {
+    "FL": 0.03,
+    "FR": 0.03,
+    "HL": -0.0,
+    "HR": 0.0,
+    "min": -0.0,
+    "head": 16.42,
+    "lowest_part": "backleg2"
+   },
+   "stance": {
+    "FL": true,
+    "FR": true,
+    "HL": true,
+    "HR": true
+   },
+   "tip_y": {
+    "FL": -0.3802,
+    "FR": -0.38,
+    "HL": 0.3867,
+    "HR": 0.3866
+   },
+   "reach_fail": {
+    "FL": false,
+    "FR": false,
+    "HL": false,
+    "HR": false
+   }
+  }
+ ]
+}

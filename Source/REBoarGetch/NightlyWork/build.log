@@ -1,0 +1,72 @@
+00:03.766  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\sakam\.thumbnails\large\blender_25444_bb30835aa3de9d7e26ea1da69b2fe8e5.png.png"
+00:04.344  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:04.750  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:05.156  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:05.547  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:05.953  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:06.391  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:06.797  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:07.188  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:07.594  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:08.000  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:08.391  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:08.797  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:09.203  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:09.610  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:10.016  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:10.422  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:10.797  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:11.203  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:11.594  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:12.000  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:12.391  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:12.781  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:13.188  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:13.672  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:14.094  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:14.485  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:14.891  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:16.391  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:17.688  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:19.031  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:20.360  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+0 20.49 48 0 26
+1 21.71 50 0 29
+2 24.59 54 0 37
+3 27.88 58 0 45
+4 30.56 62 0 53
+5 31.91 64 0 59
+6 30.42 65 0 65
+7 27.0 66 0 74
+8 24.53 68 0 85
+9 25.78 72 0 97
+10 26.86 75 0 106
+11 27.44 76 0 109
+12 32.7 77 0 105
+13 42.87 75 0 77
+14 44.68 71 0 53
+15 45.92 68 0 34
+16 46.34 66 0 22
+17 46.49 64 0 14
+18 46.32 63 0 9
+19 45.66 62 0 7
+20 44.71 62 0 9
+21 43.91 61 0 12
+22 43.37 61 0 12
+23 42.96 60 0 12
+24 36.14 55 0 13
+25 29.88 51 0 13
+26 24.63 48 0 15
+27 21.19 47 0 17
+28 20.34 47 0 21
+29 20.56 47 0 22
+30 20.57 48 0 24
+31 20.51 48 0 25
+32 20.49 48 0 26
+
+FBX export starting... 'C:\\UnrealGames\\REBoarGetch\\Source\\REBoarGetch\\NightlyWork\\A_Player_Sword_Ground.fbx'
+export finished in 0.0951 sec.
+Info: Saved as "A_Player_Sword_Ground.blend"
+Blender 5.2.2 LTS (hash d13f752e3b9c built 2026-09-15 01:37:04)
+
+Blender quit

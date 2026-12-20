@@ -847,4 +847,6 @@ def main():
     print('[BoarRadar] COMPLETE', json.dumps(stats))
 
 
-main()
+# build_radar_anims.py が手合わせの関数を import して使うため、直接実行したときだけ作り直す
+if __name__ == "__main__":
+    main()

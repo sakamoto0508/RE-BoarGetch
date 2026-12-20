@@ -108,6 +108,7 @@ bool UGadgetComponent::EquipGadget(TSubclassOf<AGadgetBase> GadgetClass)
 	// Spawn に失敗した場合も現在の装備を失わないよう、新しい Actor の生成後に入れ替える。
 	UnequipGadget();
 	CurrentGadget = NewGadget;
+	OnCurrentGadgetChanged.Broadcast(NewGadget);
 	return true;
 }
 
@@ -116,6 +117,7 @@ bool UGadgetComponent::EquipGadget(TSubclassOf<AGadgetBase> GadgetClass)
  */
 void UGadgetComponent::UnequipGadget()
 {
+	const bool bHadGadget = CurrentGadget != nullptr;
 	if (IsValid(CurrentGadget))
 	{
 		if (ABoarPlayerCharacter* Player = Cast<ABoarPlayerCharacter>(OwningPawn))
@@ -127,6 +129,8 @@ void UGadgetComponent::UnequipGadget()
 
 	CurrentGadget = nullptr;
 	CurrentGadgetSlotIndex = INDEX_NONE;
+	if (bHadGadget)
+		OnCurrentGadgetChanged.Broadcast(nullptr);
 }
 
 /**

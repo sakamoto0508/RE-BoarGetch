@@ -60,6 +60,9 @@ public:
 	/** 常時表示HUDの生成と、Character・GameModeの変更通知のHUDへの中継を担当します。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="UI")
 	TObjectPtr<class UBoarHUDPresenterComponent> HUDPresenter;
+	/** ボアレーダー使用中の頭上波形HUD・電子ビープ・端末の発光です（装備中のレーダーの通知を購読するだけで、探知はしません）。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Presentation")
+	TObjectPtr<class UBoarRadarPresentationComponent> RadarPresentation;
 	/** 通常TPSカメラのACF Requestを所有します（ACF無効・Preset未設定ならSpringArmカメラのまま）。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Camera")
 	TObjectPtr<class UBoarGameplayCameraComponent> GameplayCamera;

@@ -51,6 +51,29 @@ namespace BoarRadarDebug
 			const bool bEquipped = Gadgets->EquipGadget(RadarClass);
 			UE_LOG(LogREBoarGetch, Log, TEXT("[Radar] DebugEquip: %s %s"), *GetNameSafe(RadarClass.Get()), bEquipped ? TEXT("success") : TEXT("failed"));
 		}));
+
+	static FAutoConsoleCommandWithWorldAndArgs CmdHold(
+		TEXT("boar.Radar.DebugHold"),
+		TEXT("開発用：手に持っているガジェットの使用ボタンを押したまま（1）・離した（0）状態にします。")
+		TEXT(" 反応演出をボタンを押さずに確認するためのもので、通常の使用開始・終了と同じ経路を通ります。"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+			ABoarPlayerCharacter* Player = PC ? Cast<ABoarPlayerCharacter>(PC->GetPawn()) : nullptr;
+			if (!Player)
+			{
+				UE_LOG(LogREBoarGetch, Warning, TEXT("[Radar] DebugHold: 操作中のPlayerが見つかりません"));
+				return;
+			}
+
+			const bool bHold = Args.Num() == 0 || FCString::Atoi(*Args[0]) != 0;
+			if (bHold)
+				Player->StartGadgetUse();
+			else
+				Player->StopGadgetUse();
+			UE_LOG(LogREBoarGetch, Log, TEXT("[Radar] DebugHold: %s (使用中=%s)"), bHold ? TEXT("press") : TEXT("release"),
+				Player->IsGadgetInUse() ? TEXT("true") : TEXT("false"));
+		}));
 }
 #endif
 

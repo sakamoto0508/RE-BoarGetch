@@ -18,6 +18,7 @@
 #include "Stage/StageConfig.h"
 #include "UI/Gameplay/BoarHUDWidget.h"
 #include "UI/Gameplay/BoarHUDPresenterComponent.h"
+#include "Presentation/Gadget/BoarRadarPresentationComponent.h"
 #include "UI/Gameplay/BoarResultWidget.h"
 #include "UI/Gameplay/BoarGameOverWidget.h"
 #include "GameMapsSettings.h"
@@ -44,6 +45,7 @@ ABoarPlayerController::ABoarPlayerController()
 	GameOverPresentation = CreateDefaultSubobject<UGameOverPresentationComponent>(TEXT("GameOverPresentation"));
 	UIFlow = CreateDefaultSubobject<UBoarUIFlowComponent>(TEXT("UIFlow"));
 	HUDPresenter = CreateDefaultSubobject<UBoarHUDPresenterComponent>(TEXT("HUDPresenter"));
+	RadarPresentation = CreateDefaultSubobject<UBoarRadarPresentationComponent>(TEXT("RadarPresentation"));
 	GameplayCamera = CreateDefaultSubobject<UBoarGameplayCameraComponent>(TEXT("GameplayCamera"));
 	Tutorial = CreateDefaultSubobject<UBoarTutorialComponent>(TEXT("Tutorial"));
 	TutorialPresenter = CreateDefaultSubobject<UBoarTutorialPresenterComponent>(TEXT("TutorialPresenter"));
@@ -128,6 +130,8 @@ void ABoarPlayerController::OnPossess(APawn* InPawn)
 		PlayerCharacter->SetJumpCountLimit(MaxJumpCountLimit);
 	if (HUDPresenter)
 		HUDPresenter->BindCharacter(PlayerCharacter);
+	if (RadarPresentation)
+		RadarPresentation->BindCharacter(PlayerCharacter);
 
 	// 前のPawnに結び付いた条件の要求を、新しいPawnのまま残さない。
 	if (Tutorial)
@@ -141,6 +145,9 @@ void ABoarPlayerController::OnUnPossess()
 	// 離れたCharacterのHP・スタミナ・ガジェットの通知を受け取らないよう、HUDの購読を外す（HUDは最後の値のまま）。
 	if (HUDPresenter)
 		HUDPresenter->BindCharacter(nullptr);
+	// 離れたCharacterのレーダーの演出は止め、購読を外す。
+	if (RadarPresentation)
+		RadarPresentation->BindCharacter(nullptr);
 
 	if (Tutorial)
 		Tutorial->RevalidateRequests();
@@ -161,6 +168,8 @@ void ABoarPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	// CreatePlayerHUD/OnPossessで登録したHUDの購読をすべて解除する。
 	if (HUDPresenter)
 		HUDPresenter->Shutdown();
+	if (RadarPresentation)
+		RadarPresentation->Shutdown();
 
 	Super::EndPlay(EndPlayReason);
 }

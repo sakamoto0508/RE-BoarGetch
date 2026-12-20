@@ -1,0 +1,77 @@
+00:03.984  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\sakam\.thumbnails\large\blender_17040_2031ce198c2ad4de05d589059722624f.png.png"
+00:04.563  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:04.969  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:05.344  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:05.750  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:06.141  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:06.531  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:07.000  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:07.422  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:07.828  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:08.219  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:08.594  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:09.016  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:09.406  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:09.813  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:10.188  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:10.594  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:10.984  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:11.375  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:11.766  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:12.141  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:12.547  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:12.938  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:13.344  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:13.750  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:14.141  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:14.531  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:14.922  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:16.453  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:18.016  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:19.531  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+00:21.750  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\frame.png'
+FBX version: 7300
+JumpStart <Vector (1.0000, 17.0000)> <Matrix 4x4 (0.0100, 0.0000, 0.0000, 0.0228)
+            (0.0000, 0.0100, 0.0000, 0.0996)
+            (0.0000, 0.0000, 0.0100, 0.0000)
+            (0.0000, 0.0000, 0.0000, 1.0000)> [('pelvis', [0.023, 0.1, 0.984]), ('head', [-0.08, -0.264, 1.344]), ('upperarm_r', [-0.263, -0.17, 1.265]), ('lowerarm_r', [-0.34, -0.182, 1.065]), ('hand_r', [-0.289, -0.296, 1.116]), ('upperarm_l', [0.116, -0.262, 1.234]), ('lowerarm_l', [0.147, -0.362, 1.046]), ('hand_l', [0.014, -0.34, 1.035]), ('foot_l', [0.212, -0.095, 0.791]), ('foot_r', [-0.212, 0.034, 0.725])]
+FBX version: 7300
+FallLoop <Vector (1.0000, 81.0000)> <Matrix 4x4 (0.0100, 0.0000, 0.0000, 0.0239)
+            (0.0000, 0.0100, 0.0000, 0.0944)
+            (0.0000, 0.0000, 0.0100, 0.0000)
+            (0.0000, 0.0000, 0.0000, 1.0000)> [('pelvis', [0.024, 0.094, 0.977]), ('head', [-0.078, -0.281, 1.328]), ('upperarm_r', [-0.262, -0.192, 1.245]), ('lowerarm_r', [-0.336, -0.188, 1.044]), ('hand_r', [-0.275, -0.3, 1.087]), ('upperarm_l', [0.119, -0.276, 1.221]), ('lowerarm_l', [0.167, -0.368, 1.033]), ('hand_l', [0.036, -0.342, 1.012]), ('foot_l', [0.211, -0.115, 0.722]), ('foot_r', [-0.208, 0.048, 0.649])]
+0 0 24.49 32 0 44
+1 0 23.2 32 0 49
+2 0 20.58 32 0 59
+3 0 19.21 34 0 68
+4 0 19.86 36 0 74
+5 0 21.13 38 0 79
+6 0 22.07 39 0 83
+7 0 22.08 40 0 87
+8 0 20.64 41 0 91
+9 0 19.54 44 0 95
+10 0 23.92 50 0 102
+11 0 30.01 57 0 108
+12 0 30.75 60 0 119
+13 0 32.55 63 0 128
+14 0 36.69 64 0 123
+15 0 41.64 64 0 112
+16 0 45.16 63 0 100
+17 0 46.79 62 0 92
+18 0 46.29 62 0 89
+19 0 41.64 58 0 91
+20 0 35.41 52 0 87
+21 0 29.78 44 0 76
+22 0 25.01 37 0 62
+23 0 21.77 32 0 54
+24 0 21.35 31 0 51
+25 0 22.4 31 0 50
+26 0 23.74 32 0 48
+27 0 24.49 32 0 46
+
+FBX export starting... 'C:\\UnrealGames\\REBoarGetch\\Source\\REBoarGetch\\NightlyWork\\A_Player_Sword_Air.fbx'
+export finished in 0.0809 sec.
+Info: Saved as "A_Player_Sword_Air.blend"
+Blender 5.2.2 LTS (hash d13f752e3b9c built 2026-09-15 01:37:04)
+
+Blender quit

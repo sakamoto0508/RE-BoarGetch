@@ -12,6 +12,8 @@ enum class EGadgetUseStyle : uint8;
 
 /** 現在の装備枠を読み直せるよう、装備内容を反映した後に通知する。 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnGadgetLoadoutChanged);
+/** 手に持つガジェットActorが入れ替わった（装備・解除）ことを通知する。装備枠を書き換えない一時装備でも届く。 */
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnCurrentGadgetChanged, AGadgetBase* /*NewGadget*/);
 
 // プレイヤーが所持するガジェットを管理するComponentです。
 // 主に以下の処理を担当します。
@@ -112,6 +114,9 @@ public:
 	/** スロット内容または選択中スロットが変わったときに通知します。 */
 	UPROPERTY(BlueprintAssignable, Category = "Gadget")
 	FOnGadgetLoadoutChanged OnGadgetLoadoutChanged;
+
+	/** 手に持つガジェットActorが入れ替わったときに通知します（解除のみならnullptr）。演出側が使用中の通知を購読し直すのに使います。 */
+	FOnCurrentGadgetChanged OnCurrentGadgetChanged;
 
 	/**
 	 * 現在のガチャメカを返します。
