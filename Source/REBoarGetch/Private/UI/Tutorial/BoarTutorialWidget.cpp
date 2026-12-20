@@ -110,7 +110,12 @@ void UBoarTutorialWidget::ShowPresentation(const FBoarTutorialWidgetContent& Con
 	if (FocusMessageText)
 		FocusMessageText->SetText(Message);
 	if (CommunicationHeaderText)
-		CommunicationHeaderText->SetText(CommunicationHeader);
+	{
+		CommunicationHeaderText->SetText(Content.HeaderOverride.IsEmpty() ? CommunicationHeader : Content.HeaderOverride);
+		if (!DefaultHeaderColor.IsSet())
+			DefaultHeaderColor = CommunicationHeaderText->GetColorAndOpacity();
+		CommunicationHeaderText->SetColorAndOpacity(Content.bSuccessAccent ? SuccessHeaderColor : DefaultHeaderColor.GetValue());
+	}
 
 	// 非停止型の通信は、移動中の視界を塞がないよう小さくする（停止型は読みやすい大きさのまま）。
 	ApplyCompactLayout(Presentation == EBoarTutorialPresentation::Communication && !Content.bDimBackground);

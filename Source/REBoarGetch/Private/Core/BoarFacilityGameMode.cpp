@@ -1,16 +1,22 @@
 #include "Core/BoarFacilityGameMode.h"
 #include "REBoarGetch.h"
 #include "Core/BoarGadgetLoadoutInitializer.h"
+#include "Gadget/GadgetBase.h"
 #include "Player/BoarPlayerCharacter.h"
 #include "Player/BoarPlayerController.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 
+bool ABoarFacilityGameMode::HasTestLoadout() const
+{
+	return TestGadgetClass != nullptr || TestGadgetSlots.ContainsByPredicate([](const TSubclassOf<AGadgetBase>& Class) { return Class != nullptr; });
+}
+
 void ABoarFacilityGameMode::StartPlay()
 {
 	// 施設はStageの勝敗管理へ依存せず、自分のModeでPlayerの準備を統括する。
 	const auto Context = BoarGadgetLoadoutInitializer::ResolveContext(GetWorld());
-	bool bReady = !bGadgetTest || TestGadgetClass != nullptr;
+	bool bReady = !bGadgetTest || HasTestLoadout();
 
 	for (TActorIterator<ABoarPlayerCharacter> It(GetWorld()); It; ++It)
 		bReady &= It->InitializeForPlay(Context);

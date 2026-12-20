@@ -89,6 +89,10 @@ struct FBoarTutorialWidgetContent
 	bool bDimBackground = false;
 	/** C：強調するMenuの項目。 */
 	TWeakObjectPtr<UWidget> FocusTarget;
+	/** Bの見出しの差し替え（試用完了などの達成通知）。空ならWBPの見出し（LAB SUPPORT）。 */
+	FText HeaderOverride;
+	/** 達成通知として、Bの見出しを成功色（アンバー）にします。 */
+	bool bSuccessAccent = false;
 };
 
 /**
@@ -229,6 +233,9 @@ protected:
 	/** Bの見出し。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Tutorial")
 	FText CommunicationHeader = NSLOCTEXT("BoarTutorial", "LabSupport", "LAB SUPPORT");
+	/** 達成通知（試用完了など）の見出しの色。成功・解放はアンバーで、通常のシアンと区別します（UI仕様の達成色 #FFCC60）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Tutorial")
+	FSlateColor SuccessHeaderColor = FSlateColor(FLinearColor(FColor(255, 204, 96)));
 	/** ゲームパッドのキーで閉じるときの文（キーの枠の横に出します）。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Tutorial")
 	FText ConfirmActionText = NSLOCTEXT("BoarTutorial", "ConfirmAction", "閉じる");
@@ -308,6 +315,8 @@ private:
 	float DefaultMessageWrap = -1.f;
 	int32 DefaultMessageSize = -1;
 	bool bShown = false;
+	/** WBPで設定したBの見出しの色（達成通知で成功色にした後、通常の通信で戻すため）。 */
+	TOptional<FSlateColor> DefaultHeaderColor;
 	bool bHiding = false;
 	bool bFocusRequiresViewport = true;
 };

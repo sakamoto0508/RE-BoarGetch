@@ -1012,8 +1012,8 @@ void UCapturePresentationComponent::CancelPresentation(bool bCommitCaptures)
 
 	// 確定待ちの所有者はGameMode。bCommitCaptures時は確定を依頼し（Stage終了後はGameMode側の判定で確定されない）、
 	// そうでなければ（Level破棄・見た目だけの片付け）確定せずに確定待ちから外す。
-	auto* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ABoarGameMode>() : nullptr;
-	if (!IsValid(Mode) || Pending.IsEmpty())
+	IBoarCaptureConfirmationOwner* Mode = IBoarCaptureConfirmationOwner::Find(GetWorld());
+	if (!Mode || Pending.IsEmpty())
 		return;
 
 	if (!bCommitCaptures)
@@ -1038,14 +1038,14 @@ void UCapturePresentationComponent::CancelPresentation(bool bCommitCaptures)
 
 void UCapturePresentationComponent::OnTargetDestroyed(AActor* Actor)
 {
-	auto* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ABoarGameMode>() : nullptr;
+	IBoarCaptureConfirmationOwner* Mode = IBoarCaptureConfirmationOwner::Find(GetWorld());
 
 	for (int32 I = Targets.Num() - 1; I >= 0; --I)
 	{
 		if (Targets[I].Boar.Get() == Actor || !Targets[I].Boar.IsValid())
 		{
 			// 消えたBoarの捕獲は確定しない。確定待ちからも外す。
-			if (IsValid(Mode))
+			if (Mode)
 			{
 				Mode->DiscardPendingCapture(Targets[I].Boar);
 			}
@@ -1357,7 +1357,7 @@ void UCapturePresentationComponent::OnWorldTick(UWorld* World, ELevelTick TickTy
 		bSharedActive = false;
 	}
 
-	if (!CommitFinishedCaptures(Mode, Finished))
+	if (!CommitFinishedCaptures(IBoarCaptureConfirmationOwner::Find(World), Finished))
 		return;
 
 	if (Targets.IsEmpty() && CaptureAudio.IsActive())
@@ -1456,7 +1456,7 @@ bool UCapturePresentationComponent::UpdateTarget(FCaptureVisualTarget& T, float 
 
 // 演出を終えた対象をGameModeへ通知し、確定（収容）できたBoarにだけCage受信演出を出す。
 // 確定可否・二重確定防止・収容数の再集計はGameModeが担当する（タイミングは従来どおり）。
-bool UCapturePresentationComponent::CommitFinishedCaptures(ABoarGameMode* Mode,
+bool UCapturePresentationComponent::CommitFinishedCaptures(IBoarCaptureConfirmationOwner* Mode,
 	const TArray<TWeakObjectPtr<ABoarBase>>& Finished)
 {
 	if (!Mode || Finished.IsEmpty())

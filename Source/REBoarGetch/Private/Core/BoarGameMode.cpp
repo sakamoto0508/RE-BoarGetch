@@ -146,7 +146,7 @@ void ABoarGameMode::BeginCaptureResolution(ABoarBase* Boar, bool bStartsNewCaptu
 	if (!World)
 		return;
 
-	ABoarGameMode* Mode = World->GetAuthGameMode<ABoarGameMode>();
+	IBoarCaptureConfirmationOwner* Mode = IBoarCaptureConfirmationOwner::Find(World);
 	if (UCapturePresentationComponent* Presentation = FindCapturePresentation(World);
 		Presentation && Presentation->PresentCapturedBoar(Boar, bStartsNewCaptureUse))
 	{
@@ -157,7 +157,7 @@ void ABoarGameMode::BeginCaptureResolution(ABoarBase* Boar, bool bStartsNewCaptu
 	}
 
 	if (Mode)
-		Mode->HandleBoarCaptured(Boar, bStartsNewCaptureUse);
+		Mode->ConfirmCaptureWithoutPresentation(Boar, bStartsNewCaptureUse);
 }
 
 TArray<ABoarBase*> ABoarGameMode::CompletePendingCaptures(const TArray<TWeakObjectPtr<ABoarBase>>& Boars)

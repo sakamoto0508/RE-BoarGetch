@@ -9,7 +9,7 @@ Also builds SM_HubFloorEmblem (plaza floor badge).
 Writes Blend/HubGate.blend, FBX/SM_HubGate_Stage.fbx, FBX/SM_HubFloorEmblem.fbx, Screenshots/*.png.
 """
 import bpy, bmesh, math, os, sys
-from mathutils import Vector
+from mathutils import Vector, geometry
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -51,6 +51,10 @@ class MB:
     def finish(self):
         bm = self.bm
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+        stats = separate_overlays(bm, self.mats)
+        if stats['moved'] or stats['unresolved']:
+            print('[MB] %s: moved %d corners of overlapping faces by up to %.1f cm, %d overlaps left (shared corners)'
+                  % (self.name, stats['moved'], stats['max_lift_cm'], stats['unresolved']))
         uv = bm.loops.layers.uv.new('UVMap')
         for f in bm.faces:
             ax = max(range(3), key=lambda i: abs(f.normal[i]))
@@ -66,6 +70,139 @@ class MB:
         ob = bpy.data.objects.new(self.name, me)
         bpy.context.scene.collection.objects.link(ob)
         return ob
+
+
+# ------------------------------------------------------------------------------------------- overlapping faces
+# Two faces that face the same way and lie less than OVERLAY_GAP apart fight in the depth buffer: far away the
+# renderer cannot tell 2-4 mm apart, so the colours flicker through each other (z-fighting). MB.finish() separates
+# them: the smaller face of each pair (a decal, a band, a plate) is pushed out along its normal until it sits
+# OVERLAY_LIFT above the other face. Same-material faces that are exactly coplanar are left alone (no colour to
+# fight). Faces that share a corner with the face they overlap cannot be pushed apart and are only counted.
+OVERLAY_GAP, OVERLAY_LIFT = 0.8, 1.0   # cm (pairs found below 0.8 cm end at least 1 cm apart)
+
+
+def _poly_area(poly):
+    s = 0.0
+    for j in range(len(poly)):
+        x0, y0 = poly[j]
+        x1, y1 = poly[(j + 1) % len(poly)]
+        s += x0 * y1 - x1 * y0
+    return s / 2
+
+
+def _clip(subject, clipper):
+    out = subject
+    for k in range(len(clipper)):
+        a, b = clipper[k], clipper[(k + 1) % len(clipper)]
+        inp, out = out, []
+        if not inp:
+            break
+        side = lambda p: (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+        for j in range(len(inp)):
+            p, q = inp[j], inp[(j + 1) % len(inp)]
+            sp, sq = side(p), side(q)
+            if sp >= 0:
+                out.append(p)
+            if (sp >= 0) != (sq >= 0):
+                t = sp / (sp - sq)
+                out.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
+    return out
+
+
+def find_overlaps(bm, mats, gap=OVERLAY_GAP, min_area=1.0):
+    """Pairs (lower face, upper face, gap cm) of same-facing faces closer than gap cm that overlap > min_area cm^2."""
+    bm.faces.ensure_lookup_table()
+    data = []
+    for f in bm.faces:
+        if f.calc_area() < 1e-8 or len(f.verts) < 3:
+            continue
+        f.normal_update()
+        n = f.normal.normalized()
+        a = Vector((1, 0, 0)) if abs(n.x) < 0.9 else Vector((0, 1, 0))
+        u = n.cross(a).normalized()
+        v = n.cross(u).normalized()
+        pts = [l.vert.co * 100.0 for l in f.loops]
+        poly = [(p.dot(u), p.dot(v)) for p in pts]
+        # concave faces (text glyphs, chevrons) are split into triangles so the convex clip stays exact
+        tris = []
+        for t in geometry.tessellate_polygon([[Vector((x, y, 0)) for x, y in poly]]):
+            tri = [poly[k] for k in t]
+            tris.append(tri if _poly_area(tri) >= 0 else tri[::-1])
+        data.append((f, n, n.dot(pts[0]), tris, f.material_index))
+    buckets = {}
+    for rec in data:
+        n = rec[1]
+        buckets.setdefault((round(n.x * 50), round(n.y * 50), round(n.z * 50)), []).append(rec)
+    pairs = []
+    for recs in buckets.values():
+        recs.sort(key=lambda r: r[2])
+        for i, (fa, na, da, ta, ma) in enumerate(recs):
+            pa = [p for t in ta for p in t]
+            ax0, ax1 = min(p[0] for p in pa), max(p[0] for p in pa)
+            ay0, ay1 = min(p[1] for p in pa), max(p[1] for p in pa)
+            for fb, nb, db, tb, mb_ in recs[i + 1:]:
+                pb = [p for t in tb for p in t]
+                g = db - da
+                if g > gap:
+                    break
+                if g < 1e-4 and ma == mb_:
+                    continue
+                if max(p[0] for p in pb) < ax0 or min(p[0] for p in pb) > ax1 or \
+                   max(p[1] for p in pb) < ay0 or min(p[1] for p in pb) > ay1:
+                    continue
+                ov = 0.0
+                for x in ta:
+                    for y in tb:
+                        inter = _clip(x, y)
+                        if len(inter) >= 3:
+                            ov += abs(_poly_area(inter))
+                if ov > min_area:
+                    pairs.append((fa, fb, g, na))
+    return pairs
+
+
+def separate_overlays(bm, mats, passes=8):
+    """Push the smaller face of every overlapping pair out along its normal until it sits OVERLAY_LIFT above the
+    other. Its corners move, so the side faces of a decal box simply get a little deeper, and a band wrapped round a
+    cylinder grows evenly. A pair whose faces share a corner cannot be separated this way and is left (counted)."""
+    stats = {'moved': 0, 'max_lift_cm': 0.0, 'unresolved': 0}
+    for _ in range(passes):
+        pairs = find_overlaps(bm, mats)
+        if not pairs:
+            break
+        vert_moves = {}
+        for fa, fb, g, n in pairs:
+            small = fb if fb.calc_area() <= fa.calc_area() else fa
+            big = fa if small is fb else fb
+            if set(small.verts) & set(big.verts):
+                continue
+            lift = (OVERLAY_LIFT - g) if small is fb else (g + OVERLAY_LIFT)
+            for v in small.verts:
+                acc = vert_moves.setdefault(v, {})
+                key = (round(n.x, 3), round(n.y, 3), round(n.z, 3))
+                acc[key] = max(acc.get(key, 0.0), lift)
+        if not vert_moves:
+            break
+        for v, acc in vert_moves.items():
+            # a corner shared by faces with different normals (a band round a cylinder) moves along their blended
+            # direction, far enough that each of those faces ends at least its lift out along its own normal
+            d = Vector()
+            for (nx, ny, nz), lift in acc.items():
+                d += Vector((nx, ny, nz)) * lift
+            if d.length < 1e-9:
+                continue
+            d.normalize()
+            scale = 0.0
+            for (nx, ny, nz), lift in acc.items():
+                c = d.dot(Vector((nx, ny, nz)))
+                if c > 0.2:
+                    scale = max(scale, lift / c)
+            off = d * (scale / 100.0)
+            v.co += off
+            stats['max_lift_cm'] = max(stats['max_lift_cm'], off.length * 100.0)
+        stats['moved'] += len(vert_moves)
+    stats['unresolved'] = len(find_overlaps(bm, mats))
+    return stats
 
 
 def material(name):

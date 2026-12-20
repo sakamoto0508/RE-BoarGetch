@@ -511,7 +511,7 @@ private:
 	void UpdateTargets(float RealDelta, TArray<TWeakObjectPtr<ABoarBase>>& OutFinished);
 	bool UpdateTarget(FCaptureVisualTarget& Target, float RealDelta);
 	/** 確定を通知します。同期通知中に中断または破棄されたらfalseを返し、このTickの進行を打ち切ります。 */
-	bool CommitFinishedCaptures(ABoarGameMode* Mode, const TArray<TWeakObjectPtr<ABoarBase>>& Finished);
+	bool CommitFinishedCaptures(class IBoarCaptureConfirmationOwner* Mode, const TArray<TWeakObjectPtr<ABoarBase>>& Finished);
 	void UpdateReceptions(float RealDelta, ABoarGameMode* Mode);
 
 	// ---- 共有状態（周囲Boarの局所減速・Camera FOV・Camera Shake）の取得と解放 ----

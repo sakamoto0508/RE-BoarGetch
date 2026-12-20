@@ -86,7 +86,7 @@ def wall_console():
         py = (y1 - 26, y1 - 10) if y0 < 0 else (y0 + 10, y0 + 26)
         box(mb, 90, 93, py[0], py[1], 70, 75, 'Yellow')
     box(mb, 0, 98, -134, 134, 90, 97, 'Navy', bevel=2)  # worktop
-    box(mb, 96, 100, -134, 134, 90, 97, 'Yellow')
+    box(mb, 98, 101, -134, 134, 90, 97, 'Yellow')  # nosing in front of the worktop (no shared top face)
     G.hexa(mb, [(44, -112, 97), (90, -112, 97), (90, 112, 97), (44, 112, 97)],
            [(44, -112, 112), (90, -112, 102), (90, 112, 102), (44, 112, 112)], 'Navy')
     for r in range(2):  # two rows of keys on the raked deck
@@ -109,7 +109,7 @@ def wall_console():
         box(mb, 14, 15, s * 140 - 2, s * 140 + 2, 30, 220, 'NeonBlue')
     # desk clutter: a mug and two data cartridges
     prism_z(mb, 80, -122, 6, 97, 109, 'White', n=8)
-    prism_z(mb, 80, -122, 6.3, 101, 104, 'Navy', n=8)
+    prism_z(mb, 80, -122, 7, 101, 104, 'Navy', n=8)
     box(mb, 58, 80, 100, 116, 97, 101, 'BluePanel', bevel=1)
     box(mb, 60, 78, 102, 114, 101, 105, 'Yellow', bevel=1)
     return mb.finish()

@@ -190,7 +190,7 @@ def alcove(W, a, b, k):
     W.flat([(fx0, fz0), (fx1, fz0), (fx1, fz1), (fx0, fz1)], 10.4, 'Frost')
     for z in (fz0 + (fz1 - fz0) / 3, fz0 + 2 * (fz1 - fz0) / 3):
         W.box(fx0, fx1, 10.4, 11.4, z - 1.5, z + 1.5, 'Navy')
-    W.cbox(a, b, 0, 82, 562, 600, 'Navy', 3)                                  # hood
+    W.cbox(a - 1, b + 1, 0, 82, 562, 600, 'Navy', 3)                          # hood (1 cm past the panel's sides)
     W.mb.face([W.p(a + 16, 18, 561.6), W.p(b - 16, 18, 561.6), W.p(b - 16, 70, 561.6), W.p(a + 16, 70, 561.6)],
               'CeilLight', (0, 0, -1))
 

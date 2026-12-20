@@ -20,9 +20,36 @@ FBoarGadgetLoadoutContext BoarGadgetLoadoutInitializer::ResolveContext(UWorld* W
 	Context.bTemporary = Facility && Facility->bGadgetTest;
 
 	if (Context.bTemporary)
+	{
 		Context.TestGadgetClass = Facility->TestGadgetClass;
+		Context.TestGadgetSlots = Facility->TestGadgetSlots;
+	}
 
 	return Context;
+}
+
+bool BoarGadgetLoadoutInitializer::ApplyTemporarySlots(TArray<TSubclassOf<AGadgetBase>>& Slots, const FBoarGadgetLoadoutContext& Context)
+{
+	if (!Context.bTemporary)
+		return false;
+
+	const int32 SlotCount = UGadgetComponent::GetGadgetSlotCount();
+	const bool bHasSlots = Context.TestGadgetSlots.ContainsByPredicate([](const TSubclassOf<AGadgetBase>& Class) { return Class != nullptr; });
+	if (!bHasSlots && !Context.TestGadgetClass)
+		return false;
+
+	// 試用施設は試す対象だけを並べる。保存済みの装備が混ざると、Slotの順番が施設の案内と食い違うため空にしてから置く。
+	Slots.Init(nullptr, SlotCount);
+	if (!bHasSlots)
+	{
+		Slots[0] = Context.TestGadgetClass;
+		return true;
+	}
+
+	for (int32 Index = 0; Index < FMath::Min(SlotCount, Context.TestGadgetSlots.Num()); ++Index)
+		Slots[Index] = Context.TestGadgetSlots[Index];
+
+	return true;
 }
 
 bool BoarGadgetLoadoutInitializer::Initialize(UGadgetComponent* Component, const FBoarGadgetLoadoutContext& Context)
@@ -39,11 +66,7 @@ bool BoarGadgetLoadoutInitializer::Initialize(UGadgetComponent* Component, const
 	if (Context.Progress)
 		Context.Progress->RestoreSavedLoadout(Slots);
 
-	if (Context.bTemporary && Context.TestGadgetClass)
-	{
-		Slots.Init(nullptr, UGadgetComponent::GetGadgetSlotCount());
-		Slots[0] = Context.TestGadgetClass;
-	}
+	ApplyTemporarySlots(Slots, Context);
 
 	return Component->InitializeResolvedLoadout(Slots, Context.Progress, Context.bTemporary);
 }

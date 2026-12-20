@@ -1,6 +1,6 @@
 """Editor-viewport screenshots from fixed cameras (no PIE). Saves no assets.
 UnrealEditor.exe REBoarGetch.uproject -ExecutePythonScript=<this> -unattended -nosplash -RenderOffscreen -Windowed
-  -ResX=1600 -ResY=900 -NoSound -HubCapLevel=/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign -HubCapTag=before [-HubCapSet=archive|gadget|pilaster|upper|ceiling|routes|plaza|portal|wall|floor|props|gateside|practice|readable|icons|top|athletic]
+  -ResX=1600 -ResY=900 -NoSound -HubCapLevel=/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign -HubCapTag=before [-HubCapSet=archive|gadget|pilaster|upper|ceiling|routes|plaza|portal|wall|floor|props|gateside|practice|readable|icons|top|athletic|ground1|ground2|radar]
 Writes SourceArt/HubGate/Screenshots/artpass/<tag>/<cam>.png and quits."""
 import os, time, traceback, unreal
 
@@ -58,6 +58,18 @@ READ_CAMS = {  # -HubCapSet=readable: the mission terminal, the wall monitor, th
 ICON_CAMS = {  # -HubCapSet=icons: the boar on the practice goal (lobby) and on the Archive screen (archive level)
     'i1_practice_goal': ((530, 830, 900), -40, 45),
     'i2_archive_screen': ((-585, -650, 325), 0, -90),
+}
+GROUND1_CAMS = {  # -HubCapSet=ground1 with L_Stage01: the ground from the player start, near and far
+    'g1_start_view': ((120, 1150, 300), -12, -90),
+    'g2_far_low': ((120, 1150, 220), -4, -60),
+}
+GROUND2_CAMS = {  # -HubCapSet=ground2 with L_Stage02: the ground from the player start, near and far
+    'g1_start_view': ((-3250, -385, 360), -12, 10),
+    'g2_far_low': ((-3250, -385, 280), -4, 30),
+}
+RADAR_CAMS = {  # -HubCapSet=radar with L_GadgetTest_Radar: the hall floor trim and the covers, near and far
+    'q1_corner_high': ((-1150, -900, 520), -22, 38),
+    'q2_low_long': ((-1150, 0, 200), -6, 0),
 }
 TOP_CAMS = {  # -HubCapSet=top: straight down from under the ceiling (image up = +X, right = +Y)
     't1_east_half': ((900, 0, 1400), -89.9, 0),
@@ -120,7 +132,7 @@ GADGET_CAMS = {  # -HubCapSet=gadget with -HubCapLevel=<gadget lab level>: surve
     'l7_corner': ((200, 300, 350), 14, -40),
 }
 CAMS = {'archive': ARCHIVE_CAMS, 'gadget': GADGET_CAMS, 'pilaster': PILASTER_CAMS, 'upper': UPPER_CAMS, 'ceiling': CEIL_CAMS, 'routes': ROUTE_CAMS, 'plaza': PLAZA_CAMS, 'portal': PORTAL_CAMS, 'wall': WALL_CAMS, 'floor': FLOOR_CAMS, 'props': PROP_CAMS, 'gateside': GATESIDE_CAMS,
-        'practice': PRACTICE_CAMS, 'readable': READ_CAMS, 'icons': ICON_CAMS, 'top': TOP_CAMS, 'athletic': ATHLETIC_CAMS}.get(arg('HubCapSet', 'room'), CAMS)
+        'practice': PRACTICE_CAMS, 'readable': READ_CAMS, 'icons': ICON_CAMS, 'top': TOP_CAMS, 'athletic': ATHLETIC_CAMS, 'ground1': GROUND1_CAMS, 'ground2': GROUND2_CAMS, 'radar': RADAR_CAMS}.get(arg('HubCapSet', 'room'), CAMS)
 ues = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
 LIB = getattr(unreal, 'RetroRenderEditorLibrary', None)
 state = {'gen': None, 'wait': 0, 'h': None, 'busy': False, 'deadline': time.monotonic() + 1200}

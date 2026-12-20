@@ -120,6 +120,70 @@ void UBoarTutorialPresenterComponent::Shutdown()
 
 	UnbindConfirmInput();
 	FocusTargets.Reset();
+	HideNotice(true);
+}
+
+bool UBoarTutorialPresenterComponent::PresentNotice(const FText& Header, const FText& Message, float Seconds, USoundBase* Sound)
+{
+	UBoarTutorialWidget* NewWidget = CreatePresentationWidget();
+	if (!NewWidget || Message.IsEmpty())
+	{
+		UE_LOG(LogREBoarGetch, Warning, TEXT("[Tutorial] %s: 達成通知のWidgetを生成できないため通知を表示しません。"), *GetNameSafe(GetOwner()));
+		return false;
+	}
+
+	// 前の通知は演出を省いて置き換える（同じ位置に2枚重ねない）。
+	HideNotice(true);
+	NoticeWidget = NewWidget;
+
+	FBoarTutorialWidgetContent Content;
+	Content.Definition.Presentation = EBoarTutorialPresentation::Communication;
+	Content.Definition.Completion = EBoarTutorialCompletion::Timed;
+	Content.Definition.Message = Message;
+	Content.HeaderOverride = Header;
+	Content.bSuccessAccent = true;
+
+	// 停止・入力の取得はしない（UIFlowを通さない）。説明より手前に重ねて、表示中の説明を隠さないよう上の層へ置く。
+	if (!bCreateWidgetWithoutViewport)
+		NewWidget->AddToViewport(BoarUILayer::Tutorial + 1);
+	NewWidget->ShowPresentation(Content);
+
+	if (Sound)
+		UGameplayStatics::PlaySound2D(this, Sound);
+	else if (UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
+		if (auto* Audio = GI->GetSubsystem<UBoarAudioManagerSubsystem>())
+			Audio->PlayUISound(this, EBoarUISound::Confirm);
+
+	// 実時間で下げる（施設のMenuなどで時間が止まっても、通知だけが残り続けないようにする）。
+	constexpr float MinNoticeSeconds = 0.5f;
+	const TWeakObjectPtr<UBoarTutorialPresenterComponent> Self(this);
+	NoticeTickerHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self](float)
+	{
+		if (Self.IsValid())
+		{
+			Self->NoticeTickerHandle.Reset();
+			Self->HideNotice(false);
+		}
+		return false;
+	}), FMath::Max(MinNoticeSeconds, Seconds));
+	return true;
+}
+
+void UBoarTutorialPresenterComponent::HideNotice(bool bImmediate)
+{
+	if (NoticeTickerHandle.IsValid())
+		FTSTicker::GetCoreTicker().RemoveTicker(NoticeTickerHandle);
+	NoticeTickerHandle.Reset();
+
+	UBoarTutorialWidget* Old = NoticeWidget;
+	NoticeWidget = nullptr;
+	if (!IsValid(Old))
+		return;
+
+	if (bImmediate)
+		Old->RemoveFromParent();
+	else
+		Old->HidePresentation(EBoarTutorialHideStyle::Success);
 }
 
 bool UBoarTutorialPresenterComponent::PausesGameplay(const FBoarTutorialDefinition& Definition)

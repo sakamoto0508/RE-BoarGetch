@@ -96,6 +96,15 @@ public:
 	/** Level終了・Controller破棄で、表示中の説明・停止理由・確認入力・Tickerを残さず片付けます（冪等）。 */
 	void Shutdown();
 
+	/**
+	 * 達成通知（試用完了など）を、説明と同じCRT通信（B）の見た目で短く出します。見出しは成功色（アンバー）。
+	 * Tutorialの説明ではないので、自動表示OFFでも出し、確認済みの保存・表示待ち・Gameplayの停止・入力の取得を一切しません。
+	 * 表示中の説明とは別のWidgetで重ねて出し、Seconds（実時間）経過で成功の演出とともに下げます。新しい通知は前の通知を置き換えます。
+	 */
+	bool PresentNotice(const FText& Header, const FText& Message, float Seconds, USoundBase* Sound);
+	/** 表示中の達成通知（テスト・確認用）。 */
+	UBoarTutorialWidget* GetNoticeWidget() const { return NoticeWidget; }
+
 	/** 表示中か。 */
 	bool IsPresenting() const { return ActiveHandle != 0; }
 	/** 表示中のWidget。 */
@@ -147,6 +156,14 @@ private:
 	/** 表示中のWidget。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UBoarTutorialWidget> Widget;
+
+	/** 表示中の達成通知（説明とは別のWidget）。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UBoarTutorialWidget> NoticeWidget;
+	/** 達成通知を下げる予約（実時間）。 */
+	FTSTicker::FDelegateHandle NoticeTickerHandle;
+	/** 達成通知を下げます。bImmediateなら演出を省いて外します（Level終了）。 */
+	void HideNotice(bool bImmediate);
 
 	/** 説明を閉じる確認入力（停止中も受け付ける）。 */
 	UPROPERTY(Transient)
