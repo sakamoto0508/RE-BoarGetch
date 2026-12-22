@@ -9,6 +9,7 @@
   GadgetCatalogの各GadgetDataAsset                            HologramDisplay（展示するMeshと置き方。DISPLAYの値）
   BP_GadgetLab_LoadoutTerminal                                 StationDisplay（固定のアミの展示）を BP_GadgetHologramDisplay へ差し替え
   L_GadgetLab_Redesign_ArtPass                                 差し替えた展示を作り直して保存（配置は変えない）
+-HologramLookOnly を付けると、見た目の値（MI_GadgetHologram）と展示Actorの既定値だけを更新します（他のアセットとLevelは保存しない）。
 結果は Saved/Verification/GadgetHologram/setup_gadget_hologram.json。
 """
 import json
@@ -33,7 +34,7 @@ OUT_DIR = ROOT / 'Saved/Verification/GadgetHologram'
 STATION_OFFSET = (0.0, 0.0, 55.0)
 # 展示Actorの既定値（BPのClass Defaultsへ）。
 DISPLAY_DEFAULTS = {
-    'fit_size': 125.0, 'rotation_period': 16.0, 'bob_amplitude': 7.0, 'bob_period': 2.6,
+    'fit_size': 155.0, 'rotation_period': 16.0, 'bob_amplitude': 7.0, 'bob_period': 2.6,
     'dissolve_duration': 0.2, 'form_duration': 0.4,
 }
 SIGN_HEIGHT = 128.0
@@ -45,18 +46,18 @@ DISPLAY = {
     'BoarRadar': {'mesh': '/Game/REBoarGetch/Art/Meshes/BoarRadar/SM_BoarRadar', 'scale': 0.85, 'rotation': (0.0, 0.0, 0.0)},
 }
 SCALARS = {
-    # 研究所の壁は白く明るい。半透明が薄いと壁の明るさに負けて淡い水色に見えるため、不透明度を高めにし、
-    # 明るさは壁と同じくらい（上げすぎると白飛び）にして、色の濃さで形を見せます。
-    'Opacity': 0.92, 'RimOpacity': 1.0, 'RimPower': 2.2, 'RimGlow': 5.0, 'Brightness': 2.0, 'ShadeContrast': 0.5,
-    'ScanlineDensity': 30.0, 'ScanlineSpeed': 0.8, 'ScanlineStrength': 0.4,
-    'SweepPeriod': 3.2, 'SweepWidth': 6.0, 'SweepStrength': 3.0,
+    # 背景は白い壁・水色のゲート・水色の渦で、どれも明るい。ゲーム画面（PS1+CRTの低解像度）では明るい水色のモデルは
+    # 背景に溶けて見えないため、本体は濃い青でほぼ不透明（Opacityは陰影・走査線で減る分を見込んで1より大きく）にし、縁だけを光らせます。
+    'Opacity': 1.9, 'RimOpacity': 1.0, 'RimPower': 2.6, 'RimGlow': 3.0, 'Brightness': 1.5, 'ShadeContrast': 0.5,
+    'ScanlineDensity': 30.0, 'ScanlineSpeed': 0.8, 'ScanlineStrength': 0.35,
+    'SweepPeriod': 3.2, 'SweepWidth': 6.0, 'SweepStrength': 0.8,
     'NoiseStrength': 0.08, 'FlickerStrength': 0.06, 'DepthBias': 1.0,
     'FormBandWidth': 4.0, 'FormGlow': 10.0,
 }
 STATE_SCALARS = {'FormProgress': 1.0, 'Fade': 1.0, 'FormBaseZ': 0.0, 'FormTopZ': 100.0}
 VECTORS = {
-    'HologramColor': (0.03, 0.3, 1.0, 1.0),
-    'RimColor': (0.25, 0.9, 1.0, 1.0),
+    'HologramColor': (0.01, 0.1, 0.7, 1.0),
+    'RimColor': (0.3, 0.95, 1.0, 1.0),
 }
 OUT = {'errors': [], 'definitions': {}}
 
@@ -121,6 +122,11 @@ def build_material():
     mel.recompile_material(mat)
     OUT['material'] = C.E.save_loaded_asset(mat, False)
 
+    return build_instance(mat)
+
+
+def build_instance(mat):
+    mel = C.MEL
     mi = C.ensure_asset('MI_GadgetHologram', MAT_DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
     mi.set_editor_property('parent', mat)
     mel.clear_all_material_instance_parameters(mi)
@@ -215,12 +221,20 @@ def resave_level():
 def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     try:
+        if '-HologramLookOnly' in unreal.SystemLibrary.get_command_line():
+            build_display(build_instance(unreal.load_asset(MAT_DIR + '/M_GadgetHologram')))
+            return
         mi = build_material()
         set_definitions()
         attach_to_station(build_display(mi))
         resave_level()
     except Exception as e:  # noqa: BLE001
         OUT['errors'].append('%s\n%s' % (e, traceback.format_exc()))
+    finally:
+        write_result()
+
+
+def write_result():
     (OUT_DIR / 'setup_gadget_hologram.json').write_text(json.dumps(OUT, ensure_ascii=False, indent=2), encoding='utf-8')
     unreal.log_warning('[GadgetHologramSetup] COMPLETE errors=%d' % len(OUT['errors']))
 

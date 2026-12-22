@@ -93,6 +93,8 @@ bool FBoarGadgetHologramDisplayTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("初期：深度用の写しは画面に描かない"), !Display->SkeletalDepth->bRenderInMainPass && Display->SkeletalDepth->bRenderCustomDepth);
 	TestTrue(TEXT("展示は当たり判定を持たない"), Display->SkeletalModel->GetCollisionEnabled() == ECollisionEnabled::NoCollision
 		&& Display->StaticModel->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+	TestTrue(TEXT("モデルは展示台の渦（優先度0）より後に描く"), Display->SkeletalModel->TranslucencySortPriority > 0
+		&& Display->StaticModel->TranslucencySortPriority > 0);
 	TestFalse(TEXT("展示は影を落とさない"), Display->SkeletalModel->CastShadow);
 	UMaterialInstanceDynamic* MID = Display->HologramMID;
 	TestNotNull(TEXT("Dynamic Material Instanceを1つ作る"), MID);

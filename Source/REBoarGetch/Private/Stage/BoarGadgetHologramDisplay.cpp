@@ -25,6 +25,9 @@ namespace BoarHologramDisplay
 	const FName FormBaseZParam(TEXT("FormBaseZ"));
 	const FName FormTopZParam(TEXT("FormTopZ"));
 
+	/** 展示台の渦（同じ半透明）より後に描く。先に描くと、渦の光がモデルに重なって形が読めなくなる。 */
+	constexpr int32 ModelSortPriority = 10;
+
 	/** 展示用の部品：当たり判定・影・ナビ・デカールなし。 */
 	void MakeDisplayOnly(UPrimitiveComponent* Part)
 	{
@@ -72,6 +75,8 @@ ABoarGadgetHologramDisplay::ABoarGadgetHologramDisplay()
 		Part->SetupAttachment(ModelRoot);
 		BoarHologramDisplay::MakeDisplayOnly(Part);
 	}
+	StaticModel->SetTranslucentSortPriority(BoarHologramDisplay::ModelSortPriority);
+	SkeletalModel->SetTranslucentSortPriority(BoarHologramDisplay::ModelSortPriority);
 	BoarHologramDisplay::MakeDepthOnly(StaticDepth);
 	BoarHologramDisplay::MakeDepthOnly(SkeletalDepth);
 	for (USkeletalMeshComponent* Skeletal : {SkeletalModel.Get(), SkeletalDepth.Get()})
@@ -295,6 +300,7 @@ void ABoarGadgetHologramDisplay::TryBeginForm()
 	UpdateFormRange();
 	SetMaterialProgress(0.f, 1.f);
 	UpdateTickState();
+	UE_LOG(LogREBoarGetch, Log, TEXT("[GadgetHologram] '%s' を展示します（%s）"), *DisplayedId.ToString(), *Mesh->GetName());
 }
 
 void ABoarGadgetHologramDisplay::ApplyModel(const FBoarGadgetHologramSettings& InSettings, UStreamableRenderAsset* Mesh)
