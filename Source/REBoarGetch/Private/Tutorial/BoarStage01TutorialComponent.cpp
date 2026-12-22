@@ -3,7 +3,6 @@
 #include "REBoarGetch.h"
 #include "Boar/BoarBase.h"
 #include "Cage/Cage.h"
-#include "Core/BoarFacilityGameMode.h"
 #include "Core/BoarGameInstance.h"
 #include "Core/BoarGameMode.h"
 #include "Engine/World.h"
@@ -109,35 +108,9 @@ bool UBoarStage01TutorialComponent::IsPauseGuideNeeded() const
 
 bool UBoarStage01TutorialComponent::IsCoinUsageKnown() const
 {
-	// 3つの説明はどれも「コインを集めると研究所で新しいガチャメカを解放できる」を伝える。どれかを見ていれば繰り返さない。
+	// 取得経路によらず共通の説明（CoinReward）が正。以前の説明（CoinUsage・LabGuide）を確認した古いセーブにも繰り返さない。
 	return IsAcknowledged(BoarStage01Tutorial::CoinUsage) || IsAcknowledged(BoarStage01Tutorial::CoinReward)
 		|| IsAcknowledged(BoarStage01Tutorial::LabGuide);
-}
-
-bool UBoarStage01TutorialComponent::HasUnlockableGadget() const
-{
-	// 解放できるかは保存済みのコイン数と解放済みIDから決める（今回の挑戦の未保存のコインは含めない）。
-	const UBoarGameInstance* Instance = GetBoarGameInstance();
-	const auto* Gadgets = Instance ? Instance->GetSubsystem<UBoarGadgetSubsystem>() : nullptr;
-	if (!Gadgets)
-		return false;
-
-	for (const TSubclassOf<AGadgetBase>& Class : Gadgets->GetCatalog())
-	{
-		const UGadgetDataAsset* Definition = Class ? Class.GetDefaultObject()->GetGadgetDefinition() : nullptr;
-		if (Definition && Gadgets->CanUnlockGadget(Definition->GadgetId))
-			return true;
-	}
-
-	return false;
-}
-
-bool UBoarStage01TutorialComponent::IsLabGuideAvailable() const
-{
-	const UBoarGameInstance* Instance = GetBoarGameInstance();
-	const UBoarSaveGame* Progress = Instance ? Instance->GetProgress() : nullptr;
-	return Progress && Progress->ClearedStageIds.Contains(StageId) && HasUnlockableGadget()
-		&& !IsAcknowledged(BoarStage01Tutorial::LabGuide);
 }
 
 void UBoarStage01TutorialComponent::BeginPlay()
@@ -154,13 +127,7 @@ void UBoarStage01TutorialComponent::BeginPlay()
 	const UStageConfig* Config = Mode ? Mode->GetStageConfig() : nullptr;
 	bStageActive = Config && !StageId.IsNone() && Config->StageId == StageId;
 
-	// Lobbyの判定は施設のときだけ（Stageで復帰先の設定不足を報告させない）。図鑑・Gadget試用の施設は除く。
-	const auto* Facility = World->GetAuthGameMode<ABoarFacilityGameMode>();
-	if (Facility && !Facility->bArchive && !Facility->bGadgetTest)
-	{
-		const TSoftObjectPtr<UWorld> Lobby = PC->GetLobbyLevel();
-		bLobbyActive = !Lobby.IsNull() && World->GetMapName() == Lobby.ToSoftObjectPath().GetAssetName();
-	}
+	bLobbyActive = PC->IsInLobbyLevel();
 
 	if (!bStageActive && !bLobbyActive)
 		return;
@@ -276,16 +243,11 @@ void UBoarStage01TutorialComponent::EvaluateStandingRequests()
 	TWeakObjectPtr<UBoarStage01TutorialComponent> WeakThis(this);
 	if (bLobbyActive)
 	{
-		// 研究所への案内は、Clearの保存と、保存済みのコインで実際に解放できるガチャメカがそろったときだけ（解放できると誤認させない）。
-		// 用途の説明も含むので、案内を出すときは用途の説明を重ねない。Lobby到着演出の間は表示側が待たせる。
-		Tutorial->RequestTutorial(BoarStage01Tutorial::LabGuide, FBoarTutorialCondition::CreateWeakLambda(this,
-			[WeakThis] { return WeakThis.IsValid() && WeakThis->IsLabGuideAvailable(); }));
-
-		// 解放できるものが無い間は、報酬コインの用途だけを説明する（Clearの確定と報酬コインの保存が両方そろってから）。
-		// フィールドで用途の説明を見ていれば繰り返さない。
+		// 報酬のギアチップの初回説明は、Clear演出・Resultが終わってLobbyへ戻ってから（到着演出の間は表示側が待たせる）。
+		// Clearの確定と報酬の保存が両方そろったときだけ。フィールドで説明を見ていれば繰り返さない。
+		// 次にどこへ行くか（研究所）は、左上の目的（UBoarGadgetLabTutorialComponent）が示す。
 		Tutorial->RequestTutorial(BoarStage01Tutorial::CoinReward, FBoarTutorialCondition::CreateWeakLambda(this,
-			[WeakThis] { return WeakThis.IsValid() && WeakThis->HasSavedClearReward() && !WeakThis->IsCoinUsageKnown()
-				&& !WeakThis->IsLabGuideAvailable(); }));
+			[WeakThis] { return WeakThis.IsValid() && WeakThis->HasSavedClearReward() && !WeakThis->IsCoinUsageKnown(); }));
 		return;
 	}
 
@@ -470,7 +432,11 @@ void UBoarStage01TutorialComponent::RequestCoinUsage()
 	if (!bStageActive || IsCoinUsageKnown())
 		return;
 	if (UBoarTutorialComponent* Tutorial = GetTutorial())
-		Tutorial->RequestTutorial(BoarStage01Tutorial::CoinUsage);
+	{
+		TWeakObjectPtr<UBoarStage01TutorialComponent> WeakThis(this);
+		Tutorial->RequestTutorial(BoarStage01Tutorial::CoinReward, FBoarTutorialCondition::CreateWeakLambda(this,
+			[WeakThis] { return WeakThis.IsValid() && !WeakThis->IsCoinUsageKnown(); }));
+	}
 }
 
 void UBoarStage01TutorialComponent::UpdateApproachTimer()

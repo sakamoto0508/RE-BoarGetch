@@ -44,7 +44,7 @@ namespace Stage01TutorialTests
 	{
 		using namespace BoarStage01Tutorial;
 		return {OpenPause, EquipNet, LoadoutFocus, LoadoutFocusNet, LoadoutFocusSlot, UseNet, Controls, ApproachBoar, FirstCapture, CageDamage,
-			HealPickup, CoinUsage, CoinReward, LabGuide};
+			HealPickup, CoinReward};
 	}
 
 	/**
@@ -125,7 +125,7 @@ bool FBoarStage01TutorialCatalogTest::RunTest(const FString& Parameters)
 		if (!TestNotNull(*FString::Printf(TEXT("%s が1行だけある"), *Id.ToString()), Definition))
 			continue;
 		TestTrue(*FString::Printf(TEXT("%s は使える定義"), *Id.ToString()), Definition->IsUsable());
-		if (Id != CoinReward && Id != LabGuide)
+		if (Id != CoinReward)
 			TestTrue(*FString::Printf(TEXT("%s はStage 1だけ"), *Id.ToString()),
 				Definition->Scope == EBoarTutorialScope::Stage && Definition->ScopeId == FName(TEXT("Stage01")));
 	}
@@ -142,9 +142,7 @@ bool FBoarStage01TutorialCatalogTest::RunTest(const FString& Parameters)
 	const auto* Heal = Catalog->FindDefinition(HealPickup);
 	const auto* Coin = Catalog->FindDefinition(CoinReward);
 	const auto* Pause = Catalog->FindDefinition(OpenPause);
-	const auto* Usage = Catalog->FindDefinition(CoinUsage);
-	const auto* Lab = Catalog->FindDefinition(LabGuide);
-	if (!Equip || !Focus || !FocusNet || !FocusSlot || !Use || !Ctrl || !Approach || !Capture || !Cage || !Heal || !Coin || !Pause || !Usage || !Lab)
+	if (!Equip || !Focus || !FocusNet || !FocusSlot || !Use || !Ctrl || !Approach || !Capture || !Cage || !Heal || !Coin || !Pause)
 		return false;
 
 	TestTrue(TEXT("Pauseの開き方：研究所の通信・停止・実際のPause入力で完了（確認入力では閉じない）"),
@@ -154,15 +152,14 @@ bool FBoarStage01TutorialCatalogTest::RunTest(const FString& Parameters)
 		Pause->InputAction && Pause->InputAction->GetName() == TEXT("IA_Pause") && Pause->Message.ToString().Contains(TEXT("{Input}")));
 	TestTrue(TEXT("Pauseの開き方は装備の案内・アミの使い方より先、装備画面の強調より後"),
 		Pause->Priority > Equip->Priority && Pause->Priority > Use->Priority && Focus->Priority > Pause->Priority);
-	TestTrue(TEXT("コインの用途（フィールド）：止めない・時間で閉じる（5〜6秒）・Stage 1"),
-		Usage->Presentation == EBoarTutorialPresentation::Communication && !Usage->bPausesGameplay
-		&& Usage->Completion == EBoarTutorialCompletion::Timed && Usage->DisplayDuration >= 5.f && Usage->DisplayDuration <= 6.f);
-	TestTrue(TEXT("研究所の案内：止めない・時間で閉じる・Lobby（場所を問わない）"),
-		Lab->Presentation == EBoarTutorialPresentation::Communication && !Lab->bPausesGameplay
-		&& Lab->Completion == EBoarTutorialCompletion::Timed && Lab->Scope == EBoarTutorialScope::Anywhere);
-	for (const FBoarTutorialDefinition* Coins : {Usage, Lab, Coin})
-		TestFalse(*FString::Printf(TEXT("%s はレーダー・具体的なガチャメカに触れない"), *Coins->TutorialId.ToString()),
-			Coins->Message.ToString().Contains(TEXT("レーダー")));
+	TestTrue(TEXT("ギアチップの初回説明：止めない・時間で閉じる・場所を問わない（フィールドとLobbyで共通）"),
+		Coin->Presentation == EBoarTutorialPresentation::Communication && !Coin->bPausesGameplay
+		&& Coin->Completion == EBoarTutorialCompletion::Timed && Coin->DisplayDuration >= 5.f && Coin->DisplayDuration <= 8.f
+		&& Coin->Scope == EBoarTutorialScope::Anywhere);
+	TestTrue(TEXT("ギアチップの初回説明：専用の見出しとアイコン"), !Coin->Header.IsEmpty() && Coin->bAccentHeader && !Coin->HeaderIcon.IsNull());
+	TestFalse(TEXT("ギアチップの初回説明は具体的なガジェットに触れない"), Coin->Message.ToString().Contains(TEXT("レーダー")));
+	TestTrue(TEXT("以前の説明（CoinUsage・LabGuide）の行は残さない（IDは確認済みの判定だけに使う）"),
+		!Catalog->FindDefinition(CoinUsage) && !Catalog->FindDefinition(LabGuide));
 
 	// Pauseの入力表記は、本番の割り当て（IMC_Global）から解決する（ゲームパッドOPTIONS・キーボードはPauseのキー）。
 	if (const UInputMappingContext* Global = LoadObject<UInputMappingContext>(nullptr, TEXT("/Game/REBoarGetch/Input/IMC_Global.IMC_Global")))
@@ -451,19 +448,19 @@ bool FBoarStage01TutorialTest::RunTest(const FString& Parameters)
 	Stage01->CoinUsageDelay = 0.f;
 	TestFalse(TEXT("記録できない取得（IDなし）では出さない"), Mode->RecordSpecialCoin(NAME_None));
 	TickTimers(World);
-	TestFalse(TEXT("取得が成立しなければ説明しない"), Presenter->IsPresenting() || IsQueued(CoinUsage));
+	TestFalse(TEXT("取得が成立しなければ説明しない"), Presenter->IsPresenting() || IsQueued(CoinReward));
 	TestTrue(TEXT("取得の成立"), Mode->RecordSpecialCoin(TEXT("Stage01_Coin_Test")));
 	TestFalse(TEXT("取得の通知の途中では出さない"), Presenter->IsPresenting());
 	TickTimers(World);
-	TestEqual(TEXT("コインの用途の説明"), Tutorial->GetActiveTutorialId(), CoinUsage);
+	TestEqual(TEXT("コインの用途の説明"), Tutorial->GetActiveTutorialId(), CoinReward);
 	TestFalse(TEXT("コインの用途の説明は止めない"), IsPaused() || Flow->BlocksGameplayInput());
 	TestFalse(TEXT("説明しても未確定のコインを保存しない"), Instance->GetProgress()->SpecialCoinIds.Contains(TEXT("Stage01_Coin_Test")));
-	Presenter->TickPresentation(6.1f);
-	TestTrue(TEXT("時間で閉じて確認済み"), Instance->IsTutorialAcknowledged(CoinUsage) && !Presenter->IsPresenting());
+	Presenter->TickPresentation(8.1f);
+	TestTrue(TEXT("時間で閉じて確認済み"), Instance->IsTutorialAcknowledged(CoinReward) && !Presenter->IsPresenting());
 	TestFalse(TEXT("説明の確認を保存しても、未確定のコインは保存されない"), Instance->GetProgress()->SpecialCoinIds.Contains(TEXT("Stage01_Coin_Test")));
 	TestTrue(TEXT("2枚目の取得"), Mode->RecordSpecialCoin(TEXT("Stage01_Coin_Test2")));
 	TickTimers(World);
-	TestFalse(TEXT("用途の説明は繰り返さない"), Presenter->IsPresenting() || IsQueued(CoinUsage));
+	TestFalse(TEXT("用途の説明は繰り返さない"), Presenter->IsPresenting() || IsQueued(CoinReward));
 
 	// 接近：捕獲できるイノシシの近くで1回だけ。何体いても1件。
 	auto* BoarA = World->SpawnActor<ABoarBase>(FVector(300, 0, 0), FRotator::ZeroRotator, Spawn);
@@ -623,6 +620,13 @@ bool FBoarStage01TutorialScopeTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("保存済みの報酬で条件を満たす"), Stage01->HasSavedClearReward());
 	}
 
+	// Lobbyの判定：PIEの接頭辞が付いたPackage名でも同じLevelとして扱う（扱わないと、Clear後のLobbyで説明が出ない）。
+	const TSoftObjectPtr<UWorld> LobbyLevel(FSoftObjectPath(TEXT("/Game/Test/L_TestLobby.L_TestLobby")));
+	TestTrue(TEXT("製品のPackage名"), UBoarTutorialComponent::IsLevelPackage(TEXT("/Game/Test/L_TestLobby"), LobbyLevel));
+	TestTrue(TEXT("PIEのPackage名"), UBoarTutorialComponent::IsLevelPackage(TEXT("/Game/Test/UEDPIE_0_L_TestLobby"), LobbyLevel));
+	TestFalse(TEXT("別のLevel"), UBoarTutorialComponent::IsLevelPackage(TEXT("/Game/Test/UEDPIE_0_L_TestStage"), LobbyLevel));
+	TestFalse(TEXT("Levelが未設定"), UBoarTutorialComponent::IsLevelPackage(TEXT("/Game/Test/L_TestLobby"), TSoftObjectPtr<UWorld>()));
+
 	// Lobbyとして扱う場合：コインの説明だけを要求する（装備などStageの説明は出さない）。
 	Stage01->bStageActive = false;
 	Stage01->bLobbyActive = true;
@@ -631,26 +635,18 @@ bool FBoarStage01TutorialScopeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Lobbyではコインの説明を受け付ける"), Requested(CoinReward));
 	TestFalse(TEXT("LobbyではStageの説明を要求しない"), Requested(EquipNet) || Requested(OpenPause));
 
-	// 本番のガジェット一覧（アミのみ・初期解放）では、解放できるものが無い：研究所の案内は出さない（解放できると誤認させない）。
-	TestFalse(TEXT("解放できるガチャメカが無い"), Stage01->HasUnlockableGadget());
-	TestFalse(TEXT("解放できないときは研究所の案内を出さない"), Stage01->IsLabGuideAvailable() || Requested(LabGuide));
-
-	// フィールドで用途を説明済みなら、Lobbyで報酬コインの用途を繰り返さない。
+	// 解放できるガジェットがあっても、初回説明は同じ1つ（行き先は左上の目的が示し、通信では重ねない）。
 	PC->Tutorial->CancelAll(EBoarTutorialEndReason::Interrupted);
-	TestTrue(TEXT("フィールドの用途の説明を確認"), Instance->SaveTutorialAcknowledged(CoinUsage));
-	Stage01->EvaluateStandingRequests();
-	TestFalse(TEXT("用途を知っていれば報酬の用途を重ねない"), Requested(CoinReward));
-
-	// 保存済みのコインで解放できるガチャメカがある（ここではアミを未解放にして作る）：研究所の案内を出す。
 	TestTrue(TEXT("解放できる状態を保存"), Fixture.SaveWithLockedGadget(TEXT("Net")));
-	TestTrue(TEXT("解放できるガチャメカがある"), Stage01->HasUnlockableGadget());
 	Stage01->EvaluateStandingRequests();
-	TestTrue(TEXT("Clear保存後に解放できれば研究所の案内"), Requested(LabGuide));
-	TestFalse(TEXT("研究所の案内と報酬の用途を重ねない"), Requested(CoinReward));
-	TestTrue(TEXT("研究所の案内を確認"), Instance->SaveTutorialAcknowledged(LabGuide));
+	TestTrue(TEXT("解放できてもギアチップの初回説明を出す"), Requested(CoinReward));
+
+	// 以前の説明を確認した古いセーブには、共通の説明を出し直さない。
 	PC->Tutorial->CancelAll(EBoarTutorialEndReason::Interrupted);
+	TestTrue(TEXT("以前のフィールドの説明を確認済み"), Instance->SaveTutorialAcknowledged(CoinUsage));
 	Stage01->EvaluateStandingRequests();
-	TestFalse(TEXT("確認済みの研究所の案内は繰り返さない"), Requested(LabGuide) || Requested(CoinReward));
+	TestFalse(TEXT("用途を知っていれば繰り返さない"), Requested(CoinReward));
+	TestFalse(TEXT("古いIDから新しいIDをまとめて登録しない"), Instance->IsTutorialAcknowledged(CoinReward));
 	return true;
 }
 #endif

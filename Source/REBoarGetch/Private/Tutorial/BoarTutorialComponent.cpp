@@ -14,6 +14,13 @@ UBoarTutorialComponent::UBoarTutorialComponent()
 	PrimaryComponentTick.bCanEverTick = false;
 }
 
+bool UBoarTutorialComponent::IsLevelPackage(const FString& WorldPackageName, const TSoftObjectPtr<UWorld>& Level)
+{
+	// PIEではPackage名に接頭辞が付くため、外して短いLevel名で比べる（UWorld::GetMapNameは接頭辞を含むので使わない）。
+	return !Level.IsNull()
+		&& FPackageName::GetShortName(UWorld::RemovePIEPrefix(WorldPackageName)) == Level.ToSoftObjectPath().GetAssetName();
+}
+
 void UBoarTutorialComponent::BeginPlay()
 {
 	Super::BeginPlay();

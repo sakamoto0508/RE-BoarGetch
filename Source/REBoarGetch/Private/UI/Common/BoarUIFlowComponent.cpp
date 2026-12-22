@@ -9,6 +9,7 @@
 #include "Core/BoarFacilityGameMode.h"
 #include "UI/Menu/BoarPauseWidget.h"
 #include "UI/Facility/BoarLoadoutWidget.h"
+#include "UI/Facility/BoarLoadoutPresenter.h"
 #include "UI/Menu/BoarSettingsWidget.h"
 #include "UI/Menu/BoarControlsWidget.h"
 #include "UI/Common/BoarConfirmationWidget.h"
@@ -20,6 +21,7 @@
 #include "Engine/World.h"
 #include "Engine/LocalPlayer.h"
 #include "Tutorial/BoarTutorialPresenterComponent.h"
+#include "Tutorial/BoarGadgetLabTutorialComponent.h"
 
 ABoarPlayerController* UBoarUIFlowComponent::GetController() const
 {
@@ -82,6 +84,23 @@ bool UBoarUIFlowComponent::ReleasePause(EBoarPauseReason Reason, bool bKeepOnFai
 	return false;
 }
 
+namespace
+{
+	/** 装備画面のモードを、強調対象の名前に入れるモード名へ変換します。 */
+	FName GetLabModeFocusName(EBoarLabMode Mode)
+	{
+		switch (Mode)
+		{
+		case EBoarLabMode::Unlock:
+			return BoarTutorialFocusTarget::LabModeUnlock;
+		case EBoarLabMode::Test:
+			return BoarTutorialFocusTarget::LabModeTest;
+		default:
+			return BoarTutorialFocusTarget::LabModeEquip;
+		}
+	}
+}
+
 void UBoarUIFlowComponent::SetLoadoutFocusTargets(bool bRegister)
 {
 	auto* PC = GetController();
@@ -92,7 +111,9 @@ void UBoarUIFlowComponent::SetLoadoutFocusTargets(bool bRegister)
 	// 強調は「装備画面」だけでなく「選ぶべき1項目」も指す。候補を選ぶ段階ではガジェットごとの項目（例：アミ）、
 	// 候補を先に選んで装備先を待つ段階ではスロットの一覧を登録する。項目は表示（AddToViewport）後の今のものを使う。
 	TArray<TPair<FName, TWeakObjectPtr<UWidget>>> Current;
-	if (bRegister && Presenter && LoadoutWidget)
+	// 解放演出の表示中は強調を出さない（装備画面の項目も画面全体も対象から外す）。閉じた後の通知で登録し直す。
+	const bool bRevealing = LoadoutWidget && LoadoutWidget->IsUnlockRevealActive();
+	if (bRegister && !bRevealing && Presenter && LoadoutWidget)
 	{
 		FName PendingGadget;
 		if (UWidget* Slots = LoadoutWidget->GetPendingSlotsTarget(PendingGadget))
@@ -101,10 +122,20 @@ void UBoarUIFlowComponent::SetLoadoutFocusTargets(bool bRegister)
 		}
 		else
 		{
+			// Gadget Labでは同じ候補一覧が「装備する」「解放する」「Test対象に選ぶ」に使われるので、今のモードを名前に入れて見分ける。
+			EBoarLabMode LabMode = EBoarLabMode::Equip;
+			TArray<TPair<EBoarLabMode, UWidget*>> OtherModes;
+			const bool bLab = LoadoutWidget->GetLabModeTargets(LabMode, OtherModes);
+
 			TArray<TPair<FName, UWidget*>> Entries;
 			LoadoutWidget->GetCandidateEntries(Entries);
 			for (const TPair<FName, UWidget*>& Entry : Entries)
-				Current.Emplace(BoarTutorialFocusTarget::LoadoutGadget(Entry.Key), Entry.Value);
+				Current.Emplace(BoarTutorialFocusTarget::LoadoutLabGadget(GetLabModeFocusName(LabMode), Entry.Key), Entry.Value);
+
+			// 今のモード以外へ切り替える項目も登録し、「まず解放を選ぼう」のようにモードの切り替えから案内できるようにする。
+			if (bLab)
+				for (const TPair<EBoarLabMode, UWidget*>& Mode : OtherModes)
+					Current.Emplace(BoarTutorialFocusTarget::LoadoutLabMode(GetLabModeFocusName(Mode.Key)), Mode.Value);
 		}
 	}
 
@@ -129,15 +160,23 @@ void UBoarUIFlowComponent::SetLoadoutFocusTargets(bool bRegister)
 
 	if (bRegister)
 	{
-		Presenter->RegisterFocusTarget(BoarTutorialFocusTarget::LoadoutMenu, LoadoutWidget);
+		if (bRevealing)
+			Presenter->UnregisterFocusTarget(BoarTutorialFocusTarget::LoadoutMenu, LoadoutWidget);
+		else
+			Presenter->RegisterFocusTarget(BoarTutorialFocusTarget::LoadoutMenu, LoadoutWidget);
 		LoadoutWidget->OnTutorialTargetsChanged.AddUObject(this, &UBoarUIFlowComponent::RefreshLoadoutFocusTargets);
-		// 開いた直後の登録は呼び出し側がMenuの変化として通知する。画面の中での入れ替えはここで通知する。
-		if (bChanged)
+		// 開いた直後の登録は呼び出し側がMenuの変化として通知する。画面の中での入れ替え・解放演出の開閉はここで通知する。
+		if (bChanged || bRevealing != bLoadoutRevealHidden)
 			NotifyTutorialMenuChanged();
+		// 左上の目的は、解放演出を閉じてから次の段階へ進める。
+		if (bLoadoutRevealHidden && !bRevealing && PC->GadgetLabTutorial)
+			PC->GadgetLabTutorial->ReleaseObjectiveGuide();
+		bLoadoutRevealHidden = bRevealing;
 	}
 	else
 	{
 		Presenter->UnregisterFocusTarget(BoarTutorialFocusTarget::LoadoutMenu, LoadoutWidget);
+		bLoadoutRevealHidden = false;
 	}
 }
 
@@ -146,6 +185,9 @@ void UBoarUIFlowComponent::NotifyTutorialMenuChanged()
 	auto* PC = GetController();
 	if (PC && PC->TutorialPresenter)
 		PC->TutorialPresenter->HandleMenuStateChanged();
+	// 解放演出の途中でMenuごと閉じた場合・演出の無い構成でも、Menuを閉じれば目的を進める。
+	if (PC && PC->GadgetLabTutorial && !HasOpenMenu())
+		PC->GadgetLabTutorial->ReleaseObjectiveGuide();
 }
 
 bool UBoarUIFlowComponent::BeginTutorialPresentation(UUserWidget* Widget, bool bPauseGameplay, UInputMappingContext* ConfirmContext)
@@ -417,7 +459,11 @@ void UBoarUIFlowComponent::HandleMenuBack()
 	else if (SettingsWidget)
 		CloseSettingsMenu();
 	else if (LoadoutWidget)
-		CloseLoadoutMenu();
+	{
+		// 解放演出の表示中は、戻る入力は演出側（スキップ・確認）が受ける。装備画面ごと閉じない。
+		if (!LoadoutWidget->IsUnlockRevealActive())
+			CloseLoadoutMenu();
+	}
 	else
 		ResumeFromPause();
 }
@@ -876,6 +922,11 @@ void UBoarUIFlowComponent::OpenFacilityMenu(bool bArchive)
 			return;
 
 		LoadoutWidget->SetLabContext(true);
+		// 初見のTutorialが目的（解放・装備・Test対象の選択）を持っていれば、そのタブで開く。既定は装備。
+		const FName Purpose = PC->GadgetLabTutorial ? PC->GadgetLabTutorial->GetRequestedLoadoutMode() : NAME_None;
+		LoadoutWidget->SetInitialLabMode(Purpose == BoarTutorialFocusTarget::LabModeUnlock ? EBoarLabMode::Unlock
+				: Purpose == BoarTutorialFocusTarget::LabModeTest ? EBoarLabMode::Test
+				: EBoarLabMode::Equip);
 		LoadoutWidget->OnClosed.AddUniqueDynamic(this, &UBoarUIFlowComponent::CloseLoadoutMenu);
 		Menu = LoadoutWidget;
 	}

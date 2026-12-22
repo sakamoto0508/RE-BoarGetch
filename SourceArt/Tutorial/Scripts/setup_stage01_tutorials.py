@@ -28,7 +28,7 @@ S = unreal.BoarTutorialScope
 A = unreal.BoarTutorialConfirmAction
 
 # 優先度（大きいほど先）：緊急（檻の被弾）> 捕獲の結果 > 装備（Menu強調 > Pauseの開き方 > 案内）> アミの使い方 > 状況（接近・回復）
-# > 補足（コインの用途 > 研究所の案内 > 操作一覧・報酬コイン）。
+# > 補足（ギアチップの初回説明 > 操作一覧）。
 # 本文の {Input} は InputAction の現在の入力表記（ゲームパッド・キーボードの実際の割り当て）に置き換わる。
 # Stage終了・遷移はTutorial側が全件を取り下げるので、ここでの優先度より常に上になる。
 DEFINITIONS = [
@@ -42,33 +42,30 @@ DEFINITIONS = [
     dict(id='LoadoutFocusNet', presentation=P.MENU_FOCUS, priority=211, pause=False, completion=C.PRACTICE,
          focus='Loadout.Gadget.Net', message='アミを選ぼう'),
     dict(id='LoadoutFocus', presentation=P.MENU_FOCUS, priority=210, pause=False, completion=C.PRACTICE,
-         focus='Pause.Loadout', message='「ガチャメカ装備」からアミを装備しよう'),
+         focus='Pause.Loadout', message='「ガジェットギア装備」からアミを装備しよう'),
     # 確認入力（○・左クリック）ではなく、実際のPause入力でPause Menuが開いたら完了する停止型の実践。
     dict(id='OpenPause', presentation=P.COMMUNICATION, priority=205, pause=True, completion=C.PRACTICE,
          after=A.OPEN_PAUSE_MENU, action=IA_PAUSE,
          message='まずはイノシシを捕まえるための準備をしよう！\n{Input}を押してポーズメニューを開こう。'),
     dict(id='EquipNet', presentation=P.COMMUNICATION, priority=200, pause=True, completion=C.CONFIRM,
          after=A.OPEN_PAUSE_MENU,
-         message='まずはアミを装備しよう！ ポーズメニューからガチャメカの装備を変更できるぞ。'),
+         message='まずはアミを装備しよう！ ポーズメニューからガジェットギアの装備を変更できるぞ。'),
     dict(id='UseNet', presentation=P.CONTROL_GUIDE, priority=190, pause=True, completion=C.CONFIRM,
          action=IA_GADGET, message='アミを使う'),
     dict(id='ApproachBoar', presentation=P.CONTROL_GUIDE, priority=150, pause=True, completion=C.CONFIRM,
          action=IA_GADGET, message='イノシシにアミを使って捕まえよう！'),
     dict(id='HealPickup', presentation=P.COMMUNICATION, priority=120, pause=True, completion=C.CONFIRM,
          message='回復アイテムが出現したぞ！ 拾うとHPを回復できる。'),
-    # フィールドでコインを初めて拾ったとき（取得の成立後、発光・SEを見せてから）。
-    dict(id='CoinUsage', presentation=P.COMMUNICATION, priority=60, pause=False, completion=C.TIMED, duration=5.5,
-         message='スペシャルコインを見つけたな！\n集めたコインの枚数に応じて、研究所で新しいガチャメカを解放できるぞ！'),
     dict(id='Controls', presentation=P.COMMUNICATION, priority=50, pause=False, completion=C.TIMED, duration=4.5,
          message='操作方法を忘れたら、オプションの操作一覧で確認できるぞ！'),
-    # Lobbyで出す（Stage 1 Clearと報酬コインの保存が条件。どの施設で出すかはC++が決める）。
-    dict(id='CoinReward', presentation=P.COMMUNICATION, priority=50, pause=False, completion=C.TIMED, duration=5.0,
-         scope=S.ANYWHERE, message='スペシャルコインを集めると、新しいガチャメカを解放できるぞ！'),
-    # Lobbyで出す（Stage 1 Clearの保存と、保存済みのコインで実際に解放できるガチャメカがあることが条件。C++が判定する）。
-    dict(id='LabGuide', presentation=P.COMMUNICATION, priority=55, pause=False, completion=C.TIMED, duration=6.0,
-         scope=S.ANYWHERE,
-         message='ステージクリアおめでとう！\n手に入れたスペシャルコインで、新しいガチャメカを解放できるぞ。ガジェット研究所へ向かおう！'),
+    # ギアチップの初回説明。フィールドで初めて拾ったとき（発光・SEを見せてから）か、初回Clear報酬を保存してLobbyへ戻ったとき。
+    # どちらも同じIDで、先に出た方の1回だけ（いつ要求するかはC++が決める）。次にどこへ行くかは左上の目的（setup_objective_guide.py）が示す。
+    dict(id='CoinReward', presentation=P.COMMUNICATION, priority=60, pause=False, completion=C.TIMED, duration=7.0,
+         scope=S.ANYWHERE, header='ギアチップ獲得！', icon='/Game/REBoarGetch/UI/Result/T_Result_IconCoin',
+         message='ギアチップを集めると、ガジェットラボで\n新しいガジェットギアを解放できるぞ！\n解放してもギアチップは消費されないぞ。'),
 ]
+# 要求しなくなった説明。行は消すが、確認済みIDの判定はC++（IsCoinUsageKnown）に残る（綴りを別の説明へ使い回さない）。
+RETIRED = ('CoinUsage', 'LabGuide')
 
 rep = {'catalog': CATALOG, 'written': [], 'kept': []}
 
@@ -97,12 +94,20 @@ def make_definition(d):
     defn.set_editor_property('scope', scope)
     defn.set_editor_property('scope_id', STAGE_ID if scope == S.STAGE else 'None')
     defn.set_editor_property('focus_target_id', d.get('focus', 'None'))
+    if d.get('header'):
+        defn.set_editor_property('header', unreal.Text(d['header']))
+        defn.set_editor_property('accent_header', True)
+    if d.get('icon'):
+        icon = unreal.load_asset(d['icon'])
+        if icon is None:
+            raise SetupError('icon not found: ' + d['icon'])
+        defn.set_editor_property('header_icon', icon)
     return defn
 
 
 def same(a, b):
     keys = ('tutorial_id', 'presentation', 'message', 'input_action', 'priority', 'pauses_gameplay', 'after_confirm',
-            'completion', 'display_duration', 'scope', 'scope_id', 'focus_target_id')
+            'completion', 'display_duration', 'scope', 'scope_id', 'focus_target_id', 'header', 'accent_header', 'header_icon')
     return all(str(a.get_editor_property(k)) == str(b.get_editor_property(k)) for k in keys)
 
 
@@ -116,6 +121,9 @@ def main():
     result, placed, changed = [], set(), False
     for row in current:
         rid = str(row.get_editor_property('tutorial_id'))
+        if rid in [PREFIX + r for r in RETIRED]:
+            changed = True
+            continue
         if rid in wanted:
             if rid in placed:
                 changed = True  # 重複行は1行にまとめる

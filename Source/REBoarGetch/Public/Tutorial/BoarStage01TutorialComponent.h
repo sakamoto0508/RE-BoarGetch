@@ -31,11 +31,14 @@ namespace BoarStage01Tutorial
 	inline const FName FirstCapture(TEXT("Tutorial.Stage01.FirstCapture"));
 	inline const FName CageDamage(TEXT("Tutorial.Stage01.CageDamage"));
 	inline const FName HealPickup(TEXT("Tutorial.Stage01.HealPickup"));
-	/** Lobbyで、保存済みの初回Clear報酬コインの用途を説明します（研究所の案内を出さないとき）。 */
+	/**
+	 * ギアチップの初回説明。フィールドで拾ったとき・初回Clear報酬を保存してLobbyへ戻ったときの、どちらからも同じIDで要求します。
+	 * 確認済みは取得経路ごとに分けません（先に出た方の1回だけ）。
+	 */
 	inline const FName CoinReward(TEXT("Tutorial.Stage01.CoinReward"));
-	/** フィールドでコインを初めて拾ったときの用途の説明。 */
+	/** 以前フィールドの取得で使っていた説明のID。今は要求せず、確認済みの古いセーブを「説明済み」とみなすためだけに残します。 */
 	inline const FName CoinUsage(TEXT("Tutorial.Stage01.CoinUsage"));
-	/** Stage 1 Clear保存後のLobbyで、実際に解放できるガチャメカがあるときの研究所への案内（コインの用途も含む）。 */
+	/** 以前Lobbyで出していた研究所への案内のID。行き先は左上の目的が示すので今は要求せず、上と同じ理由で残します。 */
 	inline const FName LabGuide(TEXT("Tutorial.Stage01.LabGuide"));
 }
 
@@ -83,12 +86,8 @@ public:
 
 	/** Pause入力そのものを教える必要があるか（Pause操作の実践が未完了で、Pauseから装備する説明も確認していない）。 */
 	bool IsPauseGuideNeeded() const;
-	/** コインの用途を説明済みか（フィールドの説明・Lobbyの報酬の説明・研究所の案内のどれかを確認済み）。 */
+	/** ギアチップの用途を説明済みか（共通の初回説明、または以前の2つの説明のどれかを確認済み）。 */
 	bool IsCoinUsageKnown() const;
-	/** 保存済みの進行で、Catalogのガチャメカのうち今すぐ研究所で解放できるものがあるか。 */
-	bool HasUnlockableGadget() const;
-	/** 研究所への案内を出せるか（このStageのClearが保存済み・解放できるガチャメカがある・案内が未確認）。 */
-	bool IsLabGuideAvailable() const;
 
 	/** アミが手元の装備枠にあるか（保存の成否は問いません）。 */
 	bool IsNetEquipped() const;
@@ -111,6 +110,8 @@ protected:
 private:
 	friend class FBoarStage01TutorialTest;
 	friend class FBoarStage01TutorialScopeTest;
+	friend class FBoarObjectiveGuideTest;
+	friend class FBoarLobbyDetectionTest;
 
 	ABoarPlayerController* GetController() const;
 	UBoarTutorialComponent* GetTutorial() const;

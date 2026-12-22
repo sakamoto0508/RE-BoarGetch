@@ -507,11 +507,12 @@ void ABoarPlayerCharacter::SwitchGadgetSlot(int32 SlotIndex)
 	if (GadgetComponent == nullptr || !CanSwitchGadgetSlot())
 		return;
 
+	// 同じSlot・範囲外・選べないSlot（試用の一時装備の空き）では装備が変わらないため、何もしない（Hold使用も継続する）。
+	if (!GadgetComponent->WouldSwitchChangeGadget(SlotIndex))
+		return;
+
 	if (bIsGadgetInUse)
 	{
-		// 同じSlot・範囲外の指定では装備が変わらないため、Hold使用を終了させずに継続する。
-		if (!GadgetComponent->WouldSwitchChangeGadget(SlotIndex))
-			return;
 		// CanSwitchGadgetSlotによりここへ来るのはHold使用中だけ。ボタンを離した時と同じ通常終了経路で
 		// 演出停止・使用状態解除・既存のCooldown開始を一度だけ行ってから切り替える。
 		// 後続のUnequipGadget→InterruptGadgetUseは使用中フラグが下りているため重複しない。

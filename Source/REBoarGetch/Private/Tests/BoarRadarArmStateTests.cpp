@@ -3,6 +3,7 @@
 #include "Animation/AnimSequenceBase.h"
 #include "Animation/BoarPlayerAnimInstance.h"
 #include "Animation/BoarRadarArmState.h"
+#include "Components/SkeletalMeshComponent.h"
 
 // FBoarRadarArmState はWorldもActorも使わないため、「構えたいか」と経過時間を渡して段階と腕の高さだけを確かめる。
 // 時間は Raise 0.18秒・Lower 0.22秒（制作したアニメーションの長さ）で計算する。
@@ -135,7 +136,9 @@ bool FBoarPlayerAnimInstanceRadarTest::RunTest(const FString& Parameters)
 {
 	using namespace BoarRadarArmStateTests;
 
-	UBoarPlayerAnimInstance* Anim = NewObject<UBoarPlayerAnimInstance>();
+	// AnimInstanceはSkeletalMeshComponentの中にしか作れない（ClassWithin）。Outerを省くとUObjectのensureで失敗する。
+	USkeletalMeshComponent* MeshOuter = NewObject<USkeletalMeshComponent>();
+	UBoarPlayerAnimInstance* Anim = NewObject<UBoarPlayerAnimInstance>(MeshOuter);
 	Anim->RadarGripAnimation = LoadRadarAnimation(TEXT("A_Player_Radar_Grip"));
 	Anim->RadarRaiseAnimation = LoadRadarAnimation(TEXT("A_Player_Radar_Raise"));
 	Anim->RadarHoldAnimation = LoadRadarAnimation(TEXT("A_Player_Radar_HoldLoop"));

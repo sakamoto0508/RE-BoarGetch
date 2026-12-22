@@ -19,6 +19,8 @@ public:
 	void Setup(int32 InIndex, const FText& Text, bool bSelected = false);
 	void FocusEntry();
 	void SetAvailable(bool bAvailable);
+	/** 見た目だけを「条件未達成」にします（暗い文字とLockの印）。決定とフォーカスはそのままできます（理由を詳細欄で読めるように）。 */
+	void SetLockedLook(bool bLocked);
 	void UseCompactLabRow();
 	// 決定とフォーカスを別々に通知し、親画面で変更とプレビューを分けられるようにします。
 	/** この項目が決定されたことを親画面へ通知する。 */
@@ -46,7 +48,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Bindings")
 	FName LockedIndicatorWidgetName;
 
-	/** Gadget Labの一覧行の高さ（px）。 */
+	/** 装備画面の一覧行（タブ・スロット・候補）の高さ（px）。UseCompactLabRowで使います。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Layout", meta = (ClampMin = "1"))
 	float CompactLabRowHeight = 52.f;
 
@@ -66,6 +68,8 @@ private:
 	bool bEntrySelected = false;
 	/** 装備・解放操作の候補として有効か。 */
 	bool bEntryAvailable = true;
+	/** 決定はできるが、条件未達成として暗く表示するか。 */
+	bool bLockedLook = false;
 
 	/** 未解放の項目を示すWidget。 */
 	UPROPERTY(Transient)

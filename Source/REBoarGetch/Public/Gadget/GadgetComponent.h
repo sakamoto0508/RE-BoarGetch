@@ -111,6 +111,12 @@ public:
 	 */
 	bool WouldSwitchChangeGadget(int32 SlotIndex) const;
 
+	/**
+	 * 指定スロットを選べるかを返します。通常の装備では空のスロットも選べます（素手になる）。
+	 * 施設の試用（一時装備）は試す対象だけを並べた固定構成なので、空のスロットは選べません。
+	 */
+	bool IsSlotSelectable(int32 SlotIndex) const;
+
 	/** スロット内容または選択中スロットが変わったときに通知します。 */
 	UPROPERTY(BlueprintAssignable, Category = "Gadget")
 	FOnGadgetLoadoutChanged OnGadgetLoadoutChanged;

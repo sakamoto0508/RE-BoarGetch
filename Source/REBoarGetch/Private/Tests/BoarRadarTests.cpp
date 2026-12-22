@@ -278,6 +278,8 @@ bool FBoarRadarGadgetTest::RunTest(const FString& Parameters)
 		Timers.Tick(DeltaSeconds);
 	};
 	TickTimers(0.0f);
+	// FTimerManagerは期限を「超えた」Tickで呼ぶ。探知間隔ちょうどの刻みでは呼ばれないTickが混じるため、間隔より長く進める。
+	const float ScanStep = Radar->ScanInterval * 1.5f;
 
 	TestTrue(TEXT("Hold型"), Radar->GetUseStyle() == EGadgetUseStyle::Hold);
 	TestTrue(TEXT("使用中も移動できる"), Radar->CanMoveWhileUsing());
@@ -297,7 +299,7 @@ bool FBoarRadarGadgetTest::RunTest(const FString& Parameters)
 	UCaptureComponent* FarCapture = Far->FindComponentByClass<UCaptureComponent>();
 	if (TestNotNull(TEXT("Farの捕獲Component"), FarCapture) && TestTrue(TEXT("Farを捕獲状態にする"), FarCapture->Capture(nullptr)))
 	{
-		TickTimers(0.1f);
+		TickTimers(ScanStep);
 		TestTrue(TEXT("捕獲済みでも未収容なら探知対象"), ABoarRadarGadget::IsDetectableBoar(Far));
 		TestTrue(TEXT("未収容のFarを保つ"), Radar->GetDetectedTarget() == Far);
 
@@ -305,7 +307,7 @@ bool FBoarRadarGadgetTest::RunTest(const FString& Parameters)
 		Cage->CollectBoar(Far);
 		TestTrue(TEXT("檻が収容を報告する"), Cage->IsBoarHoused(Far));
 		TestFalse(TEXT("収容個体は探知対象外"), ABoarRadarGadget::IsDetectableBoar(Far));
-		TickTimers(0.1f);
+		TickTimers(ScanStep);
 		TestTrue(TEXT("収容後はすぐNearへ"), Radar->GetDetectedTarget() == Near);
 		TestEqual(TEXT("背後5mの強度"), Radar->GetSignalStrength(), (1.0f - 500.0f / 4000.0f) * 0.3f, Tolerance);
 
@@ -314,22 +316,22 @@ bool FBoarRadarGadgetTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("破壊で収容が解除される"), Cage->IsBoarHoused(Far));
 		TestTrue(TEXT("解放された個体は探知対象"), ABoarRadarGadget::IsDetectableBoar(Far));
 		for (int32 Step = 0; Step < 10; ++Step)
-			TickTimers(0.1f);
+			TickTimers(ScanStep);
 		TestTrue(TEXT("解放後、強く反応するFarへ戻る"), Radar->GetDetectedTarget() == Far);
 	}
 
 	// 5) 破棄・非表示の個体は追跡しない。
 	Far->Destroy();
-	TickTimers(0.1f);
+	TickTimers(ScanStep);
 	TestTrue(TEXT("破棄された対象からNearへ"), Radar->GetDetectedTarget() == Near);
 	Near->SetActorHiddenInGame(true);
 	TestFalse(TEXT("位置を追えない（非表示）個体は対象外"), ABoarRadarGadget::IsDetectableBoar(Near));
-	TickTimers(0.1f);
+	TickTimers(ScanStep);
 	TestNull(TEXT("候補がいなければ対象なし"), Radar->GetDetectedTarget());
 	TestEqual(TEXT("候補がいなければ強度0"), Radar->GetSignalStrength(), 0.0f);
 	TestTrue(TEXT("対象がいなくても使用中は探知を続ける"), Radar->IsRadarActive());
 	Near->SetActorHiddenInGame(false);
-	TickTimers(0.1f);
+	TickTimers(ScanStep);
 	TestTrue(TEXT("再表示で再び探知"), Radar->GetDetectedTarget() == Near);
 
 	// 6) 使用終了でTimer・対象・強度を初期化する。重複した終了でも不正な状態にならない。
@@ -349,10 +351,12 @@ bool FBoarRadarGadgetTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("連続使用できる"), Radar->IsRadarActive() && Radar->GetDetectedTarget() == Near);
 
 	// 8) 使用中にActorが破棄されてもTimerを残さない。
+	// 検証用Worldの Actor は初期化されていないため、Destroy は EndPlay を呼ばない。本番の破棄と同じく先に EndPlay を通す。
 	const FTimerHandle Handle = Radar->ScanTimerHandle;
+	Radar->EndPlay(EEndPlayReason::Destroyed);
 	Radar->Destroy();
 	TestFalse(TEXT("破棄でTimerを止める"), Timers.TimerExists(Handle));
-	TickTimers(0.1f);
+	TickTimers(ScanStep);
 	return true;
 }
 
@@ -478,7 +482,7 @@ bool FBoarRadarHoldLifecycleTest::RunTest(const FString& Parameters)
 		Player->TickHoldUseFacing(1.0f / 60.0f);
 	TestEqual(TEXT("最終的にカメラのYawへ合う"), static_cast<float>(Player->GetActorRotation().Yaw), 90.0f, 1.0f);
 	TestEqual(TEXT("カメラのPitchで身体を傾けない"), static_cast<float>(Player->GetActorRotation().Pitch), 0.0f, 0.01f);
-	TickTimers(0.1f);
+	TickTimers(Used->ScanInterval * 1.5f);
 	TestTrue(TEXT("探知方向は身体の正面（+Xのボアは真横になる）"), Used->GetSignal().DirectionFactor < 0.7f);
 	PC->GadgetCompleted();
 	Player->SetActorRotation(FRotator::ZeroRotator);

@@ -88,6 +88,11 @@ public:
 	bool HasQueuedRequests() const { return !Queue.IsEmpty(); }
 	/** Catalogの定義。表示待ち・表示中の項目の扱い（Pause入力での実践完了など）を表示側が判断するために使います。 */
 	const FBoarTutorialDefinition* FindTutorialDefinition(FName TutorialId) const { return FindDefinition(TutorialId); }
+	/** 全チュートリアルの定義（未設定ならnullptr）。左上の目的の文言を引くためにも使います。 */
+	const UBoarTutorialCatalog* GetCatalog() const { return Catalog; }
+
+	/** WorldのPackage名（PIEでは UEDPIE_0_ などの接頭辞が付く）が、指定のLevelを指すか。Levelの判定は必ずこれを通す。 */
+	static bool IsLevelPackage(const FString& WorldPackageName, const TSoftObjectPtr<UWorld>& Level);
 
 #if !UE_BUILD_SHIPPING
 	/**
@@ -106,6 +111,7 @@ private:
 	friend class FBoarTutorialPresenterTest;
 	friend class FBoarStage01TutorialTest;
 	friend class FBoarStage01TutorialScopeTest;
+	friend class FBoarObjectiveGuideTest;
 
 	/** 表示待ちの1件。表示の直前に条件を確かめ直すため、要求時の条件も持ちます。 */
 	struct FQueuedRequest

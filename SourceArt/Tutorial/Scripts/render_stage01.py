@@ -42,8 +42,6 @@ SHOTS = [
     ('7_CageDamage_kbm', 'CageDamage', 'kbm'),
     ('8_HealPickup_pad', 'HealPickup', 'pad'),
     ('9_CoinReward', 'CoinReward', 'kbm'),
-    ('10_CoinUsage', 'CoinUsage', 'kbm'),
-    ('11_LabGuide', 'LabGuide', 'kbm'),
 ]
 
 rep = {'shots': {}}
@@ -127,7 +125,10 @@ def main():
 
         w = L.create_verification_widget(cls)
         L.render_widget_to_png(w, unreal.Vector2D(1920, 1080), tmp, DT, 1, BACKGROUND, 1.0)
-        if not L.show_verification_tutorial(w, kind, msg, key, confirm, mouse, confirmable, pauses, None, 'None'):
+        # 見出し・アイコンを持つ通信（ギアチップの初回説明）は、定義をそのまま渡して描く。
+        shown = L.show_verification_communication(w, d) if str(d.get_editor_property('header')) else \
+            L.show_verification_tutorial(w, kind, msg, key, confirm, mouse, confirmable, pauses, None, 'None')
+        if not shown:
             unreal.log_error('[Stage01Render] show failed: ' + name)
             continue
         render(w, name)

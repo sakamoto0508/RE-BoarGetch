@@ -25,8 +25,20 @@ public:
 	 */
 	const FBoarTutorialDefinition* FindDefinition(FName TutorialId) const;
 
+	/**
+	 * 施設の左上に出す「今の目的」の文言（段階ごとに1行）。どの段階を示すかは進行から毎回決め（BoarObjectiveGuide::Evaluate）、
+	 * ここには文言だけを置きます。行の無い段階は施設の元の表示のままです。
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tutorial|Objective", meta = (TitleProperty = "Objective"))
+	TArray<FBoarObjectiveGuideText> ObjectiveGuides;
+
+	/** 段階の文言を返します。無い・重複・Titleが空ならnullptr（元の表示のまま）。 */
+	const FBoarObjectiveGuideText* FindObjectiveGuide(EBoarObjectiveGuide Objective) const;
+
 	/** 定義一覧の誤りを人が読める文で集めます（空ID・重複ID・文言なし・時間経過型の時間なし）。Editorに依存しないのでテストからも使えます。 */
 	static void CollectDefinitionErrors(const TArray<FBoarTutorialDefinition>& InDefinitions, TArray<FText>& OutErrors);
+	/** 目的の文言の誤り（None・重複・Title空）を集めます。 */
+	static void CollectObjectiveGuideErrors(const TArray<FBoarObjectiveGuideText>& InGuides, TArray<FText>& OutErrors);
 
 #if WITH_EDITOR
 	virtual EDataValidationResult IsDataValid(class FDataValidationContext& Context) const override;

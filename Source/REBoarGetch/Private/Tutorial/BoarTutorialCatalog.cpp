@@ -35,6 +35,54 @@ const FBoarTutorialDefinition* UBoarTutorialCatalog::FindDefinition(FName Tutori
 	return Found;
 }
 
+EBoarObjectiveGuide BoarObjectiveGuide::Evaluate(const FBoarObjectiveGuideState& State)
+{
+	// 済んだ段階を順に飛ばし、残っている最初の一歩を示す。どの段階も行き先を制限しない（Stage 2へは先に進める）。
+	if (!State.bFirstStageCleared)
+		return EBoarObjectiveGuide::GoToFirstStage;
+
+	// 案内するガジェットが構成に無ければ、レーダーの段階を飛ばして次のStageだけを示す。
+	if (State.bRadarAvailable)
+	{
+		if (!State.bRadarUnlocked)
+		{
+			// 足りないときに解放を求めない。次のStageへ挑んだ後も、解放の目的は残す（集めた結果で解放できるようになる）。
+			if (!State.bRadarUnlockable)
+				return EBoarObjectiveGuide::CollectGearChips;
+			return State.bInGadgetLab ? EBoarObjectiveGuide::UnlockRadar : EBoarObjectiveGuide::GoToGadgetLab;
+		}
+
+		// 試用まで済んでいれば、装備していなくても戻らない（旧Saveの進み方・後から外した場合）。
+		if (!State.bRadarTrialCompleted)
+		{
+			if (!State.bRadarEquipDone)
+				return EBoarObjectiveGuide::EquipRadar;
+			return State.bRadarTestSelected ? EBoarObjectiveGuide::StartRadarTrial : EBoarObjectiveGuide::SelectRadarTrial;
+		}
+	}
+
+	return State.bNextStageReached ? EBoarObjectiveGuide::None : EBoarObjectiveGuide::GoToNextStage;
+}
+
+const FBoarObjectiveGuideText* UBoarTutorialCatalog::FindObjectiveGuide(EBoarObjectiveGuide Objective) const
+{
+	if (Objective == EBoarObjectiveGuide::None)
+		return nullptr;
+
+	// 定義と同じく、同じ段階が2行あればどちらの文言か決められないので出さない（Data Validationで報告）。
+	const FBoarObjectiveGuideText* Found = nullptr;
+	for (const FBoarObjectiveGuideText& Entry : ObjectiveGuides)
+	{
+		if (Entry.Objective != Objective)
+			continue;
+		if (Found)
+			return nullptr;
+		Found = &Entry;
+	}
+
+	return Found && !Found->Title.IsEmptyOrWhitespace() ? Found : nullptr;
+}
+
 void UBoarTutorialCatalog::CollectDefinitionErrors(const TArray<FBoarTutorialDefinition>& InDefinitions, TArray<FText>& OutErrors)
 {
 	TSet<FName> Seen;
@@ -83,6 +131,28 @@ void UBoarTutorialCatalog::CollectDefinitionErrors(const TArray<FBoarTutorialDef
 	}
 }
 
+void UBoarTutorialCatalog::CollectObjectiveGuideErrors(const TArray<FBoarObjectiveGuideText>& InGuides, TArray<FText>& OutErrors)
+{
+	const UEnum* Enum = StaticEnum<EBoarObjectiveGuide>();
+	TSet<EBoarObjectiveGuide> Seen;
+	for (const FBoarObjectiveGuideText& Entry : InGuides)
+	{
+		const FText Name = Enum ? Enum->GetDisplayNameTextByValue(static_cast<int64>(Entry.Objective)) : FText::AsNumber(static_cast<int32>(Entry.Objective));
+		if (Entry.Objective == EBoarObjectiveGuide::None)
+		{
+			OutErrors.Add(NSLOCTEXT("BoarTutorial", "ObjectiveNone", "目的の文言に、段階が None の行があります（None は元の表示に戻す段階で、文言を持ちません）。"));
+			continue;
+		}
+
+		bool bAlreadySeen = false;
+		Seen.Add(Entry.Objective, &bAlreadySeen);
+		if (bAlreadySeen)
+			OutErrors.Add(FText::Format(NSLOCTEXT("BoarTutorial", "ObjectiveDuplicate", "目的の文言 {0} が重複しています。1行にしてください。"), Name));
+		if (Entry.Title.IsEmptyOrWhitespace())
+			OutErrors.Add(FText::Format(NSLOCTEXT("BoarTutorial", "ObjectiveNoTitle", "目的の文言 {0} の Title が空です。"), Name));
+	}
+}
+
 #if WITH_EDITOR
 EDataValidationResult UBoarTutorialCatalog::IsDataValid(FDataValidationContext& Context) const
 {
@@ -90,6 +160,7 @@ EDataValidationResult UBoarTutorialCatalog::IsDataValid(FDataValidationContext& 
 
 	TArray<FText> Errors;
 	CollectDefinitionErrors(Definitions, Errors);
+	CollectObjectiveGuideErrors(ObjectiveGuides, Errors);
 	for (const FText& Error : Errors)
 		Context.AddError(Error);
 

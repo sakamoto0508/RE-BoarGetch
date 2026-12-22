@@ -126,7 +126,7 @@ bool FStageSelectPresenterTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Cleared flag"), Data.bCleared);
 	TestEqual(TEXT("Clear status"), Data.Status.ToString(), FString(TEXT("CLEAR")));
 	TestEqual(TEXT("Deduplicated stage-local coin and boar progress"), Data.Progress.ToString(),
-		FString(TEXT("特別コイン：1 / 2\n図鑑：1 / 2")));
+		FString(TEXT("ギアチップ：1 / 2\n図鑑：1 / 2")));
 	TestTrue(TEXT("Empty entry display name uses stage ID"), Data.EntryLabel.ToString().StartsWith(TEXT("S1\n")));
 	TestTrue(TEXT("Detail display name retains original empty text"), Data.DisplayName.IsEmpty());
 	TestEqual(TEXT("Capture target kept independent of collection count"), Data.TargetCaptureCount, 4);
@@ -137,7 +137,7 @@ bool FStageSelectPresenterTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Missing level status takes priority"), Presenter->GetSelectedStage().Status.ToString(),
 		FString(TEXT("出発先未登録")));
 	TestEqual(TEXT("Legacy/no-individual stage progress"), Presenter->GetSelectedStage().Progress.ToString(),
-		FString(TEXT("特別コイン：0 / 0\n図鑑：個体データ未登録")));
+		FString(TEXT("ギアチップ：0 / 0\n図鑑：個体データ未登録")));
 	UGameplayStatics::SaveGameToMemory(Save, After);
 	TestTrue(TEXT("Selection and view-data reads leave save byte-identical"), Before == After);
 

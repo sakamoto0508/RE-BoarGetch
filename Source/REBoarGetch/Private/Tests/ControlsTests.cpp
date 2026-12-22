@@ -4,6 +4,7 @@
 #include "Components/Button.h"
 #include "Core/BoarGameInstance.h"
 #include "Engine/Engine.h"
+#include "Engine/LocalPlayer.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerState.h"
 #include "InputAction.h"
@@ -22,6 +23,7 @@ namespace ControlsTests
 {
 	const TCHAR* ControlsWidgetPath = TEXT("/Game/REBoarGetch/BP/WBP/Menu/WBP_Controls_CRT.WBP_Controls_CRT_C");
 	const TCHAR* SettingsWidgetPath = TEXT("/Game/REBoarGetch/BP/WBP/Menu/WBP_Settings_CRT.WBP_Settings_CRT_C");
+	const TCHAR* PauseMenuWidgetPath = TEXT("/Game/REBoarGetch/BP/WBP/Menu/WBP_PauseMenu_CRT.WBP_PauseMenu_CRT_C");
 
 	/** Axis2Dの移動と同じ割り当て：上はSwizzle、下はSwizzle＋Negate、左はNegate、右はそのまま。 */
 	void MapDirection(UInputMappingContext* Context, const UInputAction* Action, const FKey& Key, int32 Direction)
@@ -63,6 +65,8 @@ bool FBoarControlsLabelTest::RunTest(const FString& Parameters)
 
 	// 移動：WASDと矢印キー（Swizzle・Negateで方向を持つ割り当て）を「W」だけにせず、まとめて表記する。
 	auto* Move = NewObject<UInputAction>();
+	// 本番のIA_MoveはAxis2D。方向別の表記はAxis2DのActionにだけ付く（既定のBooleanでは方向なしのキーとして並ぶ）。
+	Move->ValueType = EInputActionValueType::Axis2D;
 	MapDirection(Context, Move, EKeys::W, 0);
 	MapDirection(Context, Move, EKeys::S, 2);
 	MapDirection(Context, Move, EKeys::A, 1);
@@ -219,6 +223,9 @@ bool FBoarControlsMenuFlowTest::RunTest(const FString& Parameters)
 	using namespace ControlsTests;
 	// 検証用の世界には画面（Game Viewport）が無く、Widgetを画面へ足すたびに警告が出る。
 	AddExpectedMessage(TEXT("No game viewport was found"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 0);
+	// 画面に出ていないWidgetは、入力モードのFocus先に渡した時に初めてSlateが作られ、その時点ではFocusを受けられない
+	// （PauseMenuをUIFlowに登録しないためUI Onlyになり、Engineがエラーを出す）。本番では画面へ足した時に作られている。
+	AddExpectedError(TEXT("Attempting to focus Non-Focusable widget"), EAutomationExpectedErrorFlags::Contains, 0);
 
 	// Widgetの作成にはGameInstanceが要る。セーブ・設定ファイルには書き込まない（Widgetは画面に出ないため構築・破棄されない）。
 	auto* Instance = NewObject<UBoarGameInstance>(GEngine);
@@ -242,16 +249,29 @@ bool FBoarControlsMenuFlowTest::RunTest(const FString& Parameters)
 	PC->InitPlayerState();
 	PC->SetAsLocalPlayerController();
 	PC->SetPawn(Pawn);
+	// CreateWidget(PC)はPlayerが付いたControllerにしか作らない。画面（Viewport）は無いまま、LocalPlayerだけを付ける。
+	ULocalPlayer* LocalPlayer = NewObject<ULocalPlayer>(GEngine);
+	LocalPlayer->PlayerController = PC;
+	PC->Player = LocalPlayer;
+	ON_SCOPE_EXIT
+	{
+		PC->Player = nullptr;
+		LocalPlayer->PlayerController = nullptr;
+	};
 	UBoarUIFlowComponent* Flow = PC->GetUIFlow();
 	PC->SettingsWidgetClass = LoadClass<UBoarSettingsWidget>(nullptr, SettingsWidgetPath);
 	PC->ControlsWidgetClass = LoadClass<UBoarControlsWidget>(nullptr, ControlsWidgetPath);
-	if (!TestTrue(TEXT("UIFlowとWidgetの設定"), Flow && PC->SettingsWidgetClass && PC->ControlsWidgetClass))
+	UClass* PauseMenuClass = LoadClass<UUserWidget>(nullptr, PauseMenuWidgetPath);
+	if (!TestTrue(TEXT("UIFlowとWidgetの設定"), Flow && PC->SettingsWidgetClass && PC->ControlsWidgetClass && PauseMenuClass))
 		return false;
 	ON_SCOPE_EXIT { if (UGameplayStatics::IsGamePaused(PC)) PC->SetPause(false); };
 
-	// Pause中（Pause Menuの停止理由を持つ）に、Pauseの代わりの親から設定画面を開く。
+	// Pause中（Pause Menuの停止理由を持つ）に、Pause Menuを親として設定画面を開く。
+	// （UUserWidgetはAbstractで作れないため、本番のPause Menuを親に使う。UIFlowには登録しない）
 	TestTrue(TEXT("Pause"), Flow->AcquirePause(EBoarPauseReason::PauseMenu));
-	auto* PauseMenu = CreateWidget<UUserWidget>(PC, UUserWidget::StaticClass());
+	auto* PauseMenu = CreateWidget<UUserWidget>(PC, PauseMenuClass);
+	if (!TestNotNull(TEXT("親のPause Menu"), PauseMenu))
+		return false;
 	PauseMenu->SetVisibility(ESlateVisibility::Visible);
 	Flow->OpenSettingsMenu(PauseMenu, nullptr);
 	UBoarSettingsWidget* Settings = Flow->SettingsWidget;
@@ -292,9 +312,11 @@ bool FBoarControlsMenuFlowTest::RunTest(const FString& Parameters)
 	if (!TestNotNull(TEXT("もう一度開く"), Second))
 		return false;
 	TestFalse(TEXT("今度はキーボードのタブ"), Second->IsShowingGamepad());
-	Second->RequestClose();
+	// 画面の無いこのWorldでは、入力モード用に一時的に作られたSlateがすぐ破棄され、NativeDestructで操作一覧が非表示扱いになる
+	// （RequestCloseは非表示の画面からは通知しない）。そのためWidgetの戻るの通知（OnClosed）を直接送る。
+	Second->OnClosed.Broadcast();
 	TestFalse(TEXT("Widgetの戻るで閉じる"), Flow->IsControlsOpen());
-	Second->RequestClose();
+	Second->OnClosed.Broadcast();
 	TestTrue(TEXT("閉じた後の戻るは設定画面を閉じない"), Flow->SettingsWidget == Settings);
 
 	// 操作一覧を開いたまま設定画面を閉じても、操作一覧を残さない。

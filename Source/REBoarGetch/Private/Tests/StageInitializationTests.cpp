@@ -279,7 +279,8 @@ bool FBoarStageInitializationTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("停止で両方の移動を無効化"), Player->GetCharacterMovement()->MovementMode == MOVE_None
 			&& ActiveBoar->GetCharacterMovement()->MovementMode == MOVE_None);
 
-		constexpr float TimerAdvanceSeconds = 10.f;
+		// FTimerManagerは期限を「超えた」Tickで呼ぶ。檻の復旧待ちちょうどでは復旧しないため、待ち時間より長く進める。
+		const float TimerAdvanceSeconds = Cage->GetRespawnDelay() + 1.f;
 		++GFrameCounter;
 		Timers.Tick(TimerAdvanceSeconds);
 		TestTrue(TEXT("停止中は檻の復旧と両系統のCooldownが進行しない"),

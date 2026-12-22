@@ -173,18 +173,22 @@ def back_button(wbp, frame_class, frame_name, new_name, label):
 
 
 # ---------------------------------------------------------------- Lobby
+OBJECTIVE_SIZE = (650, 164)
+
+
 def build_lobby_hud():
     wbp = C.duplicate(W + 'WBP_LobbyHUD', W + 'WBP_LobbyHUD_CRT')
     # 小さなパネルなので外枠を細めにし、文字はすべて内側の暗い画面（外周の線から10px以上内側）に収める。
     terminal_panel(wbp, 'ObjectiveHologram', bezel=240)
-    C.layout(wbp, 'ObjectiveHologram', (0, 0), (480, 164))
-    C.text(wbp, 'LobbyLabel', None, 12, LABEL, 'ExtraBold', C.LEFT, shadow=False, pos=(42, 32), box=(400, 20))
-    C.text(wbp, 'ObjectiveText', None, 24, WHITE, 'ExtraBold', C.LEFT, shadow=True, pos=(42, 54), box=(400, 38))
-    C.text(wbp, 'ObjectiveHint', None, 15, SUB, 'Medium', C.LEFT, shadow=False, pos=(42, 100), box=(400, 26))
-    C.overlay(wbp, 'ObjectiveCRTOverlay', 'ObjectivePanel', (0, 0), (480, 164), mask=tex('T_CRT_TerminalPanel'), intensity=0.8)
+    # 目的の文は進行に合わせて実行時に替わる（文言はDA_TutorialCatalogのObjectiveGuides）。最も長い文が1行に収まる幅にする。
+    C.layout(wbp, 'ObjectiveHologram', (0, 0), OBJECTIVE_SIZE)
+    C.text(wbp, 'LobbyLabel', None, 12, LABEL, 'ExtraBold', C.LEFT, shadow=False, pos=(42, 32), box=(566, 20))
+    C.text(wbp, 'ObjectiveText', None, 23, WHITE, 'ExtraBold', C.LEFT, shadow=True, pos=(42, 54), box=(566, 38))
+    C.text(wbp, 'ObjectiveHint', None, 15, SUB, 'Medium', C.LEFT, shadow=False, pos=(42, 100), box=(566, 26))
+    C.overlay(wbp, 'ObjectiveCRTOverlay', 'ObjectivePanel', (0, 0), OBJECTIVE_SIZE, mask=tex('T_CRT_TerminalPanel'), intensity=0.8)
     # 施設内を歩く間ずっと出る表示なので、受信の乱れは表示した瞬間だけ・弱めに。
     C.screen(wbp, 'ObjectivePanel', 'ObjectiveScreen', show=SIGNAL.TRANSITION, duration=0.5, distortion=0.6)
-    C.layout(wbp, 'ObjectiveScreen', (40, 40), (480, 164))
+    C.layout(wbp, 'ObjectiveScreen', (40, 40), OBJECTIVE_SIZE)
     C.compile_and_save(wbp)
 
 

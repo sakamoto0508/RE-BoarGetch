@@ -382,8 +382,9 @@ void UBoarLobbyWidget::StepStage(int32 Direction)
 	if (bStepped)
 	{
 		// チャンネル切替の演出は選択の結果を表すだけで、選択や入力を待たせない。
+		// 表示開始の強い乱れ（Transition）は使わず、軽い信号変化と発光だけにする。
 		// 連打したときはScreen側が最短間隔で受け付けを絞り、乱れを積み重ねない。
-		PlayCRTSignals(ChannelSignalScreenNames, EBoarCRTSignal::Transition, false);
+		PlayCRTSignals(ChannelSignalScreenNames, EBoarCRTSignal::Focus, false);
 		PlayCRTGlows(ChannelGlowNames, EBoarCRTSignal::Focus);
 		if (UBoarCRTImage* Arrow = ResolveLobbyWidget<UBoarCRTImage>(WidgetTree, Direction < 0 ? PreviousArrowGlowName : NextArrowGlowName))
 			Arrow->PlaySignalGlow(EBoarCRTSignal::Focus);

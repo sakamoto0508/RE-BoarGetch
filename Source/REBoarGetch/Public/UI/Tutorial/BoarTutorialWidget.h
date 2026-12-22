@@ -6,8 +6,10 @@
 #include "UI/CRT/BoarCRTFeedbackLibrary.h"
 #include "BoarTutorialWidget.generated.h"
 
+class UImage;
 class UPanelWidget;
 class UTextBlock;
+class UTexture2D;
 
 /** 説明がクリックされた通知（停止型で画面をクリック）。閉じてよいかの判断と終了通知は表示側（Presenter）が行います。 */
 DECLARE_MULTICAST_DELEGATE(FOnBoarTutorialConfirmClicked);
@@ -44,9 +46,12 @@ struct REBOARGETCH_API FBoarTutorialFxSettings
 	/** 出現・終了の水平ノイズの振れ幅（Slate単位）。0で揺らさない。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fx", meta = (ClampMin = "0.0", ClampMax = "40.0"))
 	float NoiseOffset = 7.f;
-	/** 出現・終了でCRT Screenへ送る信号演出の強さ（水平Glitch・RGB分離。CRTの設定がOFFなら出ません）。 */
+	/** 出現でCRT Screenへ送る信号演出の強さ（水平Glitch・RGB分離。CRTの設定がOFFなら出ません）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fx", meta = (ClampMin = "0.0", ClampMax = "2.0"))
 	float SignalStrength = 0.8f;
+	/** 終了でCRT Screenへ送る信号演出の強さ。強い乱れは通信の開始だけにするため、出現より弱くします。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fx", meta = (ClampMin = "0.0", ClampMax = "2.0"))
+	float OutroSignalStrength = 0.35f;
 	/** 表示中の枠の輝度の揺らぎ（0〜1）。本文は揺らしません。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fx", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float FrameFlicker = 0.14f;
@@ -93,6 +98,8 @@ struct FBoarTutorialWidgetContent
 	FText HeaderOverride;
 	/** 達成通知として、Bの見出しを成功色（アンバー）にします。 */
 	bool bSuccessAccent = false;
+	/** Bの見出しの左のアイコンの差し替え（例：ギアチップ）。空ならWBPの通信アイコン。 */
+	TWeakObjectPtr<UTexture2D> HeaderIcon;
 };
 
 /**
@@ -132,6 +139,8 @@ public:
 	const FText& GetInputLabel() const { return InputLabel; }
 	const FText& GetConfirmLabel() const { return ConfirmLabel; }
 	bool IsHiding() const { return bHiding; }
+	/** Bの見出しのアイコンを知らせの絵に差し替えているか（テスト・確認用）。 */
+	bool IsHeaderIconReplaced() const { return bHeaderIconReplaced; }
 	/** 強調の対象の表示判定で、Viewportにあることを求めるか（Viewportの無いオフスクリーン撮影・自動テストではfalse）。 */
 	void SetFocusRequiresViewport(bool bRequire) { bFocusRequiresViewport = bRequire; }
 
@@ -178,6 +187,12 @@ protected:
 	/** Bの見出し（LAB SUPPORT）。 */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> CommunicationHeaderText;
+	/** Bの見出しの左のアイコン。変数でない部品なら CommunicationHeaderIconName の名前で探します。 */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> CommunicationHeaderIcon;
+	/** CommunicationHeaderIconを変数にしていないWBPで、見出しの左のアイコンを探す名前。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Tutorial")
+	FName CommunicationHeaderIconName = TEXT("CommSignalIcon");
 	/** Bの本文。 */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> CommunicationMessageText;
@@ -283,6 +298,8 @@ private:
 	/** 枠と吹き出しを、対象の現在の位置へ合わせます。対象が見えなければ隠します。 */
 	void UpdateFocusLayout(const FGeometry& MyGeometry);
 	void ApplyLabels();
+	/** Bの見出しの左のアイコンを差し替えます（nullptrならWBPの絵・色に戻す）。 */
+	void ApplyHeaderIcon(UTexture2D* Icon);
 	/** 見せ方に合わせて、非停止型のBを小さくします。 */
 	void ApplyCompactLayout(bool bCompact);
 	FFrameParts FindFrameParts(const TCHAR* Prefix) const;
@@ -292,7 +309,7 @@ private:
 	void ApplyFocusFx();
 	float GetHideDuration() const;
 	/** 出現・終了の短い信号演出（水平Glitch・RGB分離）をCRT Screenへ送ります。 */
-	void PlaySignal();
+	void PlaySignal(float Strength);
 
 	EBoarTutorialPresentation Presentation = EBoarTutorialPresentation::Communication;
 	FText InputLabel;
@@ -317,6 +334,10 @@ private:
 	bool bShown = false;
 	/** WBPで設定したBの見出しの色（達成通知で成功色にした後、通常の通信で戻すため）。 */
 	TOptional<FSlateColor> DefaultHeaderColor;
+	/** WBPの見出しの左のアイコンの絵と色（知らせのアイコンにした後、通常の通信で戻すため）。 */
+	TOptional<FSlateBrush> DefaultHeaderIconBrush;
+	FLinearColor DefaultHeaderIconColor = FLinearColor::White;
+	bool bHeaderIconReplaced = false;
 	bool bHiding = false;
 	bool bFocusRequiresViewport = true;
 };

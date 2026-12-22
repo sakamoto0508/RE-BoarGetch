@@ -142,6 +142,26 @@ void AHubPortal::BeginPlay()
 	}
 }
 
+bool AHubPortal::SetGuideHighlighted(bool bHighlighted)
+{
+	static const FName GuideHighlightTag(TEXT("PortalGuideHighlight"));
+	bool bHasGuide = false;
+	for (UActorComponent* Component : GetComponentsByTag(USceneComponent::StaticClass(), GuideHighlightTag))
+	{
+		// 目印は見た目だけの部品。当たり判定・影は配置時の設定のまま変えない。
+		Cast<USceneComponent>(Component)->SetVisibility(bHighlighted, true);
+		bHasGuide = true;
+	}
+	return bHasGuide;
+}
+
+USceneComponent* AHubPortal::GetGuideMarkerAnchor() const
+{
+	static const FName GuideMarkerTag(TEXT("PortalGuideMarker"));
+	USceneComponent* Anchor = FindComponentByTag<USceneComponent>(GuideMarkerTag);
+	return Anchor ? Anchor : GetRootComponent();
+}
+
 bool AHubPortal::CanInteract(const APlayerController* Controller) const
 {
 	// 手前の入力型Portalが起動を拒否しても、奥の施設に同じ入力を渡さない。遷移先はActivateで検証する。
@@ -338,6 +358,20 @@ EDataValidationResult AHubPortal::IsDataValid(FDataValidationContext& Context) c
 		Context.AddError(FText::FromString(FString::Printf(TEXT("%s: 有効な遷移先 Level が設定されていません"), *GetActorNameOrLabel())));
 		Result = EDataValidationResult::Invalid;
 	}
+
+	// 移動用Portalは体が触れた時点で遷移する作りで統一している。Interact必須のままだと画面に操作の案内が出ないため、
+	// 触れても遷移せず帰れなくなる（たまたまTrigger内でInteractを押したときだけ遷移する）。
+	if (Action == EHubPortalAction::Travel && !IsTemplate() && bRequiresInteraction)
+		Context.AddWarning(FText::FromString(FString::Printf(
+			TEXT("%s: 移動用PortalがInteract必須（Requires Interaction）になっています。触れても遷移せず、操作の案内も出ません。他の移動用Portalと同じくオフにしてください"),
+			*GetActorNameOrLabel())));
+
+	// Test Portalの案内文（SELECT GADGET TO TEST / TEST : 名前）はTestLabelの文字として出す。BPのTestSignは既定で非表示のため、
+	// 配置したPortalにTestLabelが無いと案内文がプレイヤーに見えない。
+	if (Action == EHubPortalAction::GadgetTest && !IsTemplate() && !TestLabel)
+		Context.AddWarning(FText::FromString(FString::Printf(
+			TEXT("%s: TestLabelが未設定のため、Test対象の案内文が表示されません（FacilitySignのMirrorTextSourceと組で設定してください）"),
+			*GetActorNameOrLabel())));
 
 	return Result;
 }

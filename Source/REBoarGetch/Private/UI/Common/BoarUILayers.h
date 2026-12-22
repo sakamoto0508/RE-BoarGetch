@@ -30,6 +30,9 @@ namespace BoarUILayer
 	/** Stage終了画面（Result・GameOver）。メニューと同じ高さで、同時には開かない。 */
 	constexpr int32 EndScreen = 100;
 
+	/** Gadget Labの解放演出（研究所の装備画面＝Menuの上に出すモーダル）。 */
+	constexpr int32 UnlockReveal = 105;
+
 	/** Lobbyへ戻る確認ダイアログ（Pauseの上に出す）。 */
 	constexpr int32 Confirmation = 110;
 
@@ -65,7 +68,8 @@ static_assert(BoarUILayer::Presentation < BoarUILayer::Tutorial && BoarUILayer::
 static_assert(BoarInputPriority::UI < BoarInputPriority::TutorialConfirm, "Tutorialの確認入力はUI操作より優先します");
 static_assert(BoarUILayer::HUD < BoarUILayer::Presentation && BoarUILayer::Presentation < BoarUILayer::PauseMenu
 	&& BoarUILayer::PauseMenu < BoarUILayer::Loadout && BoarUILayer::Loadout < BoarUILayer::Menu
-	&& BoarUILayer::Menu < BoarUILayer::Confirmation && BoarUILayer::Confirmation < BoarUILayer::Encyclopedia,
+	&& BoarUILayer::Menu < BoarUILayer::UnlockReveal && BoarUILayer::UnlockReveal < BoarUILayer::Confirmation
+	&& BoarUILayer::Confirmation < BoarUILayer::Encyclopedia,
 	"BoarUILayerの前後関係が崩れています");
 static_assert(BoarInputPriority::Default < BoarInputPriority::Global && BoarInputPriority::Global < BoarInputPriority::Facility
 	&& BoarInputPriority::Facility < BoarInputPriority::UI, "BoarInputPriorityの優先順が崩れています");

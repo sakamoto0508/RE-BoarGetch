@@ -7,6 +7,7 @@
 #include "Core/BoarGameMode.h"
 #include "EnhancedInputComponent.h"
 #include "Engine/GameInstance.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "InputAction.h"
@@ -493,7 +494,15 @@ void UBoarTutorialPresenterComponent::HandlePresentationRequested(const FBoarTut
 	Content.bConfirmable = bConfirmable;
 	Content.bDimBackground = bPause;
 	Content.FocusTarget = FocusTarget;
+	// 入手の知らせなどは、見出し・アイコンを定義の内容へ差し替える（空ならWBPの LAB SUPPORT と通信アイコン）。
+	if (Definition.Presentation == EBoarTutorialPresentation::Communication)
+	{
+		Content.HeaderOverride = Definition.Header;
+		Content.bSuccessAccent = Definition.bAccentHeader;
+		Content.HeaderIcon = Definition.HeaderIcon.LoadSynchronous();
+	}
 	NewWidget->ShowPresentation(Content);
+	UE_LOG(LogREBoarGetch, Log, TEXT("[Tutorial] %s を表示しました。"), *Definition.TutorialId.ToString());
 
 	// 研究所からの通信だけ、受信の合図に短い通信SEを鳴らす（Pause中も鳴るUI音として再生）。
 	if (Definition.Presentation == EBoarTutorialPresentation::Communication)

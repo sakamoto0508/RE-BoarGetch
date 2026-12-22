@@ -23,18 +23,27 @@ namespace
 UBoarCRTSettings::UBoarCRTSettings()
 {
 	// 既定値はHUDで比較した値。最終値はDefaultGame.iniとEditorで調整する。
+	// 通常時の横ずれは乱れた行だけに掛け、文字全体は揺らさない。
+	NormalNoise.RGBSplitIntensity = 3.f;
+	NormalNoise.BaseSplitRatio = 0.f;
+	NormalNoise.GlitchIntensity = 9.f;
+	NormalNoise.GlitchAmount = 0.14f;
+	NormalNoise.GlitchLineHeight = 9.f;
+
 	Focus.Duration = 0.35f;
 	Focus.bUseRetainer = false;
 	Focus.NoiseBoost = 0.25f;
 	Focus.FlickerIntensity = 0.f;
 	Focus.GlowIntensity = 1.f;
 
-	Transition.Duration = 0.45f;
+	// 強い乱れを約0.1秒見せ、残りの約0.3秒で通常の質感へ落ち着かせる。
+	Transition.Duration = 0.42f;
+	Transition.HoldDuration = 0.1f;
 	Transition.bUseRetainer = true;
-	Transition.RGBSplitIntensity = 3.f;
-	Transition.GlitchIntensity = 14.f;
+	Transition.RGBSplitIntensity = 6.f;
+	Transition.GlitchIntensity = 30.f;
 	Transition.GlitchAmount = 0.35f;
-	Transition.NoiseBoost = 0.7f;
+	Transition.NoiseBoost = 1.f;
 	Transition.FlickerIntensity = 0.35f;
 	Transition.GlowIntensity = 0.f;
 

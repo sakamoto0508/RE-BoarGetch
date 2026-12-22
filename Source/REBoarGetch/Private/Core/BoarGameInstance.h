@@ -132,6 +132,11 @@ public:
 private:
 	friend class UBoarGadgetSubsystem;
 	friend class FBoarGadgetProgressTest;
+	friend class FBoarLoadoutTabsTest;
+	friend class FBoarGadgetPortraitPresenterTest;
+	friend class FBoarGadgetUnlockRevealTest;
+	friend class FBoarGadgetHologramDisplayTest;
+	friend class FBoarObjectiveGuideTest;
 	friend class FBoarHubPortalGadgetLabelTest;
 	friend class FBoarProgressResetTest;
 	friend class FBoarProgressResetFailureTest;

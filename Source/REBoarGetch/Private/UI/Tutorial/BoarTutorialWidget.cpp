@@ -2,8 +2,10 @@
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/Image.h"
 #include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
+#include "Engine/Texture2D.h"
 #include "UI/CRT/BoarCRTFeedbackLibrary.h"
 #include "UI/CRT/BoarCRTScreen.h"
 
@@ -116,6 +118,7 @@ void UBoarTutorialWidget::ShowPresentation(const FBoarTutorialWidgetContent& Con
 			DefaultHeaderColor = CommunicationHeaderText->GetColorAndOpacity();
 		CommunicationHeaderText->SetColorAndOpacity(Content.bSuccessAccent ? SuccessHeaderColor : DefaultHeaderColor.GetValue());
 	}
+	ApplyHeaderIcon(Content.HeaderIcon.Get());
 
 	// 非停止型の通信は、移動中の視界を塞がないよう小さくする（停止型は読みやすい大きさのまま）。
 	ApplyCompactLayout(Presentation == EBoarTutorialPresentation::Communication && !Content.bDimBackground);
@@ -130,7 +133,7 @@ void UBoarTutorialWidget::ShowPresentation(const FBoarTutorialWidgetContent& Con
 
 	// 最初の描画から出現演出の状態で描く（1フレームだけ完成形が見えることがない）。
 	TickFx(0.f);
-	PlaySignal();
+	PlaySignal(Fx.SignalStrength);
 }
 
 void UBoarTutorialWidget::ApplyCompactLayout(bool bCompact)
@@ -148,6 +151,36 @@ void UBoarTutorialWidget::ApplyCompactLayout(bool bCompact)
 	Font.Size = bCompact ? FMath::Min(CompactMessageSize, DefaultMessageSize) : DefaultMessageSize;
 	CommunicationMessageText->SetFont(Font);
 	CommunicationMessageText->SetWrapTextAt(bCompact && DefaultMessageWrap > 0.f ? FMath::Min(CompactMessageWrap, DefaultMessageWrap) : DefaultMessageWrap);
+}
+
+void UBoarTutorialWidget::ApplyHeaderIcon(UTexture2D* Icon)
+{
+	// 見出しの左の通信アイコン（WBPの部品）を、知らせの内容に合わせて差し替える。WBPの絵・色は最初に覚えて、通常の通信で戻す。
+	UImage* HeaderIcon = CommunicationHeaderIcon ? CommunicationHeaderIcon.Get()
+		: (WidgetTree ? Cast<UImage>(WidgetTree->FindWidget(CommunicationHeaderIconName)) : nullptr);
+	if (!HeaderIcon)
+		return;
+
+	if (!DefaultHeaderIconBrush.IsSet())
+	{
+		DefaultHeaderIconBrush = HeaderIcon->GetBrush();
+		DefaultHeaderIconColor = HeaderIcon->GetColorAndOpacity();
+	}
+
+	if (Icon)
+	{
+		// 絵そのものの色で見せる（通信アイコンのシアンの色を掛けない）。大きさはWBPのアイコンの枠に合わせる。
+		FSlateBrush Brush = DefaultHeaderIconBrush.GetValue();
+		Brush.SetResourceObject(Icon);
+		HeaderIcon->SetBrush(Brush);
+		HeaderIcon->SetColorAndOpacity(FLinearColor::White);
+	}
+	else
+	{
+		HeaderIcon->SetBrush(DefaultHeaderIconBrush.GetValue());
+		HeaderIcon->SetColorAndOpacity(DefaultHeaderIconColor);
+	}
+	bHeaderIconReplaced = Icon != nullptr;
 }
 
 void UBoarTutorialWidget::SetMessage(const FText& Message)
@@ -211,22 +244,22 @@ void UBoarTutorialWidget::HidePresentation(EBoarTutorialHideStyle Style)
 	PhaseAge = 0.f;
 	RippleAge = 0.f;
 	if (Style != EBoarTutorialHideStyle::Abort)
-		PlaySignal();
+		PlaySignal(Fx.OutroSignalStrength);
 
 	if (!bShown || GetHideDuration() <= 0.f)
 		RemoveFromParent();
 }
 
-void UBoarTutorialWidget::PlaySignal()
+void UBoarTutorialWidget::PlaySignal(float Strength)
 {
 	// 出現・終了だけ、CRT Screenへ短い水平Glitch・RGB分離を送る（読む間は送らない）。CRTの設定がOFFなら何も出ない。
-	if (!WidgetTree || Fx.SignalStrength <= 0.f)
+	if (!WidgetTree || Strength <= 0.f)
 		return;
 
-	WidgetTree->ForEachWidget([this](UWidget* Candidate)
+	WidgetTree->ForEachWidget([Strength, this](UWidget* Candidate)
 	{
 		if (auto* Screen = Cast<UBoarCRTScreen>(Candidate); Screen && Screen->FeedbackTags.Contains(SignalFeedbackTag) && Screen->IsVisible())
-			Screen->PlaySignal(Screen->FeedbackSignal, Fx.SignalStrength);
+			Screen->PlaySignal(Screen->FeedbackSignal, Strength);
 	});
 }
 

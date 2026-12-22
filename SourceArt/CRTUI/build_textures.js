@@ -251,7 +251,34 @@ const warningIcon = icon(`<path d="M 24 6 L 44 41 L 4 41 Z" fill="#fff" stroke="
 const checkIcon = icon(`<circle cx="24" cy="24" r="18" fill="none" stroke="#fff" stroke-width="4.5"/>
   <path d="M 15 25 L 22 32 L 34 17" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`);
 
+// ---- 目的地マーカー：黄色のピン（先端が目的地を指す）と、画面外の方向を示す右向きの矢印。 ----
+const PNW = 176, PNH = 208;
+const markerPin = (() => {
+  const cx = 88, cy = 84, R = 62;
+  const shape = `M ${cx} ${PNH - 14} L ${cx - 47} ${cy + 41} A ${R} ${R} 0 1 1 ${cx + 47} ${cy + 41} Z`;
+  // 工具（歯車とレンチ）でガジェットの施設を示す。文字に頼らず他の目印と見分けられる形にする。
+  const teeth = Array.from({ length: 8 }, (_, i) => `<rect x="${cx - 7}" y="${cy - 36}" width="14" height="14" rx="2" transform="rotate(${i * 45} ${cx} ${cy})"/>`).join('');
+  return page(PNW, PNH, `<svg width="${PNW}" height="${PNH}" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ffb01e"/></linearGradient>
+    <filter id="g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter>
+  </defs>
+  <path d="${shape}" fill="none" stroke="#ffa200" stroke-width="12" opacity="0.7" filter="url(#g)"/>
+  <path d="${shape}" fill="url(#f)" stroke="#071627" stroke-width="7" stroke-linejoin="round"/>
+  <circle cx="${cx}" cy="${cy}" r="47" fill="#071a30" stroke="#3fd8f6" stroke-width="3"/>
+  <g fill="#ffd65a">${teeth}<circle cx="${cx}" cy="${cy}" r="26"/></g>
+  <circle cx="${cx}" cy="${cy}" r="11" fill="#071a30"/>
+</svg>`);
+})();
+const markerArrow = page(96, 96, `<svg width="96" height="96" xmlns="http://www.w3.org/2000/svg">
+  <defs><filter id="g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter></defs>
+  <path d="M 24 14 L 80 48 L 24 82 L 38 48 Z" fill="#ffa200" opacity="0.7" filter="url(#g)"/>
+  <path d="M 24 14 L 80 48 L 24 82 L 38 48 Z" fill="#ffd040" stroke="#071627" stroke-width="6" stroke-linejoin="round"/>
+</svg>`);
+
 const parts = {
+  T_CRT_MarkerPin: [PNW, PNH, markerPin],
+  T_CRT_MarkerArrow: [96, 96, markerArrow],
   T_CRT_IconCheck: [96, 96, checkIcon],
   T_CRT_OptionsButton: [OB, OB, optionsButton(false)],
   T_CRT_OptionsButtonSelected: [OB, OB, optionsButton(true)],

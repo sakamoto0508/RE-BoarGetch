@@ -14,6 +14,7 @@
 #include "Player/Camera/BoarGameplayCameraComponent.h"
 #include "Gadget/GadgetComponent.h"
 #include "Core/BoarGameMode.h"
+#include "Core/BoarFacilityGameMode.h"
 #include "Player/BoarPlayerCharacter.h"
 #include "Stage/StageConfig.h"
 #include "UI/Gameplay/BoarHUDWidget.h"
@@ -35,6 +36,7 @@
 #include "Tutorial/BoarTutorialComponent.h"
 #include "Tutorial/BoarTutorialPresenterComponent.h"
 #include "Tutorial/BoarStage01TutorialComponent.h"
+#include "Tutorial/BoarGadgetLabTutorialComponent.h"
 
 ABoarPlayerController::ABoarPlayerController()
 {
@@ -50,6 +52,7 @@ ABoarPlayerController::ABoarPlayerController()
 	Tutorial = CreateDefaultSubobject<UBoarTutorialComponent>(TEXT("Tutorial"));
 	TutorialPresenter = CreateDefaultSubobject<UBoarTutorialPresenterComponent>(TEXT("TutorialPresenter"));
 	Stage01Tutorial = CreateDefaultSubobject<UBoarStage01TutorialComponent>(TEXT("Stage01Tutorial"));
+	GadgetLabTutorial = CreateDefaultSubobject<UBoarGadgetLabTutorialComponent>(TEXT("GadgetLabTutorial"));
 }
 
 void ABoarPlayerController::BeginPlay()
@@ -285,7 +288,18 @@ void ABoarPlayerController::CreatePlayerHUD()
 	if (!IsLocalController() || !HUDPresenter)
 		return;
 
-	HUDPresenter->CreateHUD(PlayerHUDWidgetClass, GetBoarCharacter());
+	const UWorld* World = GetWorld();
+	HUDPresenter->CreateHUD(SelectHUDWidgetClass(World ? World->GetAuthGameMode() : nullptr,
+		PlayerHUDWidgetClass, GadgetTestHUDWidgetClass), GetBoarCharacter());
+}
+
+TSubclassOf<UBoarHUDWidget> ABoarPlayerController::SelectHUDWidgetClass(const AGameModeBase* GameMode,
+	TSubclassOf<UBoarHUDWidget> PlayerHUDClass, TSubclassOf<UBoarHUDWidget> GadgetTestHUDClass)
+{
+	// 試用の装備は施設のGameModeが一時装備として渡す。HUDは装備の内容を持たず、どのHUDで見せるかだけを決める。
+	const ABoarFacilityGameMode* Facility = Cast<ABoarFacilityGameMode>(GameMode);
+	const bool bGadgetTest = Facility && Facility->bGadgetTest && Facility->HasTestLoadout();
+	return bGadgetTest && GadgetTestHUDClass ? GadgetTestHUDClass : PlayerHUDClass;
 }
 
 void ABoarPlayerController::HandleStageCleared(const FStageRunData& Run, int32 TargetCount, bool bSaveSucceeded)
@@ -434,6 +448,21 @@ TSoftObjectPtr<UWorld> ABoarPlayerController::GetLobbyLevel() const
 	}
 
 	return Destination;
+}
+
+bool ABoarPlayerController::IsInLobbyLevel() const
+{
+	const UWorld* World = GetWorld();
+	const AGameModeBase* GameMode = World ? World->GetAuthGameMode() : nullptr;
+	if (!GameMode || GameMode->IsA<ABoarGameMode>())
+		return false;
+
+	const auto* Facility = Cast<ABoarFacilityGameMode>(GameMode);
+	if (Facility && (Facility->bArchive || Facility->bGadgetTest))
+		return false;
+
+	// 復帰先の代替（GameDefaultMap＝Title）をLobbyとみなさないよう、設定済みのLobbyLevelだけで比べる。
+	return UBoarTutorialComponent::IsLevelPackage(World->GetOutermost()->GetName(), LobbyLevel);
 }
 
 void ABoarPlayerController::SetStageInputBlocked(bool bBlocked)
@@ -905,8 +934,15 @@ void ABoarPlayerController::InteractWithFacility()
 	}
 
 	// 実行先でLevel遷移やActor破棄が起こり得るため、実行後は候補に触れない。
-	if (IsValid(Nearest) && IsValid(this) && IsValid(PlayerPawn) && GetPawn() == PlayerPawn)
-		CastChecked<IBoarInteractable>(Nearest)->Interact(this);
+	if (!IsValid(Nearest) || !IsValid(this) || !IsValid(PlayerPawn) || GetPawn() != PlayerPawn)
+		return;
+
+	// 受理された（Menuが開いた・遷移を始めた）ときだけ通知する。範囲外・遷移中などで拒否された入力は操作の成功にしない。
+	const bool bMenuBefore = UIFlow && UIFlow->HasOpenMenu();
+	const bool bTravelBefore = IsLevelTransitionRequested();
+	CastChecked<IBoarInteractable>(Nearest)->Interact(this);
+	if (IsValid(this) && ((!bMenuBefore && UIFlow && UIFlow->HasOpenMenu()) || (!bTravelBefore && IsLevelTransitionRequested())))
+		OnFacilityInteractionAccepted.Broadcast();
 }
 
 void ABoarPlayerController::OpenArchiveDisplaySelection()

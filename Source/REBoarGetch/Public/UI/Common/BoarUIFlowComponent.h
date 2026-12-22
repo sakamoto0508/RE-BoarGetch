@@ -132,6 +132,7 @@ class REBOARGETCH_API UBoarUIFlowComponent : public UActorComponent
 	friend class FBoarTutorialPauseTest;
 	friend class FBoarTutorialPresenterTest;
 	friend class FBoarStage01TutorialTest;
+	friend class FBoarObjectiveGuideTest;
 	friend class FBoarControlsMenuFlowTest;
 
 	/** 現在取得している停止理由。 */
@@ -224,6 +225,8 @@ class REBOARGETCH_API UBoarUIFlowComponent : public UActorComponent
 	TObjectPtr<UBoarLoadoutWidget> LoadoutWidget;
 	/** 装備画面の項目として強調対象へ登録中のもの（作り直された古い項目を確実に外すため）。 */
 	TArray<TPair<FName, TWeakObjectPtr<UWidget>>> LoadoutItemTargets;
+	/** 解放演出の表示中で、装備画面を強調対象から外しているか。 */
+	bool bLoadoutRevealHidden = false;
 
 	/** 現在開いているポーズ画面。 */
 	UPROPERTY(Transient)

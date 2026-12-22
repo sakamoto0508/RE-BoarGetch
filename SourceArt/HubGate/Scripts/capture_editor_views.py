@@ -1,6 +1,6 @@
 """Editor-viewport screenshots from fixed cameras (no PIE). Saves no assets.
 UnrealEditor.exe REBoarGetch.uproject -ExecutePythonScript=<this> -unattended -nosplash -RenderOffscreen -Windowed
-  -ResX=1600 -ResY=900 -NoSound -HubCapLevel=/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign -HubCapTag=before [-HubCapSet=archive|gadget|pilaster|upper|ceiling|routes|plaza|portal|wall|floor|props|gateside|practice|readable|icons|top|athletic|ground1|ground2|radar]
+  -ResX=1600 -ResY=900 -NoSound -HubCapLevel=/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign -HubCapTag=before [-HubCapSet=archive|gadget|pilaster|upper|ceiling|routes|plaza|portal|wall|floor|props|gateside|practice|readable|icons|top|athletic|ground1|ground2|radar|labguide]
 Writes SourceArt/HubGate/Screenshots/artpass/<tag>/<cam>.png and quits."""
 import os, time, traceback, unreal
 
@@ -131,7 +131,16 @@ GADGET_CAMS = {  # -HubCapSet=gadget with -HubCapLevel=<gadget lab level>: surve
     'l6_portal': ((-200, 0, 520), -6, 180),
     'l7_corner': ((200, 300, 350), 14, -40),
 }
-CAMS = {'archive': ARCHIVE_CAMS, 'gadget': GADGET_CAMS, 'pilaster': PILASTER_CAMS, 'upper': UPPER_CAMS, 'ceiling': CEIL_CAMS, 'routes': ROUTE_CAMS, 'plaza': PLAZA_CAMS, 'portal': PORTAL_CAMS, 'wall': WALL_CAMS, 'floor': FLOOR_CAMS, 'props': PROP_CAMS, 'gateside': GATESIDE_CAMS,
+LABGUIDE_CAMS = {  # -HubCapSet=labguide: the guidance to the Gadget Lab, switched on in the editor world only (nothing is saved)
+    'n1_arrival': ((-1450, 0, 330), -8, 0),
+    'n2_turned': ((-1300, 60, 300), -8, -35),
+    'n3_overview': ((-1650, -1350, 1250), -30, 38),
+    'n4_near_gate': ((-420, -560, 260), 4, -45),
+    'n5_at_gate': ((-120, -640, 300), -6, -75),
+    'n6_facing_away': ((-700, -200, 330), -8, 60),
+    'n7_behind': ((-300, -300, 330), -8, 95),
+}
+CAMS = {'labguide': LABGUIDE_CAMS, 'archive': ARCHIVE_CAMS, 'gadget': GADGET_CAMS, 'pilaster': PILASTER_CAMS, 'upper': UPPER_CAMS, 'ceiling': CEIL_CAMS, 'routes': ROUTE_CAMS, 'plaza': PLAZA_CAMS, 'portal': PORTAL_CAMS, 'wall': WALL_CAMS, 'floor': FLOOR_CAMS, 'props': PROP_CAMS, 'gateside': GATESIDE_CAMS,
         'practice': PRACTICE_CAMS, 'readable': READ_CAMS, 'icons': ICON_CAMS, 'top': TOP_CAMS, 'athletic': ATHLETIC_CAMS, 'ground1': GROUND1_CAMS, 'ground2': GROUND2_CAMS, 'radar': RADAR_CAMS}.get(arg('HubCapSet', 'room'), CAMS)
 ues = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
 LIB = getattr(unreal, 'RetroRenderEditorLibrary', None)
@@ -158,6 +167,11 @@ def run():
     yield 60
     yield from shaders()
     world = ues.get_editor_world()
+    if arg('HubCapSet', 'room') == 'labguide':
+        for actor in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors():
+            if isinstance(actor, unreal.HubPortal):
+                for comp in actor.get_components_by_tag(unreal.SceneComponent, 'PortalGuideHighlight'):
+                    comp.set_visibility(True, True)
     for name, (loc, pitch, yaw) in CAMS.items():
         ues.set_level_viewport_camera_info(unreal.Vector(*loc), unreal.Rotator(roll=0.0, pitch=pitch, yaw=yaw))
         yield 30

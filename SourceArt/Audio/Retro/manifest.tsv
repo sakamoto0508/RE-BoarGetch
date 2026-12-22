@@ -37,3 +37,5 @@ Cage/SFX_Cage_BoarReceived.wav	0.80s	檻にBoarが入った（収容確定）
 Cage/SFX_Cage_BoarReleased.wav	0.84s	檻からBoarが逃げた
 Cage/SFX_Cage_Restored.wav	0.81s	檻の復旧
 Portal/SFX_Portal_InteractAccepted.wav	0.57s	Portalのインタラクト受付
+GadgetLab/SFX_GadgetLab_HologramBuild.wav	1.47s	ガジェットギア解放演出：ホログラム形成（形成中だけ）
+GadgetLab/SFX_GadgetLab_UnlockSuccess.wav	1.16s	ガジェットギア解放演出：解放成功（カラーになった瞬間）

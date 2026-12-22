@@ -1,0 +1,864 @@
+{
+  "version": "v2",
+  "world": "/Engine/Maps/Entry.Entry",
+  "assets": {
+    "Ground": {
+      "mi": "/Game/REBoarGetch/Art/VFX/EnergyBlade/MI_EnergyBlade_Trail_Ground.MI_EnergyBlade_Trail_Ground",
+      "material": "/Game/REBoarGetch/Art/VFX/EnergyBlade/M_EnergyBlade_Trail.M_EnergyBlade_Trail",
+      "params": {
+        "Frame": 14.0,
+        "FirstFrame": 10.0,
+        "LastFrame": 16.0,
+        "Persistence": 4.5,
+        "Brightness": 1.2000000476837158
+      },
+      "bounds": "<Struct 'BoxSphereBounds' (0x000002D74BD6BF40) {origin: {x: -34.300003, y: 88.070389, z: 110.500015}, box_extent: {x: 102.000000, y: 62.770416, z: 48.199997}, sphere_radius: 129.102149}>",
+      "blend": "<BlendMode.BLEND_ADDITIVE: 3>",
+      "two_sided": true,
+      "verts": 288,
+      "uv": 1,
+      "collision": 0,
+      "sections": 1,
+      "shader_stats": "<Struct 'MaterialStatistics' (0x000002D74912FC20) {num_vertex_shader_instructions: 278, num_pixel_shader_instructions: 190, num_samplers: 1, num_vertex_texture_samples: 3, num_pixel_texture_samples: 0, num_virtual_texture_samples: 0, num_uv_scalars: 2, num_interpolator_scalars: 0}>"
+    },
+    "Air": {
+      "mi": "/Game/REBoarGetch/Art/VFX/EnergyBlade/MI_EnergyBlade_Trail_Air.MI_EnergyBlade_Trail_Air",
+      "material": "/Game/REBoarGetch/Art/VFX/EnergyBlade/M_EnergyBlade_Trail.M_EnergyBlade_Trail",
+      "params": {
+        "Frame": 14.0,
+        "FirstFrame": 9.0,
+        "LastFrame": 18.0,
+        "Persistence": 6.0,
+        "Brightness": 1.3799999952316284
+      },
+      "bounds": "<Struct 'BoxSphereBounds' (0x000002D74BD68140) {origin: {x: -30.998640, y: 87.512486, z: 126.720016}, box_extent: {x: 66.917147, y: 56.937511, z: 99.979980}, sphere_radius: 124.269279}>",
+      "blend": "<BlendMode.BLEND_ADDITIVE: 3>",
+      "two_sided": true,
+      "verts": 864,
+      "uv": 1,
+      "collision": 0,
+      "sections": 1,
+      "shader_stats": "<Struct 'MaterialStatistics' (0x000002D74912FC40) {num_vertex_shader_instructions: 278, num_pixel_shader_instructions: 190, num_samplers: 1, num_vertex_texture_samples: 3, num_pixel_texture_samples: 0, num_virtual_texture_samples: 0, num_uv_scalars: 2, num_interpolator_scalars: 0}>"
+    }
+  },
+  "frames": [
+    {
+      "file": "Ground_Rear_09.png",
+      "frame": 9,
+      "pos": 0.18000000715255737,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -55.534240, y: 9.431478, z: 115.993228}>"
+    },
+    {
+      "file": "Ground_Rear_10.png",
+      "frame": 10,
+      "pos": 0.20000000298023224,
+      "hand": "<Struct 'Vector' (0x000002D79B718C40) {x: -52.248620, y: 24.669607, z: 112.676189}>"
+    },
+    {
+      "file": "Ground_Rear_11.png",
+      "frame": 11,
+      "pos": 0.2199999988079071,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -41.642174, y: 42.530683, z: 108.322955}>"
+    },
+    {
+      "file": "Ground_Rear_12.png",
+      "frame": 12,
+      "pos": 0.23999999463558197,
+      "hand": "<Struct 'Vector' (0x000002D79B718C40) {x: -24.610184, y: 54.789900, z: 103.461189}>"
+    },
+    {
+      "file": "Ground_Rear_13.png",
+      "frame": 13,
+      "pos": 0.25999999046325684,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -10.758916, y: 55.203878, z: 99.550099}>"
+    },
+    {
+      "file": "Ground_Rear_14.png",
+      "frame": 14,
+      "pos": 0.2800000011920929,
+      "hand": "<Struct 'Vector' (0x000002D79B718C40) {x: -6.466315, y: 53.515575, z: 99.165278}>"
+    },
+    {
+      "file": "Ground_Rear_15.png",
+      "frame": 15,
+      "pos": 0.30000001192092896,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -4.539957, y: 52.118570, z: 99.137604}>"
+    },
+    {
+      "file": "Ground_Rear_16.png",
+      "frame": 16,
+      "pos": 0.3199999928474426,
+      "hand": "<Struct 'Vector' (0x000002D79B718C40) {x: -3.308658, y: 51.259305, z: 98.337395}>"
+    },
+    {
+      "file": "Ground_Rear_17.png",
+      "frame": 17,
+      "pos": 0.3400000035762787,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -2.636015, y: 50.734229, z: 97.339959}>"
+    },
+    {
+      "file": "Ground_Rear_18.png",
+      "frame": 18,
+      "pos": 0.36000001430511475,
+      "hand": "<Struct 'Vector' (0x000002D79B718C40) {x: -2.327477, y: 50.377239, z: 96.561910}>"
+    },
+    {
+      "file": "Ground_Rear_19.png",
+      "frame": 19,
+      "pos": 0.3799999952316284,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -2.202398, y: 50.191026, z: 96.395888}>"
+    },
+    {
+      "file": "Ground_Rear_20.png",
+      "frame": 20,
+      "pos": 0.4000000059604645,
+      "hand": "<Struct 'Vector' (0x000002D79B718C40) {x: -2.331439, y: 50.131594, z: 96.435986}>"
+    },
+    {
+      "file": "Ground_Rear_21.png",
+      "frame": 21,
+      "pos": 0.41999998688697815,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -2.927961, y: 50.052368, z: 95.917895}>"
+    },
+    {
+      "file": "Ground_Rear_22.png",
+      "frame": 22,
+      "pos": 0.4399999976158142,
+      "hand": "<Struct 'Vector' (0x000002D79B718C40) {x: -3.948404, y: 49.852750, z: 94.564420}>"
+    },
+    {
+      "file": "Ground_Rear_23.png",
+      "frame": 23,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -5.166188, y: 49.519553, z: 92.903689}>"
+    },
+    {
+      "file": "Ground_Side_09.png",
+      "frame": 9,
+      "pos": 0.18000000715255737,
+      "hand": "<Struct 'Vector' (0x000002D79B718C40) {x: -55.534240, y: 9.431478, z: 115.993228}>"
+    },
+    {
+      "file": "Ground_Side_10.png",
+      "frame": 10,
+      "pos": 0.20000000298023224,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -52.248620, y: 24.669607, z: 112.676189}>"
+    },
+    {
+      "file": "Ground_Side_11.png",
+      "frame": 11,
+      "pos": 0.2199999988079071,
+      "hand": "<Struct 'Vector' (0x000002D79B718C40) {x: -41.642174, y: 42.530683, z: 108.322955}>"
+    },
+    {
+      "file": "Ground_Side_12.png",
+      "frame": 12,
+      "pos": 0.23999999463558197,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -24.610184, y: 54.789900, z: 103.461189}>"
+    },
+    {
+      "file": "Ground_Side_13.png",
+      "frame": 13,
+      "pos": 0.25999999046325684,
+      "hand": "<Struct 'Vector' (0x000002D79B718C40) {x: -10.758916, y: 55.203878, z: 99.550099}>"
+    },
+    {
+      "file": "Ground_Side_14.png",
+      "frame": 14,
+      "pos": 0.2800000011920929,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -6.466315, y: 53.515575, z: 99.165278}>"
+    },
+    {
+      "file": "Ground_Side_15.png",
+      "frame": 15,
+      "pos": 0.30000001192092896,
+      "hand": "<Struct 'Vector' (0x000002D79B718C40) {x: -4.539957, y: 52.118570, z: 99.137604}>"
+    },
+    {
+      "file": "Ground_Side_16.png",
+      "frame": 16,
+      "pos": 0.3199999928474426,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -3.308658, y: 51.259305, z: 98.337395}>"
+    },
+    {
+      "file": "Ground_Side_17.png",
+      "frame": 17,
+      "pos": 0.3400000035762787,
+      "hand": "<Struct 'Vector' (0x000002D79B718C40) {x: -2.636015, y: 50.734229, z: 97.339959}>"
+    },
+    {
+      "file": "Ground_Side_18.png",
+      "frame": 18,
+      "pos": 0.36000001430511475,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -2.327477, y: 50.377239, z: 96.561910}>"
+    },
+    {
+      "file": "Ground_Side_19.png",
+      "frame": 19,
+      "pos": 0.3799999952316284,
+      "hand": "<Struct 'Vector' (0x000002D79B718C40) {x: -2.202398, y: 50.191026, z: 96.395888}>"
+    },
+    {
+      "file": "Ground_Side_20.png",
+      "frame": 20,
+      "pos": 0.4000000059604645,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -2.331439, y: 50.131594, z: 96.435986}>"
+    },
+    {
+      "file": "Ground_Side_21.png",
+      "frame": 21,
+      "pos": 0.41999998688697815,
+      "hand": "<Struct 'Vector' (0x000002D79B718C40) {x: -2.927961, y: 50.052368, z: 95.917895}>"
+    },
+    {
+      "file": "Ground_Side_22.png",
+      "frame": 22,
+      "pos": 0.4399999976158142,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -3.948404, y: 49.852750, z: 94.564420}>"
+    },
+    {
+      "file": "Ground_Side_23.png",
+      "frame": 23,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B718C40) {x: -5.166188, y: 49.519553, z: 92.903689}>"
+    },
+    {
+      "file": "Ground_Isolated_09.png",
+      "frame": 9,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B718C90) {x: -5.166188, y: 49.519553, z: 92.903689}>"
+    },
+    {
+      "file": "Ground_Isolated_10.png",
+      "frame": 10,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B7196E0) {x: -5.166188, y: 49.519553, z: 92.903689}>"
+    },
+    {
+      "file": "Ground_Isolated_11.png",
+      "frame": 11,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B719730) {x: -5.166188, y: 49.519553, z: 92.903689}>"
+    },
+    {
+      "file": "Ground_Isolated_12.png",
+      "frame": 12,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B719780) {x: -5.166188, y: 49.519553, z: 92.903689}>"
+    },
+    {
+      "file": "Ground_Isolated_13.png",
+      "frame": 13,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B7197D0) {x: -5.166188, y: 49.519553, z: 92.903689}>"
+    },
+    {
+      "file": "Ground_Isolated_14.png",
+      "frame": 14,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B719820) {x: -5.166188, y: 49.519553, z: 92.903689}>"
+    },
+    {
+      "file": "Ground_Isolated_15.png",
+      "frame": 15,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B719870) {x: -5.166188, y: 49.519553, z: 92.903689}>"
+    },
+    {
+      "file": "Ground_Isolated_16.png",
+      "frame": 16,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B7198C0) {x: -5.166188, y: 49.519553, z: 92.903689}>"
+    },
+    {
+      "file": "Ground_Isolated_17.png",
+      "frame": 17,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B719910) {x: -5.166188, y: 49.519553, z: 92.903689}>"
+    },
+    {
+      "file": "Ground_Isolated_18.png",
+      "frame": 18,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B719960) {x: -5.166188, y: 49.519553, z: 92.903689}>"
+    },
+    {
+      "file": "Ground_Isolated_19.png",
+      "frame": 19,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B7199B0) {x: -5.166188, y: 49.519553, z: 92.903689}>"
+    },
+    {
+      "file": "Ground_Isolated_20.png",
+      "frame": 20,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B719A00) {x: -5.166188, y: 49.519553, z: 92.903689}>"
+    },
+    {
+      "file": "Ground_Isolated_21.png",
+      "frame": 21,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B719A50) {x: -5.166188, y: 49.519553, z: 92.903689}>"
+    },
+    {
+      "file": "Ground_Isolated_22.png",
+      "frame": 22,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B719AA0) {x: -5.166188, y: 49.519553, z: 92.903689}>"
+    },
+    {
+      "file": "Ground_Isolated_23.png",
+      "frame": 23,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B719AF0) {x: -5.166188, y: 49.519553, z: 92.903689}>"
+    },
+    {
+      "file": "Ground_Retro_09.png",
+      "frame": 9,
+      "pos": 0.18000000715255737,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -55.534240, y: 9.431478, z: 115.993228}>"
+    },
+    {
+      "file": "Ground_Retro_10.png",
+      "frame": 10,
+      "pos": 0.20000000298023224,
+      "hand": "<Struct 'Vector' (0x000002D79B719AF0) {x: -52.248620, y: 24.669607, z: 112.676189}>"
+    },
+    {
+      "file": "Ground_Retro_11.png",
+      "frame": 11,
+      "pos": 0.2199999988079071,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -41.642174, y: 42.530683, z: 108.322955}>"
+    },
+    {
+      "file": "Ground_Retro_12.png",
+      "frame": 12,
+      "pos": 0.23999999463558197,
+      "hand": "<Struct 'Vector' (0x000002D79B719AF0) {x: -24.610184, y: 54.789900, z: 103.461189}>"
+    },
+    {
+      "file": "Ground_Retro_13.png",
+      "frame": 13,
+      "pos": 0.25999999046325684,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -10.758916, y: 55.203878, z: 99.550099}>"
+    },
+    {
+      "file": "Ground_Retro_14.png",
+      "frame": 14,
+      "pos": 0.2800000011920929,
+      "hand": "<Struct 'Vector' (0x000002D79B719AF0) {x: -6.466315, y: 53.515575, z: 99.165278}>"
+    },
+    {
+      "file": "Ground_Retro_15.png",
+      "frame": 15,
+      "pos": 0.30000001192092896,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -4.539957, y: 52.118570, z: 99.137604}>"
+    },
+    {
+      "file": "Ground_Retro_16.png",
+      "frame": 16,
+      "pos": 0.3199999928474426,
+      "hand": "<Struct 'Vector' (0x000002D79B719AF0) {x: -3.308658, y: 51.259305, z: 98.337395}>"
+    },
+    {
+      "file": "Ground_Retro_17.png",
+      "frame": 17,
+      "pos": 0.3400000035762787,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -2.636015, y: 50.734229, z: 97.339959}>"
+    },
+    {
+      "file": "Ground_Retro_18.png",
+      "frame": 18,
+      "pos": 0.36000001430511475,
+      "hand": "<Struct 'Vector' (0x000002D79B719AF0) {x: -2.327477, y: 50.377239, z: 96.561910}>"
+    },
+    {
+      "file": "Ground_Retro_19.png",
+      "frame": 19,
+      "pos": 0.3799999952316284,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -2.202398, y: 50.191026, z: 96.395888}>"
+    },
+    {
+      "file": "Ground_Retro_20.png",
+      "frame": 20,
+      "pos": 0.4000000059604645,
+      "hand": "<Struct 'Vector' (0x000002D79B719AF0) {x: -2.331439, y: 50.131594, z: 96.435986}>"
+    },
+    {
+      "file": "Ground_Retro_21.png",
+      "frame": 21,
+      "pos": 0.41999998688697815,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -2.927961, y: 50.052368, z: 95.917895}>"
+    },
+    {
+      "file": "Ground_Retro_22.png",
+      "frame": 22,
+      "pos": 0.4399999976158142,
+      "hand": "<Struct 'Vector' (0x000002D79B719AF0) {x: -3.948404, y: 49.852750, z: 94.564420}>"
+    },
+    {
+      "file": "Ground_Retro_23.png",
+      "frame": 23,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B718CE0) {x: -5.166188, y: 49.519553, z: 92.903689}>"
+    },
+    {
+      "file": "Air_Rear_08.png",
+      "frame": 8,
+      "pos": 0.1599999964237213,
+      "hand": "<Struct 'Vector' (0x000002D79B71A090) {x: -62.025594, y: 15.582498, z: 139.689957}>"
+    },
+    {
+      "file": "Air_Rear_09.png",
+      "frame": 9,
+      "pos": 0.18000000715255737,
+      "hand": "<Struct 'Vector' (0x000002D79B719B40) {x: -61.412793, y: 21.695267, z: 133.745290}>"
+    },
+    {
+      "file": "Air_Rear_10.png",
+      "frame": 10,
+      "pos": 0.20000000298023224,
+      "hand": "<Struct 'Vector' (0x000002D79B718D30) {x: -54.405964, y: 35.647043, z: 123.642900}>"
+    },
+    {
+      "file": "Air_Rear_11.png",
+      "frame": 11,
+      "pos": 0.2199999988079071,
+      "hand": "<Struct 'Vector' (0x000002D79B719AF0) {x: -41.720553, y: 46.070927, z: 112.457339}>"
+    },
+    {
+      "file": "Air_Rear_12.png",
+      "frame": 12,
+      "pos": 0.23999999463558197,
+      "hand": "<Struct 'Vector' (0x000002D79B71A040) {x: -31.378583, y: 48.863168, z: 104.240078}>"
+    },
+    {
+      "file": "Air_Rear_13.png",
+      "frame": 13,
+      "pos": 0.25999999046325684,
+      "hand": "<Struct 'Vector' (0x000002D79B71A090) {x: -23.764038, y: 48.117779, z: 99.157670}>"
+    },
+    {
+      "file": "Air_Rear_14.png",
+      "frame": 14,
+      "pos": 0.2800000011920929,
+      "hand": "<Struct 'Vector' (0x000002D79B719B40) {x: -18.453235, y: 46.538065, z: 96.085958}>"
+    },
+    {
+      "file": "Air_Rear_15.png",
+      "frame": 15,
+      "pos": 0.30000001192092896,
+      "hand": "<Struct 'Vector' (0x000002D79B718D30) {x: -14.860900, y: 44.476328, z: 93.949634}>"
+    },
+    {
+      "file": "Air_Rear_16.png",
+      "frame": 16,
+      "pos": 0.3199999928474426,
+      "hand": "<Struct 'Vector' (0x000002D79B719AF0) {x: -13.252995, y: 42.546238, z: 92.665743}>"
+    },
+    {
+      "file": "Air_Rear_17.png",
+      "frame": 17,
+      "pos": 0.3400000035762787,
+      "hand": "<Struct 'Vector' (0x000002D79B71A040) {x: -13.296424, y: 41.294307, z: 92.252196}>"
+    },
+    {
+      "file": "Air_Rear_18.png",
+      "frame": 18,
+      "pos": 0.36000001430511475,
+      "hand": "<Struct 'Vector' (0x000002D79B71A090) {x: -14.172473, y: 40.348712, z: 92.444454}>"
+    },
+    {
+      "file": "Air_Rear_19.png",
+      "frame": 19,
+      "pos": 0.3799999952316284,
+      "hand": "<Struct 'Vector' (0x000002D79B719B40) {x: -15.361551, y: 39.509840, z: 92.822262}>"
+    },
+    {
+      "file": "Air_Rear_20.png",
+      "frame": 20,
+      "pos": 0.4000000059604645,
+      "hand": "<Struct 'Vector' (0x000002D79B718D30) {x: -16.942673, y: 38.920481, z: 93.308118}>"
+    },
+    {
+      "file": "Air_Rear_21.png",
+      "frame": 21,
+      "pos": 0.41999998688697815,
+      "hand": "<Struct 'Vector' (0x000002D79B719AF0) {x: -19.470268, y: 38.968973, z: 94.122242}>"
+    },
+    {
+      "file": "Air_Rear_22.png",
+      "frame": 22,
+      "pos": 0.4399999976158142,
+      "hand": "<Struct 'Vector' (0x000002D79B71A040) {x: -23.152523, y: 39.367648, z: 95.312744}>"
+    },
+    {
+      "file": "Air_Rear_23.png",
+      "frame": 23,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B71A090) {x: -27.416418, y: 39.532203, z: 96.891133}>"
+    },
+    {
+      "file": "Air_Rear_24.png",
+      "frame": 24,
+      "pos": 0.47999998927116394,
+      "hand": "<Struct 'Vector' (0x000002D79B719B40) {x: -32.262491, y: 39.240811, z: 99.349009}>"
+    },
+    {
+      "file": "Air_Rear_25.png",
+      "frame": 25,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B718D30) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    },
+    {
+      "file": "Air_Side_08.png",
+      "frame": 8,
+      "pos": 0.1599999964237213,
+      "hand": "<Struct 'Vector' (0x000002D79B719AF0) {x: -62.025594, y: 15.582498, z: 139.689957}>"
+    },
+    {
+      "file": "Air_Side_09.png",
+      "frame": 9,
+      "pos": 0.18000000715255737,
+      "hand": "<Struct 'Vector' (0x000002D79B71A040) {x: -61.412793, y: 21.695267, z: 133.745290}>"
+    },
+    {
+      "file": "Air_Side_10.png",
+      "frame": 10,
+      "pos": 0.20000000298023224,
+      "hand": "<Struct 'Vector' (0x000002D79B71A090) {x: -54.405964, y: 35.647043, z: 123.642900}>"
+    },
+    {
+      "file": "Air_Side_11.png",
+      "frame": 11,
+      "pos": 0.2199999988079071,
+      "hand": "<Struct 'Vector' (0x000002D79B719B40) {x: -41.720553, y: 46.070927, z: 112.457339}>"
+    },
+    {
+      "file": "Air_Side_12.png",
+      "frame": 12,
+      "pos": 0.23999999463558197,
+      "hand": "<Struct 'Vector' (0x000002D79B718D30) {x: -31.378583, y: 48.863168, z: 104.240078}>"
+    },
+    {
+      "file": "Air_Side_13.png",
+      "frame": 13,
+      "pos": 0.25999999046325684,
+      "hand": "<Struct 'Vector' (0x000002D79B719AF0) {x: -23.764038, y: 48.117779, z: 99.157670}>"
+    },
+    {
+      "file": "Air_Side_14.png",
+      "frame": 14,
+      "pos": 0.2800000011920929,
+      "hand": "<Struct 'Vector' (0x000002D79B71A040) {x: -18.453235, y: 46.538065, z: 96.085958}>"
+    },
+    {
+      "file": "Air_Side_15.png",
+      "frame": 15,
+      "pos": 0.30000001192092896,
+      "hand": "<Struct 'Vector' (0x000002D79B71A090) {x: -14.860900, y: 44.476328, z: 93.949634}>"
+    },
+    {
+      "file": "Air_Side_16.png",
+      "frame": 16,
+      "pos": 0.3199999928474426,
+      "hand": "<Struct 'Vector' (0x000002D79B719B40) {x: -13.252995, y: 42.546238, z: 92.665743}>"
+    },
+    {
+      "file": "Air_Side_17.png",
+      "frame": 17,
+      "pos": 0.3400000035762787,
+      "hand": "<Struct 'Vector' (0x000002D79B718D30) {x: -13.296424, y: 41.294307, z: 92.252196}>"
+    },
+    {
+      "file": "Air_Side_18.png",
+      "frame": 18,
+      "pos": 0.36000001430511475,
+      "hand": "<Struct 'Vector' (0x000002D79B719AF0) {x: -14.172473, y: 40.348712, z: 92.444454}>"
+    },
+    {
+      "file": "Air_Side_19.png",
+      "frame": 19,
+      "pos": 0.3799999952316284,
+      "hand": "<Struct 'Vector' (0x000002D79B71A040) {x: -15.361551, y: 39.509840, z: 92.822262}>"
+    },
+    {
+      "file": "Air_Side_20.png",
+      "frame": 20,
+      "pos": 0.4000000059604645,
+      "hand": "<Struct 'Vector' (0x000002D79B71A090) {x: -16.942673, y: 38.920481, z: 93.308118}>"
+    },
+    {
+      "file": "Air_Side_21.png",
+      "frame": 21,
+      "pos": 0.41999998688697815,
+      "hand": "<Struct 'Vector' (0x000002D79B719B40) {x: -19.470268, y: 38.968973, z: 94.122242}>"
+    },
+    {
+      "file": "Air_Side_22.png",
+      "frame": 22,
+      "pos": 0.4399999976158142,
+      "hand": "<Struct 'Vector' (0x000002D79B718D30) {x: -23.152523, y: 39.367648, z: 95.312744}>"
+    },
+    {
+      "file": "Air_Side_23.png",
+      "frame": 23,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B719AF0) {x: -27.416418, y: 39.532203, z: 96.891133}>"
+    },
+    {
+      "file": "Air_Side_24.png",
+      "frame": 24,
+      "pos": 0.47999998927116394,
+      "hand": "<Struct 'Vector' (0x000002D79B71A040) {x: -32.262491, y: 39.240811, z: 99.349009}>"
+    },
+    {
+      "file": "Air_Side_25.png",
+      "frame": 25,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B71A090) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    },
+    {
+      "file": "Air_Isolated_08.png",
+      "frame": 8,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B719AF0) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    },
+    {
+      "file": "Air_Isolated_09.png",
+      "frame": 9,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B719B40) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    },
+    {
+      "file": "Air_Isolated_10.png",
+      "frame": 10,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B71A0E0) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    },
+    {
+      "file": "Air_Isolated_11.png",
+      "frame": 11,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B71A130) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    },
+    {
+      "file": "Air_Isolated_12.png",
+      "frame": 12,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B71A180) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    },
+    {
+      "file": "Air_Isolated_13.png",
+      "frame": 13,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B71A1D0) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    },
+    {
+      "file": "Air_Isolated_14.png",
+      "frame": 14,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B71A220) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    },
+    {
+      "file": "Air_Isolated_15.png",
+      "frame": 15,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B71A270) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    },
+    {
+      "file": "Air_Isolated_16.png",
+      "frame": 16,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B71A2C0) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    },
+    {
+      "file": "Air_Isolated_17.png",
+      "frame": 17,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B71A310) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    },
+    {
+      "file": "Air_Isolated_18.png",
+      "frame": 18,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B71A360) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    },
+    {
+      "file": "Air_Isolated_19.png",
+      "frame": 19,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B71A3B0) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    },
+    {
+      "file": "Air_Isolated_20.png",
+      "frame": 20,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B71A400) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    },
+    {
+      "file": "Air_Isolated_21.png",
+      "frame": 21,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B71A450) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    },
+    {
+      "file": "Air_Isolated_22.png",
+      "frame": 22,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B71A4A0) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    },
+    {
+      "file": "Air_Isolated_23.png",
+      "frame": 23,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B71A4F0) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    },
+    {
+      "file": "Air_Isolated_24.png",
+      "frame": 24,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B71A540) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    },
+    {
+      "file": "Air_Isolated_25.png",
+      "frame": 25,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B71A590) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    },
+    {
+      "file": "Air_Retro_08.png",
+      "frame": 8,
+      "pos": 0.1599999964237213,
+      "hand": "<Struct 'Vector' (0x000002D79B71A040) {x: -62.025594, y: 15.582498, z: 139.689957}>"
+    },
+    {
+      "file": "Air_Retro_09.png",
+      "frame": 9,
+      "pos": 0.18000000715255737,
+      "hand": "<Struct 'Vector' (0x000002D79B71A590) {x: -61.412793, y: 21.695267, z: 133.745290}>"
+    },
+    {
+      "file": "Air_Retro_10.png",
+      "frame": 10,
+      "pos": 0.20000000298023224,
+      "hand": "<Struct 'Vector' (0x000002D79B71A040) {x: -54.405964, y: 35.647043, z: 123.642900}>"
+    },
+    {
+      "file": "Air_Retro_11.png",
+      "frame": 11,
+      "pos": 0.2199999988079071,
+      "hand": "<Struct 'Vector' (0x000002D79B71A590) {x: -41.720553, y: 46.070927, z: 112.457339}>"
+    },
+    {
+      "file": "Air_Retro_12.png",
+      "frame": 12,
+      "pos": 0.23999999463558197,
+      "hand": "<Struct 'Vector' (0x000002D79B71A040) {x: -31.378583, y: 48.863168, z: 104.240078}>"
+    },
+    {
+      "file": "Air_Retro_13.png",
+      "frame": 13,
+      "pos": 0.25999999046325684,
+      "hand": "<Struct 'Vector' (0x000002D79B71A590) {x: -23.764038, y: 48.117779, z: 99.157670}>"
+    },
+    {
+      "file": "Air_Retro_14.png",
+      "frame": 14,
+      "pos": 0.2800000011920929,
+      "hand": "<Struct 'Vector' (0x000002D79B71A040) {x: -18.453235, y: 46.538065, z: 96.085958}>"
+    },
+    {
+      "file": "Air_Retro_15.png",
+      "frame": 15,
+      "pos": 0.30000001192092896,
+      "hand": "<Struct 'Vector' (0x000002D79B71A590) {x: -14.860900, y: 44.476328, z: 93.949634}>"
+    },
+    {
+      "file": "Air_Retro_16.png",
+      "frame": 16,
+      "pos": 0.3199999928474426,
+      "hand": "<Struct 'Vector' (0x000002D79B71A040) {x: -13.252995, y: 42.546238, z: 92.665743}>"
+    },
+    {
+      "file": "Air_Retro_17.png",
+      "frame": 17,
+      "pos": 0.3400000035762787,
+      "hand": "<Struct 'Vector' (0x000002D79B71A590) {x: -13.296424, y: 41.294307, z: 92.252196}>"
+    },
+    {
+      "file": "Air_Retro_18.png",
+      "frame": 18,
+      "pos": 0.36000001430511475,
+      "hand": "<Struct 'Vector' (0x000002D79B71A040) {x: -14.172473, y: 40.348712, z: 92.444454}>"
+    },
+    {
+      "file": "Air_Retro_19.png",
+      "frame": 19,
+      "pos": 0.3799999952316284,
+      "hand": "<Struct 'Vector' (0x000002D79B71A590) {x: -15.361551, y: 39.509840, z: 92.822262}>"
+    },
+    {
+      "file": "Air_Retro_20.png",
+      "frame": 20,
+      "pos": 0.4000000059604645,
+      "hand": "<Struct 'Vector' (0x000002D79B71A040) {x: -16.942673, y: 38.920481, z: 93.308118}>"
+    },
+    {
+      "file": "Air_Retro_21.png",
+      "frame": 21,
+      "pos": 0.41999998688697815,
+      "hand": "<Struct 'Vector' (0x000002D79B71A590) {x: -19.470268, y: 38.968973, z: 94.122242}>"
+    },
+    {
+      "file": "Air_Retro_22.png",
+      "frame": 22,
+      "pos": 0.4399999976158142,
+      "hand": "<Struct 'Vector' (0x000002D79B71A040) {x: -23.152523, y: 39.367648, z: 95.312744}>"
+    },
+    {
+      "file": "Air_Retro_23.png",
+      "frame": 23,
+      "pos": 0.46000000834465027,
+      "hand": "<Struct 'Vector' (0x000002D79B71A590) {x: -27.416418, y: 39.532203, z: 96.891133}>"
+    },
+    {
+      "file": "Air_Retro_24.png",
+      "frame": 24,
+      "pos": 0.47999998927116394,
+      "hand": "<Struct 'Vector' (0x000002D79B71A040) {x: -32.262491, y: 39.240811, z: 99.349009}>"
+    },
+    {
+      "file": "Air_Retro_25.png",
+      "frame": 25,
+      "pos": 0.5,
+      "hand": "<Struct 'Vector' (0x000002D79B71A590) {x: -37.631573, y: 37.668329, z: 102.680090}>"
+    }
+  ],
+  "RetroPost": {
+    "IntegerScale": 0.0,
+    "DitheringStrength": 0.0,
+    "PixelFilter": 0.0,
+    "SoftSampling": 0.0,
+    "VignetteStrength": 0.0,
+    "ScanlineStrength": 0.0,
+    "PhosphorMask": 0.0,
+    "PixelResolutionX": 0.0,
+    "Pixelation": 1.0,
+    "PixelResolutionY": 240.0,
+    "ColorLevels": 32.0,
+    "ColorQuantization": 1.0
+  },
+  "Capture": {
+    "always_persist_rendering_state": "True",
+    "capture_source": "<SceneCaptureSource.SCS_FINAL_COLOR_LDR: 2>",
+    "post_process_blend_weight": "1.0",
+    "show_flag_settings": "[{show_flag_name: \"PostProcessing\", enabled: True}, {show_flag_name: \"PostProcessMaterial\", enabled: True}, {show_flag_name: \"TemporalAA\", enabled: False}, {show_flag_name: \"EyeAdaptation\", enabled: False}, {show_flag_name: \"MotionBlur\", enabled: False}]"
+  },
+  "views": {
+    "Rear": "<Struct 'Vector' (0x000002D79B6BE8B0) {x: -118.000000, y: -292.000000, z: 286.000000}>",
+    "Side": "<Struct 'Vector' (0x000002D79B718A60) {x: -353.000000, y: 86.000000, z: 175.000000}>",
+    "Isolated": "<Struct 'Vector' (0x000002D79B718AB0) {x: -95.000000, y: -293.000000, z: 297.000000}>",
+    "Retro": "<Struct 'Vector' (0x000002D79B718B00) {x: -118.000000, y: -292.000000, z: 286.000000}>"
+  }
+}

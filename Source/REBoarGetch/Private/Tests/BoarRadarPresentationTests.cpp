@@ -198,6 +198,8 @@ bool FBoarRadarPresentationLifecycleTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("無反応表示へ戻っていく"), Presentation->GetDisplayStrength() < 0.2f);
 
 	// Gadget Actorの破棄（装備解除・Level遷移）でも止まり、購読が残らない。
+	// 検証用Worldの Actor は初期化されていないため、Destroy は EndPlay を呼ばない。本番の破棄と同じく先に EndPlay を通す。
+	Radar->EndPlay(EEndPlayReason::Destroyed);
 	Radar->Destroy();
 	TestFalse(TEXT("Gadget破棄で演出停止"), Presentation->IsPresentationActive());
 	Presentation->BindRadar(nullptr);

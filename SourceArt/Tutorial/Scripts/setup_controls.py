@@ -76,7 +76,7 @@ ENTRIES = [
     ('MOVEMENT', 'カメラ', '', ['IA_Look'], None),
     ('MOVEMENT', 'ジャンプ／二段ジャンプ', '空中でもう一度押すと二段ジャンプ', ['IA_Jump'], None),
     ('MOVEMENT', 'ダッシュ', '押している間', ['/Game/ThirdParty/Variant_Platforming/Input/Actions/IA_Dash'], None),
-    ('GADGET', 'ガチャメカを使う', '装備中のガチャメカ', ['IA_Gadget'], None),
+    ('GADGET', 'ガジェットギアを使う', '装備中のガジェットギア', ['IA_Gadget'], None),
     ('GADGET', '装備スロットの切り替え', '押しながらスロット1〜4を選ぶ',
      ['GamePad/IA_North', 'GamePad/IA_West', 'GamePad/IA_East', 'GamePad/IA_South'], 'IA_GadgetModifier'),
     ('SYSTEM', 'ポーズ', '', ['IA_Pause'], None),
@@ -84,7 +84,7 @@ ENTRIES = [
 ]
 CATEGORIES = [  # (カテゴリ, 見出し, 小見出し, リストのWidget名)
     ('MOVEMENT', 'MOVEMENT', '移動', 'MovementList'),
-    ('GADGET', 'GADGET', 'ガチャメカ', 'GadgetList'),
+    ('GADGET', 'GADGET', 'ガジェットギア', 'GadgetList'),
     ('SYSTEM', 'SYSTEM', 'システム', 'SystemList'),
 ]
 

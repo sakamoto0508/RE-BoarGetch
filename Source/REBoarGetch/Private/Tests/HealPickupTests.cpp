@@ -78,28 +78,23 @@ bool FBoarHealPickupTest::RunTest(const FString& Parameters)
 	};
 	auto SpawnPickup = [&]() { return World->SpawnActor<AHealPickup>(FVector(500, 0, 100), FRotator::ZeroRotator, Spawn); };
 
-	// 満タンでは取らずに残り、触れたまま被弾したらその場で取る（毎フレームの判定なし）。
+	// 満タンでも触れたら取得して消える（回復は上限で変わらない）。HP変化を待つ状態にはしない。
 	{
 		AHealPickup* Pickup = SpawnPickup();
 		if (!TestNotNull(TEXT("満タン検証のアイテム"), Pickup))
 			return false;
 
 		Touch(Pickup, Player);
-		TestFalse(TEXT("満タンでは取得しない"), Pickup->HasCollected());
-		TestFalse(TEXT("満タンでは消えない"), Pickup->IsActorBeingDestroyed());
-		TestEqual(TEXT("満タンのHPは変わらない"), Health->GetCurrentHealth(), MaxHealth);
-		TestTrue(TEXT("触れている間はHP変化を待つ"), Pickup->WaitingPlayer.Get() == Player);
+		TestTrue(TEXT("満タンでも取得する"), Pickup->HasCollected());
+		TestTrue(TEXT("満タンでも取得したアイテムは消える"), Pickup->IsActorBeingDestroyed());
+		TestEqual(TEXT("満タンのHPは上限のまま"), Health->GetCurrentHealth(), MaxHealth);
+		TestFalse(TEXT("満タンでもHP変化を待たない"), Pickup->WaitingPlayer.IsValid() || Pickup->WaitingHealth.IsValid());
 
 		Health->TakeDamage(2.f);
-		TestTrue(TEXT("被弾後に取得する"), Pickup->HasCollected() && Pickup->IsActorBeingDestroyed());
-		TestEqual(TEXT("被弾2・回復1"), Health->GetCurrentHealth(), MaxHealth - 1.f);
-		TestFalse(TEXT("取得後は待機を解除"), Pickup->WaitingHealth.IsValid());
-
-		Health->TakeDamage(1.f);
-		TestEqual(TEXT("消えたアイテムは再び回復しない"), Health->GetCurrentHealth(), MaxHealth - 2.f);
+		TestEqual(TEXT("消えたアイテムは被弾後に回復しない"), Health->GetCurrentHealth(), MaxHealth - 2.f);
 	}
 
-	// 1つのアイテムは重なった通知でも1回だけ回復し、最大HPを超えない。
+	// 1つのアイテムは重なった通知でも1回だけ回復し、最大HPを超えない。満タンになった後のアイテムも取得して消える。
 	{
 		AHealPickup* Pickup = SpawnPickup();
 		if (!TestNotNull(TEXT("重複検証のアイテム"), Pickup))
@@ -118,21 +113,16 @@ bool FBoarHealPickupTest::RunTest(const FString& Parameters)
 		Touch(Second, Player);
 		Touch(Third, Player);
 		TestEqual(TEXT("最大HPを超えない"), Health->GetCurrentHealth(), MaxHealth);
-		TestFalse(TEXT("満タンになった後のアイテムは残る"), Third->IsActorBeingDestroyed());
-		Third->Destroy();
+		TestTrue(TEXT("満タンになった後のアイテムも取得して消える"), Third->HasCollected() && Third->IsActorBeingDestroyed());
 	}
 
-	// 満タンで離れた後は被弾で取得せず、再接触時の回復通知から再入しても1回だけ適用する。
+	// 回復通知の途中で同じアイテムへ再び接触しても（同期再入）、回復は1回だけ適用する。
 	{
-		AHealPickup* Pickup = SpawnPickup();
-		if (!TestNotNull(TEXT("再接触検証のアイテム"), Pickup))
-			return false;
-
-		Touch(Pickup, Player);
-		Pickup->OnPickupEndOverlap(nullptr, Player, nullptr, 0);
-		TestFalse(TEXT("離脱時に購読解除"), Pickup->WaitingHealth.IsValid());
 		Health->TakeDamage(2.f);
-		TestEqual(TEXT("離脱後は回復しない"), Health->GetCurrentHealth(), MaxHealth - 2.f);
+		TestEqual(TEXT("再入検証の前に被弾"), Health->GetCurrentHealth(), MaxHealth - 2.f);
+		AHealPickup* Pickup = SpawnPickup();
+		if (!TestNotNull(TEXT("再入検証のアイテム"), Pickup))
+			return false;
 
 		UReentryTestProbe* Probe = NewObject<UReentryTestProbe>();
 		int32 Notifications = 0;
@@ -146,7 +136,8 @@ bool FBoarHealPickupTest::RunTest(const FString& Parameters)
 		Health->OnHealthChanged.RemoveDynamic(Probe, &UReentryTestProbe::HandleHealth);
 		Probe->OnHealth = nullptr;
 		TestEqual(TEXT("同期再入しても回復通知は1回"), Notifications, 1);
-		TestEqual(TEXT("再接触時に1だけ回復"), Health->GetCurrentHealth(), MaxHealth - 1.f);
+		TestEqual(TEXT("再入しても1だけ回復"), Health->GetCurrentHealth(), MaxHealth - 1.f);
+		TestTrue(TEXT("再入後も取得は1回で消える"), Pickup->HasCollected() && Pickup->IsActorBeingDestroyed());
 		TestFalse(TEXT("再入で待機し直さない"), Pickup->WaitingHealth.IsValid());
 		Health->ResetHealth();
 	}

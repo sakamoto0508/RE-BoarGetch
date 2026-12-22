@@ -9,6 +9,7 @@
 class UInputAction;
 class UInputMappingContext;
 class UBoarHUDWidget;
+class AGameModeBase;
 class UBoarResultWidget;
 class UBoarGameOverWidget;
 class UBoarPauseWidget;
@@ -84,6 +85,12 @@ public:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Tutorial")
 	TObjectPtr<class UBoarStage01TutorialComponent> Stage01Tutorial;
+	/**
+	 * Gadget Lab・ガジェットの専用Test Levelの初見チュートリアルの接続役です（Lobbyでは研究所入口の目印だけ）。
+	 * 解放・装備・Test対象の選択・試用の通知を受けて、どの説明を要求するかだけを決めます。
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Tutorial")
+	TObjectPtr<class UBoarGadgetLabTutorialComponent> GadgetLabTutorial;
 	/** 最後のキー入力がゲームパッドだったか。UIの操作表記（PlayStation式／キーボード）の切り替えにだけ使い、入力処理は変えません。 */
 	UFUNCTION(BlueprintPure, Category = "Input")
 	bool WasLastInputGamepad() const { return bLastInputGamepad; }
@@ -92,6 +99,8 @@ public:
 	void NotifyInputDevice(bool bGamepad);
 	/** 入力機器が変わった通知（変わったときだけ）。 */
 	FOnBoarInputDeviceChanged OnInputDeviceChanged;
+	/** 施設のInteractが受理された通知（Menuを開いた・遷移を始めた）。押しただけ・拒否された操作では通知しません。 */
+	FSimpleMulticastDelegate OnFacilityInteractionAccepted;
 	/**
 	 * 操作の表記に使うMapping Contextを、有効なもの→優先度の高いものの順に返します。
 	 * Pause中に外れているGameplay用Contextも含めるので、Pause中でも通常操作の説明に使えます。
@@ -132,8 +141,19 @@ public:
 	void HandleStageInitializationFailed(const FText& Reason);
 	/** Lobby復帰先の判定です。設定済みのLobbyLevelを優先し、未設定なら実在するDefaultMapだけを返します。どちらも無効なら空です。 */
 	static TSoftObjectPtr<UWorld> ResolveLobbyLevel(const TSoftObjectPtr<UWorld>& Configured, const FSoftObjectPath& DefaultMap);
+	/**
+	 * 生成するHUDのClassを選びます。ガジェット試用の施設（試用装備あり）ではGadgetTestHUDClassを、それ以外はPlayerHUDClassを使います。
+	 * GadgetTestHUDClassが未設定なら、試用の施設でもPlayerHUDClassのままです。
+	 */
+	static TSubclassOf<UBoarHUDWidget> SelectHUDWidgetClass(const AGameModeBase* GameMode,
+		TSubclassOf<UBoarHUDWidget> PlayerHUDClass, TSubclassOf<UBoarHUDWidget> GadgetTestHUDClass);
 	/** このControllerのLobby復帰先です。LobbyLevel未設定ならGameDefaultMapを使い、設定不足をErrorで1回だけ報告します。 */
 	TSoftObjectPtr<UWorld> GetLobbyLevel() const;
+	/**
+	 * 今いるWorldがLobbyか（設定済みのLobbyLevelと同じLevelか）です。Stage・図鑑・ガジェット試用の施設では常にfalseです。
+	 * LobbyのGameModeは施設用のGameMode（ABoarFacilityGameMode）ではないため、GameModeの型でLobbyを見分けないでください。
+	 */
+	bool IsInLobbyLevel() const;
 	/** このControllerが操作するPlayerのジャンプ回数の上限です（0は制限なし）。 */
 	int32 GetMaxJumpCountLimit() const { return MaxJumpCountLimit; }
 	/** GameOverまたは初期化失敗から、現在のLevelを読み直して再挑戦する。 */
@@ -205,6 +225,7 @@ private:
 	friend class FBoarFacilityInteractionTest;
 	friend class FBoarControlsMenuFlowTest;
 	friend class FBoarStage01TutorialTest;
+	friend class FBoarLobbyDetectionTest;
 	friend class FBoarRadarHoldLifecycleTest;
 
 	/**
@@ -278,6 +299,13 @@ private:
 	/** ゲームプレイ中に常時表示するHUD Widget Blueprintクラスです。 */
 	UPROPERTY(EditDefaultsOnly, Category = "UI")
 	TSubclassOf<UBoarHUDWidget> PlayerHUDWidgetClass;
+
+	/**
+	 * ガジェット試用の施設で使うHUD Widget Blueprintクラスです。試用中の装備をステージと同じ4方向の装備HUDで見せるために、
+	 * 施設用のHUD（PlayerHUDWidgetClass）の代わりに使います。未設定ならPlayerHUDWidgetClassを使います。
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "UI")
+	TSubclassOf<UBoarHUDWidget> GadgetTestHUDWidgetClass;
 
 	/** ローカルControllerにHUDを一度だけ生成し、初期値の反映とイベント購読を行います（実体はHUDPresenter）。 */
 	void CreatePlayerHUD();

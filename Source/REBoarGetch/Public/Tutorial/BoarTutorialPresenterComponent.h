@@ -37,6 +37,28 @@ namespace BoarTutorialFocusTarget
 	{
 		return GadgetId.IsNone() ? NAME_None : FName(*(TEXT("Loadout.Slots.") + GadgetId.ToString()));
 	}
+
+	/** Gadget Labの装備画面のモード名。装備の変更・解放・Test対象の選択を見分けるために、強調対象の名前へ入れます。 */
+	inline const FName LabModeEquip(TEXT("Equip"));
+	inline const FName LabModeUnlock(TEXT("Unlock"));
+	inline const FName LabModeTest(TEXT("Test"));
+
+	/** Gadget Labの装備画面で、そのモードへ切り替える項目（例：Loadout.Mode.Unlock）。今のモードの項目は登録しません。 */
+	inline FName LoadoutLabMode(FName Mode)
+	{
+		return Mode.IsNone() ? NAME_None : FName(*(TEXT("Loadout.Mode.") + Mode.ToString()));
+	}
+
+	/**
+	 * Gadget Labの装備画面で、そのモードの候補一覧にあるGadgetIdの項目（例：Loadout.Unlock.BoarRadar、Loadout.Test.BoarRadar）。
+	 * 同じガジェットでも「解放する」「Test対象に選ぶ」は別の操作なので、モードごとに別の名前にします。装備の変更はLoadoutGadgetと同じ名前です。
+	 */
+	inline FName LoadoutLabGadget(FName Mode, FName GadgetId)
+	{
+		if (Mode.IsNone() || Mode == LabModeEquip)
+			return LoadoutGadget(GadgetId);
+		return GadgetId.IsNone() ? NAME_None : FName(*FString::Printf(TEXT("Loadout.%s.%s"), *Mode.ToString(), *GadgetId.ToString()));
+	}
 }
 
 /**

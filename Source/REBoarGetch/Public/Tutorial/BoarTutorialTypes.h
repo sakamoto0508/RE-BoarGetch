@@ -4,6 +4,7 @@
 #include "BoarTutorialTypes.generated.h"
 
 class UInputAction;
+class UTexture2D;
 
 /** 説明の見せ方。共通の表示管理から、用途に合った既存UIへ振り分けるための区分です。 */
 UENUM(BlueprintType)
@@ -104,6 +105,21 @@ struct REBOARGETCH_API FBoarTutorialDefinition
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial", meta = (MultiLine = "true"))
 	FText Message;
 
+	/** Bの見出しの差し替え（例「ギアチップをゲット！」）。空ならWBPの見出し（LAB SUPPORT）です。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial",
+		meta = (EditCondition = "Presentation == EBoarTutorialPresentation::Communication"))
+	FText Header;
+
+	/** Bの見出しを達成色（アンバー）にします。入手・解放のような知らせに使い、通常の通信のシアンと区別します。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial",
+		meta = (EditCondition = "Presentation == EBoarTutorialPresentation::Communication"))
+	bool bAccentHeader = false;
+
+	/** Bの見出しの左のアイコンの差し替え（例：ギアチップ）。空ならWBPの通信アイコンのままです。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial",
+		meta = (EditCondition = "Presentation == EBoarTutorialPresentation::Communication"))
+	TSoftObjectPtr<UTexture2D> HeaderIcon;
+
 	/** 説明する操作の入力Action。表示側がEnhanced Inputの現在のMappingと使用デバイスからアイコンを決めます。無ければ入力表示なし。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial")
 	TObjectPtr<UInputAction> InputAction;
@@ -157,3 +173,77 @@ struct REBOARGETCH_API FBoarTutorialDefinition
 	/** 定義として使える内容か（ID・文言・強調対象）。使えない定義の表示要求は受け付けません。 */
 	bool IsUsable() const;
 };
+
+/**
+ * 施設の左上に出す「今の目的」の段階です。保存済みの進行とRuntimeのTest対象から毎回決め、段階そのものは保存しません。
+ * どの段階も行き先や施設を制限せず、今いちばん近い次の一歩を示すだけです。
+ */
+UENUM(BlueprintType)
+enum class EBoarObjectiveGuide : uint8
+{
+	/** 案内なし（すべて済んだ・Tutorial OFF・案内を出さない施設）。施設の元の表示に戻します。 */
+	None,
+	/** 最初のStageが未クリア。 */
+	GoToFirstStage,
+	/** 最初のStageをクリアし、保存済みのギアチップでボアレーダーを解放できる（研究所の外）。 */
+	GoToGadgetLab,
+	/** 研究所の中で、ボアレーダーを解放できる。 */
+	UnlockRadar,
+	/** 解放に必要なギアチップが足りない（解放を求めず、集めることだけを伝える）。 */
+	CollectGearChips,
+	/** ボアレーダーを解放したが、まだ装備したことがない。 */
+	EquipRadar,
+	/** ボアレーダーを試していない（Test対象にも選んでいない）。 */
+	SelectRadarTrial,
+	/** ボアレーダーをTest対象に選んだが、まだ試していない。 */
+	StartRadarTrial,
+	/** ボアレーダーを試した後、次のStageへ向かう。挑戦したら案内を終えます。 */
+	GoToNextStage,
+};
+
+/** 左上の目的の文言1件分です。Hintの {Current}・{Required} は、保存済みのギアチップ数・ボアレーダーの必要数に置き換わります。 */
+USTRUCT(BlueprintType)
+struct REBOARGETCH_API FBoarObjectiveGuideText
+{
+	GENERATED_BODY()
+
+	/** どの段階の文言か。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial")
+	EBoarObjectiveGuide Objective = EBoarObjectiveGuide::None;
+
+	/** 目的（1行）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial")
+	FText Title;
+
+	/** 短い補足（1行）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tutorial")
+	FText Hint;
+};
+
+/** 目的の判定に使う、今の進行の事実です。すべて保存済みの進行かRuntimeのTest対象から集め、判定のための別の数え上げは持ちません。 */
+struct FBoarObjectiveGuideState
+{
+	/** 最初のStageを保存済みの進行でクリアしているか。 */
+	bool bFirstStageCleared = false;
+	/** 次のStageへ挑戦した、またはクリアしたか（保存済みの最後に挑戦したStage・クリア済みStage）。 */
+	bool bNextStageReached = false;
+	/** 案内するガジェット（ボアレーダー）が今の構成にあるか。無ければレーダーの段階を飛ばします。 */
+	bool bRadarAvailable = false;
+	bool bRadarUnlocked = false;
+	/** 保存済みのギアチップで今すぐ解放できるか。 */
+	bool bRadarUnlockable = false;
+	/** 今いるのがGadget Labか。 */
+	bool bInGadgetLab = false;
+	/** 保存済みの装備構成に入っている、または一度装備したことが記録されているか（外しても装備の案内へ戻らない）。 */
+	bool bRadarEquipDone = false;
+	/** 今のTest対象がボアレーダーか（Runtime状態）。選んだだけでは試用完了ではありません。 */
+	bool bRadarTestSelected = false;
+	/** 試用完了の完了済みIDが記録されているか。 */
+	bool bRadarTrialCompleted = false;
+};
+
+namespace BoarObjectiveGuide
+{
+	/** 今の進行から、示す目的を1つ決めます。済んだ段階は飛ばすので、旧Save・途中からでも同じ結果になります。 */
+	REBOARGETCH_API EBoarObjectiveGuide Evaluate(const FBoarObjectiveGuideState& State);
+}

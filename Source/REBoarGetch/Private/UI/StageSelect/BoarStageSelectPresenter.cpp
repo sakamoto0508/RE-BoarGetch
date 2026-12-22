@@ -136,7 +136,7 @@ FBoarStageSelectViewData UBoarStageSelectPresenter::GetStage(int32 Index) const
 			: FText::Format(
 				NSLOCTEXT("StageSelect", "Count", "{0} / {1}"), BoarsFound, Boars.Num());
 	Data.Progress = FText::Format(
-		NSLOCTEXT("StageSelect", "Progress", "特別コイン：{0} / {1}\n図鑑：{2}"), CoinsFound, Coins.Num(), BoarProgress);
+		NSLOCTEXT("StageSelect", "Progress", "ギアチップ：{0} / {1}\n図鑑：{2}"), CoinsFound, Coins.Num(), BoarProgress);
 	return Data;
 }
 

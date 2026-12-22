@@ -262,6 +262,12 @@ bool UGadgetComponent::SwitchGadgetBySlot(int32 SlotIndex)
 
 	TSubclassOf<AGadgetBase> SlotClass = EquippedGadgetSlots[SlotIndex];
 
+	if (!IsSlotSelectable(SlotIndex))
+	{
+		UE_LOG(LogREBoarGetch, Log, TEXT("[Gadget] 試用の一時装備では空のスロット %d を選べないため、現在の装備を維持します"), SlotIndex);
+		return false;
+	}
+
 	if (CurrentGadgetSlotIndex == SlotIndex && IsValid(CurrentGadget))
 		return true;
 	if (SlotClass == nullptr)
@@ -287,7 +293,12 @@ bool UGadgetComponent::SwitchGadgetBySlot(int32 SlotIndex)
 bool UGadgetComponent::WouldSwitchChangeGadget(int32 SlotIndex) const
 {
 	// SwitchGadgetBySlotの早期returnと同じ条件を使い、両者の判定がずれないようにする。
-	return IsValidSlotIndex(SlotIndex) && !(CurrentGadgetSlotIndex == SlotIndex && IsValid(CurrentGadget));
+	return IsSlotSelectable(SlotIndex) && !(CurrentGadgetSlotIndex == SlotIndex && IsValid(CurrentGadget));
+}
+
+bool UGadgetComponent::IsSlotSelectable(int32 SlotIndex) const
+{
+	return IsValidSlotIndex(SlotIndex) && (!bTemporaryLoadout || EquippedGadgetSlots[SlotIndex] != nullptr);
 }
 
 TSubclassOf<AGadgetBase> UGadgetComponent::GetGadgetSlotClass(int32 SlotIndex) const
