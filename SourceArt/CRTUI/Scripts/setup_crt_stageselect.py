@@ -17,8 +17,8 @@ import unreal
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import crt_common as C  # noqa: E402
 
-W = '/Game/BP/Widget/'
-SS = '/Game/UI/StageSelect/'
+W = '/Game/REBoarGetch/BP/Widget/'
+SS = '/Game/REBoarGetch/UI/StageSelect/'
 OUT = {'errors': []}
 GLOW = C.DST + '/M_UI_CRT_Glow'
 LABEL = (0.72, 0.9, 1.0, 1.0)
@@ -118,7 +118,7 @@ def build():
 
 def wire_entrances():
     new_cls = unreal.load_class(None, W + 'WBP_LobbyStageSelect_CRT.WBP_LobbyStageSelect_CRT_C')
-    for path in ('/Game/BP/Lobby/BP_StageEntrance_Stage01', '/Game/BP/Lobby/BP_StageEntrance_Stage01_Redesign'):
+    for path in ('/Game/REBoarGetch/BP/Lobby/BP_StageEntrance_Stage01', '/Game/REBoarGetch/BP/Lobby/BP_StageEntrance_Stage01_Redesign'):
         bp = unreal.load_asset(path)
         if bp is None:
             continue

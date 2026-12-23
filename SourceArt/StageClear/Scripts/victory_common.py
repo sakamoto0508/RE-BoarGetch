@@ -1,6 +1,6 @@
 """Shared Blender helpers for Player_Victory_NetRaise authoring (Blender 5.x, run with -b --python).
 Master rig = armature from the UE animation FBX export (object 'root', scale 0.01, cm bones), so the authored
-action round-trips onto /Game/InportAssets/Player/GreatSwordSlash_UE_Skeleton. The player mesh FBX is re-bound to it."""
+action round-trips onto /Game/REBoarGetch/Characters/Player/Imported/GreatSwordSlash_UE_Skeleton. The player mesh FBX is re-bound to it."""
 import bpy, json, math
 from mathutils import Matrix, Quaternion, Vector
 

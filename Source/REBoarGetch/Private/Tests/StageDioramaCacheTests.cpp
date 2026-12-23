@@ -35,7 +35,7 @@ bool FStageDioramaCacheTest::RunTest(const FString& Parameters)
 	const FName StageId(TEXT("Stage01"));
 	const TSoftClassPtr<ABoarStagePreviewActor> EmptyClass(ABoarStagePreviewActor::StaticClass());
 	const TSoftClassPtr<ABoarStagePreviewActor> DioramaClass(FSoftObjectPath(
-		TEXT("/Game/UI/StagePreview/BP_Stage01_Diorama.BP_Stage01_Diorama_C")));
+		TEXT("/Game/REBoarGetch/UI/StagePreview/BP_Stage01_Diorama.BP_Stage01_Diorama_C")));
 	TestNull(TEXT("撮影する部品がない場合はサムネイルに委ねる"),
 		Cache.GetOrCreate(FirstWorld, *FirstWorld, StageId, EmptyClass, Material));
 	TestFalse(TEXT("失敗した一時Actorを残さない"), static_cast<bool>(TActorIterator<ABoarStagePreviewActor>(FirstWorld)));

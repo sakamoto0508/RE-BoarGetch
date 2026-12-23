@@ -1,6 +1,6 @@
 """Gadget Lab art pass, step 5: the station dais and the overhead gantry on L_GadgetLab_Redesign_ArtPass (headless;
 run with the editor closed). Re-runnable. L_GadgetLab_Redesign is never opened.
-1. Import FBX/SM_GadCenter (build_gadget_center.py) -> /Game/Lobby/Meshes/HubGadget (no collision).
+1. Import FBX/SM_GadCenter (build_gadget_center.py) -> /Game/REBoarGetch/Levels/Lobby/Meshes/HubGadget (no collision).
 2. The blockout pieces it replaces (Dais_*, Gantry_*) lose their visuals only; their collision stays exactly as it
    was, so the dais the player steps onto does not change. The loadout terminal on the dais is not touched.
 3. Place GadCenter at the origin (folder GadgetLab_ArtPass/Centre, NoCollision) and read back the collision.
@@ -8,8 +8,8 @@ Writes Logs/ue_apply_gadget_center.json."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_GadgetLab_Redesign_ArtPass'
-MESH_DIR, MAT_DIR = '/Game/Lobby/Meshes/HubGadget', '/Game/Lobby/Materials/HubGate'
+LEVEL = '/Game/REBoarGetch/Levels/GadgetLab/L_GadgetLab_Redesign_ArtPass'
+MESH_DIR, MAT_DIR = '/Game/REBoarGetch/Levels/Lobby/Meshes/HubGadget', '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate'
 HIDE_PREFIX = ('Dais_', 'Gantry_')
 MESHES = (('GadCenter', 'SM_GadCenter'),)
 eal = unreal.EditorAssetLibrary

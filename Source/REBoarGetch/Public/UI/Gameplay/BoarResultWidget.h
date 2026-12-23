@@ -133,9 +133,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Result Reveal")
 	FText CaptureLineFormat = NSLOCTEXT("Result", "CaptureLine", "ボア捕獲数 {Captured} / {Target}");
 
-	/** {Coins} を置換します。今回の挑戦で取得した特別コイン数です。 */
+	/** {Coins} を置換します。今回の挑戦で取得したギアチップ数です。 */
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Result Reveal")
-	FText CoinLineFormat = NSLOCTEXT("Result", "CoinLine", "特別コイン +{Coins}");
+	FText CoinLineFormat = NSLOCTEXT("Result", "CoinLine", "ギアチップ +{Coins}");
 
 	/** 順表示の完了後（終了入力の受付と同時）にフェードインするWidget名。補足情報と操作ガイドに使います。 */
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Result Reveal")

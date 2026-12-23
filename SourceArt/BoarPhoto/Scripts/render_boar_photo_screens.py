@@ -23,8 +23,8 @@ OUT = os.path.join(ROOT, 'Saved/Verification/BoarPhoto/screens').replace(chr(92)
 BACKGROUND = os.path.join(ROOT, 'Saved/Screenshots/Retro/20261023_183456_plaza_mid_ps1.png').replace(chr(92), '/')
 SCREEN = unreal.Vector2D(1920, 1080)
 CARD = unreal.Vector2D(206, 380)
-GAME_INSTANCE = '/Game/BP/Core/BP_BoarGameInstance.BP_BoarGameInstance_C'
-CONFIGS = ['/Game/DataAssets/StageConfig/DA_Stage01Config', '/Game/DataAssets/StageConfig/DA_Stage02StageConfig']
+GAME_INSTANCE = '/Game/REBoarGetch/BP/Core/BP_BoarGameInstance.BP_BoarGameInstance_C'
+CONFIGS = ['/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage01Config', '/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage02StageConfig']
 ALL = ['Stage01_Boar_001', 'Stage01_Boar_002', 'Stage01_Boar_003',
        'Stage02_Boar_001', 'Stage02_Boar_002', 'Stage02_Boar_003', 'Stage02_Boar_004']
 # StageConfigに存在しない個体ID（写真・個体情報が無いときの既存の表示を確認するため）。
@@ -65,11 +65,11 @@ def select_each(prefix, function, indices):
 
 
 def encyclopedia(prefix, captured, catalog, indices):
-    with_progress('/Game/BP/Widget/WBP_BoarEncyclopedia_CRT', captured, catalog, select_each(prefix, 'SelectEntry', indices))
+    with_progress('/Game/REBoarGetch/BP/Widget/WBP_BoarEncyclopedia_CRT', captured, catalog, select_each(prefix, 'SelectEntry', indices))
 
 
 def archive(prefix, captured, catalog, indices):
-    with_progress('/Game/BP/Widget/WBP_ArchiveDisplaySelection_CRT', captured, catalog, select_each(prefix, 'ChooseBoar', indices))
+    with_progress('/Game/REBoarGetch/BP/Widget/WBP_ArchiveDisplaySelection_CRT', captured, catalog, select_each(prefix, 'ChooseBoar', indices))
 
 
 def definitions():
@@ -82,7 +82,7 @@ def definitions():
 
 
 def result_cards(defs):
-    cls = widget_class('/Game/BP/Widget/WBP_ResultBoarCard_CRT')
+    cls = widget_class('/Game/REBoarGetch/BP/Widget/WBP_ResultBoarCard_CRT')
     for bid in ALL + [UNKNOWN]:
         card = L.create_verification_widget(cls)
         draw(card, 'result_card_%s' % bid, DT, CARD, '')

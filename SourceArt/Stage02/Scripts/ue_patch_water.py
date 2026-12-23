@@ -10,7 +10,7 @@ import importlib, s02_layout
 importlib.reload(s02_layout)
 import s02_layout as L
 
-DST = '/Game/Level/L_Stage02'
+DST = '/Game/REBoarGetch/Levels/Stage02/L_Stage02'
 ROOT = os.path.dirname(HERE)
 args = unreal.SystemLibrary.get_command_line()
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)

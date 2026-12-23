@@ -3,6 +3,7 @@
 
 #include "Gadget/GadgetComponent.h"
 #include "Component/HealthComponent.h"
+#include "Components/SceneComponent.h"
 #include "Core/BoarGameMode.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -34,7 +35,13 @@ void UBoarHUDPresenterComponent::CreateHUD(TSubclassOf<UBoarHUDWidget> WidgetCla
 	HUDWidget->AddToViewport(BoarUILayer::HUD);
 	HUDWidget->SetVisibility(GetHUDVisibility(false));
 
-	BindGameMode(GetStageGameMode());
+	// 捕獲数の正本はStageのGameMode。無い施設（ガジェット試用など）では捕獲数の表示ごと隠す。
+	ABoarGameMode* StageGameMode = GetStageGameMode();
+	HUDWidget->SetCaptureCountAvailable(StageGameMode != nullptr);
+	BindGameMode(StageGameMode);
+	if (!ObjectiveTitle.IsEmpty())
+		HUDWidget->SetObjective(ObjectiveTitle, ObjectiveHint);
+	HUDWidget->SetDestinationMarker(DestinationAnchor.Get(), DestinationLabel);
 
 	// HUDがOnPossessより後に生成された場合にも対応できるよう、現在のPawnへここでも接続する。
 	BindCharacter(PlayerCharacter);
@@ -44,6 +51,22 @@ void UBoarHUDPresenterComponent::SetHUDHidden(bool bHidden)
 {
 	if (HUDWidget)
 		HUDWidget->SetVisibility(GetHUDVisibility(bHidden));
+}
+
+void UBoarHUDPresenterComponent::SetObjective(const FText& Title, const FText& Hint)
+{
+	ObjectiveTitle = Title;
+	ObjectiveHint = Hint;
+	if (HUDWidget)
+		HUDWidget->SetObjective(Title, Hint);
+}
+
+void UBoarHUDPresenterComponent::SetDestinationMarker(USceneComponent* Anchor, const FText& Label)
+{
+	DestinationAnchor = Anchor;
+	DestinationLabel = Label;
+	if (HUDWidget)
+		HUDWidget->SetDestinationMarker(Anchor, Label);
 }
 
 void UBoarHUDPresenterComponent::SetHUDOpacity(float Opacity)
@@ -133,6 +156,7 @@ void UBoarHUDPresenterComponent::BindGadgets(UGadgetComponent* GadgetComponent)
 
 void UBoarHUDPresenterComponent::Shutdown()
 {
+	SetDestinationMarker(nullptr, FText::GetEmpty());
 	BindGameMode(nullptr);
 	BindCharacter(nullptr);
 }
@@ -183,6 +207,19 @@ void UBoarHUDPresenterComponent::HandleGadgetLoadoutChanged()
 	}
 
 	HUDWidget->UpdateGadgetSlots(GadgetSlots, Gadgets->GetCurrentGadgetSlotIndex());
+	HUDWidget->UpdateGadgetSlotAvailability(GetGadgetSlotAvailability(Gadgets));
+}
+
+TArray<bool> UBoarHUDPresenterComponent::GetGadgetSlotAvailability(const UGadgetComponent* GadgetComponent)
+{
+	TArray<bool> Selectable;
+	if (!GadgetComponent)
+		return Selectable;
+
+	Selectable.Reserve(GadgetComponent->GetGadgetSlotCount());
+	for (int32 SlotIndex = 0; SlotIndex < GadgetComponent->GetGadgetSlotCount(); ++SlotIndex)
+		Selectable.Add(GadgetComponent->IsSlotSelectable(SlotIndex));
+	return Selectable;
 }
 
 void UBoarHUDPresenterComponent::HandleCapturedBoarCountChanged(int32 CurrentCount, int32 TargetCount)

@@ -1,28 +1,993 @@
 {
-  "note": "Content/InportAssets はGit管理外です。ここに挙げた音声は、新しい環境で同じパス・同じアセット名でImportしてください（手順は SourceArt/Audio/README.md）。source は取得元（サイト名・URL・ライセンス）を記入します。",
+  "note": "Content/REBoarGetch/Audio 内のGit管理外の音声です。source に取得元とライセンスを記入します。旧一覧は previousAssets に保存しています。",
   "assets": [
     {
-      "asset": "/Game/InportAssets/Audio/BGM/Cesium",
+      "asset": "/Game/REBoarGetch/Audio/BGM/Jingle/BGM_Jingle_StageClear",
       "status": "asset",
-      "originalFile": "Cesium.mp3",
+      "originalFile": "j_19.mp3",
       "source": "",
       "usedBy": [
-        "/Game/DataAssets/StageConfig/DA_Stage02StageConfig",
-        "Config/DefaultGame.ini SoundVolumes：BGM Stage02"
+        "Config/DefaultGame.ini"
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/BGM/isoge",
+      "asset": "/Game/REBoarGetch/Audio/BGM/Lobby/BGM_Lobby_Spaceship",
+      "status": "asset",
+      "originalFile": "spaceship.mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/Stage/BGM_Stage01_Isoge",
       "status": "asset",
       "originalFile": "isoge.mp3",
       "source": "",
       "usedBy": [
-        "/Game/DataAssets/StageConfig/DA_Stage01Config",
+        "/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage01Config",
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/Stage/BGM_Stage02_Cesium",
+      "status": "asset",
+      "originalFile": "Cesium.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage02StageConfig",
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/01_-_Around_The_Day",
+      "status": "asset",
+      "originalFile": "01 - Around The Day.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/01_-_Moonlight_Carnival",
+      "status": "asset",
+      "originalFile": "01 - Moonlight Carnival.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/01_-_Skyline_Park",
+      "status": "asset",
+      "originalFile": "01 - Skyline Park.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/02_-_Jungle_Jungle",
+      "status": "asset",
+      "originalFile": "02 - Jungle Jungle.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/02_-_Rooftop_Ward",
+      "status": "asset",
+      "originalFile": "02 - Rooftop Ward.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/02_-_Starscraper",
+      "status": "asset",
+      "originalFile": "02 - Starscraper.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/03_-_Monica_s_Groove",
+      "status": "asset",
+      "originalFile": "03 - Monica's Groove.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/03_-_Ocean_Base",
+      "status": "asset",
+      "originalFile": "03 - Ocean Base.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/03_-_Snow_On_Mars",
+      "status": "asset",
+      "originalFile": "03 - Snow On Mars.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/04_-_Dear_Tellus",
+      "status": "asset",
+      "originalFile": "04 - Dear Tellus.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/04_-_Deeper_Down",
+      "status": "asset",
+      "originalFile": "04 - Deeper Down.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/04_-_Edge_of_The_Earth",
+      "status": "asset",
+      "originalFile": "04 - Edge of The Earth.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/1220-preview",
+      "status": "asset",
+      "originalFile": "1220-preview.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/3126-preview",
+      "status": "asset",
+      "originalFile": "3126-preview.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/61-preview",
+      "status": "asset",
+      "originalFile": "61-preview.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/Neon_Velocity",
+      "status": "asset",
+      "originalFile": "Neon_Velocity.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/Weald_and_Dowland_water_mill",
+      "status": "asset",
+      "originalFile": "Weald_and_Dowland_water_mill.ogg",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/bright_pop",
+      "status": "asset",
+      "originalFile": "bright_pop.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/drumn",
+      "status": "asset",
+      "originalFile": "drumn.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/loop_88",
+      "status": "asset",
+      "originalFile": "loop_88.wav",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/maou_bgm_cyber44_1",
+      "status": "asset",
+      "originalFile": "maou_bgm_cyber44 1.mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/oyubgm_073_in_the_loop",
+      "status": "asset",
+      "originalFile": "oyubgm_073_in_the_loop.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/sumia",
+      "status": "asset",
+      "originalFile": "sumia.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/_Unused/yodomi",
+      "status": "asset",
+      "originalFile": "yodomi.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Boar/SFX_Boar_Alert",
+      "status": "asset",
+      "originalFile": "soundshelfstudio-ui-enemy-detected-alert-535381.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/DataAssets/Boar/DA_BoarDataAsset",
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Boar/maou_se_system31_1",
+      "status": "asset",
+      "originalFile": "maou_se_system31 1.wav",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/DataAssets/Boar/DA_BoarDataAsset",
+        "/Game/REBoarGetch/Audio/SE/DirectSE/Cue_Title_BoarAlert"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Cage/SFX_Cage_BoarReleased",
+      "status": "asset",
+      "originalFile": "1679-preview.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/Cage/BP_Cage"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Cage/SFX_Cage_Destroyed",
+      "status": "asset",
+      "originalFile": "Explosion04-1(Short).mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/Cage/BP_Cage",
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Cage/SFX_Cage_LowHpWarning",
+      "status": "asset",
+      "originalFile": "Warning-Siren04-01(Low-Mid).mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/Cage/BP_Cage",
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Cage/SFX_Cage_Restored",
+      "status": "asset",
+      "originalFile": "3180-preview.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/Cage/BP_Cage"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Capture/SFX_Capture_TransferRise",
+      "status": "asset",
+      "originalFile": "SFX_CaptureRetro_Warp.wav",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/Player/BP_BoarPlayerController",
+        "/Game/REBoarGetch/DataAssets/Presentation/DA_PlayerTransfer"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Capture/SFX_Capture_TransferToCage",
+      "status": "asset",
+      "originalFile": "SFX_Capture_TransferToCage_NoChime.wav",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/Player/BP_BoarPlayerController"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Gadget/SFX_Gadget_NetSwing",
+      "status": "asset",
+      "originalFile": "Motion-Swish02-1.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/Gadget/BP_NetGadget",
+        "/Game/REBoarGetch/Audio/SE/DirectSE/Cue_Title_NetSwing",
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Player/SFX_Player_AirNetSlamLand",
+      "status": "asset",
+      "originalFile": "Motion-Slam02-1.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/Player/BP_PlayerCharacter"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Player/SFX_Player_DashStart",
+      "status": "asset",
+      "originalFile": "1461-preview.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/Player/BP_PlayerCharacter",
+        "/Game/REBoarGetch/Audio/SE/DirectSE/Cue_Title_PlayerDashStart"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Player/SFX_Player_Footstep",
+      "status": "asset",
+      "originalFile": "1920-preview.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/Player/BP_PlayerCharacter",
+        "/Game/REBoarGetch/Audio/SE/DirectSE/Cue_Title_PlayerFootstep"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Player/SFX_Player_HardLand",
+      "status": "asset",
+      "originalFile": "universfield-character-fall-impact-250069.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/Player/BP_PlayerCharacter"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Player/SFX_Player_Jump",
+      "status": "asset",
+      "originalFile": "239-preview.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/Player/BP_PlayerCharacter",
+        "/Game/REBoarGetch/BP/Presentation/BP_StageClearPresentation"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Player/SFX_Player_Land",
+      "status": "asset",
+      "originalFile": "ジャンプの着地.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/Player/BP_PlayerCharacter"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Player/SFX_Player_StunRecovered",
+      "status": "asset",
+      "originalFile": "2837-preview.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/Player/BP_PlayerCharacter"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Portal/SFX_Portal_Activate",
+      "status": "asset",
+      "originalFile": "Shortbridge06-up.mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Portal/SFX_Portal_InteractAccepted",
+      "status": "asset",
+      "originalFile": "2520-preview.mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Portal/SFX_Portal_Reject",
+      "status": "asset",
+      "originalFile": "Shortbridge06-down.mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Presentation/GameOver/SFX_GameOver_SystemDown",
+      "status": "asset",
+      "originalFile": "ダウンロード.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/Presentation/BP_GameOverPresentation",
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Presentation/StageClear/SFX_StageClear_TransferComplete",
+      "status": "asset",
+      "originalFile": "Cyber15-4 (mp3cut.net).mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Shared/SFX_Shared_HitImpact",
+      "status": "asset",
+      "originalFile": "打撃1.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/Cage/BP_Cage",
+        "/Game/REBoarGetch/BP/Player/BP_PlayerCharacter",
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/Shared/SFX_Shared_Whoosh",
+      "status": "asset",
+      "originalFile": "回避 (2).mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/Presentation/BP_StageClearPresentation",
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/UI/Result/SFX_Result_CaptureCount",
+      "status": "asset",
+      "originalFile": "選択5.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/WBP/StageFlow/WBP_Result_CRT",
+        "/Game/REBoarGetch/BP/WBP/unused/WBP_Result",
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/UI/Result/SFX_Result_StageClear",
+      "status": "asset",
+      "originalFile": "電源オン.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/WBP/StageFlow/WBP_Result_CRT",
+        "/Game/REBoarGetch/BP/WBP/unused/WBP_Result",
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/UI/SFX_UI_Close",
+      "status": "asset",
+      "originalFile": "Cyber18-1.mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/UI/SFX_UI_Confirm",
+      "status": "asset",
+      "originalFile": "button31.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/WBP/StageFlow/WBP_Result_CRT",
+        "/Game/REBoarGetch/BP/WBP/unused/WBP_Result",
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/UI/SFX_UI_Open",
+      "status": "asset",
+      "originalFile": "Cyber17-1.mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/UI/SFX_UI_Reject",
+      "status": "asset",
+      "originalFile": "266-preview.mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/UI/SFX_UI_Select",
+      "status": "asset",
+      "originalFile": "カーソル移動5.mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/1922-preview",
+      "status": "asset",
+      "originalFile": "1922-preview.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/2185-preview",
+      "status": "asset",
+      "originalFile": "2185-preview.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/2507-preview",
+      "status": "asset",
+      "originalFile": "2507-preview.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/253-preview",
+      "status": "asset",
+      "originalFile": "253-preview.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/268-preview",
+      "status": "asset",
+      "originalFile": "268-preview.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/2858-preview",
+      "status": "asset",
+      "originalFile": "2858-preview.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/3114-preview",
+      "status": "asset",
+      "originalFile": "3114-preview.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/DataAssets/Presentation/DA_PlayerTransfer"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/495646__lilmati__retro-slipping",
+      "status": "asset",
+      "originalFile": "495646__lilmati__retro-slipping.wav",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/DataAssets/Boar/DA_BoarDataAsset",
+        "/Game/REBoarGetch/Audio/SE/DirectSE/Cue_Title_BoarEscapeStart"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/78-preview",
+      "status": "asset",
+      "originalFile": "78-preview.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/789383__modusmogulus__cartoon-dash-dodge-type-sfx",
+      "status": "asset",
+      "originalFile": "789383__modusmogulus__cartoon-dash-dodge-type-sfx.wav",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/881761__qvantor__crt-tv-turn-on",
+      "status": "asset",
+      "originalFile": "881761__qvantor__crt-tv-turn-on.wav",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/890-preview",
+      "status": "asset",
+      "originalFile": "890-preview.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/905-preview",
+      "status": "asset",
+      "originalFile": "905-preview.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/Cyber03-1",
+      "status": "asset",
+      "originalFile": "Cyber03-1.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/Cyber04-1",
+      "status": "asset",
+      "originalFile": "Cyber04-1.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/Audio/SE/DirectSE/Cue_Transition_CRTPowerOff_Close"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/Cyber09-1",
+      "status": "asset",
+      "originalFile": "Cyber09-1.mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/Cyber10-1",
+      "status": "asset",
+      "originalFile": "Cyber10-1.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/Cyber14-1",
+      "status": "asset",
+      "originalFile": "Cyber14-1.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/Cyber14-2",
+      "status": "asset",
+      "originalFile": "Cyber14-2.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/Cyber21-4__mp3cut_net_",
+      "status": "asset",
+      "originalFile": "Cyber21-4 (mp3cut.net).mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/Motion-Agility12-1_High_",
+      "status": "asset",
+      "originalFile": "Motion-Agility12-1(High).mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/Motion-Agility14-1_Mid_",
+      "status": "asset",
+      "originalFile": "Motion-Agility14-1(Mid).mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/Onoma-Impact14-1_Dry_",
+      "status": "asset",
+      "originalFile": "Onoma-Impact14-1(Dry).mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/SE_ItemPick",
+      "status": "asset",
+      "originalFile": "212-preview.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/Item/BP_RecoveryBatteryCell"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/TV-Turn_Off01-2_Reverb_",
+      "status": "asset",
+      "originalFile": "TV-Turn_Off01-2(Reverb).mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/Audio/SE/DirectSE/Cue_Transition_CRTPowerOff_Open"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/boarfootsound",
+      "status": "asset",
+      "originalFile": "boarfootsound.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/DataAssets/Boar/DA_BoarDataAsset",
+        "/Game/REBoarGetch/Audio/SE/DirectSE/Cue_Title_BoarFootstep"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/creatorshome-gas-decompression-329819",
+      "status": "asset",
+      "originalFile": "creatorshome-gas-decompression-329819.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/cyber",
+      "status": "asset",
+      "originalFile": "cyber.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/freesound_community-poof-80161",
+      "status": "asset",
+      "originalFile": "freesound_community-poof-80161.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/mixkit-game-success-alert-2039",
+      "status": "asset",
+      "originalFile": "mixkit-game-success-alert-2039.wav",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/SpecialCoin/BP_SpecialCoin"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/mixkit-game-treasure-coin-2038",
+      "status": "asset",
+      "originalFile": "mixkit-game-treasure-coin-2038.wav",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/robot01",
+      "status": "asset",
+      "originalFile": "robot01.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/save",
+      "status": "asset",
+      "originalFile": "save.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/soundlogo12",
+      "status": "asset",
+      "originalFile": "soundlogo12.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/soundlogo40",
+      "status": "asset",
+      "originalFile": "soundlogo40.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/spaceship01",
+      "status": "asset",
+      "originalFile": "spaceship01.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/ufo02",
+      "status": "asset",
+      "originalFile": "ufo02.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/victory_1",
+      "status": "asset",
+      "originalFile": "victory 1.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/BP/Presentation/BP_StageClearPresentation"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/しょげる",
+      "status": "asset",
+      "originalFile": "しょげる.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/クレーンの移動",
+      "status": "asset",
+      "originalFile": "クレーンの移動.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/クレーンを降ろす",
+      "status": "asset",
+      "originalFile": "クレーンを降ろす.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/クレーンを降ろす__1_",
+      "status": "asset",
+      "originalFile": "クレーンを降ろす (1).mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/ゲージの上昇",
+      "status": "asset",
+      "originalFile": "ゲージの上昇.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/ゲージの下降",
+      "status": "asset",
+      "originalFile": "ゲージの下降.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/ショット",
+      "status": "asset",
+      "originalFile": "ショット.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/スロットマシーンの回転",
+      "status": "asset",
+      "originalFile": "スロットマシーンの回転.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/パワーアップ",
+      "status": "asset",
+      "originalFile": "パワーアップ.mp3",
+      "source": "",
+      "usedBy": [
+        "Config/DefaultGame.ini"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/ロボットを殴る1",
+      "status": "asset",
+      "originalFile": "ロボットを殴る1.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/建物が少し崩れる2",
+      "status": "asset",
+      "originalFile": "建物が少し崩れる2.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/弓を引き絞る1",
+      "status": "asset",
+      "originalFile": "弓を引き絞る1.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/DataAssets/Boar/DA_BoarDataAsset"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/弓矢を放つ",
+      "status": "asset",
+      "originalFile": "弓矢を放つ.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/DataAssets/Boar/DA_BoarDataAsset"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/歩く音（てけてけ）",
+      "status": "asset",
+      "originalFile": "歩く音（てけてけ）.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/物の落下（ドサッ）",
+      "status": "asset",
+      "originalFile": "物の落下（ドサッ）.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/物の落下（ドシャッ）",
+      "status": "asset",
+      "originalFile": "物の落下（ドシャッ）.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/畳の上を走る",
+      "status": "asset",
+      "originalFile": "畳の上を走る.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/警報音①",
+      "status": "asset",
+      "originalFile": "警報音①.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/警報音②",
+      "status": "asset",
+      "originalFile": "警報音②.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/走る音（タッタッタッタッ）",
+      "status": "asset",
+      "originalFile": "走る音（タッタッタッタッ）.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/雪上を歩く音",
+      "status": "asset",
+      "originalFile": "雪上を歩く音.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/革靴で歩く",
+      "status": "asset",
+      "originalFile": "革靴で歩く.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/革靴で走る",
+      "status": "asset",
+      "originalFile": "革靴で走る.mp3",
+      "source": "",
+      "usedBy": []
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/SE/_Unused/靴でブレーキ",
+      "status": "asset",
+      "originalFile": "靴でブレーキ.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/DataAssets/Boar/DA_BoarDataAsset",
+        "/Game/REBoarGetch/Audio/SE/DirectSE/Cue_Title_BoarPivotStart"
+      ]
+    }
+  ],
+  "previousAssets": [
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/Cesium",
+      "status": "asset",
+      "originalFile": "Cesium.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage02StageConfig",
+        "Config/DefaultGame.ini SoundVolumes：BGM Stage02"
+      ]
+    },
+    {
+      "asset": "/Game/REBoarGetch/Audio/BGM/isoge",
+      "status": "asset",
+      "originalFile": "isoge.mp3",
+      "source": "",
+      "usedBy": [
+        "/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage01Config",
         "Config/DefaultGame.ini SoundVolumes：BGM Stage01"
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/BGM/spaceship",
+      "asset": "/Game/REBoarGetch/Audio/BGM/spaceship",
       "status": "asset",
       "originalFile": "spaceship.mp3",
       "source": "",
@@ -32,7 +997,7 @@
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/Cyber09-1",
+      "asset": "/Game/REBoarGetch/Audio/SE/Cyber09-1",
       "status": "asset",
       "originalFile": "Cyber09-1.mp3",
       "source": "",
@@ -41,18 +1006,18 @@
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/Cyber15-4__mp3cut_net_",
+      "asset": "/Game/REBoarGetch/Audio/SE/Cyber15-4__mp3cut_net_",
       "status": "asset",
       "originalFile": "Cyber15-4 (mp3cut.net).mp3",
       "source": "",
       "usedBy": [
-        "/Game/BP/Presentation/BP_StageClearPresentation",
-        "/Game/DataAssets/Presentation/DA_PlayerTransfer（MaterializeSound：転送・実体化の瞬間）",
+        "/Game/REBoarGetch/BP/Presentation/BP_StageClearPresentation",
+        "/Game/REBoarGetch/DataAssets/Presentation/DA_PlayerTransfer（MaterializeSound：転送・実体化の瞬間）",
         "Config/DefaultGame.ini SoundVolumes：Clear演出：転送完了"
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/Cyber17-1",
+      "asset": "/Game/REBoarGetch/Audio/SE/Cyber17-1",
       "status": "asset",
       "originalFile": "Cyber17-1.mp3",
       "source": "",
@@ -62,7 +1027,7 @@
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/Cyber18-1",
+      "asset": "/Game/REBoarGetch/Audio/SE/Cyber18-1",
       "status": "asset",
       "originalFile": "Cyber18-1.mp3",
       "source": "",
@@ -72,7 +1037,7 @@
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/Cyber21-4__mp3cut_net_",
+      "asset": "/Game/REBoarGetch/Audio/SE/Cyber21-4__mp3cut_net_",
       "status": "asset",
       "originalFile": "Cyber21-4 (mp3cut.net).mp3",
       "source": "",
@@ -81,45 +1046,45 @@
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/Explosion04-1_Short_",
+      "asset": "/Game/REBoarGetch/Audio/SE/Explosion04-1_Short_",
       "status": "asset",
       "originalFile": "Explosion04-1(Short).mp3",
       "source": "",
       "usedBy": [
-        "/Game/BP/Cage/BP_Cage",
+        "/Game/REBoarGetch/BP/Cage/BP_Cage",
         "Config/DefaultGame.ini SoundVolumes：檻破壊（2D・重要）（ピーク上限で抑制）"
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/Motion-Swish02-1",
+      "asset": "/Game/REBoarGetch/Audio/SE/Motion-Swish02-1",
       "status": "asset",
       "originalFile": "Motion-Swish02-1.mp3",
       "source": "",
       "usedBy": [
-        "/Game/BP/Gadget/BP_NetGadget",
+        "/Game/REBoarGetch/BP/Gadget/BP_NetGadget",
         "Config/DefaultGame.ini SoundVolumes：アミの振り（3D・毎回鳴る）"
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/SFX_CaptureRetro_Warp",
+      "asset": "/Game/REBoarGetch/Audio/SE/SFX_CaptureRetro_Warp",
       "status": "asset",
       "originalFile": "SFX_CaptureRetro_Warp.wav",
       "source": "",
       "usedBy": [
-        "/Game/BP/Player/BP_BoarPlayerController"
+        "/Game/REBoarGetch/BP/Player/BP_BoarPlayerController"
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/SFX_Capture_TransferToCage",
+      "asset": "/Game/REBoarGetch/Audio/SE/SFX_Capture_TransferToCage",
       "status": "asset",
       "originalFile": "SFX_Capture_TransferToCage.wav",
       "source": "",
       "usedBy": [
-        "/Game/BP/Player/BP_BoarPlayerController"
+        "/Game/REBoarGetch/BP/Player/BP_BoarPlayerController"
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/Shortbridge06-down",
+      "asset": "/Game/REBoarGetch/Audio/SE/Shortbridge06-down",
       "status": "asset",
       "originalFile": "Shortbridge06-down.mp3",
       "source": "",
@@ -129,7 +1094,7 @@
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/Shortbridge06-up",
+      "asset": "/Game/REBoarGetch/Audio/SE/Shortbridge06-up",
       "status": "asset",
       "originalFile": "Shortbridge06-up.mp3",
       "source": "",
@@ -139,50 +1104,50 @@
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/Warning-Siren04-01_Low-Mid_",
+      "asset": "/Game/REBoarGetch/Audio/SE/Warning-Siren04-01_Low-Mid_",
       "status": "asset",
       "originalFile": "Warning-Siren04-01(Low-Mid).mp3",
       "source": "",
       "usedBy": [
-        "/Game/BP/Cage/BP_Cage",
+        "/Game/REBoarGetch/BP/Cage/BP_Cage",
         "Config/DefaultGame.ini SoundVolumes：檻HP危険域の警告（2D・重要）"
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/button31",
+      "asset": "/Game/REBoarGetch/Audio/SE/button31",
       "status": "asset",
       "originalFile": "button31.mp3",
       "source": "",
       "usedBy": [
-        "/Game/BP/Widget/WBP_Result",
-        "/Game/BP/Widget/WBP_Result_CRT",
+        "/Game/REBoarGetch/BP/Widget/WBP_Result",
+        "/Game/REBoarGetch/BP/Widget/WBP_Result_CRT",
         "Config/DefaultGame.ini SoundVolumes：UI Confirm/Cancel・リザルトのコイン",
         "Config/DefaultGame.ini UICancel",
         "Config/DefaultGame.ini UIConfirm"
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/j_19",
+      "asset": "/Game/REBoarGetch/Audio/SE/j_19",
       "status": "asset",
       "originalFile": "j_19.mp3",
       "source": "",
       "usedBy": [
-        "/Game/BP/Presentation/BP_StageClearPresentation",
+        "/Game/REBoarGetch/BP/Presentation/BP_StageClearPresentation",
         "Config/DefaultGame.ini SoundVolumes：Clearジングル（BGMチャンネル）"
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/soundshelfstudio-ui-enemy-detected-alert-535381",
+      "asset": "/Game/REBoarGetch/Audio/SE/soundshelfstudio-ui-enemy-detected-alert-535381",
       "status": "asset",
       "originalFile": "soundshelfstudio-ui-enemy-detected-alert-535381.mp3",
       "source": "",
       "usedBy": [
-        "/Game/DataAssets/Boar/DA_BoarDataAsset",
+        "/Game/REBoarGetch/DataAssets/Boar/DA_BoarDataAsset",
         "Config/DefaultGame.ini SoundVolumes：Boar警戒（3D・頻度あり）"
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/カーソル移動5",
+      "asset": "/Game/REBoarGetch/Audio/SE/カーソル移動5",
       "status": "asset",
       "originalFile": "カーソル移動5.mp3",
       "source": "",
@@ -192,17 +1157,17 @@
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/ダウンロード",
+      "asset": "/Game/REBoarGetch/Audio/SE/ダウンロード",
       "status": "asset",
       "originalFile": "ダウンロード.mp3",
       "source": "",
       "usedBy": [
-        "/Game/BP/Presentation/BP_GameOverPresentation",
+        "/Game/REBoarGetch/BP/Presentation/BP_GameOverPresentation",
         "Config/DefaultGame.ini SoundVolumes：GameOver：システムダウン"
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/パワーアップ",
+      "asset": "/Game/REBoarGetch/Audio/SE/パワーアップ",
       "status": "asset",
       "originalFile": "パワーアップ.mp3",
       "source": "",
@@ -211,45 +1176,45 @@
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/回避__2_",
+      "asset": "/Game/REBoarGetch/Audio/SE/回避__2_",
       "status": "asset",
       "originalFile": "回避 (2).mp3",
       "source": "",
       "usedBy": [
-        "/Game/BP/Presentation/BP_StageClearPresentation",
+        "/Game/REBoarGetch/BP/Presentation/BP_StageClearPresentation",
         "Config/DefaultGame.ini SoundVolumes：Clear演出：ジャンプ（ピーク上限で抑制）"
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/打撃1",
+      "asset": "/Game/REBoarGetch/Audio/SE/打撃1",
       "status": "asset",
       "originalFile": "打撃1.mp3",
       "source": "",
       "usedBy": [
-        "/Game/BP/Cage/BP_Cage",
-        "/Game/BP/Player/BP_PlayerCharacter",
+        "/Game/REBoarGetch/BP/Cage/BP_Cage",
+        "/Game/REBoarGetch/BP/Player/BP_PlayerCharacter",
         "Config/DefaultGame.ini SoundVolumes：Player被弾（2D）・檻命中（3D）"
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/選択5",
+      "asset": "/Game/REBoarGetch/Audio/SE/選択5",
       "status": "asset",
       "originalFile": "選択5.mp3",
       "source": "",
       "usedBy": [
-        "/Game/BP/Widget/WBP_Result",
-        "/Game/BP/Widget/WBP_Result_CRT",
+        "/Game/REBoarGetch/BP/Widget/WBP_Result",
+        "/Game/REBoarGetch/BP/Widget/WBP_Result_CRT",
         "Config/DefaultGame.ini SoundVolumes：リザルトの捕獲数カウント（連続で鳴る）（ピーク上限で抑制）"
       ]
     },
     {
-      "asset": "/Game/InportAssets/Audio/SE/電源オン",
+      "asset": "/Game/REBoarGetch/Audio/SE/電源オン",
       "status": "asset",
       "originalFile": "電源オン.mp3",
       "source": "",
       "usedBy": [
-        "/Game/BP/Widget/WBP_Result",
-        "/Game/BP/Widget/WBP_Result_CRT",
+        "/Game/REBoarGetch/BP/Widget/WBP_Result",
+        "/Game/REBoarGetch/BP/Widget/WBP_Result_CRT",
         "Config/DefaultGame.ini SoundVolumes：リザルトのStage Clear"
       ]
     }

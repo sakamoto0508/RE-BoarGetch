@@ -1,5 +1,5 @@
 """AKI-175: Stage 2 gameplay connection (headless commandlet; the editor must be closed).
-- creates /Game/DataAssets/StageConfig/DA_Stage02StageConfig (reused if it exists)
+- creates /Game/REBoarGetch/DataAssets/StageConfig/DA_Stage02StageConfig (reused if it exists)
 - assigns it to BP_GM_Stage02 (StageConfig was None)
 - adds 4 BP_BoarSpawnPoint actors to L_Stage02 (replaces existing ones with the same SpawnPointId only)
 Does NOT touch Stage 1 config, other maps, AI or tuning values. Writes Logs/setup_gameplay.json."""
@@ -7,17 +7,17 @@ import json, math, os, sys, unreal
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import s02_layout as L
 ROOT = os.path.dirname(HERE)
-LEVEL = '/Game/Level/L_Stage02'
-CFG_DIR, CFG_NAME = '/Game/DataAssets/StageConfig', 'DA_Stage02StageConfig'
-GM = '/Game/BP/GameMode/BP_GM_Stage02'
+LEVEL = '/Game/REBoarGetch/Levels/Stage02/L_Stage02'
+CFG_DIR, CFG_NAME = '/Game/REBoarGetch/DataAssets/StageConfig', 'DA_Stage02StageConfig'
+GM = '/Game/REBoarGetch/BP/GameMode/BP_GM_Stage02'
 CAPSULE_CLEAR = 60.0     # boar capsule half height 56.3 cm: the point is the capsule centre, just above the ground
 
 # (BoarUniqueId, BoarClass, SpawnPointId, (x, y), yaw source)  -- see README "Boar Spawn"
 BOARS = [
-    ('Stage02_Boar_001', '/Game/BP/Boar/BP_NormalBoar', 'Stage02_Spawn_001', (1300.0, -3600.0)),   # west hills (+390)
-    ('Stage02_Boar_002', '/Game/BP/Boar/BP_NormalBoar', 'Stage02_Spawn_002', (-1700.0, -1700.0)),  # south-west middle (+22)
-    ('Stage02_Boar_003', '/Game/BP/Boar/BP_RedBoar', 'Stage02_Spawn_003', (900.0, 2700.0)),        # east terrace meadow (+257)
-    ('Stage02_Boar_004', '/Game/BP/Boar/BP_BlueBoar', 'Stage02_Spawn_004', (3250.0, 2800.0)),      # north-east ridge (+673)
+    ('Stage02_Boar_001', '/Game/REBoarGetch/BP/Boar/BP_NormalBoar', 'Stage02_Spawn_001', (1300.0, -3600.0)),   # west hills (+390)
+    ('Stage02_Boar_002', '/Game/REBoarGetch/BP/Boar/BP_NormalBoar', 'Stage02_Spawn_002', (-1700.0, -1700.0)),  # south-west middle (+22)
+    ('Stage02_Boar_003', '/Game/REBoarGetch/BP/Boar/BP_RedBoar', 'Stage02_Spawn_003', (900.0, 2700.0)),        # east terrace meadow (+257)
+    ('Stage02_Boar_004', '/Game/REBoarGetch/BP/Boar/BP_BlueBoar', 'Stage02_Spawn_004', (3250.0, 2800.0)),      # north-east ridge (+673)
 ]
 R = {}
 
@@ -35,7 +35,7 @@ if cfg is None:
     cfg = unreal.AssetToolsHelpers.get_asset_tools().create_asset(CFG_NAME, CFG_DIR, unreal.StageConfig, fac)
     R['config_created'] = True
 assert isinstance(cfg, unreal.StageConfig), cfg
-stage1 = unreal.load_asset('/Game/DataAssets/StageConfig/DA_TestStageConfig')
+stage1 = unreal.load_asset('/Game/REBoarGetch/DataAssets/StageConfig/DA_TestStageConfig')
 idle = stage1.get_editor_property('boar_spawn_definitions')[0].get_editor_property('archive_idle_animation')   # same as Stage 1
 cfg.set_editor_property('stage_id', 'Stage02')
 cfg.set_editor_property('display_name', 'Stage 2')
@@ -71,7 +71,7 @@ vs = unreal.get_editor_subsystem(unreal.EditorValidatorSubsystem)   # also makes
 st = unreal.ValidateAssetsSettings(); st.set_editor_property('skip_excluded_directories', False)
 vs.validate_assets_with_settings([unreal.EditorAssetLibrary.find_asset_data(LEVEL)], st)
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
-sp_cls = unreal.EditorAssetLibrary.load_blueprint_class('/Game/BP/Boar/BP_BoarSpawnPoint')
+sp_cls = unreal.EditorAssetLibrary.load_blueprint_class('/Game/REBoarGetch/BP/Boar/BP_BoarSpawnPoint')
 wanted = {b[2] for b in BOARS}
 for a in eas.get_all_level_actors():
     if isinstance(a, unreal.BoarBase):

@@ -4,8 +4,8 @@
   （エディタを閉じた状態で実行）
 
 - SourceArt/Fonts/DelaGothicOne/DelaGothicOne-Regular.ttf（取得元は同じフォルダの SOURCE.md）から
-  /Game/UI/Fonts/DelaGothicOne-Regular（FontFace）と /Game/UI/Fonts/DelaGothicOne_Font（Font）を作成。
-  Typeface名は旧Font（git管理外の /Game/InportAssets/...）と同じにし、各Widgetの書体指定をそのまま使えるようにする。
+  /Game/REBoarGetch/UI/Fonts/DelaGothicOne-Regular（FontFace）と /Game/REBoarGetch/UI/Fonts/DelaGothicOne_Font（Font）を作成。
+  Typeface名は旧Font（git管理外の /Game/ThirdParty/...）と同じにし、各Widgetの書体指定をそのまま使えるようにする。
 - 旧Fontを参照しているAssetの参照を新Fontへ置き換え、Blueprintを再コンパイルして保存（旧Font Assetは削除しない）。
 結果は Saved/Verification/CRTUI/setup_fonts_result.json。
 """
@@ -16,9 +16,9 @@ import unreal
 
 ROOT = pathlib.Path(unreal.Paths.project_dir()).resolve()
 TTF = ROOT / 'SourceArt/Fonts/DelaGothicOne/DelaGothicOne-Regular.ttf'
-OLD_FONT = '/Game/InportAssets/Font/Dela_Gothic_One/DelaGothicOne-Regular_Font'
-FACE = '/Game/UI/Fonts/DelaGothicOne-Regular'
-FONT = '/Game/UI/Fonts/DelaGothicOne_Font'
+OLD_FONT = '/Game/REBoarGetch/UI/Fonts/Dela_Gothic_One/DelaGothicOne-Regular_Font'
+FACE = '/Game/REBoarGetch/UI/Fonts/DelaGothicOne-Regular'
+FONT = '/Game/REBoarGetch/UI/Fonts/DelaGothicOne_Font'
 E = unreal.EditorAssetLibrary
 L = unreal.BoarUIAuthoringLibrary
 OUT = {'errors': [], 'replaced': {}}
@@ -59,14 +59,14 @@ def main():
         OUT['note'] = 'old font missing; nothing to migrate'
         return
     for path in referencers(OLD_FONT):
-        if path.startswith('/Game/InportAssets/Font/'):
+        if path.startswith('/Game/REBoarGetch/UI/Fonts/'):
             continue
         asset = unreal.load_asset(path)
         count = L.replace_object_references_in_asset(asset, old, font)
         if isinstance(asset, unreal.Blueprint):
             unreal.BlueprintEditorLibrary.compile_blueprint(asset)
         OUT['replaced'][path] = [count, E.save_loaded_asset(asset, False)]
-    OUT['remaining_referencers'] = [p for p in referencers(OLD_FONT) if not p.startswith('/Game/InportAssets/Font/')]
+    OUT['remaining_referencers'] = [p for p in referencers(OLD_FONT) if not p.startswith('/Game/REBoarGetch/UI/Fonts/')]
     OUT['new_referencers'] = referencers(FONT)
 
 

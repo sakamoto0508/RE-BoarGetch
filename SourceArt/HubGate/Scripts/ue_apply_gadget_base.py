@@ -1,5 +1,5 @@
 """Gadget Lab art pass, step 1 (headless; run with the editor closed). Works only on a copy:
-1. /Game/Level/L_GadgetLab_Redesign_ArtPass is created from L_GadgetLab_Redesign (only when it does not exist yet, so a
+1. /Game/REBoarGetch/Levels/GadgetLab/L_GadgetLab_Redesign_ArtPass is created from L_GadgetLab_Redesign (only when it does not exist yet, so a
    re-run never overwrites later work). L_GadgetLab_Redesign itself is only read.
 2. The potted bushes, their planters and soil discs are removed: the lab has no nature. The planters had collision,
    so four small floor obstacles go away with them.
@@ -16,21 +16,21 @@ Re-runnable: every value is set absolutely. Writes Logs/ue_apply_gadget_base.jso
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC, DST = '/Game/Level/L_GadgetLab_Redesign', '/Game/Level/L_GadgetLab_Redesign_ArtPass'
+SRC, DST = '/Game/REBoarGetch/Levels/Unused/L_GadgetLab_Redesign', '/Game/REBoarGetch/Levels/GadgetLab/L_GadgetLab_Redesign_ArtPass'
 NATURE_PREFIX = ('Plant-1', 'Plant1', 'Plant_Extra_', 'Planter_')
 FLOORS = ('Floor_Main',)
-HG = '/Game/Lobby/Materials/HubGate/'
-CLINIC = '/Game/InportAssets/Clinic/Materials/MaterialInstances/'
-REMAP = {'/Game/Lobby/Materials/M_Architecture_SoftWhite': HG + 'MI_HubGate_White',
-         '/Game/Lobby/Materials/M_Architecture_CeilingWhite': HG + 'MI_HubGate_PanelWhite',
-         '/Game/Lobby/Materials/MI_Lobby_Navy': HG + 'MI_HubGate_Navy',
-         '/Game/Lobby/Materials/MI_Lobby_Yellow': HG + 'MI_HubGate_Yellow',
-         '/Game/Lobby/Materials/MI_Lobby_Ice': HG + 'MI_Hub_PaleBlue',
-         '/Game/Lobby/Materials/M_Lobby_CyanEdge': HG + 'MI_HubGate_NeonBlue',
-         '/Game/Lobby/Materials/MI_Lobby_Cyan': HG + 'MI_HubGate_NeonBlue',
+HG = '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate/'
+CLINIC = '/Game/ThirdParty/Clinic/Materials/MaterialInstances/'
+REMAP = {'/Game/REBoarGetch/Levels/Lobby/Materials/M_Architecture_SoftWhite': HG + 'MI_HubGate_White',
+         '/Game/REBoarGetch/Levels/Lobby/Materials/M_Architecture_CeilingWhite': HG + 'MI_HubGate_PanelWhite',
+         '/Game/REBoarGetch/Levels/Lobby/Materials/MI_Lobby_Navy': HG + 'MI_HubGate_Navy',
+         '/Game/REBoarGetch/Levels/Lobby/Materials/MI_Lobby_Yellow': HG + 'MI_HubGate_Yellow',
+         '/Game/REBoarGetch/Levels/Lobby/Materials/MI_Lobby_Ice': HG + 'MI_Hub_PaleBlue',
+         '/Game/REBoarGetch/Levels/Lobby/Materials/M_Lobby_CyanEdge': HG + 'MI_HubGate_NeonBlue',
+         '/Game/REBoarGetch/Levels/Lobby/Materials/MI_Lobby_Cyan': HG + 'MI_HubGate_NeonBlue',
          CLINIC + 'MI_Glass': HG + 'M_HubGate_Glass',
          CLINIC + 'MI_LightGrey': HG + 'MI_HubGate_White'}
-FLOOR_TILE = '/Game/Lobby/Materials/HubFloor/MI_HubFloor_Tile'
+FLOOR_TILE = '/Game/REBoarGetch/Levels/Lobby/Materials/HubFloor/MI_HubFloor_Tile'
 PP_LABEL = 'GadgetLabPostProcess'
 eal = unreal.EditorAssetLibrary
 LES = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)

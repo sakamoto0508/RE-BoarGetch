@@ -15,10 +15,10 @@ Writes Logs/ue_apply_gadget_portal.json."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_GadgetLab_Redesign_ArtPass'
-BP_SRC, BP_DST = '/Game/BP/Lobby/BP_Portal_LabReturnToLobby', '/Game/BP/Lobby/BP_Portal_LabReturnToLobby_GadgetArtPass'
-G = '/Game/Lobby/Meshes/HubGates/'
-FIELD_MI = '/Game/Lobby/Materials/HubPortal/MI_HubPortal_Field_Default'
+LEVEL = '/Game/REBoarGetch/Levels/GadgetLab/L_GadgetLab_Redesign_ArtPass'
+BP_SRC, BP_DST = '/Game/REBoarGetch/BP/Lobby/BP_Portal_LabReturnToLobby', '/Game/REBoarGetch/BP/Lobby/BP_Portal_LabReturnToLobby_GadgetArtPass'
+G = '/Game/REBoarGetch/Levels/Lobby/Meshes/HubGates/'
+FIELD_MI = '/Game/REBoarGetch/Levels/Lobby/Materials/HubPortal/MI_HubPortal_Field_Default'
 BUILD = json.load(open(os.path.join(ROOT, 'Logs', 'build_lobby_gates.json')))
 LABEL, SIGN = 'ReturnToLobby', 'Sign_Return_MainLobby'
 K, DEPTH = 0.64, 0.60

@@ -135,7 +135,7 @@ bool FHealPickupPresentationLifecycleTest::RunTest(const FString& Parameters)
 
 	// 出現させるBPの構成：見た目のMeshは演出Componentの子で、取得判定（Root）は演出で動かない。
 	const TSubclassOf<AHealPickup> BatteryClass = LoadClass<AHealPickup>(
-		nullptr, TEXT("/Game/BP/Item/BP_RecoveryBatteryCell.BP_RecoveryBatteryCell_C"));
+		nullptr, TEXT("/Game/REBoarGetch/BP/Item/BP_RecoveryBatteryCell.BP_RecoveryBatteryCell_C"));
 	if (!TestNotNull(TEXT("BP_RecoveryBatteryCell"), BatteryClass.Get()))
 		return false;
 
@@ -180,7 +180,7 @@ bool FHealPickupPresentationLifecycleTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("取得判定は演出で動かない"), Trigger->GetComponentLocation().Equals(TriggerLocation));
 
 	// 回復は接触の瞬間に確定し、Actorは吸い込みの間だけ残る。
-	const auto PlayerClass = LoadClass<ABoarPlayerCharacter>(nullptr, TEXT("/Game/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C"));
+	const auto PlayerClass = LoadClass<ABoarPlayerCharacter>(nullptr, TEXT("/Game/REBoarGetch/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C"));
 	auto* Player = PlayerClass ? World->SpawnActor<ABoarPlayerCharacter>(PlayerClass, FVector(300, 0, 100), FRotator::ZeroRotator, Spawn) : nullptr;
 	UHealthComponent* Health = Player ? Player->GetHealthComponent() : nullptr;
 	if (!TestNotNull(TEXT("Player"), Health) || !TestTrue(TEXT("HP初期化"), Health->InitializeHealth()))

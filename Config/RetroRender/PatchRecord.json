@@ -1,53 +1,53 @@
 {
  "patched": {
-  "/Game/InportAssets/Farm_House/Materials/MM_Hybrid_Trim": [
+  "/Game/ThirdParty/Farm_House/Materials/MM_Hybrid_Trim": [
    "vertex snap"
   ],
-  "/Game/Lobby/Materials/M_Lobby_CyanEdge": [
+  "/Game/REBoarGetch/Levels/Lobby/Materials/M_Lobby_CyanEdge": [
    "vertex snap"
   ],
-  "/Game/Lobby/Materials/M_Architecture_SoftWhite": [
+  "/Game/REBoarGetch/Levels/Lobby/Materials/M_Architecture_SoftWhite": [
    "vertex snap"
   ],
-  "/Game/Lobby/Materials/M_Architecture_CeilingWhite": [
+  "/Game/REBoarGetch/Levels/Lobby/Materials/M_Architecture_CeilingWhite": [
    "vertex snap"
   ],
-  "/Game/Lobby/Materials/M_StageSelect_HoloPanel": [
+  "/Game/REBoarGetch/Levels/Lobby/Materials/M_StageSelect_HoloPanel": [
    "vertex snap"
   ],
-  "/Game/Lobby/Materials/M_Facility_ExhibitHologram": [
+  "/Game/REBoarGetch/Levels/Lobby/Materials/M_Facility_ExhibitHologram": [
    "vertex snap"
   ],
-  "/Game/Lobby/Materials/M_Lobby_ResearchHologram": [
+  "/Game/REBoarGetch/Levels/Lobby/Materials/M_Lobby_ResearchHologram": [
    "vertex snap"
   ],
-  "/Game/Lobby/Materials/M_DataPortal_Tunnel": [
+  "/Game/REBoarGetch/Levels/Lobby/Materials/M_DataPortal_Tunnel": [
    "vertex snap"
   ],
-  "/Game/InportAssets/Clinic/Materials/M_Default_Master": [
+  "/Game/ThirdParty/Clinic/Materials/M_Default_Master": [
    "vertex snap"
   ],
-  "/Game/InportAssets/Clinic/Materials/M_Translucent_Master": [
+  "/Game/ThirdParty/Clinic/Materials/M_Translucent_Master": [
    "vertex snap"
   ],
-  "/Game/InportAssets/Clinic/Materials/M_Lights": [
+  "/Game/ThirdParty/Clinic/Materials/M_Lights": [
    "vertex snap"
   ],
-  "/Game/InportAssets/Clinic/Materials/M_Screen": [
+  "/Game/ThirdParty/Clinic/Materials/M_Screen": [
    "vertex snap"
   ],
-  "/Game/InportAssets/Clinic/Materials/M_Grid": [
+  "/Game/ThirdParty/Clinic/Materials/M_Grid": [
    "vertex snap"
   ],
-  "/Game/InportAssets/Clinic/Materials/M_Grid2": [
+  "/Game/ThirdParty/Clinic/Materials/M_Grid2": [
    "vertex snap"
   ]
  },
  "reparented": [
-  "/Game/InportAssets/Meshy_AI_ローポリ風のサ_quadruped/Meshy_AI_ローポリ風のサ_quadruped/Material_1",
-  "/Game/InportAssets/Player/Material_001",
-  "/Game/InportAssets/mushitoriami/マテリアル",
-  "/Game/InportAssets/檻/cage_color"
+  "/Game/REBoarGetch/Characters/Boar/Imported/Meshy_AI_ローポリ風のサ_quadruped/Material_1",
+  "/Game/REBoarGetch/Characters/Player/Imported/Material_001",
+  "/Game/REBoarGetch/Art/Meshes/Net/マテリアル",
+  "/Game/REBoarGetch/Art/Meshes/Cage/cage_color"
  ],
  "errors": {},
  "mode": "patch",

@@ -46,9 +46,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarBrakeDustAssetTest, "REBoarGetch.Spec.Boar
 
 bool FBoarBrakeDustAssetTest::RunTest(const FString& Parameters)
 {
-	const UAnimSequenceBase* Brace = LoadObject<UAnimSequenceBase>(nullptr, TEXT("/Game/Animation/Boar/A_Boar_PivotBrace.A_Boar_PivotBrace"));
+	const UAnimSequenceBase* Brace = LoadObject<UAnimSequenceBase>(nullptr, TEXT("/Game/REBoarGetch/Animation/Boar/A_Boar_PivotBrace.A_Boar_PivotBrace"));
 	const UNiagaraSystem* Dust = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/REBoarGetch/Art/VFX/Boar/NS_BoarBrakeDust.NS_BoarBrakeDust"));
-	const UBoarDataAsset* BoarData = LoadObject<UBoarDataAsset>(nullptr, TEXT("/Game/DataAssets/Boar/DA_BoarDataAsset.DA_BoarDataAsset"));
+	const UBoarDataAsset* BoarData = LoadObject<UBoarDataAsset>(nullptr, TEXT("/Game/REBoarGetch/DataAssets/Boar/DA_BoarDataAsset.DA_BoarDataAsset"));
 	if (!TestNotNull(TEXT("踏ん張りアニメ"), Brace) || !TestNotNull(TEXT("土煙Niagara"), Dust) || !TestNotNull(TEXT("BoarのDataAsset"), BoarData))
 		return false;
 

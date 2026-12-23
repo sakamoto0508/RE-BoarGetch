@@ -5,7 +5,7 @@
 const fs = require('fs');
 const [mode, out] = process.argv.slice(2);
 const after = mode === 'after';
-const W = '/Game/BP/Widget/';
+const W = '/Game/REBoarGetch/BP/Widget/';
 const name = (base) => W + base + (after ? '_CRT' : '');
 const entry = after ? W + 'WBP_CRTListEntry' : W + 'WBP_LoadoutEntry';
 const card = W + 'WBP_ArchiveBoarCard' + (after ? '_CRT' : '');

@@ -1,12 +1,12 @@
-"""Import the Stage01 Redesign FBX set into /Game/InportAssets/Stage01Redesign (headless commandlet).
+"""Import the Stage01 Redesign FBX set into /Game/REBoarGetch/Levels/Stage01/Redesign (headless commandlet).
 Assigns existing material instances by slot name (no new master materials), creates two small MIs for
-light grass / light wood, sets collision per mesh, saves only assets under /Game/InportAssets/Stage01Redesign."""
+light grass / light wood, sets collision per mesh, saves only assets under /Game/REBoarGetch/Levels/Stage01/Redesign."""
 import os, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FBX = os.path.join(ROOT, 'FBX')
-DST = '/Game/InportAssets/Stage01Redesign/Meshes'
-MATDIR = '/Game/InportAssets/Stage01Redesign/Materials'
+DST = '/Game/REBoarGetch/Levels/Stage01/Redesign/Meshes'
+MATDIR = '/Game/REBoarGetch/Levels/Stage01/Redesign/Materials'
 eal = unreal.EditorAssetLibrary
 mel = unreal.MaterialEditingLibrary
 sms = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.EditorStaticMeshLibrary
@@ -31,30 +31,30 @@ def make_mi(name, parent, vectors=None, scalars=None):
 
 
 # grass master: report its parameters so the light variant uses a real one
-gm = unreal.load_asset('/Game/Stage01/Ground/Materials/M_Grass_LowPoly_World')
+gm = unreal.load_asset('/Game/REBoarGetch/Levels/Stage01/Ground/Materials/M_Grass_LowPoly_World')
 log('grass params scalar=%s vector=%s' % ([str(n) for n in mel.get_scalar_parameter_names(gm)],
                                           [str(n) for n in mel.get_vector_parameter_names(gm)]))
 gnames = [str(n) for n in mel.get_scalar_parameter_names(gm)]
-FLAT = '/Game/InportAssets/LevelPrototyping/Materials/M_FlatCol'
+FLAT = '/Game/ThirdParty/LevelPrototyping/Materials/M_FlatCol'
 UE_MATS = {
-    'Grass': '/Game/Stage01/Ground/Materials/MI_Grass_Stage01',
-    'GrassLight': make_mi('MI_S01R_GrassLight', '/Game/Stage01/Ground/Materials/M_Grass_LowPoly_World',
+    'Grass': '/Game/REBoarGetch/Levels/Stage01/Ground/Materials/MI_Grass_Stage01',
+    'GrassLight': make_mi('MI_S01R_GrassLight', '/Game/REBoarGetch/Levels/Stage01/Ground/Materials/M_Grass_LowPoly_World',
                           scalars={}),
-    'Cliff': '/Game/Stage01/Quality/Materials/MI_S01_Nature_Cliff',
-    'Shore': '/Game/Stage01/Ground/Materials/MI_Ground_Stage01_Damp',
-    'Path': '/Game/Stage01/Ground/Materials/MI_Ground_Stage01_Dry',
-    'Ivory': '/Game/Stage01/Quality/Materials/MI_S01_Quality_Ivory',
-    'Blue': '/Game/Stage01/Quality/Materials/MI_S01_Quality_Blue',
-    'Cyan': '/Game/Stage01/Quality/Materials/MI_S01_Quality_Cyan',
-    'Yellow': '/Game/Stage01/Quality/Materials/MI_S01_Quality_Yellow',
-    'Glass': '/Game/Stage01/Quality/Materials/MI_S01_Quality_Glass',
-    'Machine': '/Game/Stage01/Quality/Materials/MI_S01_Quality_Machine',
+    'Cliff': '/Game/REBoarGetch/Levels/Stage01/Quality/Materials/MI_S01_Nature_Cliff',
+    'Shore': '/Game/REBoarGetch/Levels/Stage01/Ground/Materials/MI_Ground_Stage01_Damp',
+    'Path': '/Game/REBoarGetch/Levels/Stage01/Ground/Materials/MI_Ground_Stage01_Dry',
+    'Ivory': '/Game/REBoarGetch/Levels/Stage01/Quality/Materials/MI_S01_Quality_Ivory',
+    'Blue': '/Game/REBoarGetch/Levels/Stage01/Quality/Materials/MI_S01_Quality_Blue',
+    'Cyan': '/Game/REBoarGetch/Levels/Stage01/Quality/Materials/MI_S01_Quality_Cyan',
+    'Yellow': '/Game/REBoarGetch/Levels/Stage01/Quality/Materials/MI_S01_Quality_Yellow',
+    'Glass': '/Game/REBoarGetch/Levels/Stage01/Quality/Materials/MI_S01_Quality_Glass',
+    'Machine': '/Game/REBoarGetch/Levels/Stage01/Quality/Materials/MI_S01_Quality_Machine',
     # MI_TreeWood/MI_LowPoly rely on the LP pack's vertex colours (our FBX has none -> white), so wood uses flat colours
     'Wood': make_mi('MI_S01R_Wood', FLAT, vectors={'Base Color': (0.50, 0.31, 0.13)}, scalars={'Roughness': 0.85}),
     'WoodLight': make_mi('MI_S01R_WoodLight', FLAT, vectors={'Base Color': (0.62, 0.40, 0.17)}, scalars={'Roughness': 0.85}),
     'WoodDark': make_mi('MI_S01R_WoodDark', FLAT, vectors={'Base Color': (0.26, 0.14, 0.06)}, scalars={'Roughness': 0.9}),
-    'Water': '/Game/Stage01/Art/Materials/MI_Stage01_ShallowWater',
-    'Rock': '/Game/Stage01/Quality/Materials/MI_S01_Nature_Rock',
+    'Water': '/Game/REBoarGetch/Levels/Stage01/Art/Materials/MI_Stage01_ShallowWater',
+    'Rock': '/Game/REBoarGetch/Levels/Stage01/Quality/Materials/MI_S01_Nature_Rock',
 }
 COMPLEX = {'SM_S01R_Terrain', 'SM_S01R_CagePlaza', 'SM_S01R_WoodBridge', 'SM_S01R_Watchtower', 'SM_S01R_WindmillBody',
            'SM_S01R_FacilityMain', 'SM_S01R_FacilityDome', 'SM_S01R_FacilityAntenna', 'SM_S01R_ResearchFence', 'SM_S01R_ResearchGate'}

@@ -123,7 +123,7 @@ bool FBoarManagedSoundEffectVolumeTest::RunTest(const FString& Parameters)
 	constexpr float StartMultiplier = 0.25f;
 	constexpr float UpdatedMultiplier = 0.8f;
 	USoundBase* Sound = LoadObject<USoundBase>(nullptr,
-		TEXT("/Game/REBoarGetch/Art/Audio/Capture/SFX_Capture_Impact.SFX_Capture_Impact"));
+		TEXT("/Game/REBoarGetch/Audio/SE/Capture/SFX_Capture_Impact.SFX_Capture_Impact"));
 	if (!TestNotNull(TEXT("音源別補正のある既存SE"), Sound))
 		return false;
 

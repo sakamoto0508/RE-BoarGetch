@@ -10,15 +10,15 @@ L = unreal.BoarUIAuthoringLibrary
 MEL = unreal.MaterialEditingLibrary
 ROOT = pathlib.Path(unreal.Paths.project_dir()).resolve()
 WIDGETS = [
-    '/Game/BP/Widget/WBP_PauseMenu', '/Game/BP/Widget/WBP_HoloActionFrame', '/Game/BP/Widget/WBP_LobbyExitConfirmation',
-    '/Game/BP/Widget/WBP_Result', '/Game/BP/Widget/WBP_ResultBoarCard', '/Game/BP/Widget/WBP_StageClearBanner',
-    '/Game/BP/Widget/WBP_GameOver', '/Game/BP/Widget/WBP_GameOverEffect',
+    '/Game/REBoarGetch/BP/Widget/WBP_PauseMenu', '/Game/REBoarGetch/BP/Widget/WBP_HoloActionFrame', '/Game/REBoarGetch/BP/Widget/WBP_LobbyExitConfirmation',
+    '/Game/REBoarGetch/BP/Widget/WBP_Result', '/Game/REBoarGetch/BP/Widget/WBP_ResultBoarCard', '/Game/REBoarGetch/BP/Widget/WBP_StageClearBanner',
+    '/Game/REBoarGetch/BP/Widget/WBP_GameOver', '/Game/REBoarGetch/BP/Widget/WBP_GameOverEffect',
 ]
 MATERIALS = [
-    '/Game/UI/Prototype/M_UI_FlowGlow', '/Game/UI/Prototype/MI_UI_FlowGlow_Button', '/Game/UI/Prototype/MI_UI_HoloPause_Panel_Prototype',
-    '/Game/UI/GameOver/M_UI_GameOverNoise', '/Game/UI/GameOver/MI_UI_GameOverNoise', '/Game/UI/GameOver/M_UI_GameOverDash',
-    '/Game/UI/GameOver/M_UI_GameOverEdge', '/Game/UI/GameOver/MI_UI_GameOverVignette', '/Game/UI/GameOver/MI_UI_GameOverFlash',
-    '/Game/UI/CRT/MI_UI_CRT_Overlay_Weak', '/Game/UI/CRT/MI_UI_CRT_Overlay_Medium',
+    '/Game/REBoarGetch/UI/Prototype/M_UI_FlowGlow', '/Game/REBoarGetch/UI/Prototype/MI_UI_FlowGlow_Button', '/Game/REBoarGetch/UI/Prototype/MI_UI_HoloPause_Panel_Prototype',
+    '/Game/REBoarGetch/UI/GameOver/M_UI_GameOverNoise', '/Game/REBoarGetch/UI/GameOver/MI_UI_GameOverNoise', '/Game/REBoarGetch/UI/GameOver/M_UI_GameOverDash',
+    '/Game/REBoarGetch/UI/GameOver/M_UI_GameOverEdge', '/Game/REBoarGetch/UI/GameOver/MI_UI_GameOverVignette', '/Game/REBoarGetch/UI/GameOver/MI_UI_GameOverFlash',
+    '/Game/REBoarGetch/UI/CRT/MI_UI_CRT_Overlay_Weak', '/Game/REBoarGetch/UI/CRT/MI_UI_CRT_Overlay_Medium',
 ]
 CDO_PROPS = {
     'BoarPauseWidget': ['resume_button_name', 'lobby_button_name', 'loadout_button_name', 'settings_button_name'],

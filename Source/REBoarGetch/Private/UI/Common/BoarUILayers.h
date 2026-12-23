@@ -15,6 +15,9 @@ namespace BoarUILayer
 	/** HUDの前に出す演出・選択画面（Stage Clearバナー、GameOverの画面効果、Lobbyのステージ選択）。 */
 	constexpr int32 Presentation = 50;
 
+	/** Tutorialの操作ガイド・CRT通信。Gameplay中の説明なので、Pause以降のMenuより後ろに置きます。 */
+	constexpr int32 Tutorial = 70;
+
 	/** Pauseメニュー。 */
 	constexpr int32 PauseMenu = 80;
 
@@ -27,11 +30,17 @@ namespace BoarUILayer
 	/** Stage終了画面（Result・GameOver）。メニューと同じ高さで、同時には開かない。 */
 	constexpr int32 EndScreen = 100;
 
+	/** Gadget Labの解放演出（研究所の装備画面＝Menuの上に出すモーダル）。 */
+	constexpr int32 UnlockReveal = 105;
+
 	/** Lobbyへ戻る確認ダイアログ（Pauseの上に出す）。 */
 	constexpr int32 Confirmation = 110;
 
 	/** 図鑑（メニューの上に開く）。 */
 	constexpr int32 Encyclopedia = 120;
+
+	/** TutorialのMenu強調。強調する対象のMenuより前に出す必要があるため、全Menuより前（ACFの遷移Overlayより後ろ）。 */
+	constexpr int32 TutorialFocus = 130;
 }
 
 /** Input Mapping Contextの優先度。数値が大きいほど優先され、同じキーを後から上書きできます。 */
@@ -48,12 +57,19 @@ namespace BoarInputPriority
 
 	/** メニューを開いている間のUI操作。 */
 	constexpr int32 UI = 20;
+
+	/** Tutorial説明を閉じる確認入力。同じ一押しをInteract・ジャンプ・ガジェット・Menu操作へ流さないよう最も優先します（表示中だけ追加）。 */
+	constexpr int32 TutorialConfirm = 30;
 }
 
 // 前後関係が崩れたらビルドで気付けるようにする（同じ高さのMenu・EndScreenは同時に開かない前提）。
+static_assert(BoarUILayer::Presentation < BoarUILayer::Tutorial && BoarUILayer::Tutorial < BoarUILayer::PauseMenu
+	&& BoarUILayer::Encyclopedia < BoarUILayer::TutorialFocus, "Tutorialの重なり順が崩れています");
+static_assert(BoarInputPriority::UI < BoarInputPriority::TutorialConfirm, "Tutorialの確認入力はUI操作より優先します");
 static_assert(BoarUILayer::HUD < BoarUILayer::Presentation && BoarUILayer::Presentation < BoarUILayer::PauseMenu
 	&& BoarUILayer::PauseMenu < BoarUILayer::Loadout && BoarUILayer::Loadout < BoarUILayer::Menu
-	&& BoarUILayer::Menu < BoarUILayer::Confirmation && BoarUILayer::Confirmation < BoarUILayer::Encyclopedia,
+	&& BoarUILayer::Menu < BoarUILayer::UnlockReveal && BoarUILayer::UnlockReveal < BoarUILayer::Confirmation
+	&& BoarUILayer::Confirmation < BoarUILayer::Encyclopedia,
 	"BoarUILayerの前後関係が崩れています");
 static_assert(BoarInputPriority::Default < BoarInputPriority::Global && BoarInputPriority::Global < BoarInputPriority::Facility
 	&& BoarInputPriority::Facility < BoarInputPriority::UI, "BoarInputPriorityの優先順が崩れています");

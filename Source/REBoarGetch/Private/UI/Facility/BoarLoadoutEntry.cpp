@@ -53,9 +53,9 @@ void UBoarLoadoutEntry::Refresh()
 		ActionButton->SetIsEnabled(bEntryAvailable);
 
 	if (CRTFrame)
-		CRTFrame->SetAvailable(bEntryAvailable);
+		CRTFrame->SetAvailable(bEntryAvailable && !bLockedLook);
 
-	if (LockedIndicator) LockedIndicator->SetVisibility(bEntryAvailable
+	if (LockedIndicator) LockedIndicator->SetVisibility(bEntryAvailable && !bLockedLook
 			? ESlateVisibility::Collapsed
 			: ESlateVisibility::HitTestInvisible);
 	if (Label)
@@ -74,6 +74,12 @@ void UBoarLoadoutEntry::Choose() { if (bEntryAvailable) OnChosen.Broadcast(Entry
 void UBoarLoadoutEntry::SetAvailable(bool bAvailable)
 {
 	bEntryAvailable = bAvailable;
+	Refresh();
+}
+
+void UBoarLoadoutEntry::SetLockedLook(bool bLocked)
+{
+	bLockedLook = bLocked;
 	Refresh();
 }
 

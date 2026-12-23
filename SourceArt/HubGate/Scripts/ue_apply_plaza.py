@@ -1,5 +1,5 @@
 """Central plaza pass on L_Lobby_Redesign (headless; run with the editor closed). Re-runnable. L_Lobby is never opened.
-1. Import FBX/SM_HubPlaza_Dais / SM_HubPlaza_Projector -> /Game/Lobby/Meshes/HubPlaza (no collision). The dais field
+1. Import FBX/SM_HubPlaza_Dais / SM_HubPlaza_Projector -> /Game/REBoarGetch/Levels/Lobby/Meshes/HubPlaza (no collision). The dais field
    uses MI_HubFloor_Tile (slot Floor) so it carries the room's floor tiles.
 2. The walkable plaza blocks (CentralPlaza square, Port_PlazaOuter / Inner / CenterDisc / CenterInset) keep their collision; only their
    visuals are hidden. The plaza-only flat colour surfaces (LobbyArt_Surface_Ice / _Yellow) are hidden the same way.
@@ -12,9 +12,9 @@ The hologram (LobbyCentralHologram) is not touched. Writes Logs/ue_apply_plaza.j
 import os, json, math, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_Lobby_Redesign'
-MESH_DIR, MAT_DIR = '/Game/Lobby/Meshes/HubPlaza', '/Game/Lobby/Materials/HubGate'
-STAGE_BP = '/Game/BP/Lobby/BP_StageEntrance_Stage01_Redesign'
+LEVEL = '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'
+MESH_DIR, MAT_DIR = '/Game/REBoarGetch/Levels/Lobby/Meshes/HubPlaza', '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate'
+STAGE_BP = '/Game/REBoarGetch/BP/Lobby/BP_StageEntrance_Stage01_Redesign'
 HIDE_VISUAL = ['CentralPlaza', 'Port_PlazaOuter', 'Port_PlazaInner', 'Port_CenterDisc', 'Port_CenterInset', 'LobbyArt_Surface_Ice', 'LobbyArt_Surface_Yellow']
 OLD_PROJECTORS = ('LobbyArt_Projector', 'LobbyArt_ProjectorLens')
 PROJECTORS = [(125, 0), (-62.5, 108.3), (-62.5, -108.3)]
@@ -68,7 +68,7 @@ def place(ea, have, label, mesh, loc, yaw):
 
 try:
     mats = {k: unreal.load_asset(MAT_DIR + '/MI_HubGate_' + k) for k in ['White', 'Navy', 'Yellow', 'NeonBlue', 'PanelWhite', 'BluePanel']}
-    mats['Floor'] = unreal.load_asset('/Game/Lobby/Materials/HubFloor/MI_HubFloor_Tile')
+    mats['Floor'] = unreal.load_asset('/Game/REBoarGetch/Levels/Lobby/Materials/HubFloor/MI_HubFloor_Tile')
     rep['imports'] = {n: import_mesh(n, mats) for n in ['SM_HubPlaza_Dais', 'SM_HubPlaza_Projector']}
 
     # stage gate BP: hide the old approach chevrons

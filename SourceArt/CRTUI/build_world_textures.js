@@ -1,6 +1,6 @@
 // CRT UI（World Space UI）のTexture：透明PNGをheadless Chromeで描きます。
 //   node SourceArt/CRTUI/build_world_textures.js
-// 出力: SourceArt/CRTUI/Textures/T_WorldUI_*.png（SourceArt/CRTUI/Scripts/setup_world_ui.py が /Game/UI/World/Textures へImport）
+// 出力: SourceArt/CRTUI/Textures/T_WorldUI_*.png（SourceArt/CRTUI/Scripts/setup_world_ui.py が /Game/REBoarGetch/UI/World/Textures へImport）
 // 色はWidgetのTintで付けるため白で描きます。走査線・ノイズは焼き込みません（ゲーム中はRetroRenderのCRT Overlayが画面全体に掛かるため）。
 const fs = require('fs');
 const path = require('path');

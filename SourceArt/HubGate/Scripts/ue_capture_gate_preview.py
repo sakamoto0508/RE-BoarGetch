@@ -8,9 +8,9 @@ Writes SourceArt/HubGate/Screenshots/gates/ue/<cam>.png."""
 import os, json, time, math, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_Lobby_Redesign'
+LEVEL = '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'
 OUT = os.path.join(ROOT, 'Screenshots', 'gates', 'ue').replace('\\', '/')
-MESH = '/Game/Lobby/Meshes/HubGates/'
+MESH = '/Game/REBoarGetch/Levels/Lobby/Meshes/HubGates/'
 BUILD = json.load(open(os.path.join(ROOT, 'Logs', 'build_lobby_gates.json')))
 ROOTS = {'StageSelect': ((1210, 0, 0), 0), 'GadgetLab': ((0, -720, 0), -90), 'Archive': ((0, 720, 0), 90)}
 

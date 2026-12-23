@@ -8,7 +8,7 @@ res = {}
 
 def v(x): return [round(x.x, 1), round(x.y, 1), round(x.z, 1)]
 
-cfg = unreal.load_asset('/Game/DataAssets/StageConfig/DA_TestStageConfig')
+cfg = unreal.load_asset('/Game/REBoarGetch/DataAssets/StageConfig/DA_TestStageConfig')
 c = {}
 for p in ['stage_id', 'display_name', 'description', 'level', 'target_capture_count']:
     try: c[p] = str(cfg.get_editor_property(p))
@@ -18,9 +18,9 @@ c['entries'] = [{'cls': str(d.boar_class.get_name() if d.boar_class else None), 
 c['coins'] = [{'id': str(d.special_coin_id), 'sp': str(d.spawn_point_id)} for d in cfg.get_editor_property('special_coin_definitions')]
 res['config'] = c
 ar = unreal.AssetRegistryHelpers.get_asset_registry()
-res['stage_configs'] = [str(a.package_name) for a in ar.get_assets_by_path('/Game/DataAssets', recursive=True)]
+res['stage_configs'] = [str(a.package_name) for a in ar.get_assets_by_path('/Game/REBoarGetch/DataAssets', recursive=True)]
 
-for lvl in ['/Game/Level/Stage1', '/Game/Level/Test']:
+for lvl in ['/Game/REBoarGetch/Levels/Stage1', '/Game/REBoarGetch/Levels/Test']:
     les.load_level(lvl)
     acts = []
     for a in eas.get_all_level_actors():

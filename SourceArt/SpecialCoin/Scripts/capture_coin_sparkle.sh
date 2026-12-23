@@ -17,7 +17,7 @@ cp -r "$ROOT/Saved/SaveGames" "$BACKUP" || exit 1
 restore() { rm -rf "$ROOT/Saved/SaveGames" && cp -r "$BACKUP" "$ROOT/Saved/SaveGames" && rm -rf "$BACKUP" && echo "SaveGames restored"; }
 trap restore EXIT
 rm -f "$ROOT/Saved/SaveGames"/*.sav
-MSYS_NO_PATHCONV=1 timeout 1500 "$ENGINE/Engine/Binaries/Win64/UnrealEditor.exe" "$(cygpath -m "$ROOT/REBoarGetch.uproject")" /Game/Level/L_Stage01 \
+MSYS_NO_PATHCONV=1 timeout 1500 "$ENGINE/Engine/Binaries/Win64/UnrealEditor.exe" "$(cygpath -m "$ROOT/REBoarGetch.uproject")" /Game/REBoarGetch/Levels/Stage01/L_Stage01 \
     -game -benchmark -fps=30 -unattended -nosplash -RenderOffscreen -Windowed -ResX=1280 -ResY=720 -NoSound \
     "-ExecCmds=py $(cygpath -m "$HERE/capture_coin_sparkle.py")" -abslog="$(cygpath -m "$LOG")" > /dev/null 2>&1
 echo "exit $?"

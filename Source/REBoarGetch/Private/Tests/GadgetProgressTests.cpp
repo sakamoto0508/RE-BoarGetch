@@ -22,7 +22,7 @@ bool FBoarGadgetProgressTest::RunTest(const FString& Parameters)
 	// 存在しない専用スロットを使い、書き込みも禁止して、ユーザーの実際のセーブに触れないようにする。
 	auto* Instance = NewObject<UBoarGameInstance>(GEngine);
 	Instance->SaveSlotName = TEXT("REBoarGetch_Automation_") + FGuid::NewGuid().ToString();
-	const auto NetClass = LoadClass<AGadgetBase>(nullptr, TEXT("/Game/BP/Gadget/BP_NetGadget.BP_NetGadget_C"));
+	const auto NetClass = LoadClass<AGadgetBase>(nullptr, TEXT("/Game/REBoarGetch/BP/Gadget/BP_NetGadget.BP_NetGadget_C"));
 	if (!TestNotNull(TEXT("Existing catalog gadget"), NetClass))
 		return false;
 
@@ -123,7 +123,7 @@ bool FBoarGadgetProgressTest::RunTest(const FString& Parameters)
 				auto* PC = World->SpawnActor<ABoarPlayerController>();
 				// 手のSocketへの装着まで確かめるため、Skeletal Meshを持つ本編のPlayer BPを使う。
 				const auto PlayerClass = LoadClass<ABoarPlayerCharacter>(
-					nullptr, TEXT("/Game/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C"));
+					nullptr, TEXT("/Game/REBoarGetch/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C"));
 				TestNotNull(TEXT("Player blueprint"), PlayerClass);
 				auto* Player = PlayerClass ? World->SpawnActor<ABoarPlayerCharacter>(PlayerClass) : nullptr;
 				if (PC && Player)
@@ -181,6 +181,21 @@ bool FBoarGadgetProgressTest::RunTest(const FString& Parameters)
 					TestFalse(TEXT("Pause cannot request unlock mode"), Presenter->ChooseLabMode(1));
 					TestFalse(TEXT("Pause cannot request trial mode"), Presenter->ChooseLabMode(2));
 					TestEqual(TEXT("Invalid slot does not change selection"), Presenter->ChooseSlot(4), INDEX_NONE);
+
+					// スロットを決める前に候補を選んだら、装備先を勝手に決めずにスロットを待つ。
+					const FBoarLoadoutActionResult Pending = Presenter->ChooseCandidate(1);
+					TestTrue(TEXT("候補を先に選ぶとスロットの選択へ移る"),
+						Pending.bFocusSlots && !Pending.bEquipped && Presenter->GetPendingCandidate() == 1);
+					TestTrue(TEXT("候補を選んだだけでは装備を変えない"),
+						!Component->GetGadgetSlotClass(0) && Component->GetGadgetSlotClass(3) == NetClass);
+					// 画面側はスロットを決めた後に、待っていた候補をそのスロットへ装備する。
+					TestEqual(TEXT("装備先のスロットを決める"), Presenter->ChooseSlot(1), 0);
+					const FBoarLoadoutActionResult Equipped = Presenter->ChooseCandidate(Presenter->GetPendingCandidate());
+					TestTrue(TEXT("選んだスロットへ装備する"), Equipped.bEquipped && Component->GetGadgetSlotClass(1) == NetClass);
+					TestEqual(TEXT("装備先待ちを終える"), Presenter->GetPendingCandidate(), INDEX_NONE);
+					// スロットを一度決めた後は、従来どおり候補を選ぶとそのスロットへ装備する。
+					TestTrue(TEXT("スロット決定後の候補選択はすぐ装備"), Presenter->ChooseCandidate(0).bFocusSlots
+						&& !Component->GetGadgetSlotClass(1) && Presenter->GetPendingCandidate() == INDEX_NONE);
 					Presenter->Shutdown();
 				}
 			}

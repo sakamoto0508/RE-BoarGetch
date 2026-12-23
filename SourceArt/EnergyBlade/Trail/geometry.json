@@ -1,0 +1,34 @@
+{
+  "Ground": {
+    "name": "SM_EnergyBlade_Trail_Ground",
+    "start": 10,
+    "end": 16,
+    "source_sha256": "e6dacbdaf18d208c84b216e57575342855ebf52c699bf20f9ec9d62bf17f4d5d",
+    "vertices": 98,
+    "triangles": 96,
+    "uv": 1,
+    "dimensions_cm": [
+      204.0,
+      125.541,
+      96.4
+    ],
+    "min_area_cm2": 24.958800058811903,
+    "max_tip_error_cm": 0.0
+  },
+  "Air": {
+    "name": "SM_EnergyBlade_Trail_Air",
+    "start": 9,
+    "end": 18,
+    "source_sha256": "2b99dce4645fd8fba8ed68807b38bd77a1a36ce7ead6e406dc702b826d0d8495",
+    "vertices": 292,
+    "triangles": 288,
+    "uv": 1,
+    "dimensions_cm": [
+      133.834,
+      113.875,
+      199.96
+    ],
+    "min_area_cm2": 0.7196336810011417,
+    "max_tip_error_cm": 0.0
+  }
+}

@@ -2,7 +2,7 @@
 Replaces the four-block practice course (ue_apply_practice.py) with build_athletic.py's single-jump course, in the open
 area to the right of the player start (between the entrance walkway, the plaza, the Archive portal and the wall).
 0. BP_PC_Lobby.MaxJumpCountLimit = 1: no double jump in the lobby (stages keep it; BP_BoarPlayerController stays 0).
-1. Import FBX/SM_HubAthletic_* -> /Game/Lobby/Meshes/HubAthletic with collision on, so the UCX hulls come in as simple
+1. Import FBX/SM_HubAthletic_* -> /Game/REBoarGetch/Levels/Lobby/Meshes/HubAthletic with collision on, so the UCX hulls come in as simple
    collision; the number of convex hulls on each mesh is checked against the export.
 2. Removed from the level: the old HubPractice_* actors, HubAthletic_* actors that are not part of the course any more,
    and the north-west pad's projector (emitter, light beam, hologram boar) and terminal, which stood where the course
@@ -17,8 +17,8 @@ Writes Logs/ue_apply_athletic.json."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_Lobby_Redesign'
-MESH_DIR, MAT_DIR = '/Game/Lobby/Meshes/HubAthletic', '/Game/Lobby/Materials/HubGate'
+LEVEL = '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'
+MESH_DIR, MAT_DIR = '/Game/REBoarGetch/Levels/Lobby/Meshes/HubAthletic', '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate'
 COURSE = [  # label, mesh, (x, y), yaw, expected UCX hulls (0 = no collision); number plates face the way in
     ('HubAthletic_0_StartMat', 'SM_HubAthletic_StartMat', (-1060, 260), 90, 0),
     ('HubAthletic_1_Step', 'SM_HubAthletic_Step1', (-1060, 400), 0, 1),
@@ -30,7 +30,7 @@ COURSE = [  # label, mesh, (x, y), yaw, expected UCX hulls (0 = no collision); n
 ]
 REMOVE = ['HubFloor_Emitter1', 'HubFloor_Beam1', 'HubFloor_HoloBoar1',  # the north-west pad's projector and its
           'HubProp_CRT_Bed1']                                           # terminal stood where the course runs
-LOBBY_PC, JUMP_LIMIT = '/Game/BP/Lobby/BP_PC_Lobby', 1
+LOBBY_PC, JUMP_LIMIT = '/Game/REBoarGetch/BP/Lobby/BP_PC_Lobby', 1
 OLD_PREFIX = 'HubPractice_'
 eal = unreal.EditorAssetLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()

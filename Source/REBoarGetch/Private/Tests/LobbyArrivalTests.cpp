@@ -17,8 +17,8 @@
 namespace LobbyArrivalTests
 {
 	/** 代理Meshの生成にSkeletal Meshが要るため、実際のPlayerのBPを使う。 */
-	const TCHAR* const PlayerClassPath = TEXT("/Game/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C");
-	const TCHAR* const DirectorClassPath = TEXT("/Game/BP/Presentation/BP_LobbyArrivalPresentation.BP_LobbyArrivalPresentation_C");
+	const TCHAR* const PlayerClassPath = TEXT("/Game/REBoarGetch/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C");
+	const TCHAR* const DirectorClassPath = TEXT("/Game/REBoarGetch/BP/Presentation/BP_LobbyArrivalPresentation.BP_LobbyArrivalPresentation_C");
 
 	/** 検証用のGame World。スコープを抜けると破棄する。 */
 	struct FTestWorld

@@ -21,7 +21,7 @@ bool FStageSelectPresenterTest::RunTest(const FString& Parameters)
 		Stage->StageId = Id;
 		Stage->DisplayName = FText::FromName(Id);
 		Stage->UnlockCondition.RequiredClearedStageId = Required;
-		Stage->Level = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Level/Stage1.Stage1")));
+		Stage->Level = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/REBoarGetch/Levels/Stage1.Stage1")));
 		return Stage;
 	};
 	auto* First = MakeStage(TEXT("S1"));
@@ -126,7 +126,7 @@ bool FStageSelectPresenterTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Cleared flag"), Data.bCleared);
 	TestEqual(TEXT("Clear status"), Data.Status.ToString(), FString(TEXT("CLEAR")));
 	TestEqual(TEXT("Deduplicated stage-local coin and boar progress"), Data.Progress.ToString(),
-		FString(TEXT("特別コイン：1 / 2\n図鑑：1 / 2")));
+		FString(TEXT("ギアチップ：1 / 2\n図鑑：1 / 2")));
 	TestTrue(TEXT("Empty entry display name uses stage ID"), Data.EntryLabel.ToString().StartsWith(TEXT("S1\n")));
 	TestTrue(TEXT("Detail display name retains original empty text"), Data.DisplayName.IsEmpty());
 	TestEqual(TEXT("Capture target kept independent of collection count"), Data.TargetCaptureCount, 4);
@@ -137,9 +137,36 @@ bool FStageSelectPresenterTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Missing level status takes priority"), Presenter->GetSelectedStage().Status.ToString(),
 		FString(TEXT("出発先未登録")));
 	TestEqual(TEXT("Legacy/no-individual stage progress"), Presenter->GetSelectedStage().Progress.ToString(),
-		FString(TEXT("特別コイン：0 / 0\n図鑑：個体データ未登録")));
+		FString(TEXT("ギアチップ：0 / 0\n図鑑：個体データ未登録")));
 	UGameplayStatics::SaveGameToMemory(Save, After);
 	TestTrue(TEXT("Selection and view-data reads leave save byte-identical"), Before == After);
+
+	// 初回Clear報酬：配置用と報酬用のIDを合わせて総数にする（Stage 1相当：探索用1枚＋報酬1枚＝2枚）。
+	{
+		auto* RewardStage = MakeStage(TEXT("SR"));
+		Coin.SpecialCoinId = TEXT("SR_Field");
+		RewardStage->SpecialCoinDefinitions.Add(Coin);
+		RewardStage->FirstClearRewardSpecialCoinId = TEXT("SR_Reward");
+		auto* RewardPresenter = NewObject<UBoarStageSelectPresenter>();
+		RewardPresenter->Initialize(Instance, {RewardStage}, RewardStage);
+		const TSet<FName> SavedCoins = Save->SpecialCoinIds;
+		auto Check = [&](const TCHAR* Case, std::initializer_list<FName> Owned, int32 Expected)
+		{
+			Save->SpecialCoinIds = TSet<FName>(Owned);
+			const auto Stage = RewardPresenter->GetSelectedStage();
+			TestEqual(FString::Printf(TEXT("%s: 総数は報酬用を含む2枚"), Case), Stage.CoinsTotal, 2);
+			TestEqual(FString::Printf(TEXT("%s: 取得数"), Case), Stage.CoinsFound, Expected);
+		};
+		Check(TEXT("未取得"), {}, 0);
+		Check(TEXT("初回報酬のみ"), {TEXT("SR_Reward")}, 1);
+		Check(TEXT("探索用のみ"), {TEXT("SR_Field")}, 1);
+		Check(TEXT("両方"), {TEXT("SR_Field"), TEXT("SR_Reward")}, 2);
+		RewardStage->FirstClearRewardSpecialCoinId = TEXT("SR_Field");
+		Save->SpecialCoinIds = {TEXT("SR_Field")};
+		TestEqual(TEXT("配置用と同じ報酬IDは二重に数えない"), RewardPresenter->GetSelectedStage().CoinsTotal, 1);
+		Save->SpecialCoinIds = SavedCoins;
+		RewardPresenter->Shutdown();
+	}
 	TestTrue(TEXT("Presenter subscribed to model"), Instance->OnProgressChanged.IsBoundToObject(Presenter));
 	bool bPublishedBeforeNotification = false;
 	const auto Handle = Instance->OnProgressChanged.AddLambda([&]

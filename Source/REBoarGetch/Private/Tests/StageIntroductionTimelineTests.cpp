@@ -88,7 +88,7 @@ bool FStageIntroductionDirectorHitchTest::RunTest(const FString& Parameters)
 	};
 
 	UClass* DirectorClass = LoadClass<AStageIntroductionPresentationDirector>(nullptr,
-		TEXT("/Game/BP/Presentation/BP_StageIntroductionPresentation.BP_StageIntroductionPresentation_C"));
+		TEXT("/Game/REBoarGetch/BP/Presentation/BP_StageIntroductionPresentation.BP_StageIntroductionPresentation_C"));
 	if (!TestNotNull(TEXT("開始演出DirectorのBP"), DirectorClass))
 		return false;
 
@@ -104,6 +104,10 @@ bool FStageIntroductionDirectorHitchTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
+	// 検証用Worldは Actor を初期化しないため、PlayerCameraManager が作られない（視点の切替が効かず、GetViewTargetは常にController）。
+	Controller->SpawnPlayerCameraManager();
+	if (!TestNotNull(TEXT("PlayerCameraManager"), Controller->PlayerCameraManager.Get()))
+		return false;
 	Controller->Possess(Player);
 	Director->SetIntroductionMode(EStageIntroductionMode::Retry);
 	Director->RetrySettings.TransferDuration = .05f;

@@ -6,6 +6,7 @@
 class ASkeletalMeshActor;
 class UChildActorComponent;
 class UMaterialInterface;
+class URotatingMovementComponent;
 class UStaticMeshComponent;
 
 /** 展示専用。固定IDを持つだけで、装備・解放・入力・ガジェットの動作は行わない。 */
@@ -29,6 +30,13 @@ public:
     /** 表示BPを使用しない場合は、このコンポーネントに展示メッシュを設定します。 */
     UPROPERTY(VisibleAnywhere, Category="Collection")
     TObjectPtr<UStaticMeshComponent> DisplayMesh;
+
+    /**
+     * 展示物（Display 以下）をワールド鉛直軸まわりに回す。回転速度（degree/秒、Game Time）は RotationRate で調整する。
+     * Auto Activate を外すと回転しない。解放済みの間だけ有効化し、未解放で非表示の間は Tick を止める。
+     */
+    UPROPERTY(VisibleAnywhere, Category="Collection")
+    TObjectPtr<URotatingMovementComponent> DisplaySpin;
 
     /** ガジェット名・状態を表示するネームプレート。 */
     UPROPERTY(VisibleAnywhere, Category="Collection")
@@ -65,12 +73,23 @@ public:
     UPROPERTY(EditInstanceOnly, Category="Collection")
     TObjectPtr<class ATextRenderActor> StatusLabel;
 
+    /**
+     * 展示物を「その場で」回すための回転中心を、回転するコンポーネントの回転フレームで返す（cm、Scale非適用）。
+     * メッシュの原点が見た目の中心からずれていても、水平方向の中心を軸にするため鉛直成分は0にする。
+     * @param SpinFrame 回転するコンポーネントのワールドTransform。
+     * @param DisplayCenter 展示物のバウンズ中心（ワールド座標）。
+     */
+    static FVector CalculateSpinPivot(const FTransform& SpinFrame, const FVector& DisplayCenter);
+
 protected:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
     void ApplyGlassMaterial();
+
+    /** 現在の展示物のバウンズから DisplaySpin の回転中心を設定する。展示物が無い場合は Display の原点で回す。 */
+    void UpdateSpinPivot();
 
     UFUNCTION()
     void RefreshDisplay();

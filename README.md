@@ -42,7 +42,7 @@
 2. `REBoarGetch.uproject`を開き、利用プラグインやプロジェクト依存アセットの有無を確認します。
 3. `.uproject`には`StateTree`、`GameplayStateTree`、`ModelContextProtocol`、`RetroRender`などのプラグイン指定があります。環境によってはプラグインの導入・無効化・修復が必要です。
 4. Editorで対象マップやBlueprintの参照を確認したうえでビルド・PIEを行ってください。
-5. BGM・SEの多くはGit管理外（`Content/InportAssets`）です。必要な音源の一覧は[SourceArt/Audio/ExternalAudio.json](SourceArt/Audio/ExternalAudio.json)、揃っているかの確認は`node SourceArt/Audio/Scripts/check_external_audio.js`で行えます。
+5. BGM・SEの多くはGit管理外（`Content/REBoarGetch/Audio`）です。必要な音源の一覧は[SourceArt/Audio/ExternalAudio.json](SourceArt/Audio/ExternalAudio.json)、揃っているかの確認は`node SourceArt/Audio/Scripts/check_external_audio.js`で行えます。
 
 
 ## 今後の改善項目
@@ -54,3 +54,11 @@
 ## この作品で伝えたいこと
 
 Unreal Engine / C++で、操作・演出・ステージ進行・永続化までをつなぐゲームプレイ実装と、責務分離、状態の整合性、検証可能性を意識して開発しています。
+
+## Contentの配置
+
+- ゲーム本体は `Content/REBoarGetch` に置きます。共通の見た目は `Art`、音声は `Audio`、物理設定は `Physics` にまとめます。
+- ステージ専用素材は `Levels/Stage01` など各マップと同じフォルダに置きます。複数ステージで使う素材は共通フォルダに置きます。
+- 外部パックは `Content/ThirdParty` に置きます。同名パックの旧版は `ThirdParty/Original` に分けています。
+- 外部パックやゲーム本体に含まれる一部の取り込み素材はGit管理外です。別環境での復元にはローカル素材も必要です。
+- 素材の移動はUEで行い、設定・C++・制作スクリプトの固定パスも更新してください。制作元ファイルは `SourceArt` に残します。

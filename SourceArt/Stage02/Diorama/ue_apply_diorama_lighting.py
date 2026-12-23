@@ -1,10 +1,10 @@
 """Stage選択ジオラマの陰影（疑似ライティング）を作り直す。headless commandlet:
   sh Tools/Verification/run_ue_py.sh C:/UnrealGames/REBoarGetch/SourceArt/Stage02/Diorama/ue_apply_diorama_lighting.py
 
-1. /Game/UI/StagePreview/M_Preview_VertexColor: Unlit。頂点カラー × (環境光 + 主光 + 補助光) × 下端の陰り。
+1. /Game/REBoarGetch/UI/StagePreview/M_Preview_VertexColor: Unlit。頂点カラー × (環境光 + 主光 + 補助光) × 下端の陰り。
    向き・強さ・色はすべてParameter。ゲーム本編・ロビーの照明を使わず、ジオラマだけで陰影が完結する。
    Assetは削除せずグラフだけ作り直す（Static Mesh既定マテリアル・MI・BPからの参照を保つ）。
-2. /Game/UI/StagePreview/MI_Preview_Diorama: 上のInstance。Editorでの調整はここで行い、Stage 1・2で共有する。
+2. /Game/REBoarGetch/UI/StagePreview/MI_Preview_Diorama: 上のInstance。Editorでの調整はここで行い、Stage 1・2で共有する。
 3. BP_Stage01_Diorama / BP_Stage02_Diorama: Partsのマテリアルを MI_Preview_Diorama へ差し替える（配置は変えない）。
 結果: SourceArt/Stage02/Logs/ue_apply_diorama_lighting.json
 build_material() は ue_apply_diorama.py（ジオラマの再取り込み）からも使う。"""
@@ -13,7 +13,7 @@ import unreal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(HERE), 'Logs', 'ue_apply_diorama_lighting.json')
-BASE = '/Game/UI/StagePreview'
+BASE = '/Game/REBoarGetch/UI/StagePreview'
 MATERIAL = BASE + '/M_Preview_VertexColor'
 INSTANCE = BASE + '/MI_Preview_Diorama'
 DIORAMAS = (BASE + '/BP_Stage01_Diorama', BASE + '/BP_Stage02_Diorama')

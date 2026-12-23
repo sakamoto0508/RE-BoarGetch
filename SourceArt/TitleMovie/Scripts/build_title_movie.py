@@ -5,7 +5,7 @@
 フルエディタ（オフスクリーン）で実行する。地面の高さをLine Traceで取るため、コマンドレットではなくGUI実行にしている。
 エディタで L_Title を開いたままだと保存できないので、実行前にエディタを閉じること。
 
-作るもの（すべて /Game/Cinematics/Title と /Game/Level/L_Title）
+作るもの（すべて /Game/REBoarGetch/Cinematics/Title と /Game/REBoarGetch/Levels/Title/L_Title）
 - L_Title          : L_Stage01 をテンプレートに作る。Stage 1本体は変更しない。ゲーム用のActor（PlayerStart・NavMesh・SpawnPoint・檻・
                      導入カメラ）を除き、GameModeをGameModeBaseにする。既にあれば作り直さず、演出用Actorだけをそろえる。
 - BP_TitleMovieBoar / BP_TitleMoviePlayer : 見た目だけの演出用Actor（AI・入力・当たり判定・捕獲を持たない）。
@@ -36,26 +36,26 @@ importlib.reload(C)
 
 # ---------------------------------------------------------------- アセットのパス
 
-SOURCE_MAP = '/Game/Level/L_Stage01'
-TITLE_MAP = '/Game/Level/L_Title'
-TITLE_GAME_MODE = '/Game/BP/Title/BP_GM_Title.BP_GM_Title_C'
-FOLDER = '/Game/Cinematics/Title'
+SOURCE_MAP = '/Game/REBoarGetch/Levels/Stage01/L_Stage01'
+TITLE_MAP = '/Game/REBoarGetch/Levels/Title/L_Title'
+TITLE_GAME_MODE = '/Game/REBoarGetch/BP/Title/BP_GM_Title.BP_GM_Title_C'
+FOLDER = '/Game/REBoarGetch/Cinematics/Title'
 BP_BOAR = FOLDER + '/BP_TitleMovieBoar'
 BP_PLAYER = FOLDER + '/BP_TitleMoviePlayer'
 LS_INTRO = FOLDER + '/LS_Title_Intro'
 LS_LOOP = FOLDER + '/LS_Title_IdleLoop'
 
-PLAYER_MESH = '/Game/InportAssets/Player/GreatSwordSlash_UE'
-BOAR_MESH = '/Game/InportAssets/Meshy_AI_ローポリ風のサ_quadruped/Meshy_AI_ローポリ風のサ_quadruped/Meshy_AI_ローポリ風のサ_quadruped_model_Animation_Walking_withSkin'
-NET_MESH = '/Game/InportAssets/mushitoriami/mushitoriami'
-ICON_MATERIAL = '/Game/UI/World/DiscoveryIcon/MI_BoarDiscoveryIcon'
-ICON_DISTANCE_CURVE = '/Game/UI/World/DiscoveryIcon/C_BoarDiscoveryIconDistanceScale'
+PLAYER_MESH = '/Game/REBoarGetch/Characters/Player/Imported/GreatSwordSlash_UE'
+BOAR_MESH = '/Game/REBoarGetch/Characters/Boar/Imported/Meshy_AI_ローポリ風のサ_quadruped/Meshy_AI_ローポリ風のサ_quadruped_model_Animation_Walking_withSkin'
+NET_MESH = '/Game/REBoarGetch/Art/Meshes/Net/mushitoriami'
+ICON_MATERIAL = '/Game/REBoarGetch/UI/World/DiscoveryIcon/MI_BoarDiscoveryIcon'
+ICON_DISTANCE_CURVE = '/Game/REBoarGetch/UI/World/DiscoveryIcon/C_BoarDiscoveryIconDistanceScale'
 NS_FOOTSTEP_DUST = '/Game/REBoarGetch/Art/VFX/Common/NS_FootstepDust'
 NS_BRAKE_DUST = '/Game/REBoarGetch/Art/VFX/Boar/NS_BoarBrakeDust'
 # SEは音源を直接持たず、ゲーム中の設定から読む（ゲーム側で音源・音量を差し替えればタイトルにも反映される）。
-GAME_PLAYER_BP = '/Game/BP/Player/BP_PlayerCharacter'
-GAME_NET_GADGET_BP = '/Game/BP/Gadget/BP_NetGadget'
-GAME_BOAR_DATA_ASSET = '/Game/DataAssets/Boar/DA_BoarDataAsset'
+GAME_PLAYER_BP = '/Game/REBoarGetch/BP/Player/BP_PlayerCharacter'
+GAME_NET_GADGET_BP = '/Game/REBoarGetch/BP/Gadget/BP_NetGadget'
+GAME_BOAR_DATA_ASSET = '/Game/REBoarGetch/DataAssets/Boar/DA_BoarDataAsset'
 GAME_AUDIO_INI = 'Config/DefaultGame.ini'
 """音源ごとの音量（Project Settings > REBoarGetch Audio > Sound Volumes）の保存先。PythonからはこのSettingsを読めないのでiniを読む。"""
 

@@ -2,7 +2,7 @@
 editor closed). Re-runnable. L_GadgetLab_Redesign is never opened.
 1. MI_GadCeil_Light (child of M_HubGate_Neon, cool white): the Gadget Lab's own instance for the luminous ceiling
    modules, so its brightness can be tuned here without touching the lobby's or the Archive's.
-   Import FBX/SM_GadWall, SM_GadCeiling, SM_GadFloorTrim (build_gadget_room.py) -> /Game/Lobby/Meshes/HubGadget with
+   Import FBX/SM_GadWall, SM_GadCeiling, SM_GadFloorTrim (build_gadget_room.py) -> /Game/REBoarGetch/Levels/Lobby/Meshes/HubGadget with
    the hub materials (no collision).
 2. Blockout dressing they replace loses its visuals only; its collision stays as it was: the wall light lines, the
    pale panel behind the return portal, the ceiling trusses and their light lines, and the walkway guide lines. The
@@ -13,8 +13,8 @@ Writes Logs/ue_apply_gadget_room.json."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_GadgetLab_Redesign_ArtPass'
-MESH_DIR, MAT_DIR = '/Game/Lobby/Meshes/HubGadget', '/Game/Lobby/Materials/HubGate'
+LEVEL = '/Game/REBoarGetch/Levels/GadgetLab/L_GadgetLab_Redesign_ArtPass'
+MESH_DIR, MAT_DIR = '/Game/REBoarGetch/Levels/Lobby/Meshes/HubGadget', '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate'
 HIDE_PREFIX = ('Wall_LightLine_', 'Wall_W_Panel', 'Ceiling_Truss_', 'Ceiling_LightLine_', 'Floor_GuideLine_')
 MESHES = (('GadWall', 'SM_GadWall'), ('GadCeiling', 'SM_GadCeiling'), ('GadFloorTrim', 'SM_GadFloorTrim'))
 CEIL_LIGHT = {'NeonColor': (0.96, 0.98, 1.0), 'Intensity': 9.0}

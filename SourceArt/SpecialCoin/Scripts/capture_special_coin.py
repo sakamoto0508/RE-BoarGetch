@@ -8,7 +8,7 @@ import os, time, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'Screenshots', 'ue').replace('\\', '/')
-LEVEL = '/Game/Level/L_Stage01'
+LEVEL = '/Game/REBoarGetch/Levels/Stage01/L_Stage01'
 COIN = (3160.0, -1650.0, 450.0)   # Stage01_CoinSpawn_001（見張り台の床＋60cm）
 GLOW_OFFSET_Y = 70.0              # 比較用に発光状態のコインを並べる距離（cm）
 CAMS = {  # name: (location, pitch, yaw)
@@ -41,7 +41,7 @@ def run():
     os.makedirs(OUT, exist_ok=True)
     unreal.EditorLoadingAndSavingUtils.load_map(LEVEL)
     yield 60
-    cls = unreal.load_class(None, '/Game/BP/SpecialCoin/BP_SpecialCoin.BP_SpecialCoin_C')
+    cls = unreal.load_class(None, '/Game/REBoarGetch/BP/SpecialCoin/BP_SpecialCoin.BP_SpecialCoin_C')
     rot = unreal.Rotator(roll=0.0, pitch=0.0, yaw=180.0)
     eas.spawn_actor_from_class(cls, unreal.Vector(*COIN), rot)
     lit = eas.spawn_actor_from_class(cls, unreal.Vector(COIN[0], COIN[1] + GLOW_OFFSET_Y, COIN[2]), rot)

@@ -18,27 +18,27 @@ FILL = 1.05
 # 補助光：カメラの斜め上に置く影なしの点光源。Stageの太陽光の向きは変えず、ボアの陰の側だけを少し持ち上げます（全個体共通）。
 FILL_LIGHT_CANDELA = 30.0
 FILL_LIGHT_OFFSET = (0.0, 0.0, 150.0)
-ANIM = '/Game/Animation/Boar/A_Boar_'
-BP = '/Game/BP/Boar/BP_%sBoar'
+ANIM = '/Game/REBoarGetch/Animation/Boar/A_Boar_'
+BP = '/Game/REBoarGetch/BP/Boar/BP_%sBoar'
 
 # id: BoarUniqueId / level: 撮影するStage / bp: 個体のBoarClass / anim, t: 止めるアニメーションと時刻（秒）
 # spawn: 立たせる場所（そのStageのSpawnPointId）/ offset: SpawnPointからのずらし（cm, World XY）
 # view: カメラを置くWorldの方角（度。背景を選ぶ）/ turn: カメラから見たボアの向き（0=正面、90=右向きの真横、-90=左向き）
 # pitch: カメラの見下ろし角（度）/ fov: 画角 / lift: 注視点の上下（境界の高さに対する割合。+で被写体が下寄り）
 SHOTS = [
-    dict(id='Stage01_Boar_001', level='/Game/Level/L_Stage01', bp='Normal', anim='Alert', t=0.30,
+    dict(id='Stage01_Boar_001', level='/Game/REBoarGetch/Levels/Stage01/L_Stage01', bp='Normal', anim='Alert', t=0.30,
          spawn='Stage01_Spawn_002', offset=(0, 0), view=90, turn=-35, pitch=10, fov=38, lift=0.05),
-    dict(id='Stage01_Boar_002', level='/Game/Level/L_Stage01', bp='Normal', anim='Run', t=0.17,
+    dict(id='Stage01_Boar_002', level='/Game/REBoarGetch/Levels/Stage01/L_Stage01', bp='Normal', anim='Run', t=0.17,
          spawn='Stage01_Spawn_005', offset=(0, 0), view=0, turn=80, pitch=7, fov=38, lift=0.0),
-    dict(id='Stage01_Boar_003', level='/Game/Level/L_Stage01', bp='Normal', anim='AttackTelegraph', t=0.70,
+    dict(id='Stage01_Boar_003', level='/Game/REBoarGetch/Levels/Stage01/L_Stage01', bp='Normal', anim='AttackTelegraph', t=0.70,
          spawn='Stage01_Spawn_001', offset=(0, 0), view=0, turn=-20, pitch=4, fov=38, lift=0.0),
-    dict(id='Stage02_Boar_001', level='/Game/Level/L_Stage02', bp='Normal', anim='Walk', t=0.12,
+    dict(id='Stage02_Boar_001', level='/Game/REBoarGetch/Levels/Stage02/L_Stage02', bp='Normal', anim='Walk', t=0.12,
          spawn='Stage02_Spawn_003', offset=(0, 0), view=0, turn=-60, pitch=14, fov=38, lift=0.05),
-    dict(id='Stage02_Boar_002', level='/Game/Level/L_Stage02', bp='Normal', anim='PivotBrace', t=0.25,
+    dict(id='Stage02_Boar_002', level='/Game/REBoarGetch/Levels/Stage02/L_Stage02', bp='Normal', anim='PivotBrace', t=0.25,
          spawn='Stage02_Spawn_004', offset=(0, 0), view=-20, turn=65, pitch=10, fov=38, lift=0.0),
-    dict(id='Stage02_Boar_003', level='/Game/Level/L_Stage02', bp='Red', anim='Charge', t=0.10,
+    dict(id='Stage02_Boar_003', level='/Game/REBoarGetch/Levels/Stage02/L_Stage02', bp='Red', anim='Charge', t=0.10,
          spawn='Stage02_Spawn_003', offset=(0, 0), view=225, turn=20, pitch=5, fov=38, lift=0.0),
-    dict(id='Stage02_Boar_004', level='/Game/Level/L_Stage02', bp='Blue', anim='Tired', t=0.50,
+    dict(id='Stage02_Boar_004', level='/Game/REBoarGetch/Levels/Stage02/L_Stage02', bp='Blue', anim='Tired', t=0.50,
          spawn='Stage02_Spawn_003', offset=(0, 0), view=180, turn=-50, pitch=16, fov=38, lift=0.05),
 ]
 

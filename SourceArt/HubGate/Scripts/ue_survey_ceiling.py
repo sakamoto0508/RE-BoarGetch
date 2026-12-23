@@ -4,7 +4,7 @@ Saves nothing. Writes Logs/ue_survey_ceiling.json."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_Lobby_Redesign'
+LEVEL = '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'
 HINT = ('ceil', 'roof', 'light', 'lamp', 'diffuser', 'beam', 'truss', 'atrium', 'skylight', 'window', 'upper', 'top')
 rep = {'actors': []}
 r = lambda v: [round(v.x), round(v.y), round(v.z)]

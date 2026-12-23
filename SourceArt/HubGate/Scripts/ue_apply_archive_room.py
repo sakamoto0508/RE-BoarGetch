@@ -2,7 +2,7 @@
 editor closed). Re-runnable. L_Archive_Redesign is never opened.
 1. MI_ArchCeil_Light (child of M_HubGate_Neon, cool white): the Archive's own instance for the luminous ceiling
    panels, so its brightness can be tuned here without touching the lobby's MI_HubCeil_Light.
-   Import FBX/SM_ArchWall, SM_ArchCeiling, SM_ArchFloorTrim (build_archive_room.py) -> /Game/Lobby/Meshes/HubArchive
+   Import FBX/SM_ArchWall, SM_ArchCeiling, SM_ArchFloorTrim (build_archive_room.py) -> /Game/REBoarGetch/Levels/Lobby/Meshes/HubArchive
    with the hub materials (no collision).
 2. Blockout dressing they replace loses its visuals only (none of it has collision): the proscenium light line, the
    apse neon fins, the nave ceiling beams, the oculus ring / disc, the blue wall graphic panels and the pale blue
@@ -16,8 +16,8 @@ Writes Logs/ue_apply_archive_room.json."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_Archive_Redesign_ArtPass'
-MESH_DIR, MAT_DIR = '/Game/Lobby/Meshes/HubArchive', '/Game/Lobby/Materials/HubGate'
+LEVEL = '/Game/REBoarGetch/Levels/Archive/L_Archive_Redesign_ArtPass'
+MESH_DIR, MAT_DIR = '/Game/REBoarGetch/Levels/Lobby/Meshes/HubArchive', '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate'
 HIDE_PREFIX = ('Proscenium_LightLine', 'ApseFin_', 'Ceiling_NaveBeam_', 'Oculus_Ring', 'Oculus_Disc', 'GraphicPanel_',
                'Wall_W_Panel')
 MESHES = (('ArchWall', 'SM_ArchWall'), ('ArchCeiling', 'SM_ArchCeiling'), ('ArchFloorTrim', 'SM_ArchFloorTrim'))

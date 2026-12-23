@@ -4,7 +4,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MEL = unreal.MaterialEditingLibrary
 rep = {}
 try:
-    cdo = unreal.get_default_object(unreal.load_object(None, '/Game/BP/Cage/BP_Cage.BP_Cage_C'))
+    cdo = unreal.get_default_object(unreal.load_object(None, '/Game/REBoarGetch/BP/Cage/BP_Cage.BP_Cage_C'))
     comps = []
     for c in cdo.get_components_by_class(unreal.PrimitiveComponent):
         d = {'name': c.get_name(), 'class': c.get_class().get_name(), 'visible': c.get_editor_property('visible'),
@@ -18,7 +18,7 @@ try:
             d['extent'] = str(c.get_editor_property('box_extent'))
         comps.append(d)
     rep['components'] = comps
-    m = unreal.load_asset('/Game/Art/Materials/Cage/M_Cage_White')
+    m = unreal.load_asset('/Game/REBoarGetch/Art/Materials/Cage/M_Cage_White')
     n = MEL.get_material_property_input_node(m, unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     rep['wpo_function'] = n.get_editor_property('material_function').get_path_name()
     rep['wpo_inputs'] = [str(x) for x in MEL.get_inputs_for_material_expression(m, n)]

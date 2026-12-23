@@ -29,8 +29,11 @@ class REBOARGETCH_API UStageClearPresentationComponent : public UBoarPresentatio
 
 public:
  UStageClearPresentationComponent();
- /** GameModeから1回だけ呼びます。開始できない場合はfalseを返し、呼び出し側は従来どおり即時完了します。 */
- bool StartPresentation();
+ /**
+  * GameModeから1回だけ呼びます。開始できない場合はfalseを返し、呼び出し側は従来どおり即時完了します。
+  * FirstClearRewardCoinIdはGameModeがClear確定時に付与済みの初回Clear報酬（無ければNone）。演出は見た目だけを担当し、付与・保存には関与しません。
+  */
+ bool StartPresentation(FName FirstClearRewardCoinId = NAME_None);
  /** 再生中の演出を中断し、演出BPを破棄します（見た目はBP側EndPlayで復元されます）。 */
  virtual void CancelPresentation() override;
  /** Result表示時にControllerから呼び、演出BPへ通知します（Result BGMなど）。 */
@@ -76,6 +79,9 @@ private:
  EStageClearPresentationPhase Phase = EStageClearPresentationPhase::Idle;
  /** 現在の段階と演出全体の経過時間（PhaseAge／TotalAge、ゲーム時間の秒）。 */
  float PhaseAge = 0.f, TotalAge = 0.f;
+
+ /** 開始時に受け取った、確定済みの初回Clear報酬ID（Directorへ渡す）。 */
+ FName FirstClearRewardCoinId;
 
  /** 現在の勝利演出を担当するDirector。 */
  UPROPERTY(Transient)

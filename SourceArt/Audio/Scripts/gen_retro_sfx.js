@@ -494,6 +494,34 @@ function save(folder, name, x, { peakDb = -3, loop = false, note = '', wet = 0.1
   save('Portal', 'SFX_Portal_InteractAccepted', pp, { peakDb: -5, wet: 0.18, note: 'Portalのインタラクト受付' });
 }
 
+// ---------------------------------------------------------------- Gadget Lab
+
+{
+  // Hologram build (gadget-gear unlock): digital boot "pipipi" climbing like a scan, over a soft rising sweep and hum.
+  // Plays only while the hologram forms (about 1.1 s); the UI stops it early on skip.
+  const L = 1.15;
+  const hb = buf(L + 0.1);
+  for (let k = 0; k < 9; k++) {
+    const hz = 880 * Math.pow(2, k / 7);
+    mixAt(hb, tone(0.05, { f: hz, wave: 'square', maxH: 5, a: (t) => ahrEnv(t, 0.05, 0.003, 0.025) }), 0.04 + k * 0.11, 0.32);
+  }
+  reseed(901);
+  mixAt(hb, filteredNoise(L, { mode: 'bp', q: 1.4, fc: (t, u) => expGlide(700, 4200, u), a: (t) => 0.5 * ahrEnv(t, L, 0.15, 0.2) }), 0, 0.35);
+  mixAt(hb, tone(L, { f: (t, u) => lerp(220, 330, u), wave: 'tri', maxH: 4, a: (t) => 0.5 * ahrEnv(t, L, 0.2, 0.25) }), 0, 0.4);
+  save('GadgetLab', 'SFX_GadgetLab_HologramBuild', hb, { peakDb: -8, wet: 0.12, tail: 0.3, note: 'ガジェットギア解放演出：ホログラム形成（形成中だけ）' });
+
+  // Unlock success: rising marimba + bell arpeggio into a bright held chord and a high sparkle ("kiran").
+  const us = buf(1.3);
+  [1047, 1319, 1568, 2093].forEach((hz, k) => {
+    mixAt(us, marimba(0.25, hz, 16), k * 0.06, 0.55);
+    mixAt(us, bell(0.7, hz * 2, 6, 0.8), k * 0.06, 0.25);
+  });
+  [2093, 2637, 3136].forEach((hz) => mixAt(us, bell(0.9, hz, 4.5, 0.6, 2), 0.26, 0.22));
+  reseed(911);
+  mixAt(us, filteredNoise(0.6, { mode: 'hp', fc: (t, u) => lerp(5000, 9000, u), a: (t) => ahrEnv(t, 0.6, 0.02, 0.45) }), 0.24, 0.12);
+  save('GadgetLab', 'SFX_GadgetLab_UnlockSuccess', us, { peakDb: -3, wet: 0.22, note: 'ガジェットギア解放演出：解放成功（カラーになった瞬間）' });
+}
+
 // ---------------------------------------------------------------- manifest
 
 const manifest = written.map((w) => `${w.folder}/${w.name}.wav\t${w.sec.toFixed(2)}s${w.loop ? '\tLOOP' : ''}\t${w.note}`).join('\n');

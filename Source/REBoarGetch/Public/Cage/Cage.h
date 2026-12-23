@@ -76,6 +76,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cage")
 	int32 GetCapturedBoarCount() const;
 
+	/**
+	 * 指定個体がこの檻に収容中か（GetCapturedBoarCountと同じ基準）を返します。読み取り専用です。
+	 * 捕獲演出中でまだ檻へ届いていない個体と、檻の破壊で解放された個体はfalseです。
+	 */
+	bool IsBoarHoused(const ABoarBase* Boar) const;
+
 	/** 現在収容中（GetCapturedBoarCountと同じ基準）の個体のBoarUniqueIdをOutへ追加します。IDの無い個体は除きます。 */
 	void AppendHousedBoarUniqueIds(TArray<FName>& Out) const;
 

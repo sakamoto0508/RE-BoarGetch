@@ -1,7 +1,7 @@
 """勝利アニメーション（build_victory.py が書き出した Player_Victory_NetRaise.fbx）をUEへ再Importし、Montageの長さを合わせる。
 何度実行しても同じ結果になる。
 
-1. /Game/Animation/Player/A_Player_Victory_NetRaise を置き換える（30fps、Root Motion無し、PlayerのSkeleton）。
+1. /Game/REBoarGetch/Animation/Player/A_Player_Victory_NetRaise を置き換える（30fps、Root Motion無し、PlayerのSkeleton）。
 2. AM_Player_Victory_NetRaise（Slot FullBody）の区間の終端をアニメーションの長さへ合わせる。Blend In/Out・Slotは変えない。
    区間の終端が古い長さのままだと、短くなったアニメーションの後ろで最終フレームを保持する時間が延び、
    演出DirectorがMontageを止める位置（終端 − Blend Out − 0.05秒）もずれる。
@@ -13,10 +13,10 @@ import unreal
 
 E = unreal.EditorAssetLibrary
 FBX = 'C:/UnrealGames/REBoarGetch/SourceArt/StageClear/Player_Victory_NetRaise.fbx'
-DST = '/Game/Animation/Player'
+DST = '/Game/REBoarGetch/Animation/Player'
 ANIM = 'A_Player_Victory_NetRaise'
 MONTAGE = DST + '/AM_Player_Victory_NetRaise'
-SKEL = '/Game/InportAssets/Player/GreatSwordSlash_UE_Skeleton'
+SKEL = '/Game/REBoarGetch/Characters/Player/Imported/GreatSwordSlash_UE_Skeleton'
 FPS = 30
 LENGTH = 42 / FPS
 """build_victory.py の DURATION（1.4秒 = 42フレーム）。"""

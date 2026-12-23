@@ -15,7 +15,7 @@ SAVES = PROJECT / 'Saved' / 'SaveGames'
 BACKUP = Path(r'C:/Users/sakam/AppData/Local/Temp/claude/C--UnrealGames-REBoarGetch/8c2866f0-cd78-4de3-b9b2-23a70f1fc3ef/scratchpad/savegame_backup')
 SHOTS = HERE.parent / 'Screenshots' / 'pie'
 SHOTS.mkdir(parents=True, exist_ok=True)
-LEVEL = '/Game/Level/L_Stage01'
+LEVEL = '/Game/REBoarGetch/Levels/Stage01/L_Stage01'
 args = unreal.SystemLibrary.get_command_line()
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 ues = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)

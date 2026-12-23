@@ -6,7 +6,7 @@ import unreal, os
 OUT = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), 'PlayerRunExport')
 os.makedirs(OUT, exist_ok=True)
 for n in ('A_Player_Run', 'A_Player_Run_Net'):
-    anim = unreal.load_asset('/Game/InportAssets/Animation/' + n)
+    anim = unreal.load_asset('/Game/REBoarGetch/Animation/Imported/' + n)
     assert anim, n + ' not found'
     t = unreal.AssetExportTask()
     t.set_editor_property('object', anim)

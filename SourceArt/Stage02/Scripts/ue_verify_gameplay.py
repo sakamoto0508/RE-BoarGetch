@@ -5,25 +5,25 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import s02_layout as L
 ROOT = os.path.dirname(HERE)
 R = {}
-cfg = unreal.load_asset('/Game/DataAssets/StageConfig/DA_Stage02StageConfig')
+cfg = unreal.load_asset('/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage02StageConfig')
 R['config'] = {'StageId': str(cfg.get_editor_property('stage_id')), 'Level': cfg.get_editor_property('level').get_path_name(),
                'Target': cfg.get_editor_property('target_capture_count'), 'Unlock': str(cfg.get_editor_property('unlock_condition').get_editor_property('required_cleared_stage_id')),
                'Total': cfg.get_total_boar_spawn_count(),
                'Boars': [[str(d.get_editor_property('boar_unique_id')), d.get_editor_property('boar_class').get_name(), str(d.get_editor_property('spawn_point_id'))]
                          for d in cfg.get_editor_property('boar_spawn_definitions')]}
-s1 = unreal.load_asset('/Game/DataAssets/StageConfig/DA_TestStageConfig')
+s1 = unreal.load_asset('/Game/REBoarGetch/DataAssets/StageConfig/DA_TestStageConfig')
 R['stage1_config'] = [str(s1.get_editor_property('stage_id')), s1.get_editor_property('target_capture_count'),
                       [str(d.get_editor_property('boar_unique_id')) for d in s1.get_editor_property('boar_spawn_definitions')]]
-gm = unreal.get_default_object(unreal.EditorAssetLibrary.load_blueprint_class('/Game/BP/GameMode/BP_GM_Stage02'))
+gm = unreal.get_default_object(unreal.EditorAssetLibrary.load_blueprint_class('/Game/REBoarGetch/BP/GameMode/BP_GM_Stage02'))
 R['gm_stage02'] = gm.get_editor_property('stage_config').get_path_name()
-R['gm_base'] = unreal.get_default_object(unreal.EditorAssetLibrary.load_blueprint_class('/Game/BP/GameMode/BP_BoarGameMode')).get_editor_property('stage_config').get_path_name()
+R['gm_base'] = unreal.get_default_object(unreal.EditorAssetLibrary.load_blueprint_class('/Game/REBoarGetch/BP/GameMode/BP_BoarGameMode')).get_editor_property('stage_config').get_path_name()
 
-w = unreal.EditorLoadingAndSavingUtils.load_map('/Game/Level/L_Stage02')
+w = unreal.EditorLoadingAndSavingUtils.load_map('/Game/REBoarGetch/Levels/Stage02/L_Stage02')
 R['world'] = w.get_path_name()
 R['gm_override'] = str(w.get_world_settings().get_editor_property('default_game_mode'))
 vs = unreal.get_editor_subsystem(unreal.EditorValidatorSubsystem)
 st = unreal.ValidateAssetsSettings(); st.set_editor_property('skip_excluded_directories', False); st.set_editor_property('show_if_no_failures', True)
-paths = ['/Game/DataAssets/StageConfig/DA_Stage02StageConfig', '/Game/BP/GameMode/BP_GM_Stage02', '/Game/Level/L_Stage02']
+paths = ['/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage02StageConfig', '/Game/REBoarGetch/BP/GameMode/BP_GM_Stage02', '/Game/REBoarGetch/Levels/Stage02/L_Stage02']
 res = vs.validate_assets_with_settings([unreal.EditorAssetLibrary.find_asset_data(p) for p in paths], st)
 d = res[1] if isinstance(res, tuple) else res
 R['validation'] = {k: getattr(d, k) for k in ('num_requested', 'num_checked', 'num_valid', 'num_invalid', 'num_warnings', 'num_unable_to_validate')}

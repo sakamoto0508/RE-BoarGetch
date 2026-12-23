@@ -14,10 +14,12 @@
 #include "Player/Camera/BoarGameplayCameraComponent.h"
 #include "Gadget/GadgetComponent.h"
 #include "Core/BoarGameMode.h"
+#include "Core/BoarFacilityGameMode.h"
 #include "Player/BoarPlayerCharacter.h"
 #include "Stage/StageConfig.h"
 #include "UI/Gameplay/BoarHUDWidget.h"
 #include "UI/Gameplay/BoarHUDPresenterComponent.h"
+#include "Presentation/Gadget/BoarRadarPresentationComponent.h"
 #include "UI/Gameplay/BoarResultWidget.h"
 #include "UI/Gameplay/BoarGameOverWidget.h"
 #include "GameMapsSettings.h"
@@ -31,6 +33,10 @@
 #include "UI/Common/BoarUILayers.h"
 #include "Audio/BoarAudioManagerSubsystem.h"
 #include "Engine/GameInstance.h"
+#include "Tutorial/BoarTutorialComponent.h"
+#include "Tutorial/BoarTutorialPresenterComponent.h"
+#include "Tutorial/BoarStage01TutorialComponent.h"
+#include "Tutorial/BoarGadgetLabTutorialComponent.h"
 
 ABoarPlayerController::ABoarPlayerController()
 {
@@ -41,7 +47,12 @@ ABoarPlayerController::ABoarPlayerController()
 	GameOverPresentation = CreateDefaultSubobject<UGameOverPresentationComponent>(TEXT("GameOverPresentation"));
 	UIFlow = CreateDefaultSubobject<UBoarUIFlowComponent>(TEXT("UIFlow"));
 	HUDPresenter = CreateDefaultSubobject<UBoarHUDPresenterComponent>(TEXT("HUDPresenter"));
+	RadarPresentation = CreateDefaultSubobject<UBoarRadarPresentationComponent>(TEXT("RadarPresentation"));
 	GameplayCamera = CreateDefaultSubobject<UBoarGameplayCameraComponent>(TEXT("GameplayCamera"));
+	Tutorial = CreateDefaultSubobject<UBoarTutorialComponent>(TEXT("Tutorial"));
+	TutorialPresenter = CreateDefaultSubobject<UBoarTutorialPresenterComponent>(TEXT("TutorialPresenter"));
+	Stage01Tutorial = CreateDefaultSubobject<UBoarStage01TutorialComponent>(TEXT("Stage01Tutorial"));
+	GadgetLabTutorial = CreateDefaultSubobject<UBoarGadgetLabTutorialComponent>(TEXT("GadgetLabTutorial"));
 }
 
 void ABoarPlayerController::BeginPlay()
@@ -122,6 +133,12 @@ void ABoarPlayerController::OnPossess(APawn* InPawn)
 		PlayerCharacter->SetJumpCountLimit(MaxJumpCountLimit);
 	if (HUDPresenter)
 		HUDPresenter->BindCharacter(PlayerCharacter);
+	if (RadarPresentation)
+		RadarPresentation->BindCharacter(PlayerCharacter);
+
+	// 前のPawnに結び付いた条件の要求を、新しいPawnのまま残さない。
+	if (Tutorial)
+		Tutorial->RevalidateRequests();
 }
 
 void ABoarPlayerController::OnUnPossess()
@@ -131,10 +148,20 @@ void ABoarPlayerController::OnUnPossess()
 	// 離れたCharacterのHP・スタミナ・ガジェットの通知を受け取らないよう、HUDの購読を外す（HUDは最後の値のまま）。
 	if (HUDPresenter)
 		HUDPresenter->BindCharacter(nullptr);
+	// 離れたCharacterのレーダーの演出は止め、購読を外す。
+	if (RadarPresentation)
+		RadarPresentation->BindCharacter(nullptr);
+
+	if (Tutorial)
+		Tutorial->RevalidateRequests();
 }
 
 void ABoarPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	// Tutorialの表示（停止理由・確認入力・Widget）を先に片付け、UIFlowのPause解除と順序が入れ替わっても残らないようにする。
+	if (TutorialPresenter)
+		TutorialPresenter->Shutdown();
+
 	if (UIFlow)
 		UIFlow->Shutdown();
 
@@ -144,6 +171,8 @@ void ABoarPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	// CreatePlayerHUD/OnPossessで登録したHUDの購読をすべて解除する。
 	if (HUDPresenter)
 		HUDPresenter->Shutdown();
+	if (RadarPresentation)
+		RadarPresentation->Shutdown();
 
 	Super::EndPlay(EndPlayReason);
 }
@@ -259,7 +288,18 @@ void ABoarPlayerController::CreatePlayerHUD()
 	if (!IsLocalController() || !HUDPresenter)
 		return;
 
-	HUDPresenter->CreateHUD(PlayerHUDWidgetClass, GetBoarCharacter());
+	const UWorld* World = GetWorld();
+	HUDPresenter->CreateHUD(SelectHUDWidgetClass(World ? World->GetAuthGameMode() : nullptr,
+		PlayerHUDWidgetClass, GadgetTestHUDWidgetClass), GetBoarCharacter());
+}
+
+TSubclassOf<UBoarHUDWidget> ABoarPlayerController::SelectHUDWidgetClass(const AGameModeBase* GameMode,
+	TSubclassOf<UBoarHUDWidget> PlayerHUDClass, TSubclassOf<UBoarHUDWidget> GadgetTestHUDClass)
+{
+	// 試用の装備は施設のGameModeが一時装備として渡す。HUDは装備の内容を持たず、どのHUDで見せるかだけを決める。
+	const ABoarFacilityGameMode* Facility = Cast<ABoarFacilityGameMode>(GameMode);
+	const bool bGadgetTest = Facility && Facility->bGadgetTest && Facility->HasTestLoadout();
+	return bGadgetTest && GadgetTestHUDClass ? GadgetTestHUDClass : PlayerHUDClass;
 }
 
 void ABoarPlayerController::HandleStageCleared(const FStageRunData& Run, int32 TargetCount, bool bSaveSucceeded)
@@ -410,6 +450,21 @@ TSoftObjectPtr<UWorld> ABoarPlayerController::GetLobbyLevel() const
 	return Destination;
 }
 
+bool ABoarPlayerController::IsInLobbyLevel() const
+{
+	const UWorld* World = GetWorld();
+	const AGameModeBase* GameMode = World ? World->GetAuthGameMode() : nullptr;
+	if (!GameMode || GameMode->IsA<ABoarGameMode>())
+		return false;
+
+	const auto* Facility = Cast<ABoarFacilityGameMode>(GameMode);
+	if (Facility && (Facility->bArchive || Facility->bGadgetTest))
+		return false;
+
+	// 復帰先の代替（GameDefaultMap＝Title）をLobbyとみなさないよう、設定済みのLobbyLevelだけで比べる。
+	return UBoarTutorialComponent::IsLevelPackage(World->GetOutermost()->GetName(), LobbyLevel);
+}
+
 void ABoarPlayerController::SetStageInputBlocked(bool bBlocked)
 {
 	bStageInputRequested = bBlocked;
@@ -435,11 +490,20 @@ void ABoarPlayerController::RefreshGameplayInputBlock()
 	bGameplayInputBlocked = bBlocked;
 
 	if (bBlocked)
+	{
 		bIsGadgetModifierHeld = false;
+		// 停止中は入力解放を受け取らないため、Hold使用（レーダー等）はここで終える。OneShotは既存の完了・中断経路に任せる。
+		if (ABoarPlayerCharacter* PlayerCharacter = GetBoarCharacter())
+			PlayerCharacter->StopGadgetUse();
+	}
 
 	SetIgnoreMoveInput(bBlocked);
 	SetIgnoreLookInput(bBlocked);
 	FlushPressedKeys();
+
+	// 操作を解放した時点で、演出の間に表示待ちになった説明を出す（次の見直しまで待たせない）。
+	if (!bBlocked && TutorialPresenter)
+		TutorialPresenter->HandleGameplayStateChanged();
 }
 
 void ABoarPlayerController::HandleStageGameOver()
@@ -534,8 +598,19 @@ void ABoarPlayerController::TogglePauseMenu()
 	if (LobbyArrivalPresentation && LobbyArrivalPresentation->IsPresentationActive())
 		return;
 
-	if (UIFlow)
-		UIFlow->TogglePauseMenu();
+	// 「Pauseを開こう」の説明（Gameplayを止めている）を表示中は、説明側が通常Pauseへの引継ぎと完了を行う。
+	if (TutorialPresenter && TutorialPresenter->HandlePauseInput())
+		return;
+
+	if (!UIFlow)
+		return;
+
+	const bool bWasPauseOpen = UIFlow->IsPauseMenuOpen();
+	UIFlow->TogglePauseMenu();
+
+	// 実際のPause入力でPause Menuが開いたことは、Pause操作の実践の成功（説明が出る前に自分で開いた場合も含む）。
+	if (!bWasPauseOpen && UIFlow->IsPauseMenuOpen() && TutorialPresenter)
+		TutorialPresenter->HandlePauseMenuOpened();
 }
 
 void ABoarPlayerController::HandleMenuBack()
@@ -671,6 +746,13 @@ void ABoarPlayerController::GadgetStarted()
 	if (!CanProcessGameplayInput())
 		return;
 
+	// Pause・Tutorial停止などから押しっぱなしで復帰した入力では使用を始めない。一度離して押し直す必要がある。
+	if (bGadgetPressNeedsRelease)
+	{
+		UE_LOG(LogREBoarGetch, Log, TEXT("[Input] 復帰前から押されていたガジェット入力のため、使用を開始しません"));
+		return;
+	}
+
 	if (ABoarPlayerCharacter* PlayerCharacter = GetBoarCharacter())
 	{
 		UE_LOG(LogREBoarGetch, Log, TEXT("[Input] ガジェット入力開始"));
@@ -798,7 +880,10 @@ void ABoarPlayerController::AddOwnedMappingContext(UInputMappingContext* Context
 	if (!Subsystem || !Context || Subsystem->HasMappingContext(Context))
 		return;
 
-	Subsystem->AddMappingContext(Context, Priority);
+	// 追加の時点で押されていたキーは、一度離すまでどのActionにも入れない（押しっぱなしで追加先の操作が誤って始まらない）。
+	FModifyContextOptions Options;
+	Options.bIgnoreAllPressedKeysUntilRelease = true;
+	Subsystem->AddMappingContext(Context, Priority, Options);
 	OwnedMappingContexts.AddUnique(Context);
 }
 
@@ -809,7 +894,12 @@ void ABoarPlayerController::RemoveOwnedMappingContext(UInputMappingContext* Cont
 
 	const ULocalPlayer* LocalPlayer = GetLocalPlayer();
 	if (auto* Subsystem = LocalPlayer ? LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr)
-		Subsystem->RemoveMappingContext(Context);
+	{
+		// 外した時点で押されていたキー（停止型Tutorialを閉じた左クリックなど）は、一度離すまで下位のGameplay操作へ渡さない。
+		FModifyContextOptions Options;
+		Options.bIgnoreAllPressedKeysUntilRelease = true;
+		Subsystem->RemoveMappingContext(Context, Options);
+	}
 }
 
 void ABoarPlayerController::OpenFacilityMenu(bool bArchive)
@@ -844,8 +934,15 @@ void ABoarPlayerController::InteractWithFacility()
 	}
 
 	// 実行先でLevel遷移やActor破棄が起こり得るため、実行後は候補に触れない。
-	if (IsValid(Nearest) && IsValid(this) && IsValid(PlayerPawn) && GetPawn() == PlayerPawn)
-		CastChecked<IBoarInteractable>(Nearest)->Interact(this);
+	if (!IsValid(Nearest) || !IsValid(this) || !IsValid(PlayerPawn) || GetPawn() != PlayerPawn)
+		return;
+
+	// 受理された（Menuが開いた・遷移を始めた）ときだけ通知する。範囲外・遷移中などで拒否された入力は操作の成功にしない。
+	const bool bMenuBefore = UIFlow && UIFlow->HasOpenMenu();
+	const bool bTravelBefore = IsLevelTransitionRequested();
+	CastChecked<IBoarInteractable>(Nearest)->Interact(this);
+	if (IsValid(this) && ((!bMenuBefore && UIFlow && UIFlow->HasOpenMenu()) || (!bTravelBefore && IsLevelTransitionRequested())))
+		OnFacilityInteractionAccepted.Broadcast();
 }
 
 void ABoarPlayerController::OpenArchiveDisplaySelection()
@@ -874,6 +971,51 @@ bool ABoarPlayerController::IsPauseMenuOpen() const
 // ゲーム入力の機器だけを記録し、処理は通常どおり親へ渡します（Gameplayの入力挙動は変えません）。
 bool ABoarPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
-	bLastInputGamepad = Params.Key.IsGamepadKey();
+	NotifyInputDevice(Params.Key.IsGamepadKey());
+
+	// 押下済みキーを捨てた後は、使用ボタンの新しい押下か解放を受け取ってから使用開始を受け付ける。
+	// Repeat（押し続け）は押しっぱなしのまま復帰した入力なので解除しない。Enhanced Inputの評価より先に判定する。
+	if (bGadgetPressNeedsRelease && (Params.Event == IE_Pressed || Params.Event == IE_Released) && IsGadgetKey(Params.Key))
+		bGadgetPressNeedsRelease = false;
+
 	return Super::InputKey(Params);
+}
+
+void ABoarPlayerController::FlushPressedKeys()
+{
+	Super::FlushPressedKeys();
+	bGadgetPressNeedsRelease = true;
+}
+
+bool ABoarPlayerController::IsGadgetKey(const FKey& Key) const
+{
+	const ULocalPlayer* LocalPlayer = GetLocalPlayer();
+	const auto* Subsystem = LocalPlayer ? LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr;
+	return Subsystem && GadgetAction && Subsystem->QueryKeysMappedToAction(GadgetAction).Contains(Key);
+}
+
+void ABoarPlayerController::NotifyInputDevice(bool bGamepad)
+{
+	if (bLastInputGamepad == bGamepad)
+		return;
+
+	bLastInputGamepad = bGamepad;
+	OnInputDeviceChanged.Broadcast(bGamepad);
+}
+
+void ABoarPlayerController::GetInputDisplayContexts(TArray<const UInputMappingContext*>& OutContexts) const
+{
+	// BoarInputPriorityの高い順（UI > Facility > Global > Default）。現在有効なContextの割り当てを先に見せる。
+	const UInputMappingContext* const Known[] = {UIMappingContext, FacilityMappingContext, GlobalMappingContext, DefaultMappingContext};
+
+	TArray<const UInputMappingContext*> Inactive;
+	for (const UInputMappingContext* Context : Known)
+	{
+		if (!Context)
+			continue;
+		const bool bActive = OwnedMappingContexts.Contains(Context);
+		(bActive ? OutContexts : Inactive).AddUnique(Context);
+	}
+
+	OutContexts.Append(Inactive);
 }

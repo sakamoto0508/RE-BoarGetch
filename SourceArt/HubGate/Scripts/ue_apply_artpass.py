@@ -10,9 +10,9 @@ Writes Logs/ue_apply_artpass.json (removed labels, placed transforms, light chan
 import os, json, math, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_Lobby_Redesign'
-MESH_DIR, MAT_DIR = '/Game/Lobby/Meshes', '/Game/Lobby/Materials/HubGate'
-FLAT = '/Game/InportAssets/LevelPrototyping/Materials/M_FlatCol'
+LEVEL = '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'
+MESH_DIR, MAT_DIR = '/Game/REBoarGetch/Levels/Lobby/Meshes', '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate'
+FLAT = '/Game/ThirdParty/LevelPrototyping/Materials/M_FlatCol'
 MESHES = ['SM_HubProp_WallConsole', 'SM_HubProp_CRTTerminal', 'SM_HubProp_PowerUnit', 'SM_HubProp_Locker',
           'SM_HubProp_CeilingLight', 'SM_HubFloor_Guides', 'SM_HubWall_North', 'SM_HubWall_South', 'SM_HubWall_East', 'SM_HubWall_West']
 COLUMN_XY = [(-650, -610), (-650, 610), (650, -610), (650, 610)]

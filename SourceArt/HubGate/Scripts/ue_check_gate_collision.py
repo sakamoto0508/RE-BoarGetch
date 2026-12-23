@@ -3,7 +3,7 @@ import os, json, unreal
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sms = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.EditorStaticMeshLibrary
 out = {}
-for a in unreal.EditorAssetLibrary.list_assets('/Game/Lobby/Meshes/HubGates', recursive=False):
+for a in unreal.EditorAssetLibrary.list_assets('/Game/REBoarGetch/Levels/Lobby/Meshes/HubGates', recursive=False):
     sm = unreal.load_asset(a)
     if isinstance(sm, unreal.StaticMesh):
         out[sm.get_name()] = {'simple_collision': sms.get_simple_collision_count(sm),

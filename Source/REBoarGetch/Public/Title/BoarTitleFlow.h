@@ -22,7 +22,9 @@ enum class EBoarTitleState : uint8
 	/** セーブリセットを実行中。入力は受け付けない。 */
 	Resetting,
 	/** セーブリセットの結果（成功・失敗）を表示中。閉じるとOptionsへ戻る。 */
-	ResetResult
+	ResetResult,
+	/** オプションから開いた操作一覧を表示中。閉じるとOptionsへ戻る。開始入力・パネルの操作は受け付けない。 */
+	Controls
 };
 
 /** 決定入力に対して、タイトル画面が行うべき処理。 */
@@ -90,8 +92,12 @@ public:
 	bool FinishReset();
 	/** ResetResult→Options。 */
 	bool CloseResetResult();
+	/** Options→Controls。 */
+	bool OpenControls();
+	/** Controls→Options。 */
+	bool CloseControls();
 
-	/** オプション関係の画面（パネル・確認・実行中・結果）のどれかを表示中か。 */
+	/** オプション関係の画面（パネル・確認・実行中・結果・操作一覧）のどれかを表示中か。 */
 	bool IsOptionsActive() const;
 
 private:

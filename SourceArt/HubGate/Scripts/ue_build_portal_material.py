@@ -1,8 +1,8 @@
 """Shared portal field for the lobby gates (headless; run with the editor closed). Re-runnable.
 Creates / rebuilds:
-  /Game/Lobby/Materials/HubPortal/M_HubPortal_Field          master: Translucent, Unlit, Two Sided
-  /Game/Lobby/Materials/HubPortal/MI_HubPortal_Field_Default  the instance the gates use
-  /Game/Lobby/Meshes/HubGates/SM_HubPortal_Field              arch plane (FBX/SM_HubPortal_Field.fbx)
+  /Game/REBoarGetch/Levels/Lobby/Materials/HubPortal/M_HubPortal_Field          master: Translucent, Unlit, Two Sided
+  /Game/REBoarGetch/Levels/Lobby/Materials/HubPortal/MI_HubPortal_Field_Default  the instance the gates use
+  /Game/REBoarGetch/Levels/Lobby/Meshes/HubGates/SM_HubPortal_Field              arch plane (FBX/SM_HubPortal_Field.fbx)
 and points the PortalSurface component of the three redesign gate BPs at it
 (BP_StageEntrance_Stage01_Redesign, BP_Portal_ToGadgetLab_Redesign, BP_Portal_ToArchive_Redesign).
 -HubPortalMaterialOnly rebuilds only the master and the instance (the mesh and the gate BPs are left as they are).
@@ -19,8 +19,8 @@ Writes Logs/ue_build_portal_material.json."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MAT_DIR = '/Game/Lobby/Materials/HubPortal'
-MESH_DIR = '/Game/Lobby/Meshes/HubGates'
+MAT_DIR = '/Game/REBoarGetch/Levels/Lobby/Materials/HubPortal'
+MESH_DIR = '/Game/REBoarGetch/Levels/Lobby/Meshes/HubGates'
 eal, mel = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 # name: default (scalars) — the values the gates start with
@@ -30,9 +30,9 @@ SCALARS = {'EmissiveStrength': 5.0, 'Opacity': 0.85, 'GridDensity': 22.0, 'GridS
 BASE_COLOR = (0.12, 0.65, 1.0)
 MATERIAL_ONLY = '-HubPortalMaterialOnly' in unreal.SystemLibrary.get_command_line()
 GATES = {  # BP: (field location z, yaw, scale) — opening bottom is 20 cm above each gate's floor pivot
-    '/Game/BP/Lobby/BP_StageEntrance_Stage01_Redesign': (-130 + 20, 0, 1.0),
-    '/Game/BP/Lobby/BP_Portal_ToGadgetLab_Redesign': (-140 + 20, -90, 0.8),
-    '/Game/BP/Lobby/BP_Portal_ToArchive_Redesign': (-140 + 20, 90, 0.8),
+    '/Game/REBoarGetch/BP/Lobby/BP_StageEntrance_Stage01_Redesign': (-130 + 20, 0, 1.0),
+    '/Game/REBoarGetch/BP/Lobby/BP_Portal_ToGadgetLab_Redesign': (-140 + 20, -90, 0.8),
+    '/Game/REBoarGetch/BP/Lobby/BP_Portal_ToArchive_Redesign': (-140 + 20, 90, 0.8),
 }
 HLSL = r'''
 float2 p = float2(UV.x - 0.5, (1.0 - UV.y) * Aspect);

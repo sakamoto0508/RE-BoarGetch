@@ -16,6 +16,7 @@
 #include "Presentation/StageFlow/LobbyArrivalTypes.h"
 #include "TimerManager.h"
 #include "UI/Common/BoarConfirmationWidget.h"
+#include "UI/Menu/BoarControlsWidget.h"
 #include "UI/Menu/BoarTitleOptionsWidget.h"
 #include "UI/Menu/BoarTitleWidget.h"
 #include "UI/Common/BoarUIInput.h"
@@ -89,9 +90,11 @@ void ABoarTitlePlayerController::EndPlay(const EEndPlayReason::Type EndPlayReaso
 	}
 
 	RemoveDialog();
+	CloseControls(true);
 	if (OptionsWidget)
 	{
 		OptionsWidget->OnResetRequested.RemoveAll(this);
+		OptionsWidget->OnControlsRequested.RemoveAll(this);
 		OptionsWidget->RemoveFromParent();
 		OptionsWidget = nullptr;
 	}
@@ -268,6 +271,9 @@ bool ABoarTitlePlayerController::IsStartKey(const FKey& Key) const
 
 bool ABoarTitlePlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
+	if (Params.Event == IE_Pressed)
+		bLastInputGamepad = Params.Key.IsGamepadKey();
+
 	// オプション表示中のキーは、開始入力にも既定の操作にも渡さない。
 	if (Flow.IsOptionsActive())
 	{
@@ -372,6 +378,7 @@ void ABoarTitlePlayerController::ToggleOptions()
 	{
 		OptionsWidget = CreateWidget<UBoarTitleOptionsWidget>(this, OptionsWidgetClass);
 		OptionsWidget->OnResetRequested.AddUObject(this, &ABoarTitlePlayerController::HandleResetRequested);
+		OptionsWidget->OnControlsRequested.AddUObject(this, &ABoarTitlePlayerController::OpenControls);
 		OptionsWidget->AddToViewport(BoarUILayer::Menu);
 	}
 
@@ -390,6 +397,63 @@ void ABoarTitlePlayerController::CloseOptions()
 
 	// 閉じたパネルにFocusが残ると、次の決定キーがPRESS STARTへ届かない。
 	UWidgetBlueprintLibrary::SetFocusToGameViewport();
+}
+
+void ABoarTitlePlayerController::OpenControls(UWidget* ReturnFocus, bool bGamepad)
+{
+	if (!ControlsWidgetClass)
+	{
+		UE_LOG(LogREBoarGetch, Error, TEXT("[Title] %s: ControlsWidgetClassが未設定のため、操作一覧を開けません。"), *GetNameSafe(GetClass()));
+		return;
+	}
+	if (!OptionsWidget || !Flow.OpenControls())
+		return;
+
+	ControlsWidget = CreateWidget<UBoarControlsWidget>(this, ControlsWidgetClass);
+	if (!ControlsWidget)
+	{
+		Flow.CloseControls();
+		return;
+	}
+
+	ControlsReturnFocus = ReturnFocus;
+	// パネルは隠して無効にし、ゲームパッドの移動で背後の項目へFocusが移らないようにする（閉じたら同じ項目へ戻す）。
+	OptionsWidget->SetIsEnabled(false);
+	OptionsWidget->SetVisibility(ESlateVisibility::Collapsed);
+	ControlsWidget->OnClosed.AddUniqueDynamic(this, &ABoarTitlePlayerController::HandleControlsClosed);
+	ControlsWidget->AddToViewport(BoarUILayer::Confirmation);
+	ControlsWidget->Open(bGamepad);
+	ControlsWidget->SetKeyboardFocus();
+	PlayUISound(EBoarUISound::Open);
+}
+
+void ABoarTitlePlayerController::HandleControlsClosed() { CloseControls(false); }
+
+void ABoarTitlePlayerController::CloseControls(bool bImmediate)
+{
+	if (!ControlsWidget)
+		return;
+
+	ControlsWidget->OnClosed.RemoveAll(this);
+	ControlsWidget->Dismiss(bImmediate);
+	ControlsWidget = nullptr;
+	if (!Flow.CloseControls() || bImmediate)
+	{
+		ControlsReturnFocus = nullptr;
+		return;
+	}
+
+	PlayUISound(EBoarUISound::Cancel);
+	if (OptionsWidget)
+	{
+		OptionsWidget->SetIsEnabled(true);
+		OptionsWidget->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+		if (IsValid(ControlsReturnFocus))
+			ControlsReturnFocus->SetKeyboardFocus();
+		else
+			OptionsWidget->FocusInitialChoice();
+	}
+	ControlsReturnFocus = nullptr;
 }
 
 void ABoarTitlePlayerController::HandleResetRequested()
@@ -514,6 +578,17 @@ void ABoarTitlePlayerController::HandleOptionsKey(const FKey& Key)
 			return;
 		}
 		break;
+	case EBoarTitleState::Controls:
+		// 戻る（×・Esc）は操作一覧が自分で受ける。ここへ届くのはFocusが外れたときと、オプションのキー（△・M）。
+		// どちらも操作一覧だけを閉じ、パネルまで同時には閉じない。
+		if (bBack || OptionsKeys.Contains(Key))
+		{
+			CloseControls();
+			return;
+		}
+		if (!Key.IsMouseButton() && ControlsWidget && !ControlsWidget->HasKeyboardFocus())
+			ControlsWidget->SetKeyboardFocus();
+		return;
 	default:
 		return;
 	}

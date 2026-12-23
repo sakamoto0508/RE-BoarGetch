@@ -19,7 +19,7 @@ void UStageClearPresentationComponent::BeginPlay()
 	SetComponentTickEnabled(false);
 }
 
-bool UStageClearPresentationComponent::StartPresentation()
+bool UStageClearPresentationComponent::StartPresentation(FName InFirstClearRewardCoinId)
 {
 	// 多重起動防止：1回のStageで開始できるのは1度だけです。演出BP未設定なら呼び出し側が即時完了します。
 	if (!bEnabled || !DirectorClass || Phase != EStageClearPresentationPhase::Idle)
@@ -31,6 +31,7 @@ bool UStageClearPresentationComponent::StartPresentation()
 
 	Phase = EStageClearPresentationPhase::WaitingCapture;
 	PhaseAge = TotalAge = 0.f;
+	FirstClearRewardCoinId = InFirstClearRewardCoinId;
 	SetComponentTickEnabled(true);
 	UE_LOG(LogREBoarGetch, Log, TEXT("[StageClear] 演出を要求しました"));
 	return true;
@@ -52,6 +53,8 @@ void UStageClearPresentationComponent::BeginDirector()
 
 	Phase = EStageClearPresentationPhase::Playing;
 	PhaseAge = 0.f;
+	// 段階（MakePresentationSteps）を組む前に渡し、報酬がある時だけ降下演出の段階と後続の待ちを入れる。
+	Director->SetFirstClearRewardCoin(FirstClearRewardCoinId);
 	BeginPlayback(PC, this, Director, &UStageClearPresentationComponent::FinishFromDirector);
 }
 

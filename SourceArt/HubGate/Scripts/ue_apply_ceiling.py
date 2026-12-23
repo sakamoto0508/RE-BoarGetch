@@ -1,7 +1,7 @@
 """Ceiling pass on L_Lobby_Redesign (headless; run with the editor closed). Re-runnable. L_Lobby is never opened.
 1. MI_HubCeil_Light (child of M_HubGate_Neon, cool white) for the luminous ceiling panels and the pendant diffusers.
-2. Import FBX/SM_HubCeiling and SM_HubArch_Shell -> /Game/Lobby/Meshes/HubCeiling (no collision) and reimport the
-   rebuilt pendant SM_HubProp_CeilingLight -> /Game/Lobby/Meshes.
+2. Import FBX/SM_HubCeiling and SM_HubArch_Shell -> /Game/REBoarGetch/Levels/Lobby/Meshes/HubCeiling (no collision) and reimport the
+   rebuilt pendant SM_HubProp_CeilingLight -> /Game/REBoarGetch/Levels/Lobby/Meshes.
 3. The combined original architecture actors that carry the ceiling (Architecture_CeilingDiffuser / _Ivory / _Navy /
    _Cyan / _SoftWhite / _Yellow) only lose their visuals here; their collision is kept and the assets are untouched.
    Architecture_Ice (clerestory windows) stays as it is. SM_HubArch_Shell rebuilds the wall pieces those meshes shared.
@@ -11,8 +11,8 @@ Lights are not changed. Writes Logs/ue_apply_ceiling.json."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_Lobby_Redesign'
-CEIL_DIR, PROP_DIR, MAT_DIR = '/Game/Lobby/Meshes/HubCeiling', '/Game/Lobby/Meshes', '/Game/Lobby/Materials/HubGate'
+LEVEL = '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'
+CEIL_DIR, PROP_DIR, MAT_DIR = '/Game/REBoarGetch/Levels/Lobby/Meshes/HubCeiling', '/Game/REBoarGetch/Levels/Lobby/Meshes', '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate'
 HIDE_VISUAL = ['Architecture_CeilingDiffuser', 'Architecture_Ivory', 'Architecture_Navy', 'Architecture_Cyan',
                'Architecture_SoftWhite', 'Architecture_Yellow']
 PENDANT_Z = 1600.0

@@ -6,7 +6,7 @@
   ログ: Saved/CageState_<step>.txt
 
 materials:
-  /Game/Art/Materials/Cage/M_CageFrameState（+ MI_CageFrameState）
+  /Game/REBoarGetch/Art/Materials/Cage/M_CageFrameState（+ MI_CageFrameState）
     M_Cage_Navyを複製して作る（RetroRenderの頂点スナップ MF_RetroVertexSnap の配線と、Tint・Roughnessをそのまま引き継ぐため）。
     Masked・両面。破壊中だけUCageVisualComponentが檻の全Mesh・全SlotへMIDとして差し替える。
     Actor原点からの高さ（BaseZ基準、cm）で実体を切り取り、その上をホログラム（4x4の固定スクリーンドア＋走査線）で描く。
@@ -39,7 +39,7 @@ for a in sys.argv[1:] + unreal.SystemLibrary.get_command_line().split():
 
 ML = unreal.MaterialEditingLibrary
 EAL = unreal.EditorAssetLibrary
-DIR_FRAME = '/Game/Art/Materials/Cage'
+DIR_FRAME = '/Game/REBoarGetch/Art/Materials/Cage'
 DIR_VFX = '/Game/REBoarGetch/Art/VFX/Cage'
 FRAME_SOURCE = DIR_FRAME + '/M_Cage_Navy'
 M_FRAME, MI_FRAME = 'M_CageFrameState', 'MI_CageFrameState'

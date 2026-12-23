@@ -1,0 +1,4167 @@
+{
+  "world": "/Engine/Maps/Entry.Entry",
+  "frames": [
+    {
+      "file": "Hit_000.png",
+      "ms": 0
+    },
+    {
+      "file": "Hit_010.png",
+      "ms": 10,
+      "active": true,
+      "desired": 0.009999999776482582,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_020.png",
+      "ms": 20,
+      "active": true,
+      "desired": 0.019999999552965164,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_030.png",
+      "ms": 30,
+      "active": true,
+      "desired": 0.029999999329447746,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_040.png",
+      "ms": 40,
+      "active": true,
+      "desired": 0.03999999910593033,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_050.png",
+      "ms": 50,
+      "active": true,
+      "desired": 0.05000000074505806,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_060.png",
+      "ms": 60,
+      "active": true,
+      "desired": 0.05999999865889549,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_070.png",
+      "ms": 70,
+      "active": true,
+      "desired": 0.07000000029802322,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_080.png",
+      "ms": 80,
+      "active": true,
+      "desired": 0.07999999821186066,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_090.png",
+      "ms": 90,
+      "active": true,
+      "desired": 0.09000000357627869,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_100.png",
+      "ms": 100,
+      "active": true,
+      "desired": 0.10000000149011612,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_110.png",
+      "ms": 110,
+      "active": true,
+      "desired": 0.10999999940395355,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_120.png",
+      "ms": 120,
+      "active": true,
+      "desired": 0.11999999731779099,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_130.png",
+      "ms": 130,
+      "active": true,
+      "desired": 0.12999999523162842,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_140.png",
+      "ms": 140,
+      "active": true,
+      "desired": 0.14000000059604645,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_150.png",
+      "ms": 150,
+      "active": true,
+      "desired": 0.15000000596046448,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_160.png",
+      "ms": 160,
+      "active": true,
+      "desired": 0.1599999964237213,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_170.png",
+      "ms": 170,
+      "active": true,
+      "desired": 0.17000000178813934,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_180.png",
+      "ms": 180,
+      "active": true,
+      "desired": 0.18000000715255737,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_190.png",
+      "ms": 190,
+      "active": true,
+      "desired": 0.1899999976158142,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_200.png",
+      "ms": 200,
+      "active": true,
+      "desired": 0.20000000298023224,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_210.png",
+      "ms": 210,
+      "active": true,
+      "desired": 0.20999999344348907,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_220.png",
+      "ms": 220,
+      "active": true,
+      "desired": 0.2199999988079071,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_230.png",
+      "ms": 230,
+      "active": true,
+      "desired": 0.23000000417232513,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_240.png",
+      "ms": 240,
+      "active": true,
+      "desired": 0.23999999463558197,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_300.png",
+      "ms": 300,
+      "active": true,
+      "desired": 0.30000001192092896,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Hit_500.png",
+      "ms": 500,
+      "active": true,
+      "desired": 0.5,
+      "bounds": "(<Struct 'Vector' (0x000002563C8083D0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808420) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "HitRepeat_040.png",
+      "ms": 40,
+      "active": true,
+      "desired": 0.03999999910593033,
+      "bounds": "(<Struct 'Vector' (0x000002563C808420) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808470) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "HitStop_280.png",
+      "ms": 280,
+      "active": true,
+      "desired": 0.2800000011920929,
+      "bounds": "(<Struct 'Vector' (0x000002563C808420) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808470) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "HitPreDestroy_030.png",
+      "ms": 30,
+      "active": true,
+      "desired": 0.029999999329447746,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C8084C0) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "HitDestroyed_000.png",
+      "ms": 0
+    },
+    {
+      "file": "Retro_000.png",
+      "ms": 0
+    },
+    {
+      "file": "Retro_010.png",
+      "ms": 10,
+      "active": true,
+      "desired": 0.009999999776482582,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_020.png",
+      "ms": 20,
+      "active": true,
+      "desired": 0.019999999552965164,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_030.png",
+      "ms": 30,
+      "active": true,
+      "desired": 0.029999999329447746,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_040.png",
+      "ms": 40,
+      "active": true,
+      "desired": 0.03999999910593033,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_050.png",
+      "ms": 50,
+      "active": true,
+      "desired": 0.05000000074505806,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_060.png",
+      "ms": 60,
+      "active": true,
+      "desired": 0.05999999865889549,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_070.png",
+      "ms": 70,
+      "active": true,
+      "desired": 0.07000000029802322,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_080.png",
+      "ms": 80,
+      "active": true,
+      "desired": 0.07999999821186066,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_090.png",
+      "ms": 90,
+      "active": true,
+      "desired": 0.09000000357627869,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_100.png",
+      "ms": 100,
+      "active": true,
+      "desired": 0.10000000149011612,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_110.png",
+      "ms": 110,
+      "active": true,
+      "desired": 0.10999999940395355,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_120.png",
+      "ms": 120,
+      "active": true,
+      "desired": 0.11999999731779099,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_130.png",
+      "ms": 130,
+      "active": true,
+      "desired": 0.12999999523162842,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_140.png",
+      "ms": 140,
+      "active": true,
+      "desired": 0.14000000059604645,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_150.png",
+      "ms": 150,
+      "active": true,
+      "desired": 0.15000000596046448,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_160.png",
+      "ms": 160,
+      "active": true,
+      "desired": 0.1599999964237213,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_170.png",
+      "ms": 170,
+      "active": true,
+      "desired": 0.17000000178813934,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_180.png",
+      "ms": 180,
+      "active": true,
+      "desired": 0.18000000715255737,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_190.png",
+      "ms": 190,
+      "active": true,
+      "desired": 0.1899999976158142,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_200.png",
+      "ms": 200,
+      "active": true,
+      "desired": 0.20000000298023224,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_210.png",
+      "ms": 210,
+      "active": true,
+      "desired": 0.20999999344348907,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_220.png",
+      "ms": 220,
+      "active": true,
+      "desired": 0.2199999988079071,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_230.png",
+      "ms": 230,
+      "active": true,
+      "desired": 0.23000000417232513,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_240.png",
+      "ms": 240,
+      "active": true,
+      "desired": 0.23999999463558197,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_300.png",
+      "ms": 300,
+      "active": true,
+      "desired": 0.30000001192092896,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Retro_500.png",
+      "ms": 500,
+      "active": true,
+      "desired": 0.5,
+      "bounds": "(<Struct 'Vector' (0x000002563C808470) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808510) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "RetroRepeat_040.png",
+      "ms": 40,
+      "active": true,
+      "desired": 0.03999999910593033,
+      "bounds": "(<Struct 'Vector' (0x000002563C808510) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808560) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "RetroStop_280.png",
+      "ms": 280,
+      "active": true,
+      "desired": 0.2800000011920929,
+      "bounds": "(<Struct 'Vector' (0x000002563C808560) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C8085B0) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "RetroPreDestroy_030.png",
+      "ms": 30,
+      "active": true,
+      "desired": 0.029999999329447746,
+      "bounds": "(<Struct 'Vector' (0x000002563C8085B0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808600) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "RetroDestroyed_000.png",
+      "ms": 0
+    },
+    {
+      "file": "Success_000.png",
+      "ms": 0
+    },
+    {
+      "file": "Success_010.png",
+      "ms": 10,
+      "active": true,
+      "desired": 0.009999999776482582,
+      "bounds": "(<Struct 'Vector' (0x000002563C8085B0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808650) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Success_020.png",
+      "ms": 20,
+      "active": true,
+      "desired": 0.019999999552965164,
+      "bounds": "(<Struct 'Vector' (0x000002563C8085B0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808650) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Success_040.png",
+      "ms": 40,
+      "active": true,
+      "desired": 0.03999999910593033,
+      "bounds": "(<Struct 'Vector' (0x000002563C8085B0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808650) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Success_060.png",
+      "ms": 60,
+      "active": true,
+      "desired": 0.05999999865889549,
+      "bounds": "(<Struct 'Vector' (0x000002563C8085B0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808650) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Success_080.png",
+      "ms": 80,
+      "active": true,
+      "desired": 0.07999999821186066,
+      "bounds": "(<Struct 'Vector' (0x000002563C8085B0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808650) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Success_100.png",
+      "ms": 100,
+      "active": true,
+      "desired": 0.10000000149011612,
+      "bounds": "(<Struct 'Vector' (0x000002563C8085B0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808650) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Success_120.png",
+      "ms": 120,
+      "active": true,
+      "desired": 0.11999999731779099,
+      "bounds": "(<Struct 'Vector' (0x000002563C8085B0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808650) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Success_140.png",
+      "ms": 140,
+      "active": true,
+      "desired": 0.14000000059604645,
+      "bounds": "(<Struct 'Vector' (0x000002563C8085B0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808650) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Success_160.png",
+      "ms": 160,
+      "active": true,
+      "desired": 0.1599999964237213,
+      "bounds": "(<Struct 'Vector' (0x000002563C8085B0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808650) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Success_180.png",
+      "ms": 180,
+      "active": true,
+      "desired": 0.18000000715255737,
+      "bounds": "(<Struct 'Vector' (0x000002563C8085B0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808650) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Success_200.png",
+      "ms": 200,
+      "active": true,
+      "desired": 0.20000000298023224,
+      "bounds": "(<Struct 'Vector' (0x000002563C8085B0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808650) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Success_240.png",
+      "ms": 240,
+      "active": true,
+      "desired": 0.23999999463558197,
+      "bounds": "(<Struct 'Vector' (0x000002563C8085B0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808650) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Success_300.png",
+      "ms": 300,
+      "active": true,
+      "desired": 0.30000001192092896,
+      "bounds": "(<Struct 'Vector' (0x000002563C8085B0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808650) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Success_400.png",
+      "ms": 400,
+      "active": true,
+      "desired": 0.4000000059604645,
+      "bounds": "(<Struct 'Vector' (0x000002563C8085B0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808650) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Success_500.png",
+      "ms": 500,
+      "active": true,
+      "desired": 0.5,
+      "bounds": "(<Struct 'Vector' (0x000002563C8085B0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808650) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Success_600.png",
+      "ms": 600,
+      "active": true,
+      "desired": 0.6000000238418579,
+      "bounds": "(<Struct 'Vector' (0x000002563C8085B0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808650) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Success_800.png",
+      "ms": 800,
+      "active": true,
+      "desired": 0.800000011920929,
+      "bounds": "(<Struct 'Vector' (0x000002563C8085B0) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808650) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "Success_1000.png",
+      "ms": 1000,
+      "active": true,
+      "desired": 1.0,
+      "bounds": "(<Struct 'Vector' (0x000002563C808650) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C8086A0) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "SuccessDestroyed_000.png",
+      "ms": 0
+    },
+    {
+      "file": "SuccessRetro_000.png",
+      "ms": 0
+    },
+    {
+      "file": "SuccessRetro_010.png",
+      "ms": 10,
+      "active": true,
+      "desired": 0.009999999776482582,
+      "bounds": "(<Struct 'Vector' (0x000002563C808740) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808790) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "SuccessRetro_020.png",
+      "ms": 20,
+      "active": true,
+      "desired": 0.019999999552965164,
+      "bounds": "(<Struct 'Vector' (0x000002563C808740) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C8087E0) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "SuccessRetro_040.png",
+      "ms": 40,
+      "active": true,
+      "desired": 0.03999999910593033,
+      "bounds": "(<Struct 'Vector' (0x000002563C808740) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808830) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "SuccessRetro_060.png",
+      "ms": 60,
+      "active": true,
+      "desired": 0.05999999865889549,
+      "bounds": "(<Struct 'Vector' (0x000002563C808740) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808880) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "SuccessRetro_080.png",
+      "ms": 80,
+      "active": true,
+      "desired": 0.07999999821186066,
+      "bounds": "(<Struct 'Vector' (0x000002563C808740) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C8088D0) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "SuccessRetro_100.png",
+      "ms": 100,
+      "active": true,
+      "desired": 0.10000000149011612,
+      "bounds": "(<Struct 'Vector' (0x000002563C808740) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808920) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "SuccessRetro_120.png",
+      "ms": 120,
+      "active": true,
+      "desired": 0.11999999731779099,
+      "bounds": "(<Struct 'Vector' (0x000002563C808740) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808970) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "SuccessRetro_140.png",
+      "ms": 140,
+      "active": true,
+      "desired": 0.14000000059604645,
+      "bounds": "(<Struct 'Vector' (0x000002563C808740) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C8089C0) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "SuccessRetro_160.png",
+      "ms": 160,
+      "active": true,
+      "desired": 0.1599999964237213,
+      "bounds": "(<Struct 'Vector' (0x000002563C808740) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808A10) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "SuccessRetro_180.png",
+      "ms": 180,
+      "active": true,
+      "desired": 0.18000000715255737,
+      "bounds": "(<Struct 'Vector' (0x000002563C808740) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808A60) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "SuccessRetro_200.png",
+      "ms": 200,
+      "active": true,
+      "desired": 0.20000000298023224,
+      "bounds": "(<Struct 'Vector' (0x000002563C808740) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808AB0) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "SuccessRetro_240.png",
+      "ms": 240,
+      "active": true,
+      "desired": 0.23999999463558197,
+      "bounds": "(<Struct 'Vector' (0x000002563C808740) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808B00) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "SuccessRetro_300.png",
+      "ms": 300,
+      "active": true,
+      "desired": 0.30000001192092896,
+      "bounds": "(<Struct 'Vector' (0x000002563C808740) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808B50) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "SuccessRetro_400.png",
+      "ms": 400,
+      "active": true,
+      "desired": 0.4000000059604645,
+      "bounds": "(<Struct 'Vector' (0x000002563C808740) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808BA0) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "SuccessRetro_500.png",
+      "ms": 500,
+      "active": true,
+      "desired": 0.5,
+      "bounds": "(<Struct 'Vector' (0x000002563C808740) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808BF0) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "SuccessRetro_600.png",
+      "ms": 600,
+      "active": true,
+      "desired": 0.6000000238418579,
+      "bounds": "(<Struct 'Vector' (0x000002563C808740) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808C40) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "SuccessRetro_800.png",
+      "ms": 800,
+      "active": true,
+      "desired": 0.800000011920929,
+      "bounds": "(<Struct 'Vector' (0x000002563C808740) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808C90) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "SuccessRetro_1000.png",
+      "ms": 1000,
+      "active": true,
+      "desired": 1.0,
+      "bounds": "(<Struct 'Vector' (0x000002563C808740) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (0x000002563C808CE0) {x: 1.000000, y: 1.000000, z: 1.000000}>, 1.0)"
+    },
+    {
+      "file": "SuccessRetroDestroyed_000.png",
+      "ms": 0
+    }
+  ],
+  "materials": {
+    "M_EnergyBlade_HitStar": {
+      "stats": "<Struct 'MaterialStatistics' (0x0000025767A1A7A0) {num_vertex_shader_instructions: 344, num_pixel_shader_instructions: 167, num_samplers: 2, num_vertex_texture_samples: 3, num_pixel_texture_samples: 0, num_virtual_texture_samples: 0, num_uv_scalars: 2, num_interpolator_scalars: 0}>",
+      "usage": true,
+      "blend": "<BlendMode.BLEND_TRANSLUCENT: 2>",
+      "shading": "<MaterialShadingModel.MSM_UNLIT: 0>",
+      "nodes": 7
+    },
+    "M_EnergyBlade_HitArc": {
+      "stats": "<Struct 'MaterialStatistics' (0x000002563BE0E5C0) {num_vertex_shader_instructions: 344, num_pixel_shader_instructions: 165, num_samplers: 2, num_vertex_texture_samples: 3, num_pixel_texture_samples: 0, num_virtual_texture_samples: 0, num_uv_scalars: 2, num_interpolator_scalars: 0}>",
+      "usage": true,
+      "blend": "<BlendMode.BLEND_TRANSLUCENT: 2>",
+      "shading": "<MaterialShadingModel.MSM_UNLIT: 0>",
+      "nodes": 7
+    }
+  },
+  "version": "1",
+  "NS_EnergyBlade_Hit": {
+    "returnValue": {
+      "systemName": "NS_EnergyBlade_Hit",
+      "userVariables": [
+        {
+          "defaultValue": {
+            "struct": {
+              "refPath": "/Script/CoreUObject.LinearColor"
+            },
+            "value": {
+              "r": 0.012000000104308128,
+              "g": 0.36000001430511475,
+              "b": 1,
+              "a": 1
+            }
+          },
+          "description": "Energy blade electric rim",
+          "name": "User.Color",
+          "type": {
+            "classStructOrEnum": {
+              "refPath": "/Script/CoreUObject.LinearColor"
+            }
+          }
+        },
+        {
+          "defaultValue": {
+            "struct": {
+              "refPath": "/Script/Niagara.NiagaraFloat"
+            },
+            "value": {
+              "value": 1
+            }
+          },
+          "description": "Impact size multiplier",
+          "name": "User.Scale",
+          "type": {
+            "classStructOrEnum": {
+              "refPath": "/Script/Niagara.NiagaraFloat"
+            }
+          }
+        }
+      ],
+      "emitters": [
+        {
+          "emitterName": "ContactStar",
+          "bEnabled": true,
+          "simTarget": "CPUSim",
+          "rendererClasses": [
+            {
+              "refPath": "/Script/Niagara.NiagaraSpriteRendererProperties"
+            }
+          ]
+        },
+        {
+          "emitterName": "ArcShards",
+          "bEnabled": true,
+          "simTarget": "CPUSim",
+          "rendererClasses": [
+            {
+              "refPath": "/Script/Niagara.NiagaraSpriteRendererProperties"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "NS_CaptureSuccess": {
+    "returnValue": {
+      "systemName": "NS_CaptureSuccess",
+      "userVariables": [
+        {
+          "defaultValue": {
+            "struct": {
+              "refPath": "/Script/CoreUObject.LinearColor"
+            },
+            "value": {
+              "r": 0.125,
+              "g": 0.4305257797241211,
+              "b": 1,
+              "a": 2
+            }
+          },
+          "description": "",
+          "name": "User.Color",
+          "type": {
+            "classStructOrEnum": {
+              "refPath": "/Script/CoreUObject.LinearColor"
+            }
+          }
+        }
+      ],
+      "emitters": [
+        {
+          "emitterName": "Glow_Base",
+          "bEnabled": false,
+          "simTarget": "CPUSim",
+          "rendererClasses": [
+            {
+              "refPath": "/Script/Niagara.NiagaraSpriteRendererProperties"
+            },
+            {
+              "refPath": "/Script/Niagara.NiagaraMeshRendererProperties"
+            }
+          ]
+        },
+        {
+          "emitterName": "Bands",
+          "bEnabled": true,
+          "simTarget": "CPUSim",
+          "rendererClasses": [
+            {
+              "refPath": "/Script/Niagara.NiagaraSpriteRendererProperties"
+            },
+            {
+              "refPath": "/Script/Niagara.NiagaraMeshRendererProperties"
+            }
+          ]
+        },
+        {
+          "emitterName": "Spores",
+          "bEnabled": true,
+          "simTarget": "CPUSim",
+          "rendererClasses": [
+            {
+              "refPath": "/Script/Niagara.NiagaraSpriteRendererProperties"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "ContactStar": {
+    "returnValue": [
+      {
+        "moduleName": "EmitterState",
+        "inputs": [
+          {
+            "name": "Life Cycle Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraEmitterLifeCycleMode.ENiagaraEmitterLifeCycleMode"
+                },
+                "enumName": "ENiagaraEmitterLifeCycleMode::NewEnumerator1",
+                "displayName": "Self"
+              }
+            }
+          },
+          {
+            "name": "Inactive Response",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraInactiveMode.ENiagaraInactiveMode"
+                },
+                "enumName": "ENiagaraInactiveMode::NewEnumerator0",
+                "displayName": "Complete (Let Particles Finish then Kill Emitter)"
+              }
+            }
+          },
+          {
+            "name": "Loop Behavior",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagara_EmitterStateOptions.ENiagara_EmitterStateOptions"
+                },
+                "enumName": "ENiagara_EmitterStateOptions::NewEnumerator1",
+                "displayName": "Once"
+              }
+            }
+          },
+          {
+            "name": "Loop Duration Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagara_InfiniteLoopDuration.ENiagara_InfiniteLoopDuration"
+                },
+                "enumName": "ENiagara_InfiniteLoopDuration::NewEnumerator0",
+                "displayName": "Fixed"
+              }
+            }
+          },
+          {
+            "name": "Loop Count",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Loop Duration",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraFloat"
+              },
+              "value": {
+                "value": 0.20999999344348907
+              }
+            }
+          },
+          {
+            "name": "Recalculate Duration Each Loop",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "UseLoopDelay",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Loop Delay",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraFloat"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Delay First Loop Only",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Scalability Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraEmitterScalabilityMode_Limited.ENiagaraEmitterScalabilityMode_Limited"
+                },
+                "enumName": "ENiagaraEmitterScalabilityMode_Limited::NewEnumerator0",
+                "displayName": "System"
+              }
+            }
+          },
+          {
+            "name": "Enable Distance Culling",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "MinDistance",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Min Distance Response",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "MaxDistance",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Max Distance Response",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Scale Spawn Count",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Spawn Count Scale",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Spawn Count Scale By Distance",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Enable Visibility Culling",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Visibility Cull Response",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Visibility Cull Delay",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Reset Age On Awaken",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          }
+        ]
+      },
+      {
+        "moduleName": "SpawnBurst_Instantaneous",
+        "inputs": [
+          {
+            "name": "Spawn Count",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraInt32"
+              },
+              "value": {
+                "value": 1
+              }
+            }
+          },
+          {
+            "name": "Spawn Time",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraFloat"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Use Spawn Probability",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Spawn Probability",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraFloat"
+              },
+              "value": {
+                "value": 1
+              }
+            }
+          },
+          {
+            "name": "UseLoopCountLimit",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Loop Count Limit",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraInt32"
+              },
+              "value": {
+                "value": 1
+              }
+            }
+          },
+          {
+            "name": "Spawn Group",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraInt32"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Age",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Emitter.LoopedAge",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/Niagara.NiagaraFloat"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "moduleName": "InitializeParticle",
+        "inputs": [
+          {
+            "name": "Lifetime Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagara_LifetimeMode.ENiagara_LifetimeMode"
+                },
+                "enumName": "ENiagara_LifetimeMode::NewEnumerator0",
+                "displayName": "Direct Set"
+              }
+            }
+          },
+          {
+            "name": "Lifetime Min",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Lifetime",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraFloat"
+              },
+              "value": {
+                "value": 0.12600000202655792
+              }
+            }
+          },
+          {
+            "name": "Lifetime Max",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Lifetime Randomness Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraRandomnessMode.ENiagaraRandomnessMode"
+                },
+                "enumName": "ENiagaraRandomnessMode::NewEnumerator0",
+                "displayName": "Simulation Defaults"
+              }
+            }
+          },
+          {
+            "name": "Color Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagara_ColorInitializationMode.ENiagara_ColorInitializationMode"
+                },
+                "enumName": "ENiagara_ColorInitializationMode::NewEnumerator1",
+                "displayName": "Direct Set"
+              }
+            }
+          },
+          {
+            "name": "Color Minimum",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Color",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "User.Color",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/CoreUObject.LinearColor"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "AdjustHue",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": -1
+              }
+            }
+          },
+          {
+            "name": "Hue Shift Range",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Color Maximum",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "AdjustSaturation",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Saturation Range",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "AdjustValue",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Value Range",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "AdjustAlpha",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Alpha Scale Range",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Color Channel Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraChannelCorrelation.ENiagaraChannelCorrelation"
+                },
+                "enumName": "ENiagaraChannelCorrelation::NewEnumerator1",
+                "displayName": "Link RGB / Link A"
+              }
+            }
+          },
+          {
+            "name": "Color Randomness Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraRandomnessMode.ENiagaraRandomnessMode"
+                },
+                "enumName": "ENiagaraRandomnessMode::NewEnumerator0",
+                "displayName": "Simulation Defaults"
+              }
+            }
+          },
+          {
+            "name": "Position Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagara_PositionInitializationMode.ENiagara_PositionInitializationMode"
+                },
+                "enumName": "ENiagara_PositionInitializationMode::NewEnumerator2",
+                "displayName": "Simulation Position"
+              }
+            }
+          },
+          {
+            "name": "Position",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "UsePositionOffset",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Position Offset",
+            "value": {
+              "struct": {
+                "refPath": "/Script/CoreUObject.Vector3f"
+              },
+              "value": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              }
+            }
+          },
+          {
+            "name": "Position Offset Coordinate Space",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Script/Niagara.ENiagaraCoordinateSpace"
+                },
+                "enumName": "ENiagaraCoordinateSpace::Simulation",
+                "displayName": "Simulation"
+              }
+            }
+          },
+          {
+            "name": "Mass Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagara_MassInitializationMode.ENiagara_MassInitializationMode"
+                },
+                "enumName": "ENiagara_MassInitializationMode::NewEnumerator0",
+                "displayName": "Unset / (Mass of 1)"
+              }
+            }
+          },
+          {
+            "name": "Mass Min",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mass",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mass Max",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mass Randomness Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraRandomnessMode.ENiagaraRandomnessMode"
+                },
+                "enumName": "ENiagaraRandomnessMode::NewEnumerator0",
+                "displayName": "Simulation Defaults"
+              }
+            }
+          },
+          {
+            "name": "Write Material Random",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": -1
+              }
+            }
+          },
+          {
+            "name": "Material Random",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Sprite Size Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagara_SizeScaleMode.ENiagara_SizeScaleMode"
+                },
+                "enumName": "ENiagara_SizeScaleMode::NewEnumerator3",
+                "displayName": "Uniform"
+              }
+            }
+          },
+          {
+            "name": "Sprite Size",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Uniform Sprite Size",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_HlslExpression"
+              },
+              "value": {
+                "hlslExpression": "114.0 * User.Scale"
+              }
+            }
+          },
+          {
+            "name": "Uniform Sprite Size Min",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Sprite Size Min",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Sprite Size Max",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Uniform Sprite Size Max",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Sprite Size Randomness Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraRandomnessMode.ENiagaraRandomnessMode"
+                },
+                "enumName": "ENiagaraRandomnessMode::NewEnumerator0",
+                "displayName": "Simulation Defaults"
+              }
+            }
+          },
+          {
+            "name": "Sprite Rotation Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagara_SpriteRotationMode.ENiagara_SpriteRotationMode"
+                },
+                "enumName": "ENiagara_SpriteRotationMode::NewEnumerator3",
+                "displayName": "Unset"
+              }
+            }
+          },
+          {
+            "name": "Sprite Rotation Angle Min",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Sprite Rotation Angle",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Sprite Rotation Angle Max",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Sprite Rotation Randomness Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraRandomnessMode.ENiagaraRandomnessMode"
+                },
+                "enumName": "ENiagaraRandomnessMode::NewEnumerator0",
+                "displayName": "Simulation Defaults"
+              }
+            }
+          },
+          {
+            "name": "Sprite UV Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagara_UVFlippingMode.ENiagara_UVFlippingMode"
+                },
+                "enumName": "ENiagara_UVFlippingMode::NewEnumerator0",
+                "displayName": "Unset"
+              }
+            }
+          },
+          {
+            "name": "Sprite UV Randomness Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraRandomnessMode.ENiagaraRandomnessMode"
+                },
+                "enumName": "ENiagaraRandomnessMode::NewEnumerator0",
+                "displayName": "Simulation Defaults"
+              }
+            }
+          },
+          {
+            "name": "Sprite UV Scale",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mesh Scale Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagara_SizeScaleMode.ENiagara_SizeScaleMode"
+                },
+                "enumName": "ENiagara_SizeScaleMode::NewEnumerator0",
+                "displayName": "Unset"
+              }
+            }
+          },
+          {
+            "name": "Mesh Uniform Scale Min",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mesh Uniform Scale",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mesh Scale Min",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mesh Scale",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mesh Scale Max",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mesh Uniform Scale Max",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mesh Scale Randomness Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraRandomnessMode.ENiagaraRandomnessMode"
+                },
+                "enumName": "ENiagaraRandomnessMode::NewEnumerator0",
+                "displayName": "Simulation Defaults"
+              }
+            }
+          },
+          {
+            "name": "Mesh Renderer Array Visibility Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/Ribbons/ENiagara_UnsetDirectSetRandom.ENiagara_UnsetDirectSetRandom"
+                },
+                "enumName": "ENiagara_UnsetDirectSetRandom::NewEnumerator0",
+                "displayName": "Unset"
+              }
+            }
+          },
+          {
+            "name": "Mesh Renderer Mesh Index",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Wrap Index By Mesh Count",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": -1
+              }
+            }
+          },
+          {
+            "name": "Mesh Renderer Info",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mesh Renderer Random Seed",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Ribbon Width Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/Ribbons/ENiagara_UnsetDirectSet.ENiagara_UnsetDirectSet"
+                },
+                "enumName": "ENiagara_UnsetDirectSet::NewEnumerator0",
+                "displayName": "Unset"
+              }
+            }
+          },
+          {
+            "name": "Ribbon Width",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Ribbon Facing Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/Ribbons/ENiagara_UnsetDirectSet.ENiagara_UnsetDirectSet"
+                },
+                "enumName": "ENiagara_UnsetDirectSet::NewEnumerator0",
+                "displayName": "Unset"
+              }
+            }
+          },
+          {
+            "name": "Ribbon Facing Vector",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Ribbon Twist Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/Ribbons/ENiagara_UnsetDirectSet.ENiagara_UnsetDirectSet"
+                },
+                "enumName": "ENiagara_UnsetDirectSet::NewEnumerator0",
+                "displayName": "Unset"
+              }
+            }
+          },
+          {
+            "name": "Ribbon Twist ",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          }
+        ]
+      },
+      {
+        "moduleName": "ParticleState",
+        "inputs": [
+          {
+            "name": "Kill Particles When Lifetime Has Elapsed",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": -1
+              }
+            }
+          },
+          {
+            "name": "Loop Particles Lifetime",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Let Infinitely Lived Particles Die When Emitter Deactivates",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Lifetime",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Particles.Lifetime",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/Niagara.NiagaraFloat"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "DeltaTime",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Engine.DeltaTime",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/Niagara.NiagaraFloat"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "moduleName": "ScaleColor",
+        "inputs": [
+          {
+            "name": "Scale Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraScaleColorMode.ENiagaraScaleColorMode"
+                },
+                "enumName": "ENiagaraScaleColorMode::NewEnumerator0",
+                "displayName": "RGB and Alpha Separately"
+              }
+            }
+          },
+          {
+            "name": "Linear Color Curve",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "ScaleRGB",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Scale RGB",
+            "value": {
+              "struct": {
+                "refPath": "/Script/CoreUObject.Vector3f"
+              },
+              "value": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              }
+            }
+          },
+          {
+            "name": "ScaleRGBA",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": -1
+              }
+            }
+          },
+          {
+            "name": "Scale RGBA",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Curve Index",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "ScaleA",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": -1
+              }
+            }
+          },
+          {
+            "name": "Scale Alpha",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_HlslExpression"
+              },
+              "value": {
+                "hlslExpression": "saturate(1.35 - 1.35 * Particles.NormalizedAge * Particles.NormalizedAge)"
+              }
+            }
+          },
+          {
+            "name": "Color Value To Scale",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Particles.Initial.Color",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/CoreUObject.LinearColor"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "moduleName": "SolveForcesAndVelocity",
+        "inputs": [
+          {
+            "name": "Clamp Velocity",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Speed Limit",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraFloat"
+              },
+              "value": {
+                "value": 1000
+              }
+            }
+          },
+          {
+            "name": "Limit Acceleration",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Acceleration Limit",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraFloat"
+              },
+              "value": {
+                "value": 9999
+              }
+            }
+          },
+          {
+            "name": "Manually Enable Rotational Solver",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Write to Intrinsic Properties",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": -1
+              }
+            }
+          },
+          {
+            "name": "Write to Presolve Properties",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": -1
+              }
+            }
+          },
+          {
+            "name": "DeltaTime",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Engine.DeltaTime",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/Niagara.NiagaraFloat"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Mass",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Particles.Mass",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/Niagara.NiagaraFloat"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Position",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Particles.Position",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/Niagara.NiagaraPosition"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Velocity",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Particles.Velocity",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/CoreUObject.Vector3f"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "PreviousVelocity",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Particles.Previous.Velocity",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/CoreUObject.Vector3f"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Force",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Transient.PhysicsForce",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/CoreUObject.Vector3f"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Mesh Orientation",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Particles.MeshOrientation",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/CoreUObject.Quat4f"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Rotational Velocity",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Particles.RotationalVelocity",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/CoreUObject.Vector3f"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Rotational Force",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Transient.PhysicsRotationalForce",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/CoreUObject.Vector3f"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Rotational Inertia",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Particles.RotationalInertia",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/Niagara.NiagaraFloat"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "moduleName": "SetVariables_21B922CE4112C541AB68E49964FEF64B",
+        "inputs": [
+          {
+            "name": "Particles.SpriteSize",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_HlslExpression"
+              },
+              "value": {
+                "hlslExpression": "float2(114.,114.) * User.Scale * (0.76 + 0.42 * saturate(Particles.NormalizedAge * 4.) - 0.32 * Particles.NormalizedAge)"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "ContactStarRenderer": {
+    "returnValue": {
+      "propertyValues": "{\"Material\":{\"refPath\":\"/Game/REBoarGetch/Art/VFX/EnergyBlade/M_EnergyBlade_HitStar.M_EnergyBlade_HitStar\"},\"MaterialUserParamBinding\":{\"parameter\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":2}}},\"SourceMode\":\"Particles\",\"Alignment\":\"Unaligned\",\"FacingMode\":\"FaceCamera\",\"SortMode\":\"None\",\"MacroUVRadius\":0,\"PivotInUVSpace\":{\"x\":0.5,\"y\":0.5},\"SubImageSize\":{\"x\":1,\"y\":1},\"bSubImageBlend\":false,\"bRemoveHMDRollInVR\":false,\"bSortOnlyWhenTranslucent\":true,\"bEnableCameraDistanceCulling\":false,\"bCastShadows\":false,\"bIncludeInHitProxy\":true,\"SortPrecision\":\"Default\",\"GpuTranslucentLatency\":\"ProjectDefault\",\"PixelCoverageMode\":\"Automatic\",\"PixelCoverageBlend\":1,\"MinFacingCameraBlendDistance\":0,\"MaxFacingCameraBlendDistance\":0,\"MinCameraDistance\":0,\"MaxCameraDistance\":1000,\"RendererVisibility\":0,\"PositionBinding\":{\"rootName\":\"Position\",\"paramMapVariable\":{\"name\":\"Particles.Position\",\"typeDefHandle\":{\"registeredTypeIndex\":107}},\"dataSetName\":\"Position\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.Position\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":true,\"bIsCachedParticleValue\":true},\"ColorBinding\":{\"rootName\":\"Color\",\"paramMapVariable\":{\"name\":\"Particles.Color\",\"typeDefHandle\":{\"registeredTypeIndex\":106}},\"dataSetName\":\"Color\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.Color\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":true,\"bIsCachedParticleValue\":true},\"VelocityBinding\":{\"rootName\":\"Velocity\",\"paramMapVariable\":{\"name\":\"Particles.Velocity\",\"typeDefHandle\":{\"registeredTypeIndex\":104}},\"dataSetName\":\"Velocity\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.Velocity\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":true,\"bIsCachedParticleValue\":true},\"SpriteRotationBinding\":{\"rootName\":\"SpriteRotation\",\"paramMapVariable\":{\"name\":\"Particles.SpriteRotation\",\"typeDefHandle\":{\"registeredTypeIndex\":99}},\"dataSetName\":\"SpriteRotation\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.SpriteRotation\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"SpriteSizeBinding\":{\"rootName\":\"SpriteSize\",\"paramMapVariable\":{\"name\":\"Particles.SpriteSize\",\"typeDefHandle\":{\"registeredTypeIndex\":103}},\"dataSetName\":\"SpriteSize\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.SpriteSize\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":true,\"bIsCachedParticleValue\":true},\"SpriteFacingBinding\":{\"rootName\":\"SpriteFacing\",\"paramMapVariable\":{\"name\":\"Particles.SpriteFacing\",\"typeDefHandle\":{\"registeredTypeIndex\":104}},\"dataSetName\":\"SpriteFacing\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.SpriteFacing\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"SpriteAlignmentBinding\":{\"rootName\":\"SpriteAlignment\",\"paramMapVariable\":{\"name\":\"Particles.SpriteAlignment\",\"typeDefHandle\":{\"registeredTypeIndex\":104}},\"dataSetName\":\"SpriteAlignment\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.SpriteAlignment\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"SubImageIndexBinding\":{\"rootName\":\"SubImageIndex\",\"paramMapVariable\":{\"name\":\"Particles.SubImageIndex\",\"typeDefHandle\":{\"registeredTypeIndex\":99}},\"dataSetName\":\"SubImageIndex\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.SubImageIndex\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"DynamicMaterialBinding\":{\"rootName\":\"DynamicMaterialParameter\",\"paramMapVariable\":{\"name\":\"Particles.DynamicMaterialParameter\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"dataSetName\":\"DynamicMaterialParameter\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.DynamicMaterialParameter\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"DynamicMaterial1Binding\":{\"rootName\":\"DynamicMaterialParameter1\",\"paramMapVariable\":{\"name\":\"Particles.DynamicMaterialParameter1\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"dataSetName\":\"DynamicMaterialParameter1\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.DynamicMaterialParameter1\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"DynamicMaterial2Binding\":{\"rootName\":\"DynamicMaterialParameter2\",\"paramMapVariable\":{\"name\":\"Particles.DynamicMaterialParameter2\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"dataSetName\":\"DynamicMaterialParameter2\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.DynamicMaterialParameter2\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"DynamicMaterial3Binding\":{\"rootName\":\"DynamicMaterialParameter3\",\"paramMapVariable\":{\"name\":\"Particles.DynamicMaterialParameter3\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"dataSetName\":\"DynamicMaterialParameter3\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.DynamicMaterialParameter3\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"CameraOffsetBinding\":{\"rootName\":\"CameraOffset\",\"paramMapVariable\":{\"name\":\"Particles.CameraOffset\",\"typeDefHandle\":{\"registeredTypeIndex\":99}},\"dataSetName\":\"CameraOffset\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.CameraOffset\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"UVScaleBinding\":{\"rootName\":\"UVScale\",\"paramMapVariable\":{\"name\":\"Particles.UVScale\",\"typeDefHandle\":{\"registeredTypeIndex\":103}},\"dataSetName\":\"UVScale\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.UVScale\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"PivotOffsetBinding\":{\"rootName\":\"PivotOffset\",\"paramMapVariable\":{\"name\":\"Particles.PivotOffset\",\"typeDefHandle\":{\"registeredTypeIndex\":103}},\"dataSetName\":\"PivotOffset\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.PivotOffset\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"MaterialRandomBinding\":{\"rootName\":\"MaterialRandom\",\"paramMapVariable\":{\"name\":\"Particles.MaterialRandom\",\"typeDefHandle\":{\"registeredTypeIndex\":99}},\"dataSetName\":\"MaterialRandom\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.MaterialRandom\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":true,\"bIsCachedParticleValue\":true},\"CustomSortingBinding\":{\"rootName\":\"NormalizedAge\",\"paramMapVariable\":{\"name\":\"Particles.NormalizedAge\",\"typeDefHandle\":{\"registeredTypeIndex\":99}},\"dataSetName\":\"NormalizedAge\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.NormalizedAge\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":true,\"bIsCachedParticleValue\":true},\"NormalizedAgeBinding\":{\"rootName\":\"NormalizedAge\",\"paramMapVariable\":{\"name\":\"Particles.NormalizedAge\",\"typeDefHandle\":{\"registeredTypeIndex\":99}},\"dataSetName\":\"NormalizedAge\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.NormalizedAge\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":true,\"bIsCachedParticleValue\":true},\"RendererVisibilityTagBinding\":{\"rootName\":\"VisibilityTag\",\"paramMapVariable\":{\"name\":\"Particles.VisibilityTag\",\"typeDefHandle\":{\"registeredTypeIndex\":101}},\"dataSetName\":\"VisibilityTag\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.VisibilityTag\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"MaterialParameters\":{\"attributeBindings\":[],\"scalarParameters\":[],\"vectorParameters\":[],\"textureParameters\":[],\"staticBoolParameters\":[]},\"bUseMaterialCutoutTexture\":false,\"bCutoutIgnoreSubUV\":false,\"CutoutTexture\":\"None\",\"BoundingMode\":\"BVC_EightVertices\",\"OpacitySourceMode\":\"OSM_Alpha\",\"AlphaThreshold\":0.10000000149011612,\"Platforms\":{\"deviceProfileStates\":[],\"cVarConditions\":[],\"qualityLevelMask\":-1},\"SortOrderHint\":1,\"MotionVectorSetting\":\"AutoDetect\",\"bIsEnabled\":true,\"bAllowInCullProxies\":true,\"RendererEnabledBinding\":{\"rootName\":\"None\",\"paramMapVariable\":{\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":102}},\"dataSetName\":\"None\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"None\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true}}"
+    }
+  },
+  "ArcShards": {
+    "returnValue": [
+      {
+        "moduleName": "EmitterState",
+        "inputs": [
+          {
+            "name": "Life Cycle Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraEmitterLifeCycleMode.ENiagaraEmitterLifeCycleMode"
+                },
+                "enumName": "ENiagaraEmitterLifeCycleMode::NewEnumerator1",
+                "displayName": "Self"
+              }
+            }
+          },
+          {
+            "name": "Inactive Response",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraInactiveMode.ENiagaraInactiveMode"
+                },
+                "enumName": "ENiagaraInactiveMode::NewEnumerator0",
+                "displayName": "Complete (Let Particles Finish then Kill Emitter)"
+              }
+            }
+          },
+          {
+            "name": "Loop Behavior",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagara_EmitterStateOptions.ENiagara_EmitterStateOptions"
+                },
+                "enumName": "ENiagara_EmitterStateOptions::NewEnumerator1",
+                "displayName": "Once"
+              }
+            }
+          },
+          {
+            "name": "Loop Duration Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagara_InfiniteLoopDuration.ENiagara_InfiniteLoopDuration"
+                },
+                "enumName": "ENiagara_InfiniteLoopDuration::NewEnumerator0",
+                "displayName": "Fixed"
+              }
+            }
+          },
+          {
+            "name": "Loop Count",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Loop Duration",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraFloat"
+              },
+              "value": {
+                "value": 0.20999999344348907
+              }
+            }
+          },
+          {
+            "name": "Recalculate Duration Each Loop",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "UseLoopDelay",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Loop Delay",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraFloat"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Delay First Loop Only",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Scalability Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraEmitterScalabilityMode_Limited.ENiagaraEmitterScalabilityMode_Limited"
+                },
+                "enumName": "ENiagaraEmitterScalabilityMode_Limited::NewEnumerator0",
+                "displayName": "System"
+              }
+            }
+          },
+          {
+            "name": "Enable Distance Culling",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "MinDistance",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Min Distance Response",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "MaxDistance",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Max Distance Response",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Scale Spawn Count",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Spawn Count Scale",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Spawn Count Scale By Distance",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Enable Visibility Culling",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Visibility Cull Response",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Visibility Cull Delay",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Reset Age On Awaken",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          }
+        ]
+      },
+      {
+        "moduleName": "SpawnBurst_Instantaneous",
+        "inputs": [
+          {
+            "name": "Spawn Count",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraInt32"
+              },
+              "value": {
+                "value": 6
+              }
+            }
+          },
+          {
+            "name": "Spawn Time",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraFloat"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Use Spawn Probability",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Spawn Probability",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraFloat"
+              },
+              "value": {
+                "value": 1
+              }
+            }
+          },
+          {
+            "name": "UseLoopCountLimit",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Loop Count Limit",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraInt32"
+              },
+              "value": {
+                "value": 1
+              }
+            }
+          },
+          {
+            "name": "Spawn Group",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraInt32"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Age",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Emitter.LoopedAge",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/Niagara.NiagaraFloat"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "moduleName": "InitializeParticle",
+        "inputs": [
+          {
+            "name": "Lifetime Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagara_LifetimeMode.ENiagara_LifetimeMode"
+                },
+                "enumName": "ENiagara_LifetimeMode::NewEnumerator0",
+                "displayName": "Direct Set"
+              }
+            }
+          },
+          {
+            "name": "Lifetime Min",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Lifetime",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraFloat"
+              },
+              "value": {
+                "value": 0.20200000703334808
+              }
+            }
+          },
+          {
+            "name": "Lifetime Max",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Lifetime Randomness Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraRandomnessMode.ENiagaraRandomnessMode"
+                },
+                "enumName": "ENiagaraRandomnessMode::NewEnumerator0",
+                "displayName": "Simulation Defaults"
+              }
+            }
+          },
+          {
+            "name": "Color Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagara_ColorInitializationMode.ENiagara_ColorInitializationMode"
+                },
+                "enumName": "ENiagara_ColorInitializationMode::NewEnumerator1",
+                "displayName": "Direct Set"
+              }
+            }
+          },
+          {
+            "name": "Color Minimum",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Color",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "User.Color",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/CoreUObject.LinearColor"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "AdjustHue",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": -1
+              }
+            }
+          },
+          {
+            "name": "Hue Shift Range",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Color Maximum",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "AdjustSaturation",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Saturation Range",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "AdjustValue",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Value Range",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "AdjustAlpha",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Alpha Scale Range",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Color Channel Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraChannelCorrelation.ENiagaraChannelCorrelation"
+                },
+                "enumName": "ENiagaraChannelCorrelation::NewEnumerator1",
+                "displayName": "Link RGB / Link A"
+              }
+            }
+          },
+          {
+            "name": "Color Randomness Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraRandomnessMode.ENiagaraRandomnessMode"
+                },
+                "enumName": "ENiagaraRandomnessMode::NewEnumerator0",
+                "displayName": "Simulation Defaults"
+              }
+            }
+          },
+          {
+            "name": "Position Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagara_PositionInitializationMode.ENiagara_PositionInitializationMode"
+                },
+                "enumName": "ENiagara_PositionInitializationMode::NewEnumerator2",
+                "displayName": "Simulation Position"
+              }
+            }
+          },
+          {
+            "name": "Position",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "UsePositionOffset",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Position Offset",
+            "value": {
+              "struct": {
+                "refPath": "/Script/CoreUObject.Vector3f"
+              },
+              "value": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              }
+            }
+          },
+          {
+            "name": "Position Offset Coordinate Space",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Script/Niagara.ENiagaraCoordinateSpace"
+                },
+                "enumName": "ENiagaraCoordinateSpace::Simulation",
+                "displayName": "Simulation"
+              }
+            }
+          },
+          {
+            "name": "Mass Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagara_MassInitializationMode.ENiagara_MassInitializationMode"
+                },
+                "enumName": "ENiagara_MassInitializationMode::NewEnumerator0",
+                "displayName": "Unset / (Mass of 1)"
+              }
+            }
+          },
+          {
+            "name": "Mass Min",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mass",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mass Max",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mass Randomness Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraRandomnessMode.ENiagaraRandomnessMode"
+                },
+                "enumName": "ENiagaraRandomnessMode::NewEnumerator0",
+                "displayName": "Simulation Defaults"
+              }
+            }
+          },
+          {
+            "name": "Write Material Random",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": -1
+              }
+            }
+          },
+          {
+            "name": "Material Random",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Sprite Size Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagara_SizeScaleMode.ENiagara_SizeScaleMode"
+                },
+                "enumName": "ENiagara_SizeScaleMode::NewEnumerator3",
+                "displayName": "Uniform"
+              }
+            }
+          },
+          {
+            "name": "Sprite Size",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Uniform Sprite Size",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_HlslExpression"
+              },
+              "value": {
+                "hlslExpression": "17.0 * User.Scale"
+              }
+            }
+          },
+          {
+            "name": "Uniform Sprite Size Min",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Sprite Size Min",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Sprite Size Max",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Uniform Sprite Size Max",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Sprite Size Randomness Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraRandomnessMode.ENiagaraRandomnessMode"
+                },
+                "enumName": "ENiagaraRandomnessMode::NewEnumerator0",
+                "displayName": "Simulation Defaults"
+              }
+            }
+          },
+          {
+            "name": "Sprite Rotation Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagara_SpriteRotationMode.ENiagara_SpriteRotationMode"
+                },
+                "enumName": "ENiagara_SpriteRotationMode::NewEnumerator3",
+                "displayName": "Unset"
+              }
+            }
+          },
+          {
+            "name": "Sprite Rotation Angle Min",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Sprite Rotation Angle",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Sprite Rotation Angle Max",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Sprite Rotation Randomness Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraRandomnessMode.ENiagaraRandomnessMode"
+                },
+                "enumName": "ENiagaraRandomnessMode::NewEnumerator0",
+                "displayName": "Simulation Defaults"
+              }
+            }
+          },
+          {
+            "name": "Sprite UV Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagara_UVFlippingMode.ENiagara_UVFlippingMode"
+                },
+                "enumName": "ENiagara_UVFlippingMode::NewEnumerator0",
+                "displayName": "Unset"
+              }
+            }
+          },
+          {
+            "name": "Sprite UV Randomness Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraRandomnessMode.ENiagaraRandomnessMode"
+                },
+                "enumName": "ENiagaraRandomnessMode::NewEnumerator0",
+                "displayName": "Simulation Defaults"
+              }
+            }
+          },
+          {
+            "name": "Sprite UV Scale",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mesh Scale Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagara_SizeScaleMode.ENiagara_SizeScaleMode"
+                },
+                "enumName": "ENiagara_SizeScaleMode::NewEnumerator0",
+                "displayName": "Unset"
+              }
+            }
+          },
+          {
+            "name": "Mesh Uniform Scale Min",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mesh Uniform Scale",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mesh Scale Min",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mesh Scale",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mesh Scale Max",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mesh Uniform Scale Max",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mesh Scale Randomness Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraRandomnessMode.ENiagaraRandomnessMode"
+                },
+                "enumName": "ENiagaraRandomnessMode::NewEnumerator0",
+                "displayName": "Simulation Defaults"
+              }
+            }
+          },
+          {
+            "name": "Mesh Renderer Array Visibility Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/Ribbons/ENiagara_UnsetDirectSetRandom.ENiagara_UnsetDirectSetRandom"
+                },
+                "enumName": "ENiagara_UnsetDirectSetRandom::NewEnumerator0",
+                "displayName": "Unset"
+              }
+            }
+          },
+          {
+            "name": "Mesh Renderer Mesh Index",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Wrap Index By Mesh Count",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": -1
+              }
+            }
+          },
+          {
+            "name": "Mesh Renderer Info",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Mesh Renderer Random Seed",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Ribbon Width Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/Ribbons/ENiagara_UnsetDirectSet.ENiagara_UnsetDirectSet"
+                },
+                "enumName": "ENiagara_UnsetDirectSet::NewEnumerator0",
+                "displayName": "Unset"
+              }
+            }
+          },
+          {
+            "name": "Ribbon Width",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Ribbon Facing Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/Ribbons/ENiagara_UnsetDirectSet.ENiagara_UnsetDirectSet"
+                },
+                "enumName": "ENiagara_UnsetDirectSet::NewEnumerator0",
+                "displayName": "Unset"
+              }
+            }
+          },
+          {
+            "name": "Ribbon Facing Vector",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Ribbon Twist Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/Ribbons/ENiagara_UnsetDirectSet.ENiagara_UnsetDirectSet"
+                },
+                "enumName": "ENiagara_UnsetDirectSet::NewEnumerator0",
+                "displayName": "Unset"
+              }
+            }
+          },
+          {
+            "name": "Ribbon Twist ",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          }
+        ]
+      },
+      {
+        "moduleName": "SetVariables_057A84764E2C6BF20DF196B143B5490C",
+        "inputs": [
+          {
+            "name": "Particles.IndexF",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_HlslExpression"
+              },
+              "value": {
+                "hlslExpression": "float(Particles.UniqueID)"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "moduleName": "SetVariables_840A4039417E3C0AA07362A976BEB69A",
+        "inputs": [
+          {
+            "name": "Particles.SpriteAlignment",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_HlslExpression"
+              },
+              "value": {
+                "hlslExpression": "normalize(float3(cos(Particles.IndexF*2.4), sin(Particles.IndexF*2.4), 1.17 - Particles.IndexF*.46))"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "moduleName": "ParticleState",
+        "inputs": [
+          {
+            "name": "Kill Particles When Lifetime Has Elapsed",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": -1
+              }
+            }
+          },
+          {
+            "name": "Loop Particles Lifetime",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Let Infinitely Lived Particles Die When Emitter Deactivates",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Lifetime",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Particles.Lifetime",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/Niagara.NiagaraFloat"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "DeltaTime",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Engine.DeltaTime",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/Niagara.NiagaraFloat"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "moduleName": "ScaleColor",
+        "inputs": [
+          {
+            "name": "Scale Mode",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Enum"
+              },
+              "value": {
+                "enum": {
+                  "refPath": "/Niagara/Enums/ENiagaraScaleColorMode.ENiagaraScaleColorMode"
+                },
+                "enumName": "ENiagaraScaleColorMode::NewEnumerator0",
+                "displayName": "RGB and Alpha Separately"
+              }
+            }
+          },
+          {
+            "name": "Linear Color Curve",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "ScaleRGB",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Scale RGB",
+            "value": {
+              "struct": {
+                "refPath": "/Script/CoreUObject.Vector3f"
+              },
+              "value": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              }
+            }
+          },
+          {
+            "name": "ScaleRGBA",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": -1
+              }
+            }
+          },
+          {
+            "name": "Scale RGBA",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "Curve Index",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Unsupported"
+              },
+              "value": {}
+            }
+          },
+          {
+            "name": "ScaleA",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": -1
+              }
+            }
+          },
+          {
+            "name": "Scale Alpha",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_HlslExpression"
+              },
+              "value": {
+                "hlslExpression": "saturate(1.35 - 1.35 * Particles.NormalizedAge * Particles.NormalizedAge)"
+              }
+            }
+          },
+          {
+            "name": "Color Value To Scale",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Particles.Initial.Color",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/CoreUObject.LinearColor"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "moduleName": "SolveForcesAndVelocity",
+        "inputs": [
+          {
+            "name": "Clamp Velocity",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Speed Limit",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraFloat"
+              },
+              "value": {
+                "value": 1000
+              }
+            }
+          },
+          {
+            "name": "Limit Acceleration",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Acceleration Limit",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraFloat"
+              },
+              "value": {
+                "value": 9999
+              }
+            }
+          },
+          {
+            "name": "Manually Enable Rotational Solver",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": 0
+              }
+            }
+          },
+          {
+            "name": "Write to Intrinsic Properties",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": -1
+              }
+            }
+          },
+          {
+            "name": "Write to Presolve Properties",
+            "value": {
+              "struct": {
+                "refPath": "/Script/Niagara.NiagaraBool"
+              },
+              "value": {
+                "value": -1
+              }
+            }
+          },
+          {
+            "name": "DeltaTime",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Engine.DeltaTime",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/Niagara.NiagaraFloat"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Mass",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Particles.Mass",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/Niagara.NiagaraFloat"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Position",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Particles.Position",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/Niagara.NiagaraPosition"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Velocity",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Particles.Velocity",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/CoreUObject.Vector3f"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "PreviousVelocity",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Particles.Previous.Velocity",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/CoreUObject.Vector3f"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Force",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Transient.PhysicsForce",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/CoreUObject.Vector3f"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Mesh Orientation",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Particles.MeshOrientation",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/CoreUObject.Quat4f"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Rotational Velocity",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Particles.RotationalVelocity",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/CoreUObject.Vector3f"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Rotational Force",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Transient.PhysicsRotationalForce",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/CoreUObject.Vector3f"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Rotational Inertia",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_Linked"
+              },
+              "value": {
+                "linkedVariable": {
+                  "name": "Particles.RotationalInertia",
+                  "type": {
+                    "classStructOrEnum": {
+                      "refPath": "/Script/Niagara.NiagaraFloat"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "moduleName": "SetVariables_B6A357B341EE1D01BEF7E488F9B63F23",
+        "inputs": [
+          {
+            "name": "Particles.Position",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_HlslExpression"
+              },
+              "value": {
+                "hlslExpression": "Engine.Owner.Position + Particles.SpriteAlignment * User.Scale * (8. + (47. + 10. * sin(Particles.IndexF*1.9)) * (1. - pow(saturate(1. - Particles.NormalizedAge), 2.5)))"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "moduleName": "SetVariables_2E61C38B47DE63E28C8AF0BBF95A98C6",
+        "inputs": [
+          {
+            "name": "Particles.SpriteSize",
+            "value": {
+              "struct": {
+                "refPath": "/Script/NiagaraEditor.NiagaraExt_StackInputData_HlslExpression"
+              },
+              "value": {
+                "hlslExpression": "float2(12.,24. + 6. * cos(Particles.IndexF*1.9)) * User.Scale * (1. - 0.82 * Particles.NormalizedAge)"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "ArcShardsRenderer": {
+    "returnValue": {
+      "propertyValues": "{\"Material\":{\"refPath\":\"/Game/REBoarGetch/Art/VFX/EnergyBlade/M_EnergyBlade_HitArc.M_EnergyBlade_HitArc\"},\"MaterialUserParamBinding\":{\"parameter\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":2}}},\"SourceMode\":\"Particles\",\"Alignment\":\"CustomAlignment\",\"FacingMode\":\"FaceCamera\",\"SortMode\":\"None\",\"MacroUVRadius\":0,\"PivotInUVSpace\":{\"x\":0.5,\"y\":0.5},\"SubImageSize\":{\"x\":1,\"y\":1},\"bSubImageBlend\":false,\"bRemoveHMDRollInVR\":false,\"bSortOnlyWhenTranslucent\":true,\"bEnableCameraDistanceCulling\":false,\"bCastShadows\":false,\"bIncludeInHitProxy\":true,\"SortPrecision\":\"Default\",\"GpuTranslucentLatency\":\"ProjectDefault\",\"PixelCoverageMode\":\"Automatic\",\"PixelCoverageBlend\":1,\"MinFacingCameraBlendDistance\":0,\"MaxFacingCameraBlendDistance\":0,\"MinCameraDistance\":0,\"MaxCameraDistance\":1000,\"RendererVisibility\":0,\"PositionBinding\":{\"rootName\":\"Position\",\"paramMapVariable\":{\"name\":\"Particles.Position\",\"typeDefHandle\":{\"registeredTypeIndex\":107}},\"dataSetName\":\"Position\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.Position\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":true,\"bIsCachedParticleValue\":true},\"ColorBinding\":{\"rootName\":\"Color\",\"paramMapVariable\":{\"name\":\"Particles.Color\",\"typeDefHandle\":{\"registeredTypeIndex\":106}},\"dataSetName\":\"Color\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.Color\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":true,\"bIsCachedParticleValue\":true},\"VelocityBinding\":{\"rootName\":\"Velocity\",\"paramMapVariable\":{\"name\":\"Particles.Velocity\",\"typeDefHandle\":{\"registeredTypeIndex\":104}},\"dataSetName\":\"Velocity\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.Velocity\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":true,\"bIsCachedParticleValue\":true},\"SpriteRotationBinding\":{\"rootName\":\"SpriteRotation\",\"paramMapVariable\":{\"name\":\"Particles.SpriteRotation\",\"typeDefHandle\":{\"registeredTypeIndex\":99}},\"dataSetName\":\"SpriteRotation\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.SpriteRotation\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"SpriteSizeBinding\":{\"rootName\":\"SpriteSize\",\"paramMapVariable\":{\"name\":\"Particles.SpriteSize\",\"typeDefHandle\":{\"registeredTypeIndex\":103}},\"dataSetName\":\"SpriteSize\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.SpriteSize\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":true,\"bIsCachedParticleValue\":true},\"SpriteFacingBinding\":{\"rootName\":\"SpriteFacing\",\"paramMapVariable\":{\"name\":\"Particles.SpriteFacing\",\"typeDefHandle\":{\"registeredTypeIndex\":104}},\"dataSetName\":\"SpriteFacing\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.SpriteFacing\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"SpriteAlignmentBinding\":{\"rootName\":\"SpriteAlignment\",\"paramMapVariable\":{\"name\":\"Particles.SpriteAlignment\",\"typeDefHandle\":{\"registeredTypeIndex\":104}},\"dataSetName\":\"SpriteAlignment\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.SpriteAlignment\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":true,\"bIsCachedParticleValue\":true},\"SubImageIndexBinding\":{\"rootName\":\"SubImageIndex\",\"paramMapVariable\":{\"name\":\"Particles.SubImageIndex\",\"typeDefHandle\":{\"registeredTypeIndex\":99}},\"dataSetName\":\"SubImageIndex\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.SubImageIndex\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"DynamicMaterialBinding\":{\"rootName\":\"DynamicMaterialParameter\",\"paramMapVariable\":{\"name\":\"Particles.DynamicMaterialParameter\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"dataSetName\":\"DynamicMaterialParameter\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.DynamicMaterialParameter\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"DynamicMaterial1Binding\":{\"rootName\":\"DynamicMaterialParameter1\",\"paramMapVariable\":{\"name\":\"Particles.DynamicMaterialParameter1\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"dataSetName\":\"DynamicMaterialParameter1\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.DynamicMaterialParameter1\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"DynamicMaterial2Binding\":{\"rootName\":\"DynamicMaterialParameter2\",\"paramMapVariable\":{\"name\":\"Particles.DynamicMaterialParameter2\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"dataSetName\":\"DynamicMaterialParameter2\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.DynamicMaterialParameter2\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"DynamicMaterial3Binding\":{\"rootName\":\"DynamicMaterialParameter3\",\"paramMapVariable\":{\"name\":\"Particles.DynamicMaterialParameter3\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"dataSetName\":\"DynamicMaterialParameter3\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.DynamicMaterialParameter3\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"CameraOffsetBinding\":{\"rootName\":\"CameraOffset\",\"paramMapVariable\":{\"name\":\"Particles.CameraOffset\",\"typeDefHandle\":{\"registeredTypeIndex\":99}},\"dataSetName\":\"CameraOffset\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.CameraOffset\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"UVScaleBinding\":{\"rootName\":\"UVScale\",\"paramMapVariable\":{\"name\":\"Particles.UVScale\",\"typeDefHandle\":{\"registeredTypeIndex\":103}},\"dataSetName\":\"UVScale\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.UVScale\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"PivotOffsetBinding\":{\"rootName\":\"PivotOffset\",\"paramMapVariable\":{\"name\":\"Particles.PivotOffset\",\"typeDefHandle\":{\"registeredTypeIndex\":103}},\"dataSetName\":\"PivotOffset\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.PivotOffset\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"MaterialRandomBinding\":{\"rootName\":\"MaterialRandom\",\"paramMapVariable\":{\"name\":\"Particles.MaterialRandom\",\"typeDefHandle\":{\"registeredTypeIndex\":99}},\"dataSetName\":\"MaterialRandom\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.MaterialRandom\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":true,\"bIsCachedParticleValue\":true},\"CustomSortingBinding\":{\"rootName\":\"NormalizedAge\",\"paramMapVariable\":{\"name\":\"Particles.NormalizedAge\",\"typeDefHandle\":{\"registeredTypeIndex\":99}},\"dataSetName\":\"NormalizedAge\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.NormalizedAge\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":true,\"bIsCachedParticleValue\":true},\"NormalizedAgeBinding\":{\"rootName\":\"NormalizedAge\",\"paramMapVariable\":{\"name\":\"Particles.NormalizedAge\",\"typeDefHandle\":{\"registeredTypeIndex\":99}},\"dataSetName\":\"NormalizedAge\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.NormalizedAge\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":true,\"bIsCachedParticleValue\":true},\"RendererVisibilityTagBinding\":{\"rootName\":\"VisibilityTag\",\"paramMapVariable\":{\"name\":\"Particles.VisibilityTag\",\"typeDefHandle\":{\"registeredTypeIndex\":101}},\"dataSetName\":\"VisibilityTag\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"Particles.VisibilityTag\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true},\"MaterialParameters\":{\"attributeBindings\":[],\"scalarParameters\":[],\"vectorParameters\":[],\"textureParameters\":[],\"staticBoolParameters\":[]},\"bUseMaterialCutoutTexture\":false,\"bCutoutIgnoreSubUV\":false,\"CutoutTexture\":\"None\",\"BoundingMode\":\"BVC_EightVertices\",\"OpacitySourceMode\":\"OSM_Alpha\",\"AlphaThreshold\":0.10000000149011612,\"Platforms\":{\"deviceProfileStates\":[],\"cVarConditions\":[],\"qualityLevelMask\":-1},\"SortOrderHint\":0,\"MotionVectorSetting\":\"AutoDetect\",\"bIsEnabled\":true,\"bAllowInCullProxies\":true,\"RendererEnabledBinding\":{\"rootName\":\"None\",\"paramMapVariable\":{\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":102}},\"dataSetName\":\"None\",\"boundVariable\":{\"varData\":[],\"name\":\"None\",\"typeDefHandle\":{\"registeredTypeIndex\":105}},\"cachedDisplayName\":\"None\",\"bindingSourceMode\":\"ImplicitFromSource\",\"bBindingExistsOnSource\":false,\"bIsCachedParticleValue\":true}}"
+    }
+  },
+  "users": {
+    "returnValue": {
+      "userVariables": [
+        {
+          "defaultValue": {
+            "struct": {
+              "refPath": "/Script/CoreUObject.LinearColor"
+            },
+            "value": {
+              "r": 0.012000000104308128,
+              "g": 0.36000001430511475,
+              "b": 1,
+              "a": 1
+            }
+          },
+          "description": "Energy blade electric rim",
+          "name": "User.Color",
+          "type": {
+            "classStructOrEnum": {
+              "refPath": "/Script/CoreUObject.LinearColor"
+            }
+          }
+        },
+        {
+          "defaultValue": {
+            "struct": {
+              "refPath": "/Script/Niagara.NiagaraFloat"
+            },
+            "value": {
+              "value": 1
+            }
+          },
+          "description": "Impact size multiplier",
+          "name": "User.Scale",
+          "type": {
+            "classStructOrEnum": {
+              "refPath": "/Script/Niagara.NiagaraFloat"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "deps": [
+    "/Script/DataHierarchyEditor",
+    "/Script/Niagara",
+    "/Script/NiagaraEditor",
+    "/Niagara/ParameterDefinitions/CoreParameters",
+    "/Niagara/Modules/Update/Color/ScaleColor",
+    "/Niagara/Enums/ENiagaraChannelCorrelation",
+    "/Niagara/Enums/ENiagaraEmitterLifeCycleMode",
+    "/Niagara/Enums/ENiagaraEmitterScalabilityMode_Limited",
+    "/Niagara/Enums/ENiagaraInactiveMode",
+    "/Niagara/Enums/ENiagaraRandomnessMode",
+    "/Niagara/Enums/ENiagaraScaleColorMode",
+    "/Niagara/Enums/ENiagaraSystemInactiveMode",
+    "/Niagara/Enums/ENiagara_ColorInitializationMode",
+    "/Niagara/Enums/ENiagara_EmitterStateOptions",
+    "/Niagara/Enums/ENiagara_InfiniteLoopDuration",
+    "/Niagara/Enums/ENiagara_LifetimeMode",
+    "/Niagara/Enums/ENiagara_MassInitializationMode",
+    "/Niagara/Enums/ENiagara_PositionInitializationMode",
+    "/Niagara/Enums/ENiagara_SizeScaleMode",
+    "/Niagara/Enums/ENiagara_SpriteRotationMode",
+    "/Niagara/Enums/ENiagara_UVFlippingMode",
+    "/Niagara/ParameterDefinitions/RibbonRenderer",
+    "/Niagara/Enums/Ribbons/ENiagara_UnsetDirectSet",
+    "/Niagara/Enums/Ribbons/ENiagara_UnsetDirectSetRandom",
+    "/Niagara/Modules/Emitter/EmitterState",
+    "/Niagara/Modules/Solvers/SolveForcesAndVelocity",
+    "/Niagara/Modules/System/SystemState",
+    "/Niagara/Modules/Update/Lifetime/ParticleState",
+    "/Niagara/Modules/Spawn/Initialization/V2/InitializeParticle",
+    "/Niagara/ParameterDefinitions/SpriteRenderer",
+    "/Niagara/Modules/Emitter/SpawnBurst_Instantaneous",
+    "/Game/REBoarGetch/Art/VFX/EnergyBlade/M_EnergyBlade_HitArc",
+    "/Game/REBoarGetch/Art/VFX/EnergyBlade/M_EnergyBlade_HitStar"
+  ],
+  "RetroPost": {
+    "IntegerScale": 0.0,
+    "DitheringStrength": 0.0,
+    "PixelFilter": 0.0,
+    "SoftSampling": 0.0,
+    "VignetteStrength": 0.0,
+    "ScanlineStrength": 0.0,
+    "PhosphorMask": 0.0,
+    "PixelResolutionX": 0.0,
+    "Pixelation": 1.0,
+    "PixelResolutionY": 240.0,
+    "ColorLevels": 32.0,
+    "ColorQuantization": 1.0
+  },
+  "Capture": {
+    "always_persist_rendering_state": "True",
+    "capture_source": "<SceneCaptureSource.SCS_FINAL_COLOR_LDR: 2>",
+    "post_process_blend_weight": "1.0",
+    "show_flag_settings": "[{show_flag_name: \"PostProcessing\", enabled: True}, {show_flag_name: \"PostProcessMaterial\", enabled: True}, {show_flag_name: \"TemporalAA\", enabled: False}, {show_flag_name: \"EyeAdaptation\", enabled: False}, {show_flag_name: \"MotionBlur\", enabled: False}]"
+  }
+}

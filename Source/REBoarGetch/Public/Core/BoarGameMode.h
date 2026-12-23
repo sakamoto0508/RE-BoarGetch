@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "Stage/StageRunData.h"
+#include "Capture/BoarCaptureConfirmationOwner.h"
 #include "BoarGameMode.generated.h"
 
 /** 捕獲数が変化したとき、現在数と目標数をHUDへ通知します。 */
@@ -11,11 +12,14 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
 	int32, CurrentCount,
 	int32, TargetCount);
 
+/** 今回の挑戦で特別コインの取得が成立した（未保存）。引数はSpecialCoinId。 */
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnBoarSpecialCoinRecorded, FName);
+
 // ゲームのルール全体を管理します。
 // 現在収容数、挑戦中記録、フレーム終端の終了判定、保存と演出の順序を管理します。
 /** ステージの開始、捕獲確定、勝敗判定、結果の保存を管理する。 */
 UCLASS()
-class REBOARGETCH_API ABoarGameMode : public AGameModeBase
+class REBOARGETCH_API ABoarGameMode : public AGameModeBase, public IBoarCaptureConfirmationOwner
 {
 	GENERATED_BODY()
 
@@ -31,14 +35,19 @@ public:
 	 * 捕獲演出の開始時に、捕獲状態になったBoarを「確定待ち」として登録します（演出完了まで檻収容・記録を保留）。
 	 * 確定待ちの正本はこのGameModeです。演出側は見た目だけを持ち、完了・中断をここへ通知します。
 	 */
-	void RegisterPendingCapture(class ABoarBase* Boar, bool bStartsNewCaptureUse = true);
+	virtual void RegisterPendingCapture(class ABoarBase* Boar, bool bStartsNewCaptureUse = true) override;
 	/**
 	 * 確定待ちの捕獲を確定します（HandleBoarCapturedと同じ判定：Stage進行中・捕獲中・未確定のときだけ収容・記録）。
 	 * 渡したBoarは確定できなかった場合も確定待ちから外します。収容数の再集計・通知は確定ごとに1回（1体も確定しなければ最後に1回）です。確定できたBoarを返します。
 	 */
-	TArray<class ABoarBase*> CompletePendingCaptures(const TArray<TWeakObjectPtr<class ABoarBase>>& Boars);
+	virtual TArray<class ABoarBase*> CompletePendingCaptures(const TArray<TWeakObjectPtr<class ABoarBase>>& Boars) override;
 	/** 確定せずに確定待ちから外します（対象Destroy・Level破棄・見た目だけの片付け）。 */
-	void DiscardPendingCapture(const TWeakObjectPtr<class ABoarBase>& Boar);
+	virtual void DiscardPendingCapture(const TWeakObjectPtr<class ABoarBase>& Boar) override;
+	/** 演出なしの捕獲を確定します（HandleBoarCapturedと同じ）。 */
+	virtual void ConfirmCaptureWithoutPresentation(class ABoarBase* Boar, bool bStartsNewCaptureUse) override
+	{
+		HandleBoarCaptured(Boar, bStartsNewCaptureUse);
+	}
 	bool IsCapturePending(const class ABoarBase* Boar) const;
 
 	/** プレイヤー死亡時の終了処理を実行します。 */
@@ -75,7 +84,8 @@ public:
 
 	/**
 	 * 捕獲状態になったBoarを、捕獲演出を再生できれば確定待ちに、できなければ即時確定にします。
-	 * Gameplay（Boar）が演出を直接探さないための窓口です。ABoarGameModeが無いWorld（施設の練習用Boarなど）でも演出は再生し、
+	 * Gameplay（Boar）が演出を直接探さないための窓口です。確定はWorldのGameModeが確定待ちの所有者（IBoarCaptureConfirmationOwner。
+	 * 通常Stage・ガジェット試用施設）なら依頼します。所有者が無いWorld（Net練習場の練習用Boarなど）でも演出は再生し、
 	 * その場合は確定（収容・記録）を行いません。BoarはCaptureComponentで捕獲状態になってから呼んでください。
 	 */
 	static void BeginCaptureResolution(class ABoarBase* Boar, bool bStartsNewCaptureUse);
@@ -99,6 +109,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Stage")
 	bool RetryClearSave();
 	bool RecordSpecialCoin(FName CoinId);
+	/**
+	 * 今回の挑戦で特別コインの取得が成立した通知（RecordSpecialCoinの成功時、CoinIdを渡す）。
+	 * まだ保存されていない（Clear保存で永続化する）ので、受け取り側は永続取得として扱わないでください。
+	 */
+	FOnBoarSpecialCoinRecorded OnSpecialCoinRecorded;
 	UFUNCTION(BlueprintPure, Category = "REBoarGetch|Stage")
 	FText GetInitializationError() const { return InitializationError; }
 
@@ -127,6 +142,18 @@ private:
 	friend class FBoarStageInitializationTest;
 	friend class FBoarStageEndRegressionTest;
 	friend class FBoarPendingCaptureTest;
+	friend class FBoarFirstClearRewardTest;
+	friend class FBoarTutorialSaveTest;
+	friend class FBoarTutorialQueueTest;
+	friend class FBoarStage01TutorialTest;
+	friend class FBoarStage01TutorialScopeTest;
+	/**
+	 * Clear確定時に、StageConfigの初回Clear報酬をRunへ確定します（1回だけ・保存とNEW判定の前）。
+	 * Clear直前の保存済み進行で報酬IDが未取得のときだけ、SpecialCoinIdsとFirstClearRewardCoinIdへ追加します。
+	 * Stageが既にClear済みかは問いません（報酬導入前にClearした旧セーブも、次のClearで1回だけ受け取る）。
+	 * 通常のRecordSpecialCoinはStage進行中だけ受け付けるため使いません。演出の再生・完了は付与の条件にしません。
+	 */
+	void ConfirmFirstClearReward();
 	/** 捕獲を確定して収容・記録します。確定できた（今回初めて確定した）場合true。 */
 	bool ConfirmCapture(class ABoarBase* Boar);
 	/** 捕獲成功の順序をRunへ記録します。同じGadget使用（同じ一振り）の捕獲は、フレームが違っても同じ番号になります。 */

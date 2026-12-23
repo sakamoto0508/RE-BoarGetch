@@ -5,7 +5,7 @@ Usage: UnrealEditor-Cmd <uproject> -run=pythonscript -script="<this file>"   (CC
 結果: Saved/CaptureCameraPresentationAsset_<step>.json"""
 import unreal, json, os, traceback
 E = unreal.EditorAssetLibrary
-DIR = '/Game/DataAssets/Camera'
+DIR = '/Game/REBoarGetch/DataAssets/Camera'
 PATH = DIR + '/DA_CaptureCameraPresentation'
 STEP = os.environ.get('CCP_STEP', 'apply')
 OUT = {'step': STEP}
@@ -98,7 +98,7 @@ def apply():
     da.set_editor_property('shake_layers', [punch, impulse])
     da.set_editor_property('shake_scale', 1.)
     E.save_loaded_asset(da, only_if_is_dirty=False)
-    for bp_path in ['/Game/BP/Player/BP_BoarPlayerController', '/Game/BP/Lobby/BP_PC_Lobby']:
+    for bp_path in ['/Game/REBoarGetch/BP/Player/BP_BoarPlayerController', '/Game/REBoarGetch/BP/Lobby/BP_PC_Lobby']:
         bp = unreal.load_asset(bp_path)
         c = unreal.get_default_object(bp.generated_class()).get_component_by_class(unreal.CapturePresentationComponent)
         c.set_editor_property('camera_presentation', da)
@@ -117,7 +117,7 @@ def report():
     OUT['shake_layers'] = [dict(cls=l.get_class().get_name(), **{k: text(l.get_editor_property(k)) for k in EFFECT_KEYS.get(type(l), [])})
                            for l in da.get_editor_property('shake_layers')]
     OUT['blueprints'] = []
-    for bp_path in ['/Game/BP/Player/BP_BoarPlayerController', '/Game/BP/Lobby/BP_PC_Lobby']:
+    for bp_path in ['/Game/REBoarGetch/BP/Player/BP_BoarPlayerController', '/Game/REBoarGetch/BP/Lobby/BP_PC_Lobby']:
         bp = unreal.load_asset(bp_path)
         c = unreal.get_default_object(bp.generated_class()).get_component_by_class(unreal.CapturePresentationComponent)
         OUT['blueprints'].append({'path': bp_path, 'status': str(bp.get_editor_property('status')),

@@ -1,7 +1,7 @@
 """Read-only: actor class histogram and gadget/archive related actors in a lobby level. Writes Logs/ue_survey_lobby_classes.json."""
 import os, json, collections, unreal
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = os.environ.get('HUBGATE_LEVEL', '/Game/Level/L_Lobby_Redesign')
+LEVEL = os.environ.get('HUBGATE_LEVEL', '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign')
 unreal.EditorLoadingAndSavingUtils.load_map(LEVEL)
 ea = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 hist, hits = collections.Counter(), []

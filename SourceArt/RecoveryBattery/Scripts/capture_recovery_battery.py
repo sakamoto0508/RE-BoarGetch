@@ -8,8 +8,8 @@ import os, time, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'Screenshots', 'ue').replace('\\', '/')
-LEVEL = '/Game/Level/L_Stage01'
-ART = '/Game/Art/Meshes/RecoveryBattery/'
+LEVEL = '/Game/REBoarGetch/Levels/Stage01/L_Stage01'
+ART = '/Game/REBoarGetch/Art/Meshes/RecoveryBattery/'
 COIN = (3160.0, -1650.0, 450.0)   # Stage01_CoinSpawn_001（見張り台の床＋60cm）
 BATTERIES = [('Glow', -1830.0), ('Glow_Green', -1770.0), ('Glow_Cyan', -1710.0)]   # (MI, Y)。高さはコインと同じ
 CAMS = {  # name: (location, pitch, yaw)
@@ -50,7 +50,7 @@ def run():
         c = a.static_mesh_component
         c.set_static_mesh(sm)
         c.set_material(3, unreal.load_asset(ART + 'MI_RecoveryBatteryCell_' + mi))
-    cls = unreal.load_class(None, '/Game/BP/SpecialCoin/BP_SpecialCoin.BP_SpecialCoin_C')
+    cls = unreal.load_class(None, '/Game/REBoarGetch/BP/SpecialCoin/BP_SpecialCoin.BP_SpecialCoin_C')
     eas.spawn_actor_from_class(cls, unreal.Vector(*COIN), unreal.Rotator(roll=0.0, pitch=0.0, yaw=180.0))
     yield 30
     yield from shaders()

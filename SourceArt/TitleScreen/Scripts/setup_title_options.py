@@ -25,8 +25,8 @@ SIGNAL = unreal.BoarCRTSignal
 H = unreal.HorizontalAlignment
 VA = unreal.VerticalAlignment
 
-W = '/Game/BP/Widget/'
-PC_TITLE = '/Game/BP/Title/BP_PC_Title'
+W = '/Game/REBoarGetch/BP/Widget/'
+PC_TITLE = '/Game/REBoarGetch/BP/Title/BP_PC_Title'
 TEXTURES = ['T_CRT_OptionsButton', 'T_CRT_OptionsButtonSelected', 'T_CRT_IconMusic', 'T_CRT_IconSpeaker', 'T_CRT_IconTrash', 'T_CRT_IconWarning', 'T_CRT_IconCheck']
 
 # ---- 色（リニア値）。通常はシアン、注意は赤を項目の中だけに使う。選択中のアンバーは共通の枠（WBP_CRTListFrame / WBP_CRTMenuEntry）が付ける。

@@ -103,7 +103,7 @@ bool FBoarPresentationLifecycleTest::RunTest(const FString& Parameters)
 	// 通常のCharacterでは実体化対象がないため、本番Directorが開始関数の中で完了する。
 	auto* Intro = PC->StageIntroductionPresentation.Get();
 	Intro->DirectorClass = LoadClass<AStageIntroductionPresentationDirector>(nullptr,
-		TEXT("/Game/BP/Presentation/BP_StageIntroductionPresentation.BP_StageIntroductionPresentation_C"));
+		TEXT("/Game/REBoarGetch/BP/Presentation/BP_StageIntroductionPresentation.BP_StageIntroductionPresentation_C"));
 	AddExpectedMessage(TEXT("[StageIntro] Playerが無い"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1, false);
 	TestTrue(TEXT("開始中の同期完了"), Intro->StartPresentation() && Intro->State == EStageIntroductionRequestState::Finished);
 	TestFalse(TEXT("完了後の再要求は拒否"), Intro->StartPresentation());
@@ -111,7 +111,7 @@ bool FBoarPresentationLifecycleTest::RunTest(const FString& Parameters)
 
 	auto* Clear = PC->StageClearPresentation.Get();
 	Clear->DirectorClass = LoadClass<AStageClearPresentationDirector>(nullptr,
-		TEXT("/Game/BP/Presentation/BP_StageClearPresentation.BP_StageClearPresentation_C"));
+		TEXT("/Game/REBoarGetch/BP/Presentation/BP_StageClearPresentation.BP_StageClearPresentation_C"));
 	TestTrue(TEXT("捕獲待ちでは未生成"), Clear->StartPresentation() && !Clear->Director &&
 		Clear->Phase == EStageClearPresentationPhase::WaitingCapture);
 	constexpr float HitchSeconds = 1.f;

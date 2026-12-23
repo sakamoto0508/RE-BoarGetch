@@ -147,11 +147,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarInteractionBlueprintTest, "REBoarGetch.Spe
 bool FBoarInteractionBlueprintTest::RunTest(const FString& Parameters)
 {
 	for (const TCHAR* Path : {
-		TEXT("/Game/BP/Lobby/BP_StageEntrance_Stage01_Redesign.BP_StageEntrance_Stage01_Redesign_C"),
-		TEXT("/Game/BP/Lobby/BP_Portal_ToArchive_Redesign.BP_Portal_ToArchive_Redesign_C"),
-		TEXT("/Game/BP/GadgetLab/BP_GadgetLab_LoadoutTerminal.BP_GadgetLab_LoadoutTerminal_C"),
-		TEXT("/Game/BP/Archive/BP_Archive_EncyclopediaTerminal.BP_Archive_EncyclopediaTerminal_C"),
-		TEXT("/Game/BP/Archive/BP_Archive_DisplaySelectionTerminal.BP_Archive_DisplaySelectionTerminal_C")})
+		TEXT("/Game/REBoarGetch/BP/Lobby/BP_StageEntrance_Stage01_Redesign.BP_StageEntrance_Stage01_Redesign_C"),
+		TEXT("/Game/REBoarGetch/BP/Lobby/BP_Portal_ToArchive_Redesign.BP_Portal_ToArchive_Redesign_C"),
+		TEXT("/Game/REBoarGetch/BP/GadgetLab/BP_GadgetLab_LoadoutTerminal.BP_GadgetLab_LoadoutTerminal_C"),
+		TEXT("/Game/REBoarGetch/BP/Archive/BP_Archive_EncyclopediaTerminal.BP_Archive_EncyclopediaTerminal_C"),
+		TEXT("/Game/REBoarGetch/BP/Archive/BP_Archive_DisplaySelectionTerminal.BP_Archive_DisplaySelectionTerminal_C")})
 	{
 		const UClass* Type = LoadClass<AActor>(nullptr, Path);
 		if (!TestNotNull(Path, Type))
@@ -270,11 +270,11 @@ bool FBoarFacilityTriggerTest::RunTest(const FString& Parameters)
 
 #if WITH_EDITOR
 	// 保存済みのWorldを使って、PIE用の一時名でもディスク上のMapを検証できることを確認する。
-	Portal->Destination = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Level/UEDPIE_0_L_Stage01.L_Stage01")));
+	Portal->Destination = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/REBoarGetch/Levels/Stage01/UEDPIE_0_L_Stage01.L_Stage01")));
 	FDataValidationContext Valid;
 	TestTrue(TEXT("PIE接頭辞を除いて検証"), Portal->IsDataValid(Valid) != EDataValidationResult::Invalid);
 	Portal->DestinationAsset = NewObject<UBoarLevelDestination>(Portal);
-	Portal->DestinationAsset->Level = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Level/MissingFacilityTest.MissingFacilityTest")));
+	Portal->DestinationAsset->Level = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/REBoarGetch/Levels/MissingFacilityTest.MissingFacilityTest")));
 	FDataValidationContext Invalid;
 	TestTrue(TEXT("旧配置ではDestinationAssetを優先し、存在しないLevelは拒否"),
 		Portal->IsDataValid(Invalid) == EDataValidationResult::Invalid);

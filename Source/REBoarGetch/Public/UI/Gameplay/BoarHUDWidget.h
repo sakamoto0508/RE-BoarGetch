@@ -12,6 +12,8 @@ class UWidget;
 class AGadgetBase;
 class UBoarCRTScreen;
 class UBoarCRTImage;
+class UBoarDestinationMarkerWidget;
+class USceneComponent;
 
 /** ゲームプレイ中にHPや捕獲数を常時表示するHUDの基底Widgetです。 */
 UCLASS(Abstract, Blueprintable)
@@ -39,6 +41,30 @@ public:
 	/** 4つの装備内容と現在選択中の枠を表示へ反映します。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|HUD")
 	void UpdateGadgetSlots(const TArray<TSubclassOf<AGadgetBase>>& GadgetSlots, int32 SelectedSlotIndex);
+
+	/**
+	 * スロットごとに選べるか（操作できるか）を表示へ反映します。選べないスロットは枠を暗くし、操作できるように見せません。
+	 * 通常の装備ではすべて選べます。施設の試用（一時装備）では試す対象の入っていない空きスロットが選べません。
+	 * @param SelectableSlots 要素順がスロット番号に対応します。足りない要素は選べるものとして扱います。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|HUD")
+	void UpdateGadgetSlotAvailability(const TArray<bool>& SelectableSlots);
+
+	/**
+	 * 捕獲数の表示を出すかを切り替えます。捕獲数と目標数の正本はStageのGameModeなので、Stageでない施設（ガジェット試用など）では隠します。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|HUD")
+	void SetCaptureCountAvailable(bool bAvailable);
+
+	/**
+	 * 施設の左上の「今の目的」と補足を差し替えます。何を示すかは決めず、渡された文をそのまま表示します。
+	 * Titleが空なら、WBPに置いた元の表示へ戻します。目的の部品が無いWBPでは何もしません。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|HUD")
+	void SetObjective(const FText& Title, const FText& Hint);
+
+	/** 目的地マーカーが指す位置と施設名を渡します。Anchorがnullptrなら消します。マーカーの部品が無いWBPでは何もしません。 */
+	void SetDestinationMarker(USceneComponent* Anchor, const FText& Label);
 
 protected:
 	virtual void NativeConstruct() override;
@@ -105,6 +131,14 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD Widget References")
 	TArray<FName> GadgetSelectionWidgetNames;
 
+	/** Slot 1～4の枠（背景）用Widget名です。選べないスロットはこの枠を暗くします。要素順がスロット番号に対応します。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD Widget References")
+	TArray<FName> GadgetSlotFrameWidgetNames;
+
+	/** 選べないスロットの枠の不透明度（0～1）。選べるスロットは配置時の見た目のままです。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD Gadget", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float UnavailableSlotOpacity = 0.3f;
+
 	/** trueなら体力ゲージの色を残量で切り替えます。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD Health")
 	bool bTintHealthByRatio = false;
@@ -149,9 +183,29 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD CRT")
 	TArray<FName> GadgetFocusGlowWidgetNames;
 
+	/** 施設の目的（1行）を表示するTextBlockのWidget名。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD Widget References")
+	FName ObjectiveTextWidgetName = TEXT("ObjectiveText");
+
+	/** 目的の短い補足を表示するTextBlockのWidget名。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD Widget References")
+	FName ObjectiveHintWidgetName = TEXT("ObjectiveHint");
+
+	/** 施設の目的地マーカー（画面全体に広げて置く）のWidget名。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD Widget References")
+	FName DestinationMarkerWidgetName = TEXT("DestinationMarker");
+
+	/** 目的の表示をまとめたUBoarCRTScreenのWidget名。目的が変わったときだけ短い信号演出を出します。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD CRT")
+	FName ObjectiveScreenWidgetName = TEXT("ObjectiveScreen");
+
 	/** 表示開始の演出を、体力→捕獲数→ガジェットの順にずらす間隔（秒、実時間）。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD CRT", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float BootSignalStagger = 0.08f;
+
+	/** 表示開始の信号演出の強さの倍率。HUDは小さく常に読む表示なので、メニューより弱くします。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|HUD CRT", meta = (ClampMin = "0.0", ClampMax = "2.0"))
+	float BootSignalStrength = 0.5f;
 
 	/** 疲労時のゲージ点滅の最低輝度（最大を1とする）。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Stamina", meta = (ClampMin = "0", ClampMax = "1"))
@@ -201,6 +255,21 @@ private:
 	/** 前回表示した選択スロット。未表示はINDEX_NONE。 */
 	int32 DisplayedSelectedSlot = INDEX_NONE;
 
+	/** 施設の目的・補足と、まとめた演出用Screen。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> ObjectiveText;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> ObjectiveHint;
+	UPROPERTY(Transient)
+	TObjectPtr<UBoarCRTScreen> ObjectiveScreen;
+	/** 案内中の施設を指すマーカー。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UBoarDestinationMarkerWidget> DestinationMarker;
+
+	/** WBPに置いた元の文（案内が無いときに戻す）。 */
+	TOptional<FText> DefaultObjectiveText;
+	FText DefaultObjectiveHint;
+
 	// 名前設定を実Widgetへ解決します。未配置の表示部品は更新時にスキップします。
 	void ResolveWidgetReferences();
 
@@ -245,4 +314,11 @@ private:
 	/** 現在選択中の装備枠を強調するWidgetの配列。 */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UWidget>> GadgetSelectionWidgets;
+
+	/** 装備枠ごとの枠（背景）。選べないスロットを暗くするのに使います。 */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UWidget>> GadgetSlotFrameWidgets;
+
+	/** 枠の配置時の不透明度。選べるスロットへ戻すときに使います。 */
+	TArray<float> GadgetSlotFrameOpacities;
 };

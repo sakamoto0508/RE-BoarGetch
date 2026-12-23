@@ -1,7 +1,7 @@
 """通常移動の大股の早歩き（build_brisk_walk.py）をUEへ組み込む。何度実行しても同じ結果になる。
 
-1. A_Player_BriskWalk / _Net を /Game/Animation/Player/Locomotion へImport（60fps、Root Motion無し）し、足音Notifyを置く。
-2. 外部アセットのBlendSpace（/Game/InportAssets/Player/BS_Player_Ground・_Net）を同じフォルダへ複製し、
+1. A_Player_BriskWalk / _Net を /Game/REBoarGetch/Animation/Player/Locomotion へImport（60fps、Root Motion無し）し、足音Notifyを置く。
+2. 外部アセットのBlendSpace（/Game/REBoarGetch/Characters/Player/Imported/BS_Player_Ground・_Net）を同じフォルダへ複製し、
    X=1.0（MaxWalkSpeed 500cm/s）のサンプルを Run×1.149 から BriskWalk×1.0 へ替える。ほかのサンプルは元のまま
    （Idle 0、Walk 0.163（81cm/s）、Run 2.0×2.069（ダッシュ 900cm/s））。区間データを作り直して重みを確かめる。
    元のBlendSpaceは変更しない。
@@ -16,13 +16,13 @@ A = unreal.AnimationLibrary
 L = unreal.BoarAnimAuthoringLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 SRC = 'C:/UnrealGames/REBoarGetch/SourceArt/Player/Animation/'
-DST = '/Game/Animation/Player/Locomotion'
-SKEL = '/Game/InportAssets/Player/GreatSwordSlash_UE_Skeleton'
-ABP = '/Game/Animation/Player/ABP_Player'
+DST = '/Game/REBoarGetch/Animation/Player/Locomotion'
+SKEL = '/Game/REBoarGetch/Characters/Player/Imported/GreatSwordSlash_UE_Skeleton'
+ABP = '/Game/REBoarGetch/Animation/Player/ABP_Player'
 # 複製元 → 複製先、X=1.0に置くアニメーション
 BLEND_SPACES = {
-    '/Game/InportAssets/Player/BS_Player_Ground': (DST + '/BS_Player_Locomotion', 'A_Player_BriskWalk'),
-    '/Game/InportAssets/Player/BS_Player_Ground_Net': (DST + '/BS_Player_Locomotion_Net', 'A_Player_BriskWalk_Net'),
+    '/Game/REBoarGetch/Characters/Player/Imported/BS_Player_Ground': (DST + '/BS_Player_Locomotion', 'A_Player_BriskWalk'),
+    '/Game/REBoarGetch/Characters/Player/Imported/BS_Player_Ground_Net': (DST + '/BS_Player_Locomotion_Net', 'A_Player_BriskWalk_Net'),
 }
 WALK_X = 1.0
 # 足音：かかと接地の1フレーム後（build_brisk_walk.py：左は u=0、右は u=0.5 で接地。1周期 26/60秒）

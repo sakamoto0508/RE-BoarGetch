@@ -9,6 +9,7 @@
 class UInputAction;
 class UInputMappingContext;
 class UBoarHUDWidget;
+class AGameModeBase;
 class UBoarResultWidget;
 class UBoarGameOverWidget;
 class UBoarPauseWidget;
@@ -22,6 +23,9 @@ class UHealthComponent;
 class UGadgetComponent;
 class ABoarPlayerCharacter;
 struct FStageRunData;
+
+/** 最後に使った入力機器（ゲームパッドかどうか）が変わった通知。UIの操作表記の切り替えに使います。 */
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnBoarInputDeviceChanged, bool /*bGamepad*/);
 
 // ローカルプレイヤーの入力と画面UIを仲介するControllerです。
 // Enhanced InputのActionを受け取り、実際の移動・ジャンプ・ガジェット処理は
@@ -57,16 +61,58 @@ public:
 	/** 常時表示HUDの生成と、Character・GameModeの変更通知のHUDへの中継を担当します。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="UI")
 	TObjectPtr<class UBoarHUDPresenterComponent> HUDPresenter;
+	/** ボアレーダー使用中の頭上波形HUD・電子ビープ・端末の発光です（装備中のレーダーの通知を購読するだけで、探知はしません）。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Presentation")
+	TObjectPtr<class UBoarRadarPresentationComponent> RadarPresentation;
 	/** 通常TPSカメラのACF Requestを所有します（ACF無効・Preset未設定ならSpringArmカメラのまま）。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Camera")
 	TObjectPtr<class UBoarGameplayCameraComponent> GameplayCamera;
+	/**
+	 * チュートリアルの表示要求・表示待ち・表示中を管理します（表示とGameplay停止は持ちません）。
+	 * Level内の寿命なのでControllerに持たせ、確認済み・完了済みの正本はGameInstanceのSaveGameに置きます。
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Tutorial")
+	TObjectPtr<class UBoarTutorialComponent> Tutorial;
+	/**
+	 * チュートリアルの表示側です。表示要求を受けてWidgetを出し、停止型ならUIFlowへ停止理由を要求し、確認入力・時間経過で終了を返します。
+	 * 確認済みの保存や表示の要否はTutorialが、停止・入力モードはUIFlowが決めます。
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Tutorial")
+	TObjectPtr<class UBoarTutorialPresenterComponent> TutorialPresenter;
+	/**
+	 * Stage 1 の初見チュートリアルの接続役です。Gameplay・UIの通知を受けて、どの説明を要求するかだけを決めます。
+	 * 対象のStage（StageId一致）とLobby（Clear報酬の説明）以外では何もしません。
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Tutorial")
+	TObjectPtr<class UBoarStage01TutorialComponent> Stage01Tutorial;
+	/**
+	 * Gadget Lab・ガジェットの専用Test Levelの初見チュートリアルの接続役です（Lobbyでは研究所入口の目印だけ）。
+	 * 解放・装備・Test対象の選択・試用の通知を受けて、どの説明を要求するかだけを決めます。
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Tutorial")
+	TObjectPtr<class UBoarGadgetLabTutorialComponent> GadgetLabTutorial;
 	/** 最後のキー入力がゲームパッドだったか。UIの操作表記（PlayStation式／キーボード）の切り替えにだけ使い、入力処理は変えません。 */
 	UFUNCTION(BlueprintPure, Category = "Input")
 	bool WasLastInputGamepad() const { return bLastInputGamepad; }
 
 	/** UI側（UI Only入力中のWidget）で受けた入力機器を記録します。 */
-	void NotifyInputDevice(bool bGamepad) { bLastInputGamepad = bGamepad; }
+	void NotifyInputDevice(bool bGamepad);
+	/** 入力機器が変わった通知（変わったときだけ）。 */
+	FOnBoarInputDeviceChanged OnInputDeviceChanged;
+	/** 施設のInteractが受理された通知（Menuを開いた・遷移を始めた）。押しただけ・拒否された操作では通知しません。 */
+	FSimpleMulticastDelegate OnFacilityInteractionAccepted;
+	/**
+	 * 操作の表記に使うMapping Contextを、有効なもの→優先度の高いものの順に返します。
+	 * Pause中に外れているGameplay用Contextも含めるので、Pause中でも通常操作の説明に使えます。
+	 */
+	void GetInputDisplayContexts(TArray<const UInputMappingContext*>& OutContexts) const;
+	/** Stage進行・到着演出などによるGameplay入力の停止中か（Menuによる停止は含みません）。 */
+	bool IsGameplayInputBlocked() const { return bGameplayInputBlocked; }
+	/** Level遷移を要求済みか。 */
+	bool IsLevelTransitionRequested() const { return bLevelTransitionRequested; }
 	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
+	/** 押下済みキーを捨てたら、ガジェットの使用ボタンは新しく押すまで使用を開始しません。 */
+	virtual void FlushPressedKeys() override;
 	/** 勝利演出中に通常HUDを隠します。 */
 	void SetPlayerHUDHidden(bool bHideHUD);
 	/** GameOver演出中に通常HUDをフェードアウトします（1で元に戻ります）。 */
@@ -95,8 +141,19 @@ public:
 	void HandleStageInitializationFailed(const FText& Reason);
 	/** Lobby復帰先の判定です。設定済みのLobbyLevelを優先し、未設定なら実在するDefaultMapだけを返します。どちらも無効なら空です。 */
 	static TSoftObjectPtr<UWorld> ResolveLobbyLevel(const TSoftObjectPtr<UWorld>& Configured, const FSoftObjectPath& DefaultMap);
+	/**
+	 * 生成するHUDのClassを選びます。ガジェット試用の施設（試用装備あり）ではGadgetTestHUDClassを、それ以外はPlayerHUDClassを使います。
+	 * GadgetTestHUDClassが未設定なら、試用の施設でもPlayerHUDClassのままです。
+	 */
+	static TSubclassOf<UBoarHUDWidget> SelectHUDWidgetClass(const AGameModeBase* GameMode,
+		TSubclassOf<UBoarHUDWidget> PlayerHUDClass, TSubclassOf<UBoarHUDWidget> GadgetTestHUDClass);
 	/** このControllerのLobby復帰先です。LobbyLevel未設定ならGameDefaultMapを使い、設定不足をErrorで1回だけ報告します。 */
 	TSoftObjectPtr<UWorld> GetLobbyLevel() const;
+	/**
+	 * 今いるWorldがLobbyか（設定済みのLobbyLevelと同じLevelか）です。Stage・図鑑・ガジェット試用の施設では常にfalseです。
+	 * LobbyのGameModeは施設用のGameMode（ABoarFacilityGameMode）ではないため、GameModeの型でLobbyを見分けないでください。
+	 */
+	bool IsInLobbyLevel() const;
 	/** このControllerが操作するPlayerのジャンプ回数の上限です（0は制限なし）。 */
 	int32 GetMaxJumpCountLimit() const { return MaxJumpCountLimit; }
 	/** GameOverまたは初期化失敗から、現在のLevelを読み直して再挑戦する。 */
@@ -166,6 +223,19 @@ private:
 	friend class UBoarUIFlowComponent;
 	friend class FCaptureCameraInputLockTest;
 	friend class FBoarFacilityInteractionTest;
+	friend class FBoarControlsMenuFlowTest;
+	friend class FBoarStage01TutorialTest;
+	friend class FBoarLobbyDetectionTest;
+	friend class FBoarRadarHoldLifecycleTest;
+
+	/**
+	 * 押下済みキーを捨てた（Pause・Tutorial停止・入力停止からの復帰、Level開始など）後、ガジェットの使用ボタンが
+	 * 新しく押される（または一度離される）までガジェット使用を開始しないためのフラグです。
+	 * Gamepadのボタンは押し続けるとRepeat入力で押下状態へ戻るため、押しっぱなしのまま復帰した入力を新規押下と区別します。
+	 */
+	bool bGadgetPressNeedsRelease = false;
+	/** KeyがIA_Gadgetに割り当てられているか（現在のMapping）。 */
+	bool IsGadgetKey(const FKey& Key) const;
 
 	/** 画面遷移とメニューの入力モードを担当するコンポーネント。 */
 	UPROPERTY(Transient)
@@ -206,6 +276,10 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "UI")
 	TSubclassOf<UBoarSettingsWidget> SettingsWidgetClass;
 
+	/** 設定画面から開く操作一覧（Titleと同じWBP_Controls_CRT）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "UI")
+	TSubclassOf<class UBoarControlsWidget> ControlsWidgetClass;
+
 	/** ガジェット装備を編集するWidgetクラス。 */
 	UPROPERTY(EditDefaultsOnly, Category = "UI")
 	TSubclassOf<UBoarLoadoutWidget> LoadoutWidgetClass;
@@ -225,6 +299,13 @@ private:
 	/** ゲームプレイ中に常時表示するHUD Widget Blueprintクラスです。 */
 	UPROPERTY(EditDefaultsOnly, Category = "UI")
 	TSubclassOf<UBoarHUDWidget> PlayerHUDWidgetClass;
+
+	/**
+	 * ガジェット試用の施設で使うHUD Widget Blueprintクラスです。試用中の装備をステージと同じ4方向の装備HUDで見せるために、
+	 * 施設用のHUD（PlayerHUDWidgetClass）の代わりに使います。未設定ならPlayerHUDWidgetClassを使います。
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "UI")
+	TSubclassOf<UBoarHUDWidget> GadgetTestHUDWidgetClass;
 
 	/** ローカルControllerにHUDを一度だけ生成し、初期値の反映とイベント購読を行います（実体はHUDPresenter）。 */
 	void CreatePlayerHUD();

@@ -1,12 +1,12 @@
 """In-place patch of the stage level (keeps every manual edit): swap pack meshes that lack simple collision for the
 Reused copies with collision (same transform), make sure those components block, rebuild navigation, save.
-Full editor, ticked. Usage: ... -ExecutePythonScript=<this> [-S01Level=/Game/Level/L_Stage01] -S01Quit"""
+Full editor, ticked. Usage: ... -ExecutePythonScript=<this> [-S01Level=/Game/REBoarGetch/Levels/Stage01/L_Stage01] -S01Quit"""
 import os, sys, time, traceback, unreal
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import s01r_dressing as D
 
 args = unreal.SystemLibrary.get_command_line()
-LEVEL = next((t.split('=', 1)[1] for t in args.split() if t.startswith('-S01Level=')), '/Game/Level/L_Stage01')
+LEVEL = next((t.split('=', 1)[1] for t in args.split() if t.startswith('-S01Level=')), '/Game/REBoarGetch/Levels/Stage01/L_Stage01')
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 ues = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)

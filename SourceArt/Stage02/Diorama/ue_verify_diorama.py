@@ -9,11 +9,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(HERE), 'Logs', 'ue_verify_diorama.json')
 R = {'checks': {}}
 C = R['checks']
-ASSETS = ['/Game/UI/StagePreview/BP_Stage02_Diorama', '/Game/UI/StagePreview/BP_Stage01_Diorama',
-          '/Game/UI/StagePreview/M_Preview_VertexColor', '/Game/UI/StagePreview/Meshes/SM_S02_Diorama_Island',
-          '/Game/UI/StagePreview/Meshes/SM_S02_Diorama_Props', '/Game/UI/StagePreview/Meshes/SM_S01_Diorama_Island', '/Game/UI/StagePreview/Meshes/SM_S01_Diorama_Props',
-          '/Game/DataAssets/StageConfig/DA_Stage02StageConfig', '/Game/DataAssets/StageConfig/DA_TestStageConfig',
-          '/Game/BP/Lobby/BP_StageEntrance_Stage01', '/Game/BP/Widget/WBP_LobbyStageSelect']
+ASSETS = ['/Game/REBoarGetch/UI/StagePreview/BP_Stage02_Diorama', '/Game/REBoarGetch/UI/StagePreview/BP_Stage01_Diorama',
+          '/Game/REBoarGetch/UI/StagePreview/M_Preview_VertexColor', '/Game/REBoarGetch/UI/StagePreview/Meshes/SM_S02_Diorama_Island',
+          '/Game/REBoarGetch/UI/StagePreview/Meshes/SM_S02_Diorama_Props', '/Game/REBoarGetch/UI/StagePreview/Meshes/SM_S01_Diorama_Island', '/Game/REBoarGetch/UI/StagePreview/Meshes/SM_S01_Diorama_Props',
+          '/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage02StageConfig', '/Game/REBoarGetch/DataAssets/StageConfig/DA_TestStageConfig',
+          '/Game/REBoarGetch/BP/Lobby/BP_StageEntrance_Stage01', '/Game/REBoarGetch/BP/Widget/WBP_LobbyStageSelect']
 
 
 def parts_of(path):
@@ -34,8 +34,8 @@ try:
     reg = unreal.AssetRegistryHelpers.get_asset_registry()
     # plugin content is not in the commandlet's registry until scanned (else soft refs into it look missing)
     reg.scan_paths_synchronous(['/ActionCameraFramework', '/RetroRender'], True)
-    s2 = unreal.load_asset('/Game/DataAssets/StageConfig/DA_Stage02StageConfig')
-    s1 = unreal.load_asset('/Game/DataAssets/StageConfig/DA_TestStageConfig')
+    s2 = unreal.load_asset('/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage02StageConfig')
+    s1 = unreal.load_asset('/Game/REBoarGetch/DataAssets/StageConfig/DA_TestStageConfig')
     C['stage02_id'] = str(s2.get_editor_property('stage_id'))
     C['stage02_name'] = str(s2.get_editor_property('display_name'))
     C['stage02_level'] = s2.get_editor_property('level').get_path_name() if s2.get_editor_property('level') else None
@@ -44,23 +44,23 @@ try:
     C['stage02_preview'] = s2.get_editor_property('preview_actor_class').get_path_name()
     C['stage01_preview'] = s1.get_editor_property('preview_actor_class').get_path_name()
     C['stage01_level'] = s1.get_editor_property('level').get_path_name()
-    gi = unreal.get_default_object(unreal.load_asset('/Game/BP/Core/BP_BoarGameInstance').generated_class())
+    gi = unreal.get_default_object(unreal.load_asset('/Game/REBoarGetch/BP/Core/BP_BoarGameInstance').generated_class())
     C['gi_catalog'] = [x.get_path_name() for x in gi.get_editor_property('stage_catalog') if x]
-    ent = unreal.get_default_object(unreal.load_asset('/Game/BP/Lobby/BP_StageEntrance_Stage01').generated_class())
+    ent = unreal.get_default_object(unreal.load_asset('/Game/REBoarGetch/BP/Lobby/BP_StageEntrance_Stage01').generated_class())
     C['entrance_bp_catalog'] = [x.get_path_name() for x in ent.get_editor_property('stage_catalog') if x]
     C['entrance_bp_config'] = ent.get_editor_property('stage_config').get_path_name()
-    C['s2_parts'], C['s2_camera'] = parts_of('/Game/UI/StagePreview/BP_Stage02_Diorama')
-    s1parts, C['s1_camera'] = parts_of('/Game/UI/StagePreview/BP_Stage01_Diorama')
+    C['s2_parts'], C['s2_camera'] = parts_of('/Game/REBoarGetch/UI/StagePreview/BP_Stage02_Diorama')
+    s1parts, C['s1_camera'] = parts_of('/Game/REBoarGetch/UI/StagePreview/BP_Stage01_Diorama')
     C['s1_part_count'] = len(s1parts)
     C['s1_last_part'] = s1parts[-1]
     sms = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.EditorStaticMeshLibrary
     for n in ('SM_S02_Diorama_Island', 'SM_S02_Diorama_Props', 'SM_S01_Diorama_Island', 'SM_S01_Diorama_Props'):
-        sm = unreal.load_asset('/Game/UI/StagePreview/Meshes/' + n)
+        sm = unreal.load_asset('/Game/REBoarGetch/UI/StagePreview/Meshes/' + n)
         C['nanite_' + n] = sm.get_editor_property('nanite_settings').get_editor_property('enabled')
         C['mat_' + n] = sm.get_material(0).get_name()
     # BP compile status
-    for p in ('/Game/UI/StagePreview/BP_Stage02_Diorama', '/Game/UI/StagePreview/BP_Stage01_Diorama',
-              '/Game/BP/Lobby/BP_StageEntrance_Stage01', '/Game/BP/Widget/WBP_LobbyStageSelect'):
+    for p in ('/Game/REBoarGetch/UI/StagePreview/BP_Stage02_Diorama', '/Game/REBoarGetch/UI/StagePreview/BP_Stage01_Diorama',
+              '/Game/REBoarGetch/BP/Lobby/BP_StageEntrance_Stage01', '/Game/REBoarGetch/BP/Widget/WBP_LobbyStageSelect'):
         bp = unreal.load_asset(p)
         unreal.BlueprintEditorLibrary.compile_blueprint(bp)
         C['compile_' + p.rsplit('/', 1)[1]] = str(bp.get_editor_property('status'))
@@ -73,14 +73,14 @@ try:
     C['validation'] = str(res)
     # referencers / dependencies of the new assets
     opt = unreal.AssetRegistryDependencyOptions()
-    C['deps_BP_Stage02_Diorama'] = [str(d) for d in reg.get_dependencies('/Game/UI/StagePreview/BP_Stage02_Diorama', opt) or []]
-    C['refs_BP_Stage02_Diorama'] = [str(d) for d in reg.get_referencers('/Game/UI/StagePreview/BP_Stage02_Diorama', opt) or []]
-    C['refs_DA_Stage02'] = [str(d) for d in reg.get_referencers('/Game/DataAssets/StageConfig/DA_Stage02StageConfig', opt) or []]
-    C['pedestal_asset_exists'] = unreal.EditorAssetLibrary.does_asset_exist('/Game/UI/StagePreview/Meshes/SM_StageDiorama_Pedestal')
+    C['deps_BP_Stage02_Diorama'] = [str(d) for d in reg.get_dependencies('/Game/REBoarGetch/UI/StagePreview/BP_Stage02_Diorama', opt) or []]
+    C['refs_BP_Stage02_Diorama'] = [str(d) for d in reg.get_referencers('/Game/REBoarGetch/UI/StagePreview/BP_Stage02_Diorama', opt) or []]
+    C['refs_DA_Stage02'] = [str(d) for d in reg.get_referencers('/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage02StageConfig', opt) or []]
+    C['pedestal_asset_exists'] = unreal.EditorAssetLibrary.does_asset_exist('/Game/REBoarGetch/UI/StagePreview/Meshes/SM_StageDiorama_Pedestal')
     # L_Lobby entrance instance (inherits the BP catalog?)
-    unreal.EditorLoadingAndSavingUtils.load_map('/Game/Level/L_Lobby')
+    unreal.EditorLoadingAndSavingUtils.load_map('/Game/REBoarGetch/Levels/Unused/L_Lobby')
     world = unreal.EditorLevelLibrary.get_editor_world()
-    assert world.get_path_name().startswith('/Game/Level/L_Lobby')
+    assert world.get_path_name().startswith('/Game/REBoarGetch/Levels/Unused/L_Lobby')
     C['lobby_entrances'] = [{'name': a.get_name(), 'catalog': [x.get_path_name() for x in a.get_editor_property('stage_catalog') if x]}
                             for a in unreal.GameplayStatics.get_all_actors_of_class(world, unreal.StageEntrance)]
     R['status'] = 'COMPLETE'

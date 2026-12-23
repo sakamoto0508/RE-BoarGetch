@@ -13,6 +13,9 @@
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "BoarGameInstance.h"
+#include "BoarSaveGame.h"
+#include "Tutorial/BoarTutorialComponent.h"
+#include "Tutorial/BoarTutorialPresenterComponent.h"
 #include "Gadget/GadgetComponent.h"
 #include "Capture/CapturePresentationComponent.h"
 #include "Presentation/StageFlow/StageClearPresentationComponent.h"
@@ -65,6 +68,28 @@ void ABoarGameMode::SnapshotHousedBoars()
 	Ids.Sort([](const FName A, const FName B) { return A.LexicalLess(B); });
 	StageRunData.HousedBoarUniqueIds = MoveTemp(Ids);
 	StageRunData.bHousedSnapshotTaken = true;
+}
+
+void ABoarGameMode::ConfirmFirstClearReward()
+{
+	// Clear確定前（未凍結）の1回だけ。保存の再試行では呼ばないため、同じRunへ二重に付与しない。
+	if (StageState != EBoarStageState::Cleared || StageRunData.bResultFrozen || !StageRunData.FirstClearRewardCoinId.IsNone())
+		return;
+
+	const FName RewardId = StageConfig ? StageConfig->FirstClearRewardSpecialCoinId : NAME_None;
+	if (RewardId.IsNone())
+		return;
+
+	const UBoarGameInstance* Instance = GetGameInstance<UBoarGameInstance>();
+	const UBoarSaveGame* Progress = Instance ? Instance->GetProgress() : nullptr;
+	// 進行が読めない場合は判定できない。保存もできないため報酬は付与せず、Clear結果は既存の保存失敗の流れに任せる。
+	// Clear済みStageでも報酬IDが未取得なら付与する（報酬導入前にClearした旧セーブの救済）。
+	if (!Progress || !Progress->CanGrantFirstClearReward(RewardId))
+		return;
+
+	StageRunData.SpecialCoinIds.AddUnique(RewardId);
+	StageRunData.FirstClearRewardCoinId = RewardId;
+	UE_LOG(LogREBoarGetch, Log, TEXT("[Stage] 初回Clear報酬 %s をClear結果へ追加しました。"), *RewardId.ToString());
 }
 
 bool ABoarGameMode::ConfirmCapture(ABoarBase* Boar)
@@ -121,7 +146,7 @@ void ABoarGameMode::BeginCaptureResolution(ABoarBase* Boar, bool bStartsNewCaptu
 	if (!World)
 		return;
 
-	ABoarGameMode* Mode = World->GetAuthGameMode<ABoarGameMode>();
+	IBoarCaptureConfirmationOwner* Mode = IBoarCaptureConfirmationOwner::Find(World);
 	if (UCapturePresentationComponent* Presentation = FindCapturePresentation(World);
 		Presentation && Presentation->PresentCapturedBoar(Boar, bStartsNewCaptureUse))
 	{
@@ -132,7 +157,7 @@ void ABoarGameMode::BeginCaptureResolution(ABoarBase* Boar, bool bStartsNewCaptu
 	}
 
 	if (Mode)
-		Mode->HandleBoarCaptured(Boar, bStartsNewCaptureUse);
+		Mode->ConfirmCaptureWithoutPresentation(Boar, bStartsNewCaptureUse);
 }
 
 TArray<ABoarBase*> ABoarGameMode::CompletePendingCaptures(const TArray<TWeakObjectPtr<ABoarBase>>& Boars)
@@ -414,18 +439,27 @@ void ABoarGameMode::ResolveStageEnd()
 	PendingCapturedBoars.Reset();
 	SetStageActorsStopped(true);
 
+	// Clear・GameOverの確定前に受け付けた説明を、終了演出・Result・GameOver画面へ持ち込まない（中断なので確認済みにはしない）。
+	if (auto* PC = Cast<ABoarPlayerController>(GetWorld()->GetFirstPlayerController()))
+		if (PC->Tutorial)
+			PC->Tutorial->CancelAll(EBoarTutorialEndReason::StageEnded);
+
 	if (StageState == EBoarStageState::Cleared)
 	{
 		// 収容数とClear判定に使ったCageの状態から、登録対象を保存より先に確定する。
 		SnapshotHousedBoars();
+		// 初回Clear報酬はNEW判定・保存（RetryClearSave内のFreezeRunResult）より先に確定し、探索用コインと同じ保存に含める。
+		ConfirmFirstClearReward();
 		RetryClearSave();
 		OnStageCleared();
 
 		// 勝利演出はClear専用です。完了時にComponentがCompleteStageEndPresentationを呼びます。
+		// 確定済みの報酬IDを渡し、演出側で保存後のSaveDataから報酬を再判定させません。
 		// BP側で独自演出を待つ設定（bWaitForStageEndPresentation）の場合はそちらを優先します。
 		if (bUseStageClearPresentation && !bWaitForStageEndPresentation)
 			if (auto* PC = Cast<ABoarPlayerController>(GetWorld()->GetFirstPlayerController()))
-				if (PC->StageClearPresentation && PC->StageClearPresentation->StartPresentation())
+				if (PC->StageClearPresentation
+					&& PC->StageClearPresentation->StartPresentation(StageRunData.FirstClearRewardCoinId))
 					return;
 	}
 	else
@@ -487,6 +521,11 @@ void ABoarGameMode::CompleteStageIntroduction()
 	StartStageBGM();
 	UE_LOG(LogREBoarGetch, Log, TEXT("[StageInit] プレイ中: ステージ進行を有効化"));
 	RefreshHousedBoarCount();
+
+	// 開始演出（Skip・Retry・演出なしの即時開始を含む）の間に表示待ちになった説明を、Playingになった時点で出す。
+	if (auto* PC = Cast<ABoarPlayerController>(GetWorld()->GetFirstPlayerController()))
+		if (PC->TutorialPresenter)
+			PC->TutorialPresenter->HandleGameplayStateChanged();
 }
 
 void ABoarGameMode::StartStageBGM()
@@ -597,6 +636,8 @@ bool ABoarGameMode::RecordSpecialCoin(FName CoinId)
 		return false;
 
 	StageRunData.SpecialCoinIds.Add(CoinId);
+	// 今回の挑戦で取得が成立した通知（未保存。永続化はClear保存で行う）。
+	OnSpecialCoinRecorded.Broadcast(CoinId);
 	return true;
 }
 

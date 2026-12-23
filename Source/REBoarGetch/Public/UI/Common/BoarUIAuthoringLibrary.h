@@ -4,6 +4,7 @@
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "Components/Widget.h"
 #include "UI/CRT/BoarCRTSettings.h"
+#include "Tutorial/BoarTutorialTypes.h"
 #include "BoarUIAuthoringLibrary.generated.h"
 
 class UWidgetBlueprint;
@@ -63,6 +64,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
 	static bool InitializeVerificationResult(UUserWidget* ResultWidget, FName StageId, const TArray<FName>& NewBoarUniqueIds,
 		int32 SpecialCoinCount, int32 HousedCount, int32 TargetCount, float ClearTimeSeconds);
+
+	/**
+	 * 検証用：指定したカメラから見た位置に目的地マーカーを出します（オフスクリーン撮影専用）。Widgetはマーカー自体か、それを含むHUDです。
+	 * 置き方の計算はゲームと同じものを使い、投影だけを水平画角から求めます。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool ShowVerificationDestinationMarker(UUserWidget* Widget, const FText& Label, FVector Target, FVector ViewLocation,
+		FRotator ViewRotation, float HorizontalFOV, FVector2D ViewSize);
 
 	/**
 	 * 検証用：Editor Worldへ、指定した個体だけを捕獲済みにした仮の進行データを持つGameInstanceを一時的に設定します。
@@ -196,6 +205,102 @@ public:
 	/** 検証用：PlayCRTFeedbackと同じタグ演出を再生します（画面の操作を経由せずに演出を撮影するため）。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
 	static int32 PlayVerificationFeedback(UUserWidget* Widget, FName Tag);
+
+	/** 確認用：操作一覧を表示状態にします（bGamepadは最初のタブ）。オフスクリーン撮影用です。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|UI Authoring")
+	static bool ShowVerificationControls(UUserWidget* Widget, bool bGamepad);
+
+	/** 確認用：操作一覧の終了演出を始めます（撮影で出現から終了までを連続で描くため）。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|UI Authoring")
+	static bool DismissVerificationControls(UUserWidget* Widget);
+
+	/**
+	 * 確認用：Widgetの中の部品の有効・無効を切り替えます。Editorの撮影ではGameInstanceが無く、
+	 * 設定値を持たない行（Tutorial ON/OFFなど）が無効表示になるため、実行時と同じ見た目で撮るために使います。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|UI Authoring")
+	static bool SetVerificationWidgetEnabled(UUserWidget* Widget, FName WidgetName, bool bEnabled);
+
+	/** 確認用：Widgetの中の部品の表示・非表示を切り替えます（進行データが無い撮影で、実行時に表示を切り替える欄を再現するため）。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool SetVerificationVisible(UUserWidget* Widget, FName WidgetName, bool bVisible);
+
+	/** 確認用：Widgetの中のTextBlockの文字色を変えます（実行時に状態で色を変える欄を再現するため）。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool SetVerificationTextColor(UUserWidget* Widget, FName TextName, FLinearColor Color);
+
+	/** 確認用：キー名（例 Gamepad_LeftShoulder）の表記を、ゲームと同じ表記関数で返します（PythonではFKeyを作れないため）。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static FText GetVerificationKeyLabel(FName KeyName);
+
+	/**
+	 * 検証用：装備画面（UBoarLoadoutWidget）を、仮の進行で開きます（オフスクリーン撮影専用）。
+	 * 自動テストと同じく、メモリ上だけのGameInstance（ディスクのセーブは読み書きしない）・施設のGameMode・Player Characterを
+	 * 別のWorldに用意し、PresenterとSubsystemの実際の表示データで画面を作ります。撮影後は EndVerificationLoadout を呼んでください。
+	 * @param InitialTab Labで最初に開くタブ（0 装備・1 解放・2 試用）。bLabがfalseならPauseの装備画面です。
+	 * @param LoadoutIds スロット1〜4に置くGadgetId（Noneは空き）。一時装備として置くので保存はしません。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static UUserWidget* CreateVerificationLoadout(TSubclassOf<UUserWidget> WidgetClass, TSubclassOf<UGameInstance> GameInstanceClass,
+		bool bLab, int32 InitialTab, const TArray<FName>& UnlockedIds, int32 GearChips, FName TestTarget,
+		const TArray<FName>& LoadoutIds, bool bGamepadLabels);
+
+	/**
+	 * 検証用：装備画面の一覧（Tabs・Slots・Candidates）の項目を、フォーカス中の見た目にして詳細欄へ出します。
+	 * Slate のフォーカスが無いオフスクリーン撮影で、黄色い枠と詳細欄を再現するためのものです。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool FocusVerificationLoadoutEntry(UUserWidget* Widget, FName ListName, int32 Index);
+
+	/** 検証用：CreateVerificationLoadoutで用意したWorldとGameInstanceを片付けます。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static void EndVerificationLoadout();
+
+	/**
+	 * 検証用：装備画面（CreateVerificationLoadoutで開いたもの）の持ち主で、解放演出の画面を作ります（まだ始めません）。
+	 * 先に RenderWidgetToPng で一度描いてから SeekVerificationUnlockReveal で時刻を決めて撮影してください。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static UUserWidget* CreateVerificationUnlockReveal(UUserWidget* Loadout, TSubclassOf<UUserWidget> RevealClass);
+
+	/**
+	 * 検証用：解放演出を、装備画面の表示データ（GadgetIdの候補）で始めた状態にし、Elapsed秒の見た目にします（解放・保存はしません）。
+	 * 形成のSEは鳴らしません。bGamepadで確認ボタンの表記をゲームパッドにします。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool SeekVerificationUnlockReveal(UUserWidget* Reveal, UUserWidget* Loadout, FName GadgetId, float Elapsed, bool bGamepad);
+
+	/**
+	 * 制作用：SceneCapture2Dで、Show Onlyに入れた物だけを背景透過のPNGへ書き出します（ガジェット紹介画像など）。
+	 * 色はポストプロセス後（Final Color LDR）、透明度はHDRのシーン色の「不透明度の逆」から取り、縁は透明度で割り戻します。
+	 * CaptureSize（正方形）で撮ってOutputSizeへ平均で縮小します。
+	 * FillRatio が0より大きいときは、写った物の範囲（不透明な画素の外接矩形）を中央へ寄せ、長い辺が画像のFillRatioになる大きさへ切り出します
+	 * （ガジェットごとの大きさ・余白をそろえるため）。0なら撮ったままの構図です。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Capture")
+	static bool CaptureTransparentPng(class USceneCaptureComponent2D* Capture, int32 CaptureSize, int32 OutputSize, const FString& AbsolutePngPath,
+		float FillRatio = 0.f);
+
+	/** 確認用：タイトルのオプションパネルを開いた状態にします（オフスクリーン撮影用）。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|UI Authoring")
+	static bool OpenVerificationTitleOptions(UUserWidget* Widget);
+
+	/** 確認用：Tutorialの表示の終了演出を始めます（Style 0=正常終了 1=実践成功 2=中断）。撮影で出現から終了までを連続で描くためです。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|UI Authoring")
+	static bool HideVerificationTutorial(UUserWidget* Widget, uint8 Style);
+
+	/**
+	 * 検証用：Tutorialの共通表示（UBoarTutorialWidget）へ内容を差し込んで表示状態にします（オフスクリーン撮影用）。
+	 * FocusOwnerを渡すと、Tutorial表示をFocusOwnerのRoot Canvasへ全面で重ね、FocusOwner内のFocusWidgetNameを強調します
+	 * （Menuと強調を1枚で撮影するため。撮影はFocusOwnerを描画します）。FocusWidgetNameを「一覧の名前#番号」にすると、その一覧の子を番号で指します。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool ShowVerificationTutorial(UUserWidget* Widget, uint8 Presentation, const FText& Message, const FText& InputLabel,
+		const FText& ConfirmLabel, bool bConfirmWithMouse, bool bConfirmable, bool bDimBackground, UUserWidget* FocusOwner, FName FocusWidgetName);
+
+	/** 検証用：通信（B）を、Catalogの定義の見出し・アイコン・本文のまま表示状態にします（オフスクリーン撮影用）。 */
+	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")
+	static bool ShowVerificationCommunication(UUserWidget* Widget, const FBoarTutorialDefinition& Definition);
 
 	/** 検証用：引数の無いUFUNCTION（NextStageなど）をWidgetで呼び出します。見つからなければfalse。 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|Editor|Verification")

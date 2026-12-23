@@ -1,7 +1,7 @@
 """ステージ開始演出のカメラ構図を、Editor Viewportの固定カメラで撮影します（PIEなし・Assetは保存しません）。
 
   UnrealEditor.exe REBoarGetch.uproject -ExecutePythonScript=<this> -unattended -nosplash -RenderOffscreen -Windowed
-    -ResX=1600 -ResY=900 -NoSound -IntroCapLevel=/Game/Level/L_Stage01
+    -ResX=1600 -ResY=900 -NoSound -IntroCapLevel=/Game/REBoarGetch/Levels/Stage01/L_Stage01
 
 MapのAStageIntroductionCameraRigから全景（開始・終了）と特徴的な場所（各カットの中央）を、PlayerStartから転送カメラ
 （Directorの既定値：後方460cm・右25度・高さ70cm、注視点は足元+95cm）を求めて撮ります。
@@ -16,7 +16,7 @@ import unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ARGS = unreal.SystemLibrary.get_command_line().split()
-LEVEL = next((t.split('=', 1)[1] for t in ARGS if t.startswith('-IntroCapLevel=')), '/Game/Level/L_Stage01')
+LEVEL = next((t.split('=', 1)[1] for t in ARGS if t.startswith('-IntroCapLevel=')), '/Game/REBoarGetch/Levels/Stage01/L_Stage01')
 OUT = os.path.join(ROOT, 'Screenshots', LEVEL.rsplit('/', 1)[-1]).replace('\\', '/')
 
 # Directorの転送カメラの既定値（AStageIntroductionPresentationDirectorと同じ）。

@@ -4,12 +4,12 @@
   （エディタを閉じた状態で実行。Textureは先に node SourceArt/CRTUI/build_textures.js で生成）
 
 作成するもの（既存Assetは削除・上書きしません。旧HUD WBP_PlayerHUD は比較用にそのまま残します）
-  /Game/UI/CRT/Textures/T_CRT_*             ガジェット枠・発光Mask
-  /Game/UI/CRT/M_UI_CRT_Overlay             常時の走査線・微細ノイズ（UI、Translucent）
-  /Game/UI/CRT/M_UI_CRT_SignalEffect        Retainer Box用の信号演出（RGB分離・水平Glitch）
-  /Game/UI/CRT/M_UI_CRT_Glow                選択・成功・警告の発光（UI、Additive）
-  /Game/UI/CRT/MI_UI_CRT_Overlay_Weak / _Medium、MI_UI_CRT_Glow_Focus / _Capture / _Warning
-  /Game/BP/Widget/WBP_PlayerHUD_CRT         新HUD（WBP_PlayerHUDを複製して再構成）
+  /Game/REBoarGetch/UI/CRT/Textures/T_CRT_*             ガジェット枠・発光Mask
+  /Game/REBoarGetch/UI/CRT/M_UI_CRT_Overlay             常時の走査線・微細ノイズ（UI、Translucent）
+  /Game/REBoarGetch/UI/CRT/M_UI_CRT_SignalEffect        Retainer Box用の信号演出（RGB分離・水平Glitch）
+  /Game/REBoarGetch/UI/CRT/M_UI_CRT_Glow                選択・成功・警告の発光（UI、Additive）
+  /Game/REBoarGetch/UI/CRT/MI_UI_CRT_Overlay_Weak / _Medium、MI_UI_CRT_Glow_Focus / _Capture / _Warning
+  /Game/REBoarGetch/BP/Widget/WBP_PlayerHUD_CRT         新HUD（WBP_PlayerHUDを複製して再構成）
   BP_BoarPlayerController                   PlayerHUDWidgetClass=新HUD、LegacyPlayerHUDWidgetClass=旧HUD
 結果は Saved/Verification/CRTUI/setup_result.json に書きます。
 """
@@ -24,13 +24,13 @@ import tune_overlay  # noqa: E402
 
 ROOT = pathlib.Path(unreal.Paths.project_dir()).resolve()
 SRC = ROOT / 'SourceArt/CRTUI'
-DST = '/Game/UI/CRT'
+DST = '/Game/REBoarGetch/UI/CRT'
 TEX_DST = DST + '/Textures'
-OLD_HUD = '/Game/BP/Widget/WBP_PlayerHUD'
-NEW_HUD = '/Game/BP/Widget/WBP_PlayerHUD_CRT'
-PC_BP = '/Game/BP/Player/BP_BoarPlayerController'
-DELA = '/Game/UI/Fonts/DelaGothicOne_Font'
-MPLUS = '/Game/UI/Fonts/MPLUS1p_Font'
+OLD_HUD = '/Game/REBoarGetch/BP/Widget/WBP_PlayerHUD'
+NEW_HUD = '/Game/REBoarGetch/BP/Widget/WBP_PlayerHUD_CRT'
+PC_BP = '/Game/REBoarGetch/BP/Player/BP_BoarPlayerController'
+DELA = '/Game/REBoarGetch/UI/Fonts/DelaGothicOne_Font'
+MPLUS = '/Game/REBoarGetch/UI/Fonts/MPLUS1p_Font'
 WHITE = '/Engine/EngineResources/WhiteSquareTexture'
 
 E = unreal.EditorAssetLibrary
@@ -142,24 +142,33 @@ def build_custom_material(name, hlsl, blend, scalars, vectors, textures, output,
     return mat
 
 
-def build_materials():
+def build_overlay_and_effect():
+    """常時の質感（Overlay）と信号演出（SignalEffect）のMaterialを作り直します。apply_crt_polish.py からも使います。"""
     overlay = build_custom_material(
         'M_UI_CRT_Overlay', 'CRTOverlay.hlsl', unreal.BlendMode.BLEND_TRANSLUCENT,
-        scalars=[('ScanlineIntensity', 0.12), ('ScanlinePeriod', 3.0), ('ScanlineSpeed', 0.0),
+        scalars=[('ScanlineIntensity', 0.12), ('ScanlinePeriod', 3.0), ('ScanlineWidth', 0.4), ('ScanlineGlow', 0.0), ('ScanlineSpeed', 0.0),
                  ('NoiseIntensity', 0.04), ('NoiseScale', 2.0), ('NoiseSpeed', 24.0),
-                 ('RollIntensity', 0.03), ('RollSpeed', 0.12), ('FlickerIntensity', 0.0),
+                 ('RollIntensity', 0.03), ('RollDarkness', 1.0), ('RollWidth', 0.2), ('RollSpeed', 0.2), ('FlickerIntensity', 0.0),
+                 ('LineNoiseIntensity', 0.5), ('LineNoiseInterval', 2.0), ('LineNoiseDuration', 0.28), ('LineNoiseLength', 0.7),
+                 ('LineNoiseThickness', 3.0), ('LineNoiseCount', 5.0), ('LineNoiseScale', 1.0),
                  ('Signal', 0.0), ('EffectOpacity', 1.0)],
-        vectors=[('NoiseColor', (0.72, 0.95, 1.0, 1.0))],
+        vectors=[('NoiseColor', (0.72, 0.95, 1.0, 1.0)), ('LineNoiseColor', (0.25, 0.85, 1.0, 1.0)),
+                 ('LineNoiseDarkColor', (0.0, 0.02, 0.10, 1.0)), ('RetainAnchor', (0.0, 0.0, 0.0, 0.0))],
         textures=[('Mask', WHITE)],
         output='float4',
         extra_inputs=[('Time', unreal.MaterialExpressionTime), ('ViewSize', unreal.MaterialExpressionViewSize)])
     effect = build_custom_material(
         'M_UI_CRT_SignalEffect', 'CRTSignalEffect.hlsl', unreal.BlendMode.BLEND_TRANSLUCENT,
-        scalars=[('RGBSplitIntensity', 0.0), ('GlitchIntensity', 0.0), ('GlitchAmount', 0.0),
+        scalars=[('RGBSplitIntensity', 0.0), ('BaseSplitRatio', 0.6), ('GlitchIntensity', 0.0), ('GlitchAmount', 0.0), ('GlitchLineHeight', 7.0),
                  ('NoiseIntensity', 0.0), ('FlickerIntensity', 0.0), ('Seed', 0.0)],
         vectors=[('WidgetSize', (400.0, 100.0, 0.0, 0.0))],
         textures=[('Texture', WHITE)],
         output='float4')
+    return overlay, effect
+
+
+def build_materials():
+    overlay, effect = build_overlay_and_effect()
     glow = build_custom_material(
         'M_UI_CRT_Glow', 'CRTGlow.hlsl', unreal.BlendMode.BLEND_ADDITIVE,
         scalars=[('Pulse', 0.0), ('PulseProgress', 1.0), ('GlowIntensity', 1.0), ('SweepWidth', 0.12),
@@ -365,14 +374,15 @@ def main():
     wire_controller()
 
 
-try:
-    main()
-except Exception as e:
-    import traceback
-    OUT['errors'].append(traceback.format_exc())
-    unreal.log_error(str(e))
-finally:
-    out = ROOT / 'Saved/Verification/CRTUI/setup_result.json'
-    os.makedirs(out.parent, exist_ok=True)
-    out.write_text(json.dumps(OUT, ensure_ascii=False, indent=1), encoding='utf-8')
-    unreal.log_warning('[CRTSetup] COMPLETE errors=%d' % len(OUT['errors']))
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception as e:
+        import traceback
+        OUT['errors'].append(traceback.format_exc())
+        unreal.log_error(str(e))
+    finally:
+        out = ROOT / 'Saved/Verification/CRTUI/setup_result.json'
+        os.makedirs(out.parent, exist_ok=True)
+        out.write_text(json.dumps(OUT, ensure_ascii=False, indent=1), encoding='utf-8')
+        unreal.log_warning('[CRTSetup] COMPLETE errors=%d' % len(OUT['errors']))

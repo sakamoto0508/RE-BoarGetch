@@ -1,5 +1,5 @@
 """Jump practice course on L_Lobby_Redesign (headless; run with the editor closed). Re-runnable. L_Lobby is never opened.
-1. Import FBX/SM_HubPractice_* -> /Game/Lobby/Meshes/HubPractice. The four blocks carry a UCX box (imported with
+1. Import FBX/SM_HubPractice_* -> /Game/REBoarGetch/Levels/Lobby/Meshes/HubPractice. The four blocks carry a UCX box (imported with
    collision on, verified through body_setup.agg_geom); the start mat has no collision.
 2. Place the course between the Archive portal and the stage gate (the old 04_Practice blocks are hidden, have no
    collision and overlap the Archive portal, so they stay as they are):
@@ -12,8 +12,8 @@ Writes Logs/ue_apply_practice.json."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_Lobby_Redesign'
-MESH_DIR, MAT_DIR = '/Game/Lobby/Meshes/HubPractice', '/Game/Lobby/Materials/HubGate'
+LEVEL = '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'
+MESH_DIR, MAT_DIR = '/Game/REBoarGetch/Levels/Lobby/Meshes/HubPractice', '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate'
 COURSE = [  # label, mesh, (x, y), collision
     ('HubPractice_StartMat', 'SM_HubPractice_StartMat', (600, 820), False),
     ('HubPractice_Step1', 'SM_HubPractice_Step1', (760, 840), True),

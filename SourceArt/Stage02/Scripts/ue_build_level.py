@@ -1,4 +1,4 @@
-"""Rebuild /Game/Level/L_Stage02 (AKI-174 Phase A redesign) in the full editor (ticked, real nav build).
+"""Rebuild /Game/REBoarGetch/Levels/Stage02/L_Stage02 (AKI-174 Phase A redesign) in the full editor (ticked, real nav build).
 UnrealEditor.exe <uproject> /Engine/Maps/Entry -ExecutePythonScript=<this> -RenderOffscreen ... [-S02Quit]
 
 Keeps the lighting/sky, PlayerStart, BP_Cage, NavMeshBoundsVolume, RecastNavMesh and WorldSettings (GameMode
@@ -13,7 +13,7 @@ import importlib, s02_layout, s02_dressing
 importlib.reload(s02_layout); importlib.reload(s02_dressing)
 import s02_dressing as D
 
-DST = '/Game/Level/L_Stage02'
+DST = '/Game/REBoarGetch/Levels/Stage02/L_Stage02'
 ROOT = os.path.dirname(HERE)
 args = unreal.SystemLibrary.get_command_line()
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)

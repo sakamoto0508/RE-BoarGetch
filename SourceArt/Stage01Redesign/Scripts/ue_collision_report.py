@@ -1,7 +1,7 @@
 """Read-only: per mesh, the asset's default collision vs the placed components' collision in the redesign level."""
 import collections, unreal
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
-assert les.load_level('/Game/Level/L_Stage01')
+assert les.load_level('/Game/REBoarGetch/Levels/Stage01/L_Stage01')
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 rows = collections.defaultdict(collections.Counter)
 asset = {}

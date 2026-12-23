@@ -85,3 +85,13 @@ void UBoarPauseWidget::LeaveStage()
 	if (auto* PC = Cast<ABoarPlayerController>(GetOwningPlayer()))
 		PC->LeaveStageFromPause();
 }
+
+UWidget* UBoarPauseWidget::GetLoadoutButton() const
+{
+	return LoadoutButton;
+}
+
+UWidget* UBoarPauseWidget::GetSettingsButton() const
+{
+	return SettingsButton;
+}

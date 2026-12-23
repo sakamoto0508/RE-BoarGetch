@@ -1,6 +1,6 @@
 """Lobby prop pass on L_Lobby_Redesign (headless; run with the editor closed). Re-runnable. L_Lobby is never opened.
 1. Reimport the rebuilt props (FBX from build_props.py): SM_HubProp_WallConsole / CRTTerminal / PowerUnit / Locker and
-   the new SM_HubProp_Bollard -> /Game/Lobby/Meshes (existing placements pick the new meshes up).
+   the new SM_HubProp_Bollard -> /Game/REBoarGetch/Levels/Lobby/Meshes (existing placements pick the new meshes up).
 2. Boundary bollards (Port_BoundaryBollard_* / Port_BoundaryCap_*): hidden, collision kept, so the walkable area is
    unchanged; a HubProp_Bollard conduit post (no collision) stands in each one's place.
 3. The old primitive parapet caps (LobbyArt_WallCap*) are removed from this level: the wall kit's skirting has its own
@@ -14,8 +14,8 @@ Writes Logs/ue_apply_props.json."""
 import os, json, math, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_Lobby_Redesign'
-MESH_DIR, MAT_DIR = '/Game/Lobby/Meshes', '/Game/Lobby/Materials/HubGate'
+LEVEL = '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'
+MESH_DIR, MAT_DIR = '/Game/REBoarGetch/Levels/Lobby/Meshes', '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate'
 MESHES = ['SM_HubProp_WallConsole', 'SM_HubProp_CRTTerminal', 'SM_HubProp_PowerUnit', 'SM_HubProp_Locker', 'SM_HubProp_Bollard',
           'SM_HubProp_GateStation']
 OLD_GATE_BOXES = ('LobbyArt_GateWing', 'LobbyArt_GateWindow', 'LobbyArt_GateWindowLight', 'LobbyArt_GateRoof')

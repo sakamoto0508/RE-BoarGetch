@@ -2,7 +2,7 @@ import unreal
 def cdo(path):
     c = unreal.load_class(None, path)
     return unreal.get_default_object(c)
-for p in ['/Game/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C', '/Game/BP/Boar/BP_NormalBoar.BP_NormalBoar_C']:
+for p in ['/Game/REBoarGetch/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C', '/Game/REBoarGetch/BP/Boar/BP_NormalBoar.BP_NormalBoar_C']:
     o = cdo(p)
     m = o.get_component_by_class(unreal.CharacterMovementComponent)
     cap = o.get_component_by_class(unreal.CapsuleComponent)

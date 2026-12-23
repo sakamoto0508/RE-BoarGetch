@@ -12,9 +12,25 @@ class UWidget;
 class UBoarPauseWidget;
 class UBoarLoadoutWidget;
 class UBoarSettingsWidget;
+class UBoarControlsWidget;
 class UBoarEncyclopediaWidget;
 class UBoarConfirmationWidget;
 class UBoarArchiveSelectionWidget;
+class UInputMappingContext;
+
+/**
+ * Gameplayを止めている理由です。WorldのPause（PlayerController::SetPause）はUIFlowが1つだけ持ち、理由が1つでも残る間は解除しません。
+ * 片方の画面を閉じても、もう片方の停止まで解けないようにするためです。取得していない理由は解除しません。
+ */
+enum class EBoarPauseReason : uint8
+{
+	None = 0,
+	/** 通常のPause Menu（設定・装備などの子画面を含む）。 */
+	PauseMenu = 1 << 0,
+	/** 停止型のTutorial説明。 */
+	Tutorial = 1 << 1,
+};
+ENUM_CLASS_FLAGS(EBoarPauseReason);
 
 /** ローカルメニューの生成・親子関係・フォーカス・入力切替を管理します。ステージ終了UIはControllerが担当します。 */
 UCLASS()
@@ -47,6 +63,20 @@ class REBOARGETCH_API UBoarUIFlowComponent : public UActorComponent
 	UFUNCTION()
 	void CloseSettingsMenu();
 
+	/**
+	 * 設定画面から操作一覧を開きます。設定画面は隠して残し、閉じたらReturnFocusへFocusを戻します。
+	 * Pause中ならPauseの停止理由をそのまま保ち、操作一覧のためにGameplay用Mapping Contextは有効にしません。
+	 */
+	void OpenControlsMenu(UUserWidget* ParentMenu, UWidget* ReturnFocus, bool bGamepad);
+
+	/** 操作一覧だけを閉じて設定画面へ戻します（冪等）。bImmediateなら終了演出を省きます（Level終了）。 */
+	void CloseControlsMenu(bool bImmediate = false);
+
+	UFUNCTION()
+	void HandleControlsClosed();
+
+	bool IsControlsOpen() const { return ControlsWidget != nullptr; }
+
 	void OpenPauseMenu();
 	/** 時間停止が解除された場合だけ画面と入力ロックを戻す。解除できなければ再試行用に残す。 */
 	void ResumeFromPause();
@@ -78,7 +108,63 @@ class REBOARGETCH_API UBoarUIFlowComponent : public UActorComponent
 	void CloseStageSelection(UUserWidget* Menu, bool bLevelEnding);
 	bool IsStageSelectionOpen() const { return StageSelectionMenu != nullptr; }
 
+	/** 入力・画面を持つMenu（Pause・設定・装備・図鑑・施設メニュー・確認・ステージ選択）のどれかが開いているか。 */
+	bool HasOpenMenu() const;
+	/** この理由でGameplayを止めているか。 */
+	bool HoldsPause(EBoarPauseReason Reason) const { return EnumHasAnyFlags(HeldPauseReasons, Reason); }
+	/** 停止型のTutorial説明がGameplayを止めているか。 */
+	bool IsTutorialPausing() const { return TutorialWidget != nullptr && bTutorialPauses; }
+	/**
+	 * Tutorialの表示に伴う停止・入力状態を引き受けます（Widgetの生成・表示・閉じる判断は表示側）。
+	 * bPauseGameplayなら停止理由Tutorialを取得し、Gameplay入力を止めて説明へ入力を向けます。取得できなければ何も変えずにfalse。
+	 * 非停止型では入力モード・Gameplay Mappingを変えず、ConfirmContext（確認入力）だけを高い優先度で足します。
+	 */
+	bool BeginTutorialPresentation(UUserWidget* Widget, bool bPauseGameplay, UInputMappingContext* ConfirmContext);
+	/** BeginTutorialPresentationで引き受けた状態を戻します（冪等）。自分の停止理由だけを解放し、他のMenu・Stage終了の入力状態は変えません。 */
+	void EndTutorialPresentation(UUserWidget* Widget);
+	/**
+	 * 停止型Tutorialの表示中に、停止を途切れさせずに通常Pauseを開きます（必要ならLoadoutも）。
+	 * Pause Menuの停止理由を先に取得するので、呼び出し側がこの後Tutorialを閉じてもGameplayは再開しません。
+	 */
+	bool OpenPauseMenuFromTutorial(bool bOpenLoadout);
+
   private:
+	friend class FBoarTutorialPauseTest;
+	friend class FBoarTutorialPresenterTest;
+	friend class FBoarStage01TutorialTest;
+	friend class FBoarObjectiveGuideTest;
+	friend class FBoarControlsMenuFlowTest;
+
+	/** 現在取得している停止理由。 */
+	EBoarPauseReason HeldPauseReasons = EBoarPauseReason::None;
+	/**
+	 * 停止理由を取得します。最初の理由でWorldをPauseします。UIFlow以外の停止（取得していないPause）中は重ねずにfalse。
+	 */
+	bool AcquirePause(EBoarPauseReason Reason);
+	/**
+	 * 停止理由を解放し、最後の理由ならWorldのPauseを解除します。取得していない理由なら何もしません。
+	 * 解除できなかった（別の停止が残る）とき、bKeepOnFailureなら理由を持ち続けてfalse（Pause Menuを残して再試行させる）。
+	 */
+	bool ReleasePause(EBoarPauseReason Reason, bool bKeepOnFailure);
+	/** Menuの開閉を表示側（Tutorial）へ知らせます。表示中の説明の継続・表示待ちの再開を判断させるためです。 */
+	void NotifyTutorialMenuChanged();
+	/**
+	 * 装備画面全体と、その時点で選ぶべき項目（候補一覧のガジェットごとの項目、または装備先待ちのスロット一覧）を強調対象として登録・解除します
+	 * （Pause・Gadget Labの両経路で共通）。画面側の項目が入れ替わるたびに登録し直します。
+	 */
+	void SetLoadoutFocusTargets(bool bRegister);
+	void RefreshLoadoutFocusTargets() { SetLoadoutFocusTargets(true); }
+
+	/** 表示中のTutorial（停止・入力を引き受けた画面）。表示と破棄は表示側が持ちます。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UUserWidget> TutorialWidget;
+	/** Tutorialの確認入力用に追加したMapping Context。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UInputMappingContext> TutorialConfirmContext;
+	/** 表示中のTutorialが停止型か。 */
+	bool bTutorialPauses = false;
+	/** OpenPauseMenuFromTutorialの処理中。Tutorial表示中でも通常Pauseを開いてよい唯一の経路です。 */
+	bool bTutorialHandOff = false;
 	/** Pause解除のコールバックから同じ画面を二重に閉じないための処理中フラグ。 */
 	bool bResumingPause = false;
 
@@ -104,6 +190,24 @@ class REBOARGETCH_API UBoarUIFlowComponent : public UActorComponent
 	UPROPERTY(Transient)
 	TObjectPtr<UBoarConfirmationWidget> LobbyExitConfirmation;
 
+	/** 現在開いている操作一覧。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UBoarControlsWidget> ControlsWidget;
+
+	/** 操作一覧を閉じたときに表示を復元する親画面（設定画面）。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UUserWidget> ControlsParent;
+
+	/** 操作一覧を閉じたときにフォーカスを戻すWidget。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> ControlsReturnFocus;
+
+	/** 操作一覧を閉じるときに戻す親画面の表示状態。 */
+	ESlateVisibility ControlsParentVisibility = ESlateVisibility::SelfHitTestInvisible;
+
+	/** 設定画面の「操作一覧」から開く要求。 */
+	void HandleControlsRequested(UWidget* ReturnFocus, bool bGamepad);
+
 	/** 現在開いている設定画面。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UBoarSettingsWidget> SettingsWidget;
@@ -119,6 +223,10 @@ class REBOARGETCH_API UBoarUIFlowComponent : public UActorComponent
 	/** 現在開いているガジェット編成画面。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UBoarLoadoutWidget> LoadoutWidget;
+	/** 装備画面の項目として強調対象へ登録中のもの（作り直された古い項目を確実に外すため）。 */
+	TArray<TPair<FName, TWeakObjectPtr<UWidget>>> LoadoutItemTargets;
+	/** 解放演出の表示中で、装備画面を強調対象から外しているか。 */
+	bool bLoadoutRevealHidden = false;
 
 	/** 現在開いているポーズ画面。 */
 	UPROPERTY(Transient)

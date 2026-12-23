@@ -10,6 +10,7 @@ class ABoarPlayerCharacter;
 class UBoarHUDWidget;
 class UGadgetComponent;
 class UHealthComponent;
+class USceneComponent;
 
 /**
  * ゲームプレイ中の常時表示HUDを生成し、Character・GameModeの変更通知をHUDへ中継します。
@@ -29,6 +30,12 @@ public:
 	/** 表示中のHUDの見え方です。表示中もゲーム入力を遮らないようSelfHitTestInvisibleにします。 */
 	static ESlateVisibility GetHUDVisibility(bool bHidden);
 
+	/**
+	 * 4スロットそれぞれを選べるかを、装備Componentの判定のまま並べます（要素順がスロット番号）。
+	 * 施設の試用（一時装備）では空きスロットがfalseになり、HUDはその枠を暗くします。
+	 */
+	static TArray<bool> GetGadgetSlotAvailability(const UGadgetComponent* GadgetComponent);
+
 	//-------------------------------------------------
 	// HUDの生成と表示状態
 	//-------------------------------------------------
@@ -44,6 +51,17 @@ public:
 
 	/** HUDの透明度を設定します（0〜1に収めます）。 */
 	void SetHUDOpacity(float Opacity);
+
+	/** 施設の左上の目的を差し替えます。HUDの生成前に呼ばれた場合は覚えておき、生成時に反映します。Titleが空なら元の表示へ戻します。 */
+	void SetObjective(const FText& Title, const FText& Hint);
+	/** 今示している目的の文（案内が無ければ空）。 */
+	const FText& GetObjectiveTitle() const { return ObjectiveTitle; }
+	const FText& GetObjectiveHint() const { return ObjectiveHint; }
+
+	/** 目的地マーカーを出します（Anchorがnullptrなら消す）。HUDの生成前に呼ばれた場合は覚えておき、生成時に反映します。 */
+	void SetDestinationMarker(USceneComponent* Anchor, const FText& Label);
+	/** 目的地マーカーが指している位置（案内が無ければnullptr）。 */
+	USceneComponent* GetDestinationMarkerAnchor() const { return DestinationAnchor.Get(); }
 
 	/** 表示中のHUDです（未生成ならnullptr）。 */
 	UBoarHUDWidget* GetHUDWidget() const { return HUDWidget; }
@@ -94,6 +112,14 @@ private:
 	/** スタミナ変更通知をHUDへ反映します。計算はCharacter側で完了しています。 */
 	UFUNCTION()
 	void HandleStaminaChanged(float CurrentStamina, float MaxStamina, bool bDashLocked);
+
+	/** 施設の左上の目的（空なら元の表示）。HUDの生成とどちらが先でも同じ結果にするために持ちます。 */
+	FText ObjectiveTitle;
+	FText ObjectiveHint;
+
+	/** 目的地マーカーの位置と施設名。施設の寿命は延ばさない。 */
+	TWeakObjectPtr<USceneComponent> DestinationAnchor;
+	FText DestinationLabel;
 
 	/** 現在表示中のゲームプレイHUDです。 */
 	UPROPERTY(Transient)

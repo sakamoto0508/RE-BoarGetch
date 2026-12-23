@@ -3,7 +3,7 @@ import os, json, traceback, unreal
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 rep = {}
 try:
-    bp = unreal.load_asset('/Game/BP/Cage/BP_Cage')
+    bp = unreal.load_asset('/Game/REBoarGetch/BP/Cage/BP_Cage')
     sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
     lib = unreal.SubobjectDataBlueprintFunctionLibrary
     out = []

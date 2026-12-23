@@ -1,4 +1,4 @@
-"""Build /Game/Level/L_Stage01 from a duplicate of /Game/Level/Stage1 (full editor, ticked).
+"""Build /Game/REBoarGetch/Levels/Stage01/L_Stage01 from a duplicate of /Game/REBoarGetch/Levels/Stage1 (full editor, ticked).
 UnrealEditor.exe <uproject> -ExecutePythonScript=<this> -RenderOffscreen ... [-S01Quit]
 Stage1 itself is never modified or saved. Keeps the lighting, PlayerStart, BP_Cage, BoarSpawnPoints, NavMesh actors of the copy;
 removes the old blockout/art, places s01r_dressing.placements(), invisible boundary walls, rebuilds navigation, saves the copy."""
@@ -10,8 +10,8 @@ import importlib, s01r_layout, s01r_dressing
 importlib.reload(s01r_layout); importlib.reload(s01r_dressing)
 import s01r_dressing as D
 
-SRC = '/Game/Level/Stage1'
-DST = '/Game/Level/L_Stage01'  # NOTE: rebuilding re-places every S01R actor and drops manual edits; prefer ue_patch_collision_level.py-style patches
+SRC = '/Game/REBoarGetch/Levels/Stage1'
+DST = '/Game/REBoarGetch/Levels/Stage01/L_Stage01'  # NOTE: rebuilding re-places every S01R actor and drops manual edits; prefer ue_patch_collision_level.py-style patches
 args = unreal.SystemLibrary.get_command_line()
 eal = unreal.EditorAssetLibrary
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
@@ -144,7 +144,7 @@ def run():
             a.set_actor_location(V(0, -1000, 350), False, False)
             a.set_actor_scale3d(V(38.5, 27.5, 7.0))
     # special coin candidate on the watchtower deck (not referenced by DA_TestStageConfig)
-    cls = unreal.load_class(None, '/Game/BP/Boar/BP_BoarSpawnPoint.BP_BoarSpawnPoint_C')
+    cls = unreal.load_class(None, '/Game/REBoarGetch/BP/Boar/BP_BoarSpawnPoint.BP_BoarSpawnPoint_C')
     x, y, yaw = D.SPAWN_POINTS['Stage01_CoinSpawn_001']
     coin = eas.spawn_actor_from_class(cls, V(x, y, D.height(x, y) + D.TOWER_DECK_RISE + 60), R(yaw))
     coin.set_editor_property('spawn_point_id', 'Stage01_CoinSpawn_001')

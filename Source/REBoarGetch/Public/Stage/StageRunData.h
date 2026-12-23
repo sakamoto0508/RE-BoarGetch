@@ -43,6 +43,13 @@ struct REBOARGETCH_API FStageRunData
 	UPROPERTY(BlueprintReadOnly)
 	TArray<FName> SpecialCoinIds;
 
+	/**
+	 * 今回のClear確定時に付与した初回Clear報酬の特別コインID。報酬なしならNone。
+	 * SpecialCoinIdsにも同じIDを含め、探索用コインと同じClear保存で確定します。勝利演出はこの値だけを見て降下演出を再生します。
+	 */
+	UPROPERTY(BlueprintReadOnly)
+	FName FirstClearRewardCoinId;
+
 	/** 今回の挑戦で新たに図鑑へ登録された個体IDの一覧。 */
 	UPROPERTY(BlueprintReadOnly)
 	TArray<FName> NewBoarUniqueIds;

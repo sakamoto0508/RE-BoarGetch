@@ -28,13 +28,13 @@ VFX = '/Game/REBoarGetch/Art/VFX/StageIntro'
 SRC_MATERIAL = '/Game/REBoarGetch/Art/VFX/Capture/M_CaptureDataTransfer'
 HOLOGRAM = VFX + '/M_StageIntroHologramForm'
 # 転送VFX・ホログラム・発光・SEはロビー到着と共有するDataAssetにまとめた（値の正本はDA側）。
-TRANSFER_PROFILE = '/Game/DataAssets/Presentation/DA_PlayerTransfer'
-WIDGET_DIR, WIDGET_NAME = '/Game/BP/Widget', 'WBP_StageIntroductionTitle'
-DIRECTOR_DIR, DIRECTOR_NAME = '/Game/BP/Presentation', 'BP_StageIntroductionPresentation'
-CONTROLLER = '/Game/BP/Player/BP_BoarPlayerController'
-DATA_PANEL = '/Game/UI/CRT/Textures/T_CRT_DataPanel'
-DELA = '/Game/UI/Fonts/DelaGothicOne_Font'
-MPLUS = '/Game/UI/Fonts/MPLUS1p_Font'
+TRANSFER_PROFILE = '/Game/REBoarGetch/DataAssets/Presentation/DA_PlayerTransfer'
+WIDGET_DIR, WIDGET_NAME = '/Game/REBoarGetch/BP/Widget', 'WBP_StageIntroductionTitle'
+DIRECTOR_DIR, DIRECTOR_NAME = '/Game/REBoarGetch/BP/Presentation', 'BP_StageIntroductionPresentation'
+CONTROLLER = '/Game/REBoarGetch/BP/Player/BP_BoarPlayerController'
+DATA_PANEL = '/Game/REBoarGetch/UI/CRT/Textures/T_CRT_DataPanel'
+DELA = '/Game/REBoarGetch/UI/Fonts/DelaGothicOne_Font'
+MPLUS = '/Game/REBoarGetch/UI/Fonts/MPLUS1p_Font'
 
 E, MEL = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
 TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
@@ -50,7 +50,7 @@ ALIVE_DST = ('float edge = Progress*1.12-0.06;\nfloat threshold = edge + (jitter
 # 全景：PlayerStartの背後の上空からStage全体を見下ろし、少し寄る。Stageは高さ約2100～2200cmの境界壁で囲まれているため、
 # カメラは壁の内側・壁の上端より低い位置に置く（外側からだと壁しか写らない）。特徴的な場所：実在するランドマークだけ。
 RIGS = {
-    '/Game/Level/L_Stage01': {
+    '/Game/REBoarGetch/Levels/Stage01/L_Stage01': {
         'overview': dict(start=(120, 1500, 1900), end=(120, 1150, 1600), look_start=(0, -1400, 0), look_end=(0, -1600, 100),
                          fov=(74, 68), duration=0.8),
         'landmarks': [
@@ -62,7 +62,7 @@ RIGS = {
                  fov=(58, 54), duration=0.5),
         ],
     },
-    '/Game/Level/L_Stage02': {
+    '/Game/REBoarGetch/Levels/Stage02/L_Stage02': {
         'overview': dict(start=(-3600, -700, 1950), end=(-3300, -600, 1700), look_start=(700, 0, 0), look_end=(400, 100, 100),
                          fov=(74, 68), duration=0.8),
         'landmarks': [

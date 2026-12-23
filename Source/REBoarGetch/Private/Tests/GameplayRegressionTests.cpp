@@ -32,7 +32,7 @@ bool FBoarGameplayRegressionTest::RunTest(const FString& Parameters)
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	auto* Boar = World->SpawnActor<ABoarBase>(FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
 	const auto PlayerClass = LoadClass<ABoarPlayerCharacter>(
-		nullptr, TEXT("/Game/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C"));
+		nullptr, TEXT("/Game/REBoarGetch/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C"));
 	if (!TestNotNull(TEXT("既存Player BP"), PlayerClass))
 		return false;
 
@@ -117,7 +117,7 @@ bool FBoarGameplayRegressionTest::RunTest(const FString& Parameters)
 
 	FBoarGadgetLoadoutContext Context;
 	Context.bTemporary = true;
-	Context.TestGadgetClass = LoadClass<AGadgetBase>(nullptr, TEXT("/Game/BP/Gadget/BP_NetGadget.BP_NetGadget_C"));
+	Context.TestGadgetClass = LoadClass<AGadgetBase>(nullptr, TEXT("/Game/REBoarGetch/BP/Gadget/BP_NetGadget.BP_NetGadget_C"));
 
 	if (!TestTrue(TEXT("既存装備を保存なしで準備"), Player->InitializeForPlay(Context)))
 		return false;

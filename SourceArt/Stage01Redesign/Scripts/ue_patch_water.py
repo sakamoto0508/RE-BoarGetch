@@ -13,7 +13,7 @@ importlib.reload(s01r_layout); importlib.reload(s01r_water)
 import s01r_layout as L
 import s01r_water as W
 
-DST = '/Game/Level/L_Stage01'
+DST = '/Game/REBoarGetch/Levels/Stage01/L_Stage01'
 ROOT = os.path.dirname(HERE)
 args = unreal.SystemLibrary.get_command_line()
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)

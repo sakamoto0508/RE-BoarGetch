@@ -1,0 +1,37 @@
+00:04.704  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\sakam\.thumbnails\large\blender_27916_89815c2999270bf1c5c8d4657ef9c1f7.png.png"
+00:07.672  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:07.735  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:07.782  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:07.891  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:07.922  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:07.969  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:08.016  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:08.063  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:08.110  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:08.141  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:08.188  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:08.235  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:08.282  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:08.329  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:08.375  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:08.422  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:08.454  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:08.500  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:08.547  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:08.594  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:08.641  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:08.688  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:08.735  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+00:08.782  render           | Saved: 'C:\UnrealGames\REBoarGetch\Source\REBoarGetch\NightlyWork\tmpiewpq_kq\Preview\_tile.png'
+FBX version: 7300
+FBX version: 7300
+REPORT {"anim": "A_Boar_SwordFlinch", "frames": 27, "worst_penetration_cm": -0.08, "head_min_cm": 4.59, "penetrating_parts": [], "max_stance_float_cm": 0.06, "reach_fail_frames": 0}
+
+FBX export starting... 'C:/UnrealGames/REBoarGetch/Source/REBoarGetch/NightlyWork/FBX/A_Boar_SwordFlinch.fbx'
+export finished in 0.0693 sec.
+EXPORTED C:/UnrealGames/REBoarGetch/Source/REBoarGetch/NightlyWork/FBX/A_Boar_SwordFlinch.fbx
+Info: Saved as "A_Boar_SwordFlinch.blend"
+SHEET C:/UnrealGames/REBoarGetch/Source/REBoarGetch/NightlyWork/tmpiewpq_kq/Preview/A_Boar_SwordFlinch_sheet.png
+Blender 5.2.2 LTS (hash d13f752e3b9c built 2026-09-15 01:37:04)
+
+Blender quit

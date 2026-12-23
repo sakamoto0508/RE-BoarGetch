@@ -54,9 +54,9 @@ bool FBoarStageEndErrorHandlingTest::RunTest(const FString& Parameters)
 	}
 
 	// 復帰先の判定はActorを作らずに検証する。DefaultMapは実在する既存Mapを入力として渡す（設定は書き換えない）。
-	const FSoftObjectPath Explicit(TEXT("/Game/Level/L_GadgetLab.L_GadgetLab"));
-	const FSoftObjectPath ExistingMap(TEXT("/Game/Level/L_Lobby.L_Lobby"));
-	const FSoftObjectPath MissingMap(TEXT("/Game/Level/L_DoesNotExist.L_DoesNotExist"));
+	const FSoftObjectPath Explicit(TEXT("/Game/REBoarGetch/Levels/L_GadgetLab.L_GadgetLab"));
+	const FSoftObjectPath ExistingMap(TEXT("/Game/REBoarGetch/Levels/Unused/L_Lobby.L_Lobby"));
+	const FSoftObjectPath MissingMap(TEXT("/Game/REBoarGetch/Levels/L_DoesNotExist.L_DoesNotExist"));
 	TestEqual(TEXT("設定済みLobbyLevelを優先"),
 		ABoarPlayerController::ResolveLobbyLevel(TSoftObjectPtr<UWorld>(Explicit), ExistingMap).ToSoftObjectPath(),
 		Explicit);

@@ -10,10 +10,10 @@ import math
 from s02_layout import *  # noqa: F401,F403
 from s02_layout import _hash
 
-LP = '/Game/InportAssets/LPRiverForest/Meshes/'
-FH = '/Game/InportAssets/Farm_House/Meshes/'
-RD = '/Game/InportAssets/Stage01Redesign/Meshes/'
-S2 = '/Game/Stage02/Meshes/'
+LP = '/Game/ThirdParty/LPRiverForest/Meshes/'
+FH = '/Game/ThirdParty/Farm_House/Meshes/'
+RD = '/Game/REBoarGetch/Levels/Stage01/Redesign/Meshes/'
+S2 = '/Game/REBoarGetch/Levels/Stage02/Meshes/'
 TREES = ['Trees/SM_LPTree01', 'Trees/SM_LPTree02', 'Trees/SM_LPTree03', 'Trees/SM_LPTree04', 'Trees/SM_LPTree05']
 PINES = ['Trees/SM_LPPineTree01', 'Trees/SM_LPPineTree02', 'Trees/SM_LPPineTree03']
 # pack meshes whose simple collision does not stop characters -> Stage 1's collision-fixed copies

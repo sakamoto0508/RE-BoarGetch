@@ -20,8 +20,8 @@ import unreal
 STEP = os.environ.get("PFS_STEP", "apply")
 OUT = os.path.join(unreal.Paths.project_saved_dir(), "Verification", "PlayerFootstepSurfaces_%s.json" % STEP)
 
-PM_FOLDER = "/Game/REBoarGetch/Art/Physics/Footstep"
-PLAYER_BP = "/Game/BP/Player/BP_PlayerCharacter"
+PM_FOLDER = "/Game/REBoarGetch/Physics/Footstep"
+PLAYER_BP = "/Game/REBoarGetch/BP/Player/BP_PlayerCharacter"
 
 # Surface Type numbers must match [/Script/Engine.PhysicsSettings] in Config/DefaultEngine.ini.
 SURFACES = {
@@ -35,45 +35,45 @@ SURFACES = {
 # Ground Materials found in L_Lobby_Redesign / L_Stage01 / L_Stage02. Walls, leaves and roofs keep the default footstep.
 MATERIALS = {
     "Grass": [
-        "/Game/Stage01/Ground/Materials/MI_Grass_Stage01",
-        "/Game/InportAssets/Stage01Redesign/Materials/MI_S01R_GrassLight",
+        "/Game/REBoarGetch/Levels/Stage01/Ground/Materials/MI_Grass_Stage01",
+        "/Game/REBoarGetch/Levels/Stage01/Redesign/Materials/MI_S01R_GrassLight",
     ],
     "Dirt": [
-        "/Game/Stage01/Ground/Materials/MI_Ground_Stage01_Damp",
-        "/Game/Stage01/Ground/Materials/MI_Ground_Stage01_Dry",
+        "/Game/REBoarGetch/Levels/Stage01/Ground/Materials/MI_Ground_Stage01_Damp",
+        "/Game/REBoarGetch/Levels/Stage01/Ground/Materials/MI_Ground_Stage01_Dry",
     ],
     "Rock": [
-        "/Game/Stage01/Quality/Materials/MI_S01_Nature_Cliff",
-        "/Game/Stage01/Quality/Materials/MI_S01_Quality_Stone",
-        "/Game/InportAssets/LPRiverForest/Materials/Cliffs/MI_RockCliffs",
-        "/Game/InportAssets/LPRiverForest/Materials/Rocks/MI_Rock",
+        "/Game/REBoarGetch/Levels/Stage01/Quality/Materials/MI_S01_Nature_Cliff",
+        "/Game/REBoarGetch/Levels/Stage01/Quality/Materials/MI_S01_Quality_Stone",
+        "/Game/ThirdParty/LPRiverForest/Materials/Cliffs/MI_RockCliffs",
+        "/Game/ThirdParty/LPRiverForest/Materials/Rocks/MI_Rock",
     ],
     "Wood": [
-        "/Game/InportAssets/Stage01Redesign/Materials/MI_S01R_Wood",
-        "/Game/InportAssets/Stage01Redesign/Materials/MI_S01R_WoodDark",
-        "/Game/InportAssets/Stage01Redesign/Materials/MI_S01R_WoodLight",
-        "/Game/InportAssets/LPRiverForest/Materials/Trees/MI_TreeTrunk",
-        "/Game/InportAssets/LPRiverForest/Materials/Trees/MI_PineTreeTrunk",
-        "/Game/InportAssets/LPRiverForest/Materials/Trees/MI_TreeWood",
+        "/Game/REBoarGetch/Levels/Stage01/Redesign/Materials/MI_S01R_Wood",
+        "/Game/REBoarGetch/Levels/Stage01/Redesign/Materials/MI_S01R_WoodDark",
+        "/Game/REBoarGetch/Levels/Stage01/Redesign/Materials/MI_S01R_WoodLight",
+        "/Game/ThirdParty/LPRiverForest/Materials/Trees/MI_TreeTrunk",
+        "/Game/ThirdParty/LPRiverForest/Materials/Trees/MI_PineTreeTrunk",
+        "/Game/ThirdParty/LPRiverForest/Materials/Trees/MI_TreeWood",
     ],
     "LabFloor": [
-        "/Game/Lobby/Materials/HubFloor/MI_HubFloor_Tile",
-        "/Game/Lobby/Materials/HubGate/MI_Hub_Blue",
-        "/Game/Lobby/Materials/HubGate/MI_Hub_PaleBlue",
-        "/Game/Lobby/Materials/HubGate/MI_Hub_White",
-        "/Game/Lobby/Materials/HubGate/MI_HubGate_BluePanel",
-        "/Game/Lobby/Materials/HubGate/MI_HubGate_Cyan",
-        "/Game/Lobby/Materials/HubGate/MI_HubGate_LightPanel",
-        "/Game/Lobby/Materials/HubGate/MI_HubGate_Navy",
-        "/Game/Lobby/Materials/HubGate/MI_HubGate_NeonBlue",
-        "/Game/Lobby/Materials/HubGate/MI_HubGate_PanelWhite",
-        "/Game/Lobby/Materials/HubGate/MI_HubGate_White",
-        "/Game/Lobby/Materials/HubGate/MI_HubGate_Yellow",
-        "/Game/Stage01/Quality/Materials/MI_S01_Quality_Ivory",
-        "/Game/Stage01/Quality/Materials/MI_S01_Quality_Blue",
-        "/Game/Stage01/Quality/Materials/MI_S01_Quality_Cyan",
-        "/Game/Stage01/Quality/Materials/MI_S01_Quality_Yellow",
-        "/Game/Stage01/Quality/Materials/MI_S01_Quality_Machine",
+        "/Game/REBoarGetch/Levels/Lobby/Materials/HubFloor/MI_HubFloor_Tile",
+        "/Game/REBoarGetch/Levels/Lobby/Materials/HubGate/MI_Hub_Blue",
+        "/Game/REBoarGetch/Levels/Lobby/Materials/HubGate/MI_Hub_PaleBlue",
+        "/Game/REBoarGetch/Levels/Lobby/Materials/HubGate/MI_Hub_White",
+        "/Game/REBoarGetch/Levels/Lobby/Materials/HubGate/MI_HubGate_BluePanel",
+        "/Game/REBoarGetch/Levels/Lobby/Materials/HubGate/MI_HubGate_Cyan",
+        "/Game/REBoarGetch/Levels/Lobby/Materials/HubGate/MI_HubGate_LightPanel",
+        "/Game/REBoarGetch/Levels/Lobby/Materials/HubGate/MI_HubGate_Navy",
+        "/Game/REBoarGetch/Levels/Lobby/Materials/HubGate/MI_HubGate_NeonBlue",
+        "/Game/REBoarGetch/Levels/Lobby/Materials/HubGate/MI_HubGate_PanelWhite",
+        "/Game/REBoarGetch/Levels/Lobby/Materials/HubGate/MI_HubGate_White",
+        "/Game/REBoarGetch/Levels/Lobby/Materials/HubGate/MI_HubGate_Yellow",
+        "/Game/REBoarGetch/Levels/Stage01/Quality/Materials/MI_S01_Quality_Ivory",
+        "/Game/REBoarGetch/Levels/Stage01/Quality/Materials/MI_S01_Quality_Blue",
+        "/Game/REBoarGetch/Levels/Stage01/Quality/Materials/MI_S01_Quality_Cyan",
+        "/Game/REBoarGetch/Levels/Stage01/Quality/Materials/MI_S01_Quality_Yellow",
+        "/Game/REBoarGetch/Levels/Stage01/Quality/Materials/MI_S01_Quality_Machine",
     ],
 }
 

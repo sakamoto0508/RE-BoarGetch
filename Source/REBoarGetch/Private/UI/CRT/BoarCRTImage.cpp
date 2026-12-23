@@ -11,6 +11,8 @@ namespace BoarCRTImageParams
 {
 	const FName Mask(TEXT("Mask"));
 	const FName EffectOpacity(TEXT("EffectOpacity"));
+	const FName LineNoiseScale(TEXT("LineNoiseScale"));
+	const FName RetainAnchor(TEXT("RetainAnchor"));
 	/** Pulseの進行（0→1）。発光Materialが光の走査位置に使う。 */
 	const FName PulseProgress(TEXT("PulseProgress"));
 }
@@ -95,6 +97,10 @@ void UBoarCRTImage::ApplyCRTMaterial()
 	}
 
 	DynamicMaterial->SetScalarParameterValue(BoarCRTImageParams::EffectOpacity, IntensityScale);
+	if (bUseLevelOverlayMaterial)
+	{
+		DynamicMaterial->SetScalarParameterValue(BoarCRTImageParams::LineNoiseScale, NormalNoiseScale);
+	}
 
 	// Materialを作り直したとき、再生中のPulseの値を引き継ぐ（作り直しで発光が途切れないように）。
 	if (PulseTickerHandle.IsValid() && PulseDuration > 0.f)
@@ -108,17 +114,36 @@ void UBoarCRTImage::ApplyCRTMaterial()
 	}
 }
 
-void UBoarCRTImage::PlayPulse(float Strength, float Duration)
+void UBoarCRTImage::SetRetainAnchor(const FVector2D& Origin, float ResolutionScale)
+{
+	if (!bUseLevelOverlayMaterial)
+		return;
+
+	if (UMaterialInstanceDynamic* DynamicMaterial = Cast<UMaterialInstanceDynamic>(GetBrush().GetResourceObject()))
+	{
+		DynamicMaterial->SetVectorParameterValue(BoarCRTImageParams::RetainAnchor, FLinearColor(Origin.X, Origin.Y, ResolutionScale, 0.f));
+	}
+}
+
+float UBoarCRTImage::GetPulseValue() const
+{
+	if (PulseDuration <= 0.f)
+		return 0.f;
+
+	// 立ち上がりは即時。Holdの間は保ち、その後は二乗で素早く落として余韻を長く残さない。
+	const float Settle = FMath::Clamp((PulseElapsed - PulseHold) / FMath::Max(PulseDuration - PulseHold, KINDA_SMALL_NUMBER), 0.f, 1.f);
+	return PulseStrength * FMath::Square(1.f - Settle);
+}
+
+void UBoarCRTImage::PlayPulse(float Strength, float Duration, float HoldDuration)
 {
 	if (Strength <= 0.f || Duration <= 0.f)
 		return;
 
 	// 残りの値より弱いPulseで上書きしない。連打しても最大値を超えて重ならない。
-	const float Remaining = PulseDuration > 0.f
-			? PulseStrength * FMath::Square(1.f - FMath::Clamp(PulseElapsed / PulseDuration, 0.f, 1.f))
-			: 0.f;
-	PulseStrength = FMath::Max(Strength, Remaining);
+	PulseStrength = FMath::Max(Strength, GetPulseValue());
 	PulseDuration = Duration;
+	PulseHold = FMath::Clamp(HoldDuration, 0.f, Duration);
 	PulseElapsed = 0.f;
 	SetScalar(PulseParameterName, PulseStrength);
 	SetScalar(BoarCRTImageParams::PulseProgress, 0.f);
@@ -160,8 +185,7 @@ bool UBoarCRTImage::TickPulse(float DeltaTime)
 	PulseElapsed += DeltaTime;
 	const float Alpha = PulseDuration > 0.f ? FMath::Clamp(PulseElapsed / PulseDuration, 0.f, 1.f) : 1.f;
 
-	// 立ち上がりは即時、減衰は二乗で素早く落とし、余韻を長く残さない。
-	SetScalar(PulseParameterName, PulseStrength * FMath::Square(1.f - Alpha));
+	SetScalar(PulseParameterName, GetPulseValue());
 	SetScalar(BoarCRTImageParams::PulseProgress, Alpha);
 
 	if (Alpha >= 1.f)

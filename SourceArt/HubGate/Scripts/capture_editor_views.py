@@ -1,13 +1,13 @@
 """Editor-viewport screenshots from fixed cameras (no PIE). Saves no assets.
 UnrealEditor.exe REBoarGetch.uproject -ExecutePythonScript=<this> -unattended -nosplash -RenderOffscreen -Windowed
-  -ResX=1600 -ResY=900 -NoSound -HubCapLevel=/Game/Level/L_Lobby_Redesign -HubCapTag=before [-HubCapSet=archive|gadget|pilaster|upper|ceiling|routes|plaza|portal|wall|floor|props|gateside|practice|readable|icons|top|athletic]
+  -ResX=1600 -ResY=900 -NoSound -HubCapLevel=/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign -HubCapTag=before [-HubCapSet=archive|gadget|pilaster|upper|ceiling|routes|plaza|portal|wall|floor|props|gateside|practice|readable|icons|top|athletic|ground1|ground2|radar|labguide]
 Writes SourceArt/HubGate/Screenshots/artpass/<tag>/<cam>.png and quits."""
 import os, time, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 args = unreal.SystemLibrary.get_command_line().split()
 arg = lambda k, d: next((t.split('=', 1)[1] for t in args if t.startswith('-' + k + '=')), d)
-LEVEL, TAG = arg('HubCapLevel', '/Game/Level/L_Lobby_Redesign'), arg('HubCapTag', 'before')
+LEVEL, TAG = arg('HubCapLevel', '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'), arg('HubCapTag', 'before')
 OUT = os.path.join(ROOT, 'Screenshots', 'artpass', TAG).replace('\\', '/')
 CAMS = {  # name: (location, pitch, yaw)
     'c1_start': ((-1450, 0, 330), -8, 0),
@@ -58,6 +58,18 @@ READ_CAMS = {  # -HubCapSet=readable: the mission terminal, the wall monitor, th
 ICON_CAMS = {  # -HubCapSet=icons: the boar on the practice goal (lobby) and on the Archive screen (archive level)
     'i1_practice_goal': ((530, 830, 900), -40, 45),
     'i2_archive_screen': ((-585, -650, 325), 0, -90),
+}
+GROUND1_CAMS = {  # -HubCapSet=ground1 with L_Stage01: the ground from the player start, near and far
+    'g1_start_view': ((120, 1150, 300), -12, -90),
+    'g2_far_low': ((120, 1150, 220), -4, -60),
+}
+GROUND2_CAMS = {  # -HubCapSet=ground2 with L_Stage02: the ground from the player start, near and far
+    'g1_start_view': ((-3250, -385, 360), -12, 10),
+    'g2_far_low': ((-3250, -385, 280), -4, 30),
+}
+RADAR_CAMS = {  # -HubCapSet=radar with L_GadgetTest_Radar: the hall floor trim and the covers, near and far
+    'q1_corner_high': ((-1150, -900, 520), -22, 38),
+    'q2_low_long': ((-1150, 0, 200), -6, 0),
 }
 TOP_CAMS = {  # -HubCapSet=top: straight down from under the ceiling (image up = +X, right = +Y)
     't1_east_half': ((900, 0, 1400), -89.9, 0),
@@ -119,8 +131,17 @@ GADGET_CAMS = {  # -HubCapSet=gadget with -HubCapLevel=<gadget lab level>: surve
     'l6_portal': ((-200, 0, 520), -6, 180),
     'l7_corner': ((200, 300, 350), 14, -40),
 }
-CAMS = {'archive': ARCHIVE_CAMS, 'gadget': GADGET_CAMS, 'pilaster': PILASTER_CAMS, 'upper': UPPER_CAMS, 'ceiling': CEIL_CAMS, 'routes': ROUTE_CAMS, 'plaza': PLAZA_CAMS, 'portal': PORTAL_CAMS, 'wall': WALL_CAMS, 'floor': FLOOR_CAMS, 'props': PROP_CAMS, 'gateside': GATESIDE_CAMS,
-        'practice': PRACTICE_CAMS, 'readable': READ_CAMS, 'icons': ICON_CAMS, 'top': TOP_CAMS, 'athletic': ATHLETIC_CAMS}.get(arg('HubCapSet', 'room'), CAMS)
+LABGUIDE_CAMS = {  # -HubCapSet=labguide: the guidance to the Gadget Lab, switched on in the editor world only (nothing is saved)
+    'n1_arrival': ((-1450, 0, 330), -8, 0),
+    'n2_turned': ((-1300, 60, 300), -8, -35),
+    'n3_overview': ((-1650, -1350, 1250), -30, 38),
+    'n4_near_gate': ((-420, -560, 260), 4, -45),
+    'n5_at_gate': ((-120, -640, 300), -6, -75),
+    'n6_facing_away': ((-700, -200, 330), -8, 60),
+    'n7_behind': ((-300, -300, 330), -8, 95),
+}
+CAMS = {'labguide': LABGUIDE_CAMS, 'archive': ARCHIVE_CAMS, 'gadget': GADGET_CAMS, 'pilaster': PILASTER_CAMS, 'upper': UPPER_CAMS, 'ceiling': CEIL_CAMS, 'routes': ROUTE_CAMS, 'plaza': PLAZA_CAMS, 'portal': PORTAL_CAMS, 'wall': WALL_CAMS, 'floor': FLOOR_CAMS, 'props': PROP_CAMS, 'gateside': GATESIDE_CAMS,
+        'practice': PRACTICE_CAMS, 'readable': READ_CAMS, 'icons': ICON_CAMS, 'top': TOP_CAMS, 'athletic': ATHLETIC_CAMS, 'ground1': GROUND1_CAMS, 'ground2': GROUND2_CAMS, 'radar': RADAR_CAMS}.get(arg('HubCapSet', 'room'), CAMS)
 ues = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
 LIB = getattr(unreal, 'RetroRenderEditorLibrary', None)
 state = {'gen': None, 'wait': 0, 'h': None, 'busy': False, 'deadline': time.monotonic() + 1200}
@@ -146,6 +167,11 @@ def run():
     yield 60
     yield from shaders()
     world = ues.get_editor_world()
+    if arg('HubCapSet', 'room') == 'labguide':
+        for actor in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors():
+            if isinstance(actor, unreal.HubPortal):
+                for comp in actor.get_components_by_tag(unreal.SceneComponent, 'PortalGuideHighlight'):
+                    comp.set_visibility(True, True)
     for name, (loc, pitch, yaw) in CAMS.items():
         ues.set_level_viewport_camera_info(unreal.Vector(*loc), unreal.Rotator(roll=0.0, pitch=pitch, yaw=yaw))
         yield 30

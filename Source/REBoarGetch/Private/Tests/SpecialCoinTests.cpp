@@ -231,7 +231,7 @@ bool FSpecialCoinPresentationLifecycleTest::RunTest(const FString& Parameters)
 	}
 
 	// GameModeの無いWorldでは進捗登録に失敗する。取得演出に進まず再試行できる状態を保つ。
-	const auto PlayerClass = LoadClass<ABoarPlayerCharacter>(nullptr, TEXT("/Game/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C"));
+	const auto PlayerClass = LoadClass<ABoarPlayerCharacter>(nullptr, TEXT("/Game/REBoarGetch/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C"));
 	auto* Player = PlayerClass ? World->SpawnActor<ABoarPlayerCharacter>(PlayerClass, FVector::ZeroVector, FRotator::ZeroRotator, Spawn) : nullptr;
 	if (!TestNotNull(TEXT("取得を試すPlayer"), Player))
 		return false;

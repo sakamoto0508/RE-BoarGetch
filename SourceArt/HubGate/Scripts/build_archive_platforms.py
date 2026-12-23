@@ -70,7 +70,7 @@ def ramp(mb):
         ha, hb = h(a), h(b)
         ring_block(mb, DECK[0], DECK[1], a, b, 0, ha, 0, hb, 'PanelWhite', 'Floor')
         for r0, r1 in ((742, 746), (874, 878)):
-            face_up(mb, r0, r1, a, b, ha + 0.3, hb + 0.3, 'NeonBlue')
+            face_up(mb, r0, r1, a, b, ha + 1.0, hb + 1.0, 'NeonBlue')
         # inner balustrade wall from the floor, outer wall, chamfered caps
         ring_block(mb, RAIL_IN[0], RAIL_IN[1], a, b, 0, ha + RAIL_H, 0, hb + RAIL_H, 'White')
         ring_block(mb, RAIL_OUT[0], RAIL_OUT[1], a, b, 0, ha + RAIL_H, 0, hb + RAIL_H, 'White')

@@ -1,6 +1,6 @@
 """Gadget Lab art pass, step 3: galleries and pod shelves on L_GadgetLab_Redesign_ArtPass (headless; run with the
 editor closed). Re-runnable. L_GadgetLab_Redesign and BP_GadgetCollectionPod are never changed.
-1. Import FBX/SM_GadGallery, SM_GadPodBay (build_gadget_gallery.py) -> /Game/Lobby/Meshes/HubGadget (no collision).
+1. Import FBX/SM_GadGallery, SM_GadPodBay (build_gadget_gallery.py) -> /Game/REBoarGetch/Levels/Lobby/Meshes/HubGadget (no collision).
 2. The blockout pieces they replace lose their visuals only; their collision stays exactly as it was, so where the
    player can walk and stand does not change, and neither does the NavMesh: gallery face lines, railings, stairs, pod
    plates, pod bay posts / backs / headers, the yellow and white pipes and the round corner columns.
@@ -14,8 +14,8 @@ Writes Logs/ue_apply_gadget_gallery.json."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_GadgetLab_Redesign_ArtPass'
-MESH_DIR, MAT_DIR = '/Game/Lobby/Meshes/HubGadget', '/Game/Lobby/Materials/HubGate'
+LEVEL = '/Game/REBoarGetch/Levels/GadgetLab/L_GadgetLab_Redesign_ArtPass'
+MESH_DIR, MAT_DIR = '/Game/REBoarGetch/Levels/Lobby/Meshes/HubGadget', '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate'
 HIDE_PREFIX = ('Gallery_FaceLight_', 'Gallery_FaceBase_', 'Deck_FaceLight_', 'Rail_Gallery_', 'RailTop_Gallery_',
                'Rail_Deck_', 'RailTop_Deck_', 'Stair_Gallery', 'Stair_Central_', 'PodPlate_', 'PodBay_Pillar_',
                'PodBay_Back_', 'Wall_Header_Gallery_', 'Pipe_Yellow_', 'Pipe_White_', 'Pillar_Round')
@@ -63,7 +63,7 @@ try:
     mats = {k: unreal.load_asset(MAT_DIR + '/MI_HubGate_' + k) for k in ['White', 'Navy', 'Yellow', 'NeonBlue', 'PanelWhite', 'BluePanel']}
     mats.update({'Glass': unreal.load_asset(MAT_DIR + '/M_HubGate_Glass'), 'Frost': unreal.load_asset(MAT_DIR + '/MI_HubWall_Frost'),
                  'CeilLight': unreal.load_asset(MAT_DIR + '/MI_GadCeil_Light')})
-    tile = unreal.load_asset('/Game/Lobby/Materials/HubFloor/MI_HubFloor_Tile')
+    tile = unreal.load_asset('/Game/REBoarGetch/Levels/Lobby/Materials/HubFloor/MI_HubFloor_Tile')
     assert all(mats.values()) and tile, [k for k, v in mats.items() if not v]
     rep['imports'] = {m: import_mesh(m, mats) for _, m in MESHES}
 

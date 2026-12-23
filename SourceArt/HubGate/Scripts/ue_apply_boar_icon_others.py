@@ -10,7 +10,7 @@ Writes Logs/ue_apply_boar_icon_others.json."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GATE_MATS = '/Game/Lobby/Materials/HubGate'
+GATE_MATS = '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate'
 MESHES = ['SM_HubPractice_Goal', 'SM_ArchWall', 'SM_HubGate_Stage']
 eal = unreal.EditorAssetLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
@@ -18,7 +18,7 @@ rep = {}
 
 
 def find(name):
-    hits = [p for p in eal.list_assets('/Game/Lobby', recursive=True, include_folder=False) if p.split('/')[-1].split('.')[0] == name]
+    hits = [p for p in eal.list_assets('/Game/REBoarGetch/Levels/Lobby', recursive=True, include_folder=False) if p.split('/')[-1].split('.')[0] == name]
     assert len(hits) == 1, (name, hits)
     return hits[0].split('.')[0]
 

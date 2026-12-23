@@ -12,7 +12,7 @@ import os, sys, time, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'Screenshots', 'ue').replace('\\', '/')
-LEVEL = '/Game/Level/L_Stage01'
+LEVEL = '/Game/REBoarGetch/Levels/Stage01/L_Stage01'
 _ARGS = sys.argv[1:] + unreal.SystemLibrary.get_command_line().split()
 MODE = next((a.split('=', 1)[1] for a in _ARGS if a.startswith('-CageCapMode=')), 'survey')
 CAGE_LOC = (120.0, -1510.0, 0.0)

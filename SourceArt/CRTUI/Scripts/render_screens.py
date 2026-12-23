@@ -3,12 +3,12 @@
   sh Tools/Verification/run_ue_gui.sh "$PWD/SourceArt/CRTUI/Scripts/render_screens.py" -CRTRenderJob=<job.json>
 
 job.json:
-  {"out_dir": "...", "background": "<PNG>", "tune_overlay": false, "map": "/Game/Level/L_Lobby_Redesign"（任意）,
-   "shots": [{"name": "...", "widget": "/Game/BP/Widget/WBP_PauseMenu", "kind": "pause|result|gameover|hud",
+  {"out_dir": "...", "background": "<PNG>", "tune_overlay": false, "map": "/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign"（任意）,
+   "shots": [{"name": "...", "widget": "/Game/REBoarGetch/BP/Widget/WBP_PauseMenu", "kind": "pause|result|gameover|hud",
               "level": 0|1|2, "size": [1920,1080], "scale": 1.0,
               "select": 1,            # 選択中の項目（CRT選択部品があるWidgetのみ。Pause=0..3、GameOver=0..1）
               "times": [0.05, 0.2, 1.5]}]}   # 表示開始からの経過秒ごとに1枚ずつ撮影（既定 [1.5]）
-  fill（任意）: {"texts": {"Heading": "..."}, "percents": {"BGMFill": 0.8}, "lists": [{"panel": "SlotsList", "entry": "/Game/BP/Widget/WBP_LoadoutEntry", "labels": [...], "selected": 0, "available": [true, false]}]}
+  fill（任意）: {"texts": {"Heading": "..."}, "percents": {"BGMFill": 0.8}, "lists": [{"panel": "SlotsList", "entry": "/Game/REBoarGetch/BP/Widget/WBP_LoadoutEntry", "labels": [...], "selected": 0, "available": [true, false]}]}
   actions には "feedback:Select" のようにタグを書くと PlayCRTFeedback を再生します。
   stageselect の追加項目: "stage": 0（最初に選ぶステージ）, "actions": [[0.6, "NextStage"], ...]（指定秒にUFUNCTIONを呼ぶ）,
     "unlock_all": true（読み込んだStageConfigの解放条件をメモリ上だけ外す。保存しない）
@@ -33,7 +33,7 @@ def job_path():
 
 
 def stage01_boars(count):
-    cfg = unreal.load_asset('/Game/DataAssets/StageConfig/DA_Stage01Config')
+    cfg = unreal.load_asset('/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage01Config')
     ids = [d.get_editor_property('boar_unique_id') for d in cfg.get_editor_property('boar_spawn_definitions')]
     return cfg.get_editor_property('stage_id'), ids[:count]
 
@@ -41,12 +41,12 @@ def stage01_boars(count):
 def setup(widget, shot):
     kind = shot.get('kind', 'screen')
     if kind == 'hud':
-        net = unreal.load_class(None, '/Game/BP/Gadget/BP_NetGadget.BP_NetGadget_C')
+        net = unreal.load_class(None, '/Game/REBoarGetch/BP/Gadget/BP_NetGadget.BP_NetGadget_C')
         widget.update_health(5.0, 5.0)
         widget.update_capture_count(0, 3)
         widget.update_gadget_slots([net, None, None, None], 0)
     elif kind == 'stageselect':
-        stages = [unreal.load_asset(p) for p in ('/Game/DataAssets/StageConfig/DA_Stage01Config', '/Game/DataAssets/StageConfig/DA_Stage02StageConfig')]
+        stages = [unreal.load_asset(p) for p in ('/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage01Config', '/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage02StageConfig')]
         if shot.get('unlock_all'):
             # 進行データの無いEditor Worldでは解放条件付きのStageがLOCKED表示になる。読み込んだAssetだけを書き換え、保存はしない。
             for stage in stages:

@@ -3,13 +3,13 @@ import os, json, traceback, unreal
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 rep = {}
 try:
-    sm = unreal.load_asset('/Game/InportAssets/檻/cage')
+    sm = unreal.load_asset('/Game/REBoarGetch/Art/Meshes/Cage/cage')
     b = sm.get_bounding_box()
     rep['bounds'] = [[b.min.x, b.min.y, b.min.z], [b.max.x, b.max.y, b.max.z]]
     rep['tris'] = sm.get_num_triangles(0)
     rep['slots'] = [(str(s.get_editor_property('material_slot_name')), s.get_editor_property('material_interface').get_path_name() if s.get_editor_property('material_interface') else None) for s in sm.get_editor_property('static_materials')]
     reg = unreal.AssetRegistryHelpers.get_asset_registry()
-    rep['referencers'] = [str(x) for x in reg.get_referencers('/Game/InportAssets/檻/cage', unreal.AssetRegistryDependencyOptions())]
+    rep['referencers'] = [str(x) for x in reg.get_referencers('/Game/REBoarGetch/Art/Meshes/Cage/cage', unreal.AssetRegistryDependencyOptions())]
     rep['ok'] = True
 except Exception:
     rep['error'] = traceback.format_exc()

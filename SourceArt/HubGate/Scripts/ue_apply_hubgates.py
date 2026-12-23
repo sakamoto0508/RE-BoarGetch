@@ -14,8 +14,8 @@ Writes Logs/ue_apply_hubgates.json."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_Lobby_Redesign'
-G = '/Game/Lobby/Meshes/HubGates/'
+LEVEL = '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'
+G = '/Game/REBoarGetch/Levels/Lobby/Meshes/HubGates/'
 BUILD = json.load(open(os.path.join(ROOT, 'Logs', 'build_lobby_gates.json')))
 SURF_W, SURF_Z0, SURF_H = 17.6, 3.0, 23.0  # SM_DataPortal_Surface local extent (x width, z 3..26)
 eal = unreal.EditorAssetLibrary
@@ -101,14 +101,14 @@ def arms(bp, fh):
 
 
 try:
-    rep['stage'] = setup_gate('/Game/BP/Lobby/BP_StageEntrance_Stage01_Redesign', 'StageSelect', 'SM_HubGate_StageSelect', -130, 1.0, lambda bp, fh: None)
+    rep['stage'] = setup_gate('/Game/REBoarGetch/BP/Lobby/BP_StageEntrance_Stage01_Redesign', 'StageSelect', 'SM_HubGate_StageSelect', -130, 1.0, lambda bp, fh: None)
     # The side portal BPs face local +Y (Gadget) / -Y (Archive): their trigger is 320 wide along X and the old floor
     # guides sit on that side. Keep the actor orientation and turn only the gate (front = local -X) to match.
     for src, key, mesh, extra, fyaw in (('BP_Portal_ToGadgetLab', 'GadgetLab', 'SM_HubGate_GadgetLab', arms, -90),
                                         ('BP_Portal_ToArchive', 'Archive', 'SM_HubGate_Archive', lambda bp, fh: None, 90)):
-        dst = '/Game/BP/Lobby/%s_Redesign' % src
+        dst = '/Game/REBoarGetch/BP/Lobby/%s_Redesign' % src
         if not eal.does_asset_exist(dst):
-            assert eal.duplicate_asset('/Game/BP/Lobby/' + src, dst)
+            assert eal.duplicate_asset('/Game/REBoarGetch/BP/Lobby/' + src, dst)
         rep[key] = setup_gate(dst, key, mesh, -140, 0.8, extra, frame_yaw=fyaw, surf_yaw=0)
 
     unreal.EditorLoadingAndSavingUtils.load_map(LEVEL)
@@ -125,7 +125,7 @@ try:
     # root is 140 cm above the floor
     for label, bp_name, loc, yaw in (('GadgetLab_Portal', 'BP_Portal_ToGadgetLab_Redesign', (0, -1240, 140), 0),
                                      ('Archive_Portal', 'BP_Portal_ToArchive_Redesign', (0, 1240, 140), 0)):
-        cls = unreal.load_object(None, '/Game/BP/Lobby/%s.%s_C' % (bp_name, bp_name))
+        cls = unreal.load_object(None, '/Game/REBoarGetch/BP/Lobby/%s.%s_C' % (bp_name, bp_name))
         a = have.get(label)
         if a is None or a.get_class() != cls:
             if a is not None:

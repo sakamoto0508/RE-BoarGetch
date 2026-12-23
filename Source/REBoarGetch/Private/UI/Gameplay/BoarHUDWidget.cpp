@@ -14,6 +14,7 @@
 #include "Gadget/GadgetDataAsset.h"
 #include "UI/CRT/BoarCRTImage.h"
 #include "UI/CRT/BoarCRTScreen.h"
+#include "UI/Gameplay/BoarDestinationMarkerWidget.h"
 
 namespace
 {
@@ -69,9 +70,22 @@ void UBoarHUDWidget::ResolveWidgetReferences()
 	HealthRecoverGlow = ResolveHUDWidget<UBoarCRTImage>(WidgetTree, HealthRecoverGlowWidgetName);
 	CaptureFocusGlow = ResolveHUDWidget<UBoarCRTImage>(WidgetTree, CaptureFocusGlowWidgetName);
 
+	ObjectiveText = ResolveHUDTextBlock(WidgetTree, ObjectiveTextWidgetName);
+	ObjectiveHint = ResolveHUDTextBlock(WidgetTree, ObjectiveHintWidgetName);
+	ObjectiveScreen = ResolveHUDWidget<UBoarCRTScreen>(WidgetTree, ObjectiveScreenWidgetName);
+	DestinationMarker = ResolveHUDWidget<UBoarDestinationMarkerWidget>(WidgetTree, DestinationMarkerWidgetName);
+	// 作り直し（再Construct）では差し替え後の文を元の文と取り違えないよう、最初の1回だけ覚える。
+	if (ObjectiveText && !DefaultObjectiveText.IsSet())
+	{
+		DefaultObjectiveText = ObjectiveText->GetText();
+		DefaultObjectiveHint = ObjectiveHint ? ObjectiveHint->GetText() : FText::GetEmpty();
+	}
+
 	GadgetIconWidgets.Reset();
 	GadgetSelectionWidgets.Reset();
 	GadgetFocusGlows.Reset();
+	GadgetSlotFrameWidgets.Reset();
+	GadgetSlotFrameOpacities.Reset();
 
 	for (int32 SlotIndex = 0; SlotIndex < UGadgetComponent::GetGadgetSlotCount(); ++SlotIndex)
 	{
@@ -85,7 +99,67 @@ void UBoarHUDWidget::ResolveWidgetReferences()
 		GadgetSelectionWidgets.Add(WidgetTree ? WidgetTree->FindWidget(SelectionName) : nullptr);
 		GadgetFocusGlows.Add(ResolveHUDWidget<UBoarCRTImage>(WidgetTree,
 			GadgetFocusGlowWidgetNames.IsValidIndex(SlotIndex) ? GadgetFocusGlowWidgetNames[SlotIndex] : NAME_None));
+
+		UWidget* Frame = ResolveHUDWidget<UWidget>(WidgetTree,
+			GadgetSlotFrameWidgetNames.IsValidIndex(SlotIndex) ? GadgetSlotFrameWidgetNames[SlotIndex] : NAME_None);
+		GadgetSlotFrameWidgets.Add(Frame);
+		GadgetSlotFrameOpacities.Add(Frame ? Frame->GetRenderOpacity() : 1.f);
 	}
+}
+
+void UBoarHUDWidget::UpdateGadgetSlotAvailability(const TArray<bool>& SelectableSlots)
+{
+	for (int32 SlotIndex = 0; SlotIndex < GadgetSlotFrameWidgets.Num(); ++SlotIndex)
+	{
+		UWidget* Frame = GadgetSlotFrameWidgets[SlotIndex];
+		if (!Frame)
+			continue;
+
+		// 配置時の不透明度を基準にして暗くする（WBP側の見た目の調整を上書きしない）。
+		const bool bSelectable = !SelectableSlots.IsValidIndex(SlotIndex) || SelectableSlots[SlotIndex];
+		const float BaseOpacity = GadgetSlotFrameOpacities.IsValidIndex(SlotIndex) ? GadgetSlotFrameOpacities[SlotIndex] : 1.f;
+		Frame->SetRenderOpacity(bSelectable ? BaseOpacity : BaseOpacity * UnavailableSlotOpacity);
+	}
+}
+
+void UBoarHUDWidget::SetCaptureCountAvailable(bool bAvailable)
+{
+	const ESlateVisibility CaptureVisibility = bAvailable ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed;
+
+	// 捕獲数の表示をまとめたScreenがあれば枠ごと隠す。無いWBPでは数字だけを隠す。
+	if (CaptureScreen)
+	{
+		CaptureScreen->SetVisibility(CaptureVisibility);
+		return;
+	}
+
+	for (UTextBlock* Text : {CapturedCountText.Get(), TargetCountText.Get()})
+		if (Text)
+			Text->SetVisibility(CaptureVisibility);
+}
+
+void UBoarHUDWidget::SetObjective(const FText& Title, const FText& Hint)
+{
+	if (!ObjectiveText)
+		return;
+
+	const bool bGuide = !Title.IsEmptyOrWhitespace();
+	const FText NewTitle = bGuide ? Title : DefaultObjectiveText.Get(FText::GetEmpty());
+	const FText NewHint = bGuide ? Hint : DefaultObjectiveHint;
+	const bool bTitleChanged = !ObjectiveText->GetText().EqualTo(NewTitle);
+	ObjectiveText->SetText(NewTitle);
+	if (ObjectiveHint)
+		ObjectiveHint->SetText(NewHint);
+
+	// 目的が切り替わったことだけを短く知らせる（枚数など補足の更新では光らせない）。
+	if (bTitleChanged && ObjectiveScreen)
+		ObjectiveScreen->PlaySignalWhenVisible(EBoarCRTSignal::Focus);
+}
+
+void UBoarHUDWidget::SetDestinationMarker(USceneComponent* Anchor, const FText& Label)
+{
+	if (DestinationMarker)
+		DestinationMarker->SetDestination(Anchor, Label);
 }
 
 // 装備Actorを生成せず、クラス既定値の定義からアイコンを取得して選択枠とともに描画します。
@@ -220,7 +294,7 @@ void UBoarHUDWidget::ScheduleBootSignals()
 	{
 		if (Screens[Index])
 		{
-			Screens[Index]->PlaySignalWhenVisible(EBoarCRTSignal::Transition, BootSignalStagger * Index);
+			Screens[Index]->PlaySignalWhenVisible(EBoarCRTSignal::Transition, BootSignalStagger * Index, BootSignalStrength);
 		}
 	}
 }

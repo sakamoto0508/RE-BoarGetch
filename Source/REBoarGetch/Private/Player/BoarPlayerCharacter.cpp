@@ -222,6 +222,7 @@ void ABoarPlayerCharacter::Tick(float DeltaSeconds)
 
 	TickStamina(DeltaSeconds);
 	TickLandSoundPrediction();
+	TickHoldUseFacing(DeltaSeconds);
 
 	if (IsAirNetDropActive())
 	{
@@ -306,10 +307,9 @@ void ABoarPlayerCharacter::Look(const FVector2D& Input)
 		AddControllerPitchInput(Input.Y);
 	}
 
-	// ガジェット使用中はカメラのYawにキャラクターの向きも追従させる。
-	// 移動を許可する使用（Hold型レーダー等）で移動入力がある間は、移動方向への自動回転を優先して上書きしない。
-	const bool bMovingDuringUse = bGadgetUseAllowsMovement && !GetLastMovementInputVector().IsNearlyZero();
-	if (bIsGadgetInUse && !bMovingDuringUse)
+	// 移動を止める使用（アミ）では、カメラのYawにキャラクターの向きを即座に追従させる。
+	// 移動を許可するHold型（レーダー等）はここで向きを変えない。移動中は移動方向を優先し、静止中はTickで滑らかに旋回する。
+	if (bIsGadgetInUse && !bGadgetUseAllowsMovement)
 	{
 		const FRotator ControlRotation = Controller->GetControlRotation();
 		SetActorRotation(FRotator(0.0f, ControlRotation.Yaw, 0.0f));
@@ -507,11 +507,12 @@ void ABoarPlayerCharacter::SwitchGadgetSlot(int32 SlotIndex)
 	if (GadgetComponent == nullptr || !CanSwitchGadgetSlot())
 		return;
 
+	// 同じSlot・範囲外・選べないSlot（試用の一時装備の空き）では装備が変わらないため、何もしない（Hold使用も継続する）。
+	if (!GadgetComponent->WouldSwitchChangeGadget(SlotIndex))
+		return;
+
 	if (bIsGadgetInUse)
 	{
-		// 同じSlot・範囲外の指定では装備が変わらないため、Hold使用を終了させずに継続する。
-		if (!GadgetComponent->WouldSwitchChangeGadget(SlotIndex))
-			return;
 		// CanSwitchGadgetSlotによりここへ来るのはHold使用中だけ。ボタンを離した時と同じ通常終了経路で
 		// 演出停止・使用状態解除・既存のCooldown開始を一度だけ行ってから切り替える。
 		// 後続のUnequipGadget→InterruptGadgetUseは使用中フラグが下りているため重複しない。
@@ -1055,6 +1056,30 @@ void ABoarPlayerCharacter::FinishStun(bool bInterrupted)
 		SetPlayerActionState(JumpCurrentCount >= 2 ? EPlayerActionState::DoubleJump : EPlayerActionState::Fall);
 	else
 		UpdateGroundActionState(bHadMoveInput);
+}
+
+void ABoarPlayerCharacter::TickHoldUseFacing(float DeltaSeconds)
+{
+	if (!Controller || bMenuOpen)
+		return;
+
+	const UCharacterMovementComponent* Move = GetCharacterMovement();
+	if (!Move)
+		return;
+
+	// 移動入力の有無はCMCの加速度で見る（入力がなければ0）。慣性で動いている間も移動方向の向きを保つ。
+	const bool bHasMoveInput = !Move->GetCurrentAcceleration().IsNearlyZero();
+	const bool bStationary = FVector2D(GetVelocity().X, GetVelocity().Y).Size() < HoldUseStationarySpeedThreshold;
+	if (!FPlayerActionRules::ShouldTurnTowardCameraWhileHolding(MakeActionStatus(), bHasMoveInput, bStationary))
+		return;
+
+	// 身体はYawだけをカメラへ合わせる。カメラのPitch（上下）は身体の向きに使わない。
+	const FRotator Current(0.0f, GetActorRotation().Yaw, 0.0f);
+	const FRotator Target(0.0f, Controller->GetControlRotation().Yaw, 0.0f);
+	if (Current.Equals(Target, 0.01f))
+		return;
+
+	SetActorRotation(FMath::RInterpTo(Current, Target, DeltaSeconds, HoldUseStationaryTurnInterpSpeed));
 }
 
 void ABoarPlayerCharacter::RefreshOrientRotationToMovement()

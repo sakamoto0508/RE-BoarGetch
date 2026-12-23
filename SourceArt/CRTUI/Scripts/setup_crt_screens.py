@@ -18,7 +18,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from crt_common import *  # noqa: E402,F401,F403
 import crt_common as C  # noqa: E402
 
-W = '/Game/BP/Widget/'
+W = '/Game/REBoarGetch/BP/Widget/'
 OUT = {'errors': []}
 SIGNAL = unreal.BoarCRTSignal
 WHITE = (1.0, 1.0, 1.0, 1.0)
@@ -38,13 +38,13 @@ def build_materials():
               textures={'Mask': C.TEX_DST + '/T_CRT_RowGlowMask'})
     C.make_mi('MI_UI_CRT_Glow_NewTag', GLOW, vectors={'GlowColor': (1.0, 0.80, 0.30, 1.0)},
               scalars={'GlowIntensity': 0.45, 'BaseGlow': 0.2, 'SweepWidth': 0.2},
-              textures={'Mask': '/Game/UI/Result/T_Result_NewTag'})
+              textures={'Mask': '/Game/REBoarGetch/UI/Result/T_Result_NewTag'})
     C.make_mi('MI_UI_CRT_Glow_GameOverTitle', GLOW, vectors={'GlowColor': (1.0, 0.22, 0.10, 1.0)},
               scalars={'GlowIntensity': 0.7, 'BaseGlow': 0.4, 'SweepWidth': 0.16},
-              textures={'Mask': '/Game/UI/GameOver/T_GameOver_Title'})
+              textures={'Mask': '/Game/REBoarGetch/UI/GameOver/T_GameOver_Title'})
     C.make_mi('MI_UI_CRT_Glow_GameOverChoice', GLOW, vectors={'GlowColor': (1.0, 0.62, 0.08, 1.0)},
               scalars={'GlowIntensity': 1.0, 'BaseGlow': 0.25, 'SweepWidth': 0.10},
-              textures={'Mask': '/Game/UI/GameOver/T_GameOver_ButtonSelected'})
+              textures={'Mask': '/Game/REBoarGetch/UI/GameOver/T_GameOver_ButtonSelected'})
 
 
 # ---------------------------------------------------------------- 共通部品：CRTメニュー項目
@@ -149,7 +149,7 @@ def build_result(card_class):
     C.glow(wbp, 'CaptureRowGlow', 'CaptureRow', (0, 0), (760, 144), C.DST + '/MI_UI_CRT_Glow_ResultRow', duration_scale=2.6)
     C.glow(wbp, 'ClearTimeRowGlow', 'ClearTimeRow', (0, 0), (760, 144), C.DST + '/MI_UI_CRT_Glow_ResultRow', duration_scale=2.6)
     C.overlay(wbp, 'ReportCRTOverlay', 'ReportPanel', (-24, -24), (1668, 928),
-              mask=unreal.load_asset('/Game/UI/Result/T_Result_Panel'), intensity=0.8)
+              mask=unreal.load_asset('/Game/REBoarGetch/UI/Result/T_Result_Panel'), intensity=0.8)
     # 成功画面なのでRGB分離は使わず、ノイズが一瞬強まってから安定する受信演出（Focus、Retainerを使わない）。
     C.screen(wbp, 'ReportPanel', 'ReportScreen', show=SIGNAL.FOCUS, duration=1.6, distortion=0.0)
     C.compile_and_save(wbp)
@@ -191,7 +191,7 @@ def build_gameover():
 
 
 def wire_controller():
-    bp = unreal.load_asset('/Game/BP/Player/BP_BoarPlayerController')
+    bp = unreal.load_asset('/Game/REBoarGetch/BP/Player/BP_BoarPlayerController')
     d = C.cdo(bp)
     for prop, name in (('pause_widget_class', 'WBP_PauseMenu_CRT'), ('lobby_exit_confirmation_class', 'WBP_LobbyExitConfirmation_CRT'),
                        ('result_widget_class', 'WBP_Result_CRT'), ('game_over_widget_class', 'WBP_GameOver_CRT')):

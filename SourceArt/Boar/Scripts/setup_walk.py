@@ -11,7 +11,7 @@ E = unreal.EditorAssetLibrary
 A = unreal.AnimationLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 SRC = 'C:/UnrealGames/REBoarGetch/SourceArt/Boar/FBX/'
-DST = '/Game/Animation/Boar'
+DST = '/Game/REBoarGetch/Animation/Boar'
 NAME = 'A_Boar_Walk'
 BS = DST + '/BS_BoarLocomotion_V2'
 # 前脚の接地フレーム（build_walk.py：60fps・28フレーム、FLは7、FRは21フレーム目に着地）

@@ -1,12 +1,12 @@
 """Editor-world SceneCapture shots (no PIE, saves nothing).
-UnrealEditor.exe <uproject> -ExecutePythonScript=<this> -RenderOffscreen ... -S01Level=/Game/Level/Stage1 -S01Tag=before -S01Quit
+UnrealEditor.exe <uproject> -ExecutePythonScript=<this> -RenderOffscreen ... -S01Level=/Game/REBoarGetch/Levels/Stage1 -S01Tag=before -S01Quit
 Cameras: name -> (loc, rot pitch/yaw, fov). Writes PNGs to SourceArt/Stage01Redesign/Screenshots/<tag>/."""
 import time, traceback, unreal
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 args = unreal.SystemLibrary.get_command_line().split()
 opt = {t.split('=', 1)[0][4:]: t.split('=', 1)[1] for t in args if t.startswith('-S01') and '=' in t}
-LEVEL = opt.get('Level', '/Game/Level/Stage1')
+LEVEL = opt.get('Level', '/Game/REBoarGetch/Levels/Stage1')
 TAG = opt.get('Tag', 'before')
 CAMS = opt.get('Cams', 'before')
 OUT = ROOT / 'Screenshots' / TAG

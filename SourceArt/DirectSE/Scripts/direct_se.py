@@ -7,7 +7,7 @@ Level SequenceのAudio Trackと画面遷移（ACF Transition）は、再生側�
 import unreal
 
 E = unreal.EditorAssetLibrary
-FOLDER = '/Game/REBoarGetch/Art/Audio/DirectSE'
+FOLDER = '/Game/REBoarGetch/Audio/SE/DirectSE'
 CLASS_NAME = 'SC_DirectSE'
 MIX_NAME = 'SCM_DirectSE'
 

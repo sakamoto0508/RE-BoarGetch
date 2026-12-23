@@ -21,14 +21,14 @@ import crt_common as C  # noqa: E402
 E = unreal.EditorAssetLibrary
 L = unreal.BoarUIAuthoringLibrary
 
-WBP_TITLE = '/Game/BP/Widget/WBP_Title'
-PC_TITLE = '/Game/BP/Title/BP_PC_Title'
-GM_TITLE = '/Game/BP/Title/BP_GM_Title'
-TITLE_MAP = '/Game/Level/L_Title'
-LOBBY_MAP = '/Game/Level/L_Lobby_Redesign'
-LOGO_TEXTURE = '/Game/UI/Title/T_TitleLogo'
-LS_INTRO = '/Game/Cinematics/Title/LS_Title_Intro'
-LS_LOOP = '/Game/Cinematics/Title/LS_Title_IdleLoop'
+WBP_TITLE = '/Game/REBoarGetch/BP/Widget/WBP_Title'
+PC_TITLE = '/Game/REBoarGetch/BP/Title/BP_PC_Title'
+GM_TITLE = '/Game/REBoarGetch/BP/Title/BP_GM_Title'
+TITLE_MAP = '/Game/REBoarGetch/Levels/Title/L_Title'
+LOBBY_MAP = '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'
+LOGO_TEXTURE = '/Game/REBoarGetch/UI/Title/T_TitleLogo'
+LS_INTRO = '/Game/REBoarGetch/Cinematics/Title/LS_Title_Intro'
+LS_LOOP = '/Game/REBoarGetch/Cinematics/Title/LS_Title_IdleLoop'
 
 CANVAS = 'TitleCanvas'
 OLD_PROTOTYPE_WIDGETS = ['TitleLogo', 'TitleTagline', 'TitleMenu', 'InputGuide']

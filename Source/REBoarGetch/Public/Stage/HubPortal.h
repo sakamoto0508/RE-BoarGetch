@@ -88,6 +88,23 @@ public:
     bool bRequiresInteraction=true;
 
     virtual bool CanInteract(const APlayerController* Controller) const override;
+
+    /**
+     * 初見の誘導中だけ点ける目印（BPの PortalGuideHighlight タグの部品。床の誘導ライン等）を表示・非表示にします。
+     * 目印の有無と見た目はBPで決め、誘導するかはチュートリアルの接続役が決めます。目印の無いPortalではfalse。
+     */
+    bool SetGuideHighlighted(bool bHighlighted);
+
+    /**
+     * 目的地マーカーが指す位置。BPの PortalGuideMarker タグのSceneComponentを使い、無ければActorの原点です。
+     * 位置はEditorで部品を動かして調整します。
+     */
+    USceneComponent* GetGuideMarkerAnchor() const;
+
+    /** 目的地マーカーに出す施設名。 */
+    UPROPERTY(EditAnywhere, Category="Portal|Guide")
+    FText GuideMarkerLabel;
+
     virtual void Interact(APlayerController* Controller) override;
 
     /** 選択中の試用ガジェット名を表示するラベル。 */

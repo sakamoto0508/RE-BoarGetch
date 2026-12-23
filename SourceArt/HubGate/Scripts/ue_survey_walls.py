@@ -5,12 +5,12 @@ import os, json, traceback, unreal
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 rep = {}
 try:
-    unreal.EditorLoadingAndSavingUtils.load_map('/Game/Level/L_Lobby_Redesign')
+    unreal.EditorLoadingAndSavingUtils.load_map('/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign')
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     reg = unreal.AssetRegistryHelpers.get_asset_registry()
     # warm collision (traces return None right after load otherwise)
     unreal.get_editor_subsystem(unreal.EditorValidatorSubsystem).validate_assets_with_settings(
-        [reg.get_asset_by_object_path('/Game/Level/L_Lobby_Redesign.L_Lobby_Redesign')], unreal.ValidateAssetsSettings())
+        [reg.get_asset_by_object_path('/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign.L_Lobby_Redesign')], unreal.ValidateAssetsSettings())
     def trace(a, b):
         h = unreal.SystemLibrary.line_trace_single(world, unreal.Vector(*a), unreal.Vector(*b), unreal.TraceTypeQuery.TRACE_TYPE_QUERY1,
                                                    False, [], unreal.DrawDebugTrace.NONE, True)

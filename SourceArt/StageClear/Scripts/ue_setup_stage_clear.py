@@ -17,7 +17,7 @@ Editorを閉じた状態で、Git Bashでプロジェクトのルートから実
 """
 import unreal
 
-BP = '/Game/BP/Presentation/BP_StageClearPresentation'
+BP = '/Game/REBoarGetch/BP/Presentation/BP_StageClearPresentation'
 
 CAMERA = {
     # 全身が「STAGE CLEAR!」バナー（画面上部の帯）より下に収まり、掲げた網まで入る距離・高さ（cm）。

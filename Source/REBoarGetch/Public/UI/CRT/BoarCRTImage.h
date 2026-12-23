@@ -24,9 +24,16 @@ public:
 	/**
 	 * PulseParameterNameの値をStrengthから0へDuration秒（実時間）で減衰させます。
 	 * 再生中に呼ぶと、残っている値と比べて強い方から再開します（演出を重ねて強くしません）。
+	 * @param HoldDuration Durationのうち、最初にStrengthを保つ時間（秒、実時間）。
 	 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|CRT")
-	void PlayPulse(float Strength, float Duration);
+	void PlayPulse(float Strength, float Duration, float HoldDuration = 0.f);
+
+	/**
+	 * 親のUBoarCRTScreenがRetainer Boxへ描いている間の、画面上の位置（物理px）と解像度の倍率をOverlayへ渡します。
+	 * 直接描画に戻ったらResolutionScaleに0を渡します。Retainの切り替えで走査線の太さと位置が変わらないようにするためのものです。
+	 */
+	void SetRetainAnchor(const FVector2D& Origin, float ResolutionScale);
 
 	/**
 	 * 信号演出Preset（Focus・Warningなど）のGlowIntensityとDurationで発光させます。強さはCRTの強さ（OFF/Weak/Medium）に合わせ、OFFでは光りません。
@@ -50,6 +57,10 @@ public:
 	/** この部品だけOverlayを弱める・強める倍率（0～2）。Materialの "EffectOpacity" へ掛けます。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT", meta = (ClampMin = "0.0", ClampMax = "2.0"))
 	float IntensityScale = 1.f;
+
+	/** 通常時の横ノイズと走査帯の強さの倍率（0～2、走査帯は1が上限）。HUD・警告など、読みやすさを優先する部品は小さくします。表示開始の信号演出には掛かりません。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT", meta = (EditCondition = "bUseLevelOverlayMaterial", ClampMin = "0.0", ClampMax = "2.0"))
+	float NormalNoiseScale = 1.f;
 
 	/** PlayPulseで動かすScalar Parameter名。Overlayは "Signal"、発光は "Pulse" を使います。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CRT")
@@ -93,6 +104,9 @@ private:
 	/** CRTの強さとMaskからBrushのMaterialを作り直します。 */
 	void ApplyCRTMaterial();
 
+	/** 今の経過時間でのPulseの強さ。 */
+	float GetPulseValue() const;
+
 	/** Pulseを1フレーム進めます。終わったらfalseでTickerを外します。 */
 	bool TickPulse(float DeltaTime);
 
@@ -119,6 +133,9 @@ private:
 
 	/** 再生中のPulseの長さ（秒、実時間）。 */
 	float PulseDuration = 0.f;
+
+	/** 再生中のPulseが開始時の強さを保つ時間（秒、実時間）。 */
+	float PulseHold = 0.f;
 
 	/** 再生中のPulseの経過時間（秒、実時間）。 */
 	float PulseElapsed = 0.f;

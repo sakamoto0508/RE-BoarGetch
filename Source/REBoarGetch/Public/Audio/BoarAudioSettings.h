@@ -82,7 +82,7 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Level BGM", meta = (ClampMin = "0.0", Units = "s"))
 	float UnlistedLevelFadeOutSeconds = 1.0f;
 
-	/** Package名（/Game/Level/L_Lobby等）に一致する設定を返します。 */
+	/** Package名（/Game/REBoarGetch/Levels/L_Lobby等）に一致する設定を返します。 */
 	const FBoarLevelBGMEntry* FindLevelBGM(const FString& LevelPackageName) const;
 
 	// ---- UI共通 ----

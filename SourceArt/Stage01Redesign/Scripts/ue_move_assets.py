@@ -1,15 +1,15 @@
-"""Move the redesign assets: level -> /Game/Level, meshes/MIs -> /Game/InportAssets/Stage01Redesign. Fixes referencers and redirectors."""
+"""Move the redesign assets: level -> /Game/REBoarGetch/Levels, meshes/MIs -> /Game/REBoarGetch/Levels/Stage01/Redesign. Fixes referencers and redirectors."""
 import unreal
 eal = unreal.EditorAssetLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
-OLD = '/Game/Stage01/Redesign'  # already moved on 2026-10-22; kept for reference
-MOVES = {OLD + '/Maps': '/Game/Level', OLD + '/Meshes': '/Game/InportAssets/Stage01Redesign/Meshes',
-         OLD + '/Materials': '/Game/InportAssets/Stage01Redesign/Materials'}
-DA = '/Game/DataAssets/StageConfig/DA_TestStageConfig'
+OLD = '/Game/REBoarGetch/Levels/Stage01/Redesign'  # already moved on 2026-10-22; kept for reference
+MOVES = {OLD + '/Maps': '/Game/REBoarGetch/Levels', OLD + '/Meshes': '/Game/REBoarGetch/Levels/Stage01/Redesign/Meshes',
+         OLD + '/Materials': '/Game/REBoarGetch/Levels/Stage01/Redesign/Materials'}
+DA = '/Game/REBoarGetch/DataAssets/StageConfig/DA_TestStageConfig'
 cfg = unreal.load_asset(DA)
 # The StageConfig soft reference makes AssetTools ask an OK/Cancel dialog (Cancel when unattended).
 # Point it at Stage1 for the move, then at the moved level afterwards.
-cfg.set_editor_property('level', unreal.load_asset('/Game/Level/Stage1'))
+cfg.set_editor_property('level', unreal.load_asset('/Game/REBoarGetch/Levels/Stage1'))
 assert eal.save_loaded_asset(cfg, False)
 ar = unreal.AssetRegistryHelpers.get_asset_registry()
 ar.scan_modified_asset_files([DA])
@@ -21,8 +21,8 @@ for src, dst in MOVES.items():
         unreal.log('[S01] move %s -> %s' % (p, dst))
 assert tools.rename_assets(data), 'rename failed'
 # resave the level so it holds the new mesh paths, then point StageConfig at it again
-assert eal.save_asset('/Game/Level/L_Stage01_Redesign', only_if_is_dirty=False)
-cfg.set_editor_property('level', unreal.load_asset('/Game/Level/L_Stage01_Redesign'))
+assert eal.save_asset('/Game/REBoarGetch/Levels/L_Stage01_Redesign', only_if_is_dirty=False)
+cfg.set_editor_property('level', unreal.load_asset('/Game/REBoarGetch/Levels/L_Stage01_Redesign'))
 assert eal.save_loaded_asset(cfg, False)
 # fix up any redirectors left in the old folder, then remove it
 redirs = [eal.load_asset(p) for p in eal.list_assets(OLD, recursive=True)]

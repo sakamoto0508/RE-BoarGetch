@@ -1,5 +1,5 @@
 """Move the hub look pass onto a copy of the lobby (headless; run with the editor closed).
-1. /Game/Level/L_Lobby_Redesign is created from the current L_Lobby (which carries the look pass).
+1. /Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign is created from the current L_Lobby (which carries the look pass).
 2. L_Lobby gets the look pass taken back out: neon swaps, floor emblem, post-process and fill-light changes.
 3. Copies used only by the redesign: BP_StageEntrance_Stage01_Redesign (frame = SM_HubGate_Stage) and
    MI_Hub_White / MI_Hub_PaleBlue / MI_Hub_Blue (copies of MI_Lobby_Ivory / Ice / Cyan, recoloured).
@@ -9,15 +9,15 @@ Writes Logs/ue_make_lobby_redesign.json."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC, DST = '/Game/Level/L_Lobby', '/Game/Level/L_Lobby_Redesign'
-BP_SRC, BP_DST = '/Game/BP/Lobby/BP_StageEntrance_Stage01', '/Game/BP/Lobby/BP_StageEntrance_Stage01_Redesign'
-GATE = '/Game/Lobby/Meshes/SM_HubGate_Stage'
-MAT_DIR = '/Game/Lobby/Materials/HubGate'
-MI_COPIES = {'/Game/Lobby/Materials/MI_Lobby_Ivory': ('MI_Hub_White', (0.84, 0.88, 0.93)),
-             '/Game/Lobby/Materials/MI_Lobby_Ice': ('MI_Hub_PaleBlue', (0.55, 0.72, 0.95)),
-             '/Game/Lobby/Materials/MI_Lobby_Cyan': ('MI_Hub_Blue', (0.02, 0.26, 0.80))}
-NEON_OLD = '/Game/Lobby/Materials/M_Lobby_CyanEdge'
-NEON_NEW = '/Game/Lobby/Materials/HubGate/MI_HubGate_NeonBlue'
+SRC, DST = '/Game/REBoarGetch/Levels/Unused/L_Lobby', '/Game/REBoarGetch/Levels/Lobby/L_Lobby_Redesign'
+BP_SRC, BP_DST = '/Game/REBoarGetch/BP/Lobby/BP_StageEntrance_Stage01', '/Game/REBoarGetch/BP/Lobby/BP_StageEntrance_Stage01_Redesign'
+GATE = '/Game/REBoarGetch/Levels/Lobby/Meshes/SM_HubGate_Stage'
+MAT_DIR = '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate'
+MI_COPIES = {'/Game/REBoarGetch/Levels/Lobby/Materials/MI_Lobby_Ivory': ('MI_Hub_White', (0.84, 0.88, 0.93)),
+             '/Game/REBoarGetch/Levels/Lobby/Materials/MI_Lobby_Ice': ('MI_Hub_PaleBlue', (0.55, 0.72, 0.95)),
+             '/Game/REBoarGetch/Levels/Lobby/Materials/MI_Lobby_Cyan': ('MI_Hub_Blue', (0.02, 0.26, 0.80))}
+NEON_OLD = '/Game/REBoarGetch/Levels/Lobby/Materials/M_Lobby_CyanEdge'
+NEON_NEW = '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate/MI_HubGate_NeonBlue'
 ENTRANCE = 'Stage01_UIEntrance'
 COPY_PROPS = ['bRequiresInteraction', 'bOverrideTransition', 'Transition', 'StageConfig', 'StageCatalog']
 eal, mel = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary

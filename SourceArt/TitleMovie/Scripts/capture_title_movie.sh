@@ -9,7 +9,7 @@ ENGINE=$(cygpath -u "$(printf '%s' "$ENGINE" | tr -d '\r')")
 mkdir -p "$ROOT/Saved/TitleMovie"
 LOG=$ROOT/Saved/TitleMovie/capture_title_movie.log
 # GameModeをGameModeBaseに差し替えて開く。L_TitleのGameMode（BP_GM_Title）のままだと、タイトル画面の進行がSequenceの再生とカメラのフェードを動かしてしまう。
-MSYS_NO_PATHCONV=1 timeout 2400 "$ENGINE/Engine/Binaries/Win64/UnrealEditor.exe" "$(cygpath -m "$ROOT/REBoarGetch.uproject")" "/Game/Level/L_Title?game=/Script/Engine.GameModeBase" \
+MSYS_NO_PATHCONV=1 timeout 2400 "$ENGINE/Engine/Binaries/Win64/UnrealEditor.exe" "$(cygpath -m "$ROOT/REBoarGetch.uproject")" "/Game/REBoarGetch/Levels/Title/L_Title?game=/Script/Engine.GameModeBase" \
     -game -benchmark -fps=30 -unattended -nosplash -RenderOffscreen -Windowed -ResX=960 -ResY=540 -NoSound \
     "-ExecCmds=py $(cygpath -m "$HERE/capture_title_movie.py") $*" -abslog="$(cygpath -m "$LOG")" > /dev/null 2>&1
 echo "exit $?"

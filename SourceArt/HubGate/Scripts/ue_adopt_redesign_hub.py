@@ -10,18 +10,18 @@ Writes Logs/ue_adopt_redesign_hub.json with the values before and after."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-L = '/Game/Level/'
+L = '/Game/REBoarGetch/Levels/'
 LOBBY, GADGET, ARCHIVE = L + 'L_Lobby_Redesign', L + 'L_GadgetLab_Redesign_ArtPass', L + 'L_Archive_Redesign_ArtPass'
 PORTALS = {  # level: {actor label: destination}
     LOBBY: {'GadgetLab_Portal': GADGET, 'Archive_Portal': ARCHIVE},
     GADGET: {'ReturnToLobby': LOBBY},
     ARCHIVE: {'ReturnToLobby': LOBBY},
 }
-BP_DEFAULTS = {'/Game/BP/Lobby/BP_Portal_LabReturnToLobby_GadgetArtPass': LOBBY,
-               '/Game/BP/Lobby/BP_Portal_ReturnToLobby_ArchiveArtPass': LOBBY}
-DATA = {'/Game/DataAssets/Level/DA_Level_Lobby': LOBBY, '/Game/DataAssets/Level/DA_Level_GadgetLab': GADGET,
-        '/Game/DataAssets/Level/DA_Level_Archive': ARCHIVE}
-PC = '/Game/BP/Player/BP_BoarPlayerController'
+BP_DEFAULTS = {'/Game/REBoarGetch/BP/Lobby/BP_Portal_LabReturnToLobby_GadgetArtPass': LOBBY,
+               '/Game/REBoarGetch/BP/Lobby/BP_Portal_ReturnToLobby_ArchiveArtPass': LOBBY}
+DATA = {'/Game/REBoarGetch/DataAssets/Level/DA_Level_Lobby': LOBBY, '/Game/REBoarGetch/DataAssets/Level/DA_Level_GadgetLab': GADGET,
+        '/Game/REBoarGetch/DataAssets/Level/DA_Level_Archive': ARCHIVE}
+PC = '/Game/REBoarGetch/BP/Player/BP_BoarPlayerController'
 eal = unreal.EditorAssetLibrary
 EA = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 rep = {}

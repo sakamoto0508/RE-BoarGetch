@@ -8,8 +8,8 @@
 """
 import unreal
 
-BOARS = ['/Game/BP/Boar/BP_NormalBoar', '/Game/BP/Boar/BP_RedBoar', '/Game/BP/Boar/BP_BlueBoar']
-MI = '/Game/UI/World/DiscoveryIcon/MI_BoarDiscoveryIcon'
+BOARS = ['/Game/REBoarGetch/BP/Boar/BP_NormalBoar', '/Game/REBoarGetch/BP/Boar/BP_RedBoar', '/Game/REBoarGetch/BP/Boar/BP_BlueBoar']
+MI = '/Game/REBoarGetch/UI/World/DiscoveryIcon/MI_BoarDiscoveryIcon'
 problems = []
 
 mi = unreal.load_asset(MI)

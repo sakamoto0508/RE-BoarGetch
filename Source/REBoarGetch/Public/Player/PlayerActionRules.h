@@ -81,6 +81,12 @@ struct REBOARGETCH_API FPlayerActionRules
 	/** プレイ中のクイックSlot切替を受け付けられるか。Hold使用中は可、OneShot使用中（アミ・空中アミ）は不可です。 */
 	static bool CanSwitchGadgetSlot(const FPlayerActionStatus& Status);
 
+	/**
+	 * 移動可能なHold型ガジェット（ボアレーダー等）を構えて静止している間、カメラの左右へ身体を旋回させるか。
+	 * 移動入力がある・まだ動いている間は移動方向への向きを優先するためfalseです。移動を止める使用（アミ）は対象外です。
+	 */
+	static bool ShouldTurnTowardCameraWhileHolding(const FPlayerActionStatus& Status, bool bHasMoveInput, bool bStationary);
+
 	/** Gadget使用開始・捕獲など、Gadget使用中は受け付けない行動入力を止める状態か。 */
 	static bool IsActionLocked(const FPlayerActionStatus& Status);
 

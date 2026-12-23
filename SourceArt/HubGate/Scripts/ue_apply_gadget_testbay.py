@@ -1,6 +1,6 @@
 """Gadget Lab art pass, step 4: the test bay and the test gate on L_GadgetLab_Redesign_ArtPass (headless; run with the
 editor closed). Re-runnable. L_GadgetLab_Redesign and BP_Portal_GadgetTest are never changed.
-1. Import FBX/SM_GadTestBay (build_gadget_testbay.py) -> /Game/Lobby/Meshes/HubGadget (no collision). Every Bay_*
+1. Import FBX/SM_GadTestBay (build_gadget_testbay.py) -> /Game/REBoarGetch/Levels/Lobby/Meshes/HubGadget (no collision). Every Bay_*
    blockout primitive loses its visuals only; its collision stays exactly as it was.
 2. BP_Portal_GadgetTest_GadgetArtPass is duplicated from BP_Portal_GadgetTest (only when it does not exist):
    - FrameMesh: the Meshy neon frame -> SM_HubGate_GadgetLab with its gear and both robot arms, the gate the lobby
@@ -25,12 +25,12 @@ Writes Logs/ue_apply_gadget_testbay.json."""
 import os, json, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVEL = '/Game/Level/L_GadgetLab_Redesign_ArtPass'
-ARCH_SRC, ARCH_DST = '/Game/Level/L_Archive_Redesign', '/Game/Level/L_Archive_Redesign_ArtPass'
-BP_SRC, BP_DST = '/Game/BP/Lobby/BP_Portal_GadgetTest', '/Game/BP/Lobby/BP_Portal_GadgetTest_GadgetArtPass'
-MESH_DIR, MAT_DIR = '/Game/Lobby/Meshes/HubGadget', '/Game/Lobby/Materials/HubGate'
-G = '/Game/Lobby/Meshes/HubGates/'
-FIELD_MI = '/Game/Lobby/Materials/HubPortal/MI_HubPortal_Field_Default'
+LEVEL = '/Game/REBoarGetch/Levels/GadgetLab/L_GadgetLab_Redesign_ArtPass'
+ARCH_SRC, ARCH_DST = '/Game/REBoarGetch/Levels/Unused/L_Archive_Redesign', '/Game/REBoarGetch/Levels/Archive/L_Archive_Redesign_ArtPass'
+BP_SRC, BP_DST = '/Game/REBoarGetch/BP/Lobby/BP_Portal_GadgetTest', '/Game/REBoarGetch/BP/Lobby/BP_Portal_GadgetTest_GadgetArtPass'
+MESH_DIR, MAT_DIR = '/Game/REBoarGetch/Levels/Lobby/Meshes/HubGadget', '/Game/REBoarGetch/Levels/Lobby/Materials/HubGate'
+G = '/Game/REBoarGetch/Levels/Lobby/Meshes/HubGates/'
+FIELD_MI = '/Game/REBoarGetch/Levels/Lobby/Materials/HubPortal/MI_HubPortal_Field_Default'
 BUILD = json.load(open(os.path.join(ROOT, 'Logs', 'build_lobby_gates.json')))
 LABEL = 'HubTestTrigger'
 HIDE_PREFIX = ('Bay_',)
@@ -181,7 +181,7 @@ try:
     rep['bp'] = setup_bp()
     mats = {k: unreal.load_asset(MAT_DIR + '/MI_HubGate_' + k) for k in ['White', 'Navy', 'Yellow', 'NeonBlue', 'PanelWhite', 'BluePanel']}
     mats.update({'CeilLight': unreal.load_asset(MAT_DIR + '/MI_GadCeil_Light'),
-                 'Floor': unreal.load_asset('/Game/Lobby/Materials/HubFloor/MI_HubFloor_Tile')})
+                 'Floor': unreal.load_asset('/Game/REBoarGetch/Levels/Lobby/Materials/HubFloor/MI_HubFloor_Tile')})
     assert all(mats.values()), [k for k, v in mats.items() if not v]
     rep['import'] = import_mesh(MESH, mats)
 

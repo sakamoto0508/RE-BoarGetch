@@ -7,10 +7,10 @@ import unreal
 
 ROOT = pathlib.Path(unreal.Paths.project_dir()).resolve()
 SRC = ROOT / 'SourceArt/CRTUI'
-DST = '/Game/UI/CRT'
+DST = '/Game/REBoarGetch/UI/CRT'
 TEX_DST = DST + '/Textures'
-DELA = '/Game/UI/Fonts/DelaGothicOne_Font'
-MPLUS = '/Game/UI/Fonts/MPLUS1p_Font'
+DELA = '/Game/REBoarGetch/UI/Fonts/DelaGothicOne_Font'
+MPLUS = '/Game/REBoarGetch/UI/Fonts/MPLUS1p_Font'
 
 E = unreal.EditorAssetLibrary
 MEL = unreal.MaterialEditingLibrary
@@ -32,7 +32,7 @@ def ensure_asset(name, folder, cls, factory):
 
 
 def import_textures(names):
-    """SourceArt/CRTUI/Textures の指定PNGを /Game/UI/CRT/Textures へImportし、UI用の設定にします。"""
+    """SourceArt/CRTUI/Textures の指定PNGを /Game/REBoarGetch/UI/CRT/Textures へImportし、UI用の設定にします。"""
     tasks = []
     for name in names:
         t = unreal.AssetImportTask()

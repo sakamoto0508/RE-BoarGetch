@@ -8,6 +8,7 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
+#include "UI/Common/BoarInputDisplayLibrary.h"
 #include "Components/Image.h"
 #include "Components/ProgressBar.h"
 #include "Components/Slider.h"
@@ -44,11 +45,14 @@
 #include "Sound/SoundCue.h"
 #include "Sound/SoundNodeWavePlayer.h"
 #include "Sound/SoundWave.h"
+#include "Misc/App.h"
 #include "Misc/FileHelper.h"
 #include "UObject/Package.h"
 #include "Blueprint/UserWidget.h"
 #include "Slate/WidgetRenderer.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "TextureResource.h"
 #include "ImageUtils.h"
 #include "Containers/Ticker.h"
 #include "Animation/UMGSequenceTickManager.h"
@@ -59,10 +63,15 @@
 #include "UI/Gameplay/CageHealthWidget.h"
 #include "Components/WidgetComponent.h"
 #include "Widgets/SOverlay.h"
+#include "Components/CanvasPanel.h"
+#include "UI/Tutorial/BoarTutorialWidget.h"
+#include "UI/Menu/BoarControlsWidget.h"
+#include "UI/Menu/BoarTitleOptionsWidget.h"
 #include "Widgets/Images/SImage.h"
 #include "Engine/Texture2D.h"
 #include "UObject/StrongObjectPtr.h"
 #include "UI/CRT/BoarCRTScreen.h"
+#include "UI/Gameplay/BoarDestinationMarkerWidget.h"
 #include "UI/Gameplay/BoarResultWidget.h"
 #include "Core/BoarGameInstance.h"
 #include "Save/BoarSaveGame.h"
@@ -72,6 +81,13 @@
 #include "UI/CRT/BoarCRTMenuEntry.h"
 #include "UI/CRT/BoarCRTFeedbackLibrary.h"
 #include "UI/Facility/BoarLoadoutEntry.h"
+#include "UI/Facility/BoarLoadoutPresenter.h"
+#include "UI/Facility/BoarLoadoutWidget.h"
+#include "Gadget/BoarGadgetSubsystem.h"
+#include "Gadget/GadgetBase.h"
+#include "Gadget/GadgetComponent.h"
+#include "Player/BoarPlayerCharacter.h"
+#include "Player/BoarPlayerController.h"
 #include "UI/Facility/BoarArchiveCard.h"
 #include "UI/Menu/BoarLobbyWidget.h"
 #include "UI/StageSelect/BoarStagePreviewActor.h"
@@ -79,6 +95,7 @@
 #include "Stage/StageConfig.h"
 #include "Components/CanvasPanel.h"
 #include "Stage/StageRunData.h"
+#include "UI/Facility/BoarGadgetUnlockRevealWidget.h"
 
 namespace VerificationAnimationAccess
 {
@@ -622,6 +639,444 @@ int32 UBoarUIAuthoringLibrary::PlayVerificationFeedback(UUserWidget* Widget, FNa
 	return UBoarCRTFeedbackLibrary::PlayCRTFeedback(Widget, Tag);
 }
 
+bool UBoarUIAuthoringLibrary::ShowVerificationControls(UUserWidget* Widget, bool bGamepad)
+{
+	auto* Controls = Cast<UBoarControlsWidget>(Widget);
+	if (!Controls)
+		return false;
+
+	Controls->Open(bGamepad);
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::DismissVerificationControls(UUserWidget* Widget)
+{
+	auto* Controls = Cast<UBoarControlsWidget>(Widget);
+	if (!Controls)
+		return false;
+
+	Controls->Dismiss(false);
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::SetVerificationWidgetEnabled(UUserWidget* Widget, FName WidgetName, bool bEnabled)
+{
+	UWidget* Child = Widget && Widget->WidgetTree ? Widget->WidgetTree->FindWidget(WidgetName) : nullptr;
+	if (!Child)
+		return false;
+
+	Child->SetIsEnabled(bEnabled);
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::SetVerificationVisible(UUserWidget* Widget, FName WidgetName, bool bVisible)
+{
+	UWidget* Child = Widget && Widget->WidgetTree ? Widget->WidgetTree->FindWidget(WidgetName) : nullptr;
+	if (!Child)
+		return false;
+
+	Child->SetVisibility(bVisible ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::SetVerificationTextColor(UUserWidget* Widget, FName TextName, FLinearColor Color)
+{
+	UTextBlock* Block = Widget && Widget->WidgetTree ? Cast<UTextBlock>(Widget->WidgetTree->FindWidget(TextName)) : nullptr;
+	if (!Block)
+		return false;
+
+	Block->SetColorAndOpacity(FSlateColor(Color));
+	return true;
+}
+
+FText UBoarUIAuthoringLibrary::GetVerificationKeyLabel(FName KeyName)
+{
+	return UBoarInputDisplayLibrary::GetKeyLabel(FKey(KeyName));
+}
+
+namespace
+{
+	/** 装備画面の撮影用の、メモリ上だけのGameInstance（そのWorldを持つ）。 */
+	TStrongObjectPtr<UBoarGameInstance> LoadoutVerificationInstance;
+	TStrongObjectPtr<ULocalPlayer> LoadoutVerificationLocalPlayer;
+	TWeakObjectPtr<APlayerController> LoadoutVerificationPlayer;
+	bool bLoadoutVerificationGamepadLabels = false;
+}
+
+UUserWidget* UBoarUIAuthoringLibrary::CreateVerificationLoadout(TSubclassOf<UUserWidget> WidgetClass, TSubclassOf<UGameInstance> GameInstanceClass,
+	bool bLab, int32 InitialTab, const TArray<FName>& UnlockedIds, int32 GearChips, FName TestTarget, const TArray<FName>& LoadoutIds,
+	bool bGamepadLabels)
+{
+	EndVerificationLoadout();
+	const TSubclassOf<ABoarPlayerCharacter> PlayerClass = LoadClass<ABoarPlayerCharacter>(nullptr,
+		TEXT("/Game/REBoarGetch/BP/Player/BP_PlayerCharacter.BP_PlayerCharacter_C"));
+	if (!WidgetClass || !WidgetClass->IsChildOf<UBoarLoadoutWidget>() || !GameInstanceClass
+		|| !GameInstanceClass->IsChildOf<UBoarGameInstance>() || !PlayerClass)
+		return nullptr;
+
+	// 自動テストと同じ作り方：存在しない専用スロットを使い、書き込みも失敗させてユーザーのセーブに触れない。
+	UBoarGameInstance* Instance = NewObject<UBoarGameInstance>(GEngine, GameInstanceClass);
+	Instance->SaveSlotName = TEXT("REBoarGetch_Verification_") + FGuid::NewGuid().ToString();
+	Instance->InitializeStandalone();
+	Instance->bSaveLoadFailed = true;
+	LoadoutVerificationInstance.Reset(Instance);
+	UWorld* World = Instance->GetWorld();
+	Instance->Progress->UnlockedGadgetIds = TSet<FName>(UnlockedIds);
+	Instance->Progress->SpecialCoinIds.Reset();
+	for (int32 Index = 0; Index < GearChips; ++Index)
+		Instance->Progress->SpecialCoinIds.Add(*FString::Printf(TEXT("VerificationChip%d"), Index));
+
+	World->SetGameMode(FURL(nullptr, TEXT("?game=/Script/REBoarGetch.BoarFacilityGameMode"), TRAVEL_Absolute));
+	auto* PC = World->SpawnActor<ABoarPlayerController>();
+	auto* Player = World->SpawnActor<ABoarPlayerCharacter>(PlayerClass);
+	auto* Gadgets = Instance->GetSubsystem<UBoarGadgetSubsystem>();
+	if (!PC || !Player || !Gadgets)
+	{
+		EndVerificationLoadout();
+		return nullptr;
+	}
+	PC->Possess(Player);
+	TArray<TSubclassOf<AGadgetBase>> Slots;
+	for (int32 Index = 0; Index < UGadgetComponent::GetGadgetSlotCount(); ++Index)
+		Slots.Add(LoadoutIds.IsValidIndex(Index) ? Gadgets->FindGadgetClass(LoadoutIds[Index]) : nullptr);
+	Player->GetGadgetComponent()->InitializeResolvedLoadout(Slots, Gadgets, true);
+	if (!TestTarget.IsNone())
+		Gadgets->SelectTestGadget(TestTarget);
+
+	// CreateWidget(PC)はPlayerが付いたControllerにしか作らない。画面（Viewport）は無いまま、LocalPlayerだけを付ける。
+	PC->SetAsLocalPlayerController();
+	LoadoutVerificationLocalPlayer.Reset(NewObject<ULocalPlayer>(GEngine));
+	LoadoutVerificationLocalPlayer->PlayerController = PC;
+	PC->Player = LoadoutVerificationLocalPlayer.Get();
+	// BeginPlay前のWorldではControllerの一覧に入らず、WidgetのOwning Player（LocalPlayer経由）を引けないため明示的に加える。
+	World->AddController(PC);
+	LoadoutVerificationPlayer = PC;
+
+	auto* Loadout = CreateWidget<UBoarLoadoutWidget>(PC, WidgetClass.Get());
+	if (!Loadout)
+	{
+		EndVerificationLoadout();
+		return nullptr;
+	}
+	Loadout->SetLabContext(bLab);
+	Loadout->SetInitialLabMode(static_cast<EBoarLabMode>(FMath::Clamp(InitialTab, 0, UBoarLoadoutPresenter::LabModeCount - 1)));
+	Loadout->TakeWidget();
+	// キー表記はNativeConstruct（最初の描画）で決まるため、FocusVerificationLoadoutEntryで上書きする。
+	bLoadoutVerificationGamepadLabels = bGamepadLabels;
+	return Loadout;
+}
+
+bool UBoarUIAuthoringLibrary::FocusVerificationLoadoutEntry(UUserWidget* Widget, FName ListName, int32 Index)
+{
+	auto* Loadout = Cast<UBoarLoadoutWidget>(Widget);
+	if (!Loadout)
+		return false;
+
+	const TArray<TObjectPtr<UBoarLoadoutEntry>>* List = ListName == TEXT("Tabs") ? &Loadout->LabModeEntries
+		: ListName == TEXT("Slots") ? &Loadout->SlotEntries
+		: ListName == TEXT("Candidates") ? &Loadout->CandidateEntries
+		: nullptr;
+	UBoarLoadoutEntry* Entry = List && List->IsValidIndex(Index) ? (*List)[Index].Get() : nullptr;
+	if (!Entry || !Entry->WidgetTree)
+		return false;
+
+	// 操作ガイドとタブのキー表記を、指定した機器の表記にする（実行時は最後に使った機器に合わせて切り替わる）。
+	Loadout->bGamepadLabels = bLoadoutVerificationGamepadLabels;
+	Loadout->RefreshInputLabels();
+
+	// 行の中のCRT枠を「フォーカス中」の見た目にする（光の走査は撮影では使わない）。
+	Entry->WidgetTree->ForEachWidget([](UWidget* Child)
+	{
+		if (auto* Frame = Cast<UBoarCRTMenuEntry>(Child))
+			Frame->SetSelected(true, false);
+	});
+	if (ListName == TEXT("Slots"))
+		Loadout->PreviewSlot(Index);
+	else if (ListName == TEXT("Candidates"))
+		Loadout->PreviewCandidate(Index);
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::CaptureTransparentPng(USceneCaptureComponent2D* Capture, int32 CaptureSize, int32 OutputSize, const FString& AbsolutePngPath,
+	float FillRatio)
+{
+	if (!Capture || OutputSize < 1 || CaptureSize < OutputSize || AbsolutePngPath.IsEmpty())
+		return false;
+
+	auto MakeTarget = [CaptureSize](ETextureRenderTargetFormat Format)
+	{
+		UTextureRenderTarget2D* Target = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
+		Target->RenderTargetFormat = Format;
+		Target->ClearColor = FLinearColor(0.f, 0.f, 0.f, 1.f);
+		Target->bAutoGenerateMips = false;
+		Target->InitAutoFormat(CaptureSize, CaptureSize);
+		Target->UpdateResourceImmediate(true);
+		return Target;
+	};
+
+	UTextureRenderTarget2D* const PreviousTarget = Capture->TextureTarget;
+	const ESceneCaptureSource PreviousSource = Capture->CaptureSource;
+	Capture->bConsiderUnrenderedOpaquePixelAsFullyTranslucent = true;
+
+	// 透明度：HDRのシーン色のAlphaは「不透明度の逆」（何も描かれない所が1）。
+	UTextureRenderTarget2D* Hdr = MakeTarget(RTF_RGBA16f);
+	Capture->TextureTarget = Hdr;
+	Capture->CaptureSource = SCS_SceneColorHDR;
+	Capture->CaptureScene();
+	// 色：トーンマップ後の見た目（背景は黒なので、縁は透明度ぶん暗く混ざった色になる）。
+	UTextureRenderTarget2D* Ldr = MakeTarget(RTF_RGBA8_SRGB);
+	Capture->TextureTarget = Ldr;
+	Capture->CaptureSource = SCS_FinalColorLDR;
+	// 読み出し（ReadPixels）が描画命令の完了を待つ。
+	Capture->CaptureScene();
+
+	Capture->TextureTarget = PreviousTarget;
+	Capture->CaptureSource = PreviousSource;
+
+	TArray<FLinearColor> Coverage;
+	TArray<FColor> Color;
+	FTextureRenderTargetResource* HdrResource = Hdr->GameThread_GetRenderTargetResource();
+	FTextureRenderTargetResource* LdrResource = Ldr->GameThread_GetRenderTargetResource();
+	if (!HdrResource || !LdrResource || !HdrResource->ReadLinearColorPixels(Coverage) || !LdrResource->ReadPixels(Color)
+		|| Coverage.Num() != CaptureSize * CaptureSize || Color.Num() != Coverage.Num())
+		return false;
+
+	// 切り出す範囲（撮影画像の画素）。既定は全体。
+	double CropX = 0.0, CropY = 0.0, CropSide = CaptureSize;
+	if (FillRatio > 0.f)
+	{
+		int32 MinX = CaptureSize, MinY = CaptureSize, MaxX = -1, MaxY = -1;
+		for (int32 Y = 0; Y < CaptureSize; ++Y)
+			for (int32 X = 0; X < CaptureSize; ++X)
+				if (1.0 - Coverage[Y * CaptureSize + X].A > 0.03)
+				{
+					MinX = FMath::Min(MinX, X);
+					MinY = FMath::Min(MinY, Y);
+					MaxX = FMath::Max(MaxX, X);
+					MaxY = FMath::Max(MaxY, Y);
+				}
+		if (MaxX < MinX)
+			return false;
+		CropSide = FMath::Max(MaxX - MinX + 1, MaxY - MinY + 1) / FMath::Clamp(double(FillRatio), 0.05, 1.0);
+		CropX = (MinX + MaxX + 1) * 0.5 - CropSide * 0.5;
+		CropY = (MinY + MaxY + 1) * 0.5 - CropSide * 0.5;
+	}
+
+	// 縮小は不透明度で重み付けした平均（背景の黒を縁へ混ぜない）。範囲外は透明として数える。
+	const int32 Sub = FMath::Max(1, FMath::CeilToInt(CropSide / OutputSize));
+	TArray<FColor> Out;
+	Out.SetNumZeroed(OutputSize * OutputSize);
+	for (int32 Y = 0; Y < OutputSize; ++Y)
+	{
+		for (int32 X = 0; X < OutputSize; ++X)
+		{
+			double R = 0.0, G = 0.0, B = 0.0, A = 0.0;
+			for (int32 SY = 0; SY < Sub; ++SY)
+			{
+				for (int32 SX = 0; SX < Sub; ++SX)
+				{
+					const int32 PX = FMath::FloorToInt(CropX + (X + (SX + 0.5) / Sub) * CropSide / OutputSize);
+					const int32 PY = FMath::FloorToInt(CropY + (Y + (SY + 0.5) / Sub) * CropSide / OutputSize);
+					if (PX < 0 || PY < 0 || PX >= CaptureSize || PY >= CaptureSize)
+						continue;
+					const int32 Index = PY * CaptureSize + PX;
+					// 黒背景の上に重なった色なので、そのまま足すと「不透明度を掛けた色」の合計になる。
+					R += Color[Index].R;
+					G += Color[Index].G;
+					B += Color[Index].B;
+					A += FMath::Clamp(1.0 - Coverage[Index].A, 0.0, 1.0);
+				}
+			}
+			FColor& Pixel = Out[Y * OutputSize + X];
+			if (A > 1e-4)
+			{
+				Pixel.R = uint8(FMath::Clamp(R / A, 0.0, 255.0));
+				Pixel.G = uint8(FMath::Clamp(G / A, 0.0, 255.0));
+				Pixel.B = uint8(FMath::Clamp(B / A, 0.0, 255.0));
+			}
+			Pixel.A = uint8(FMath::Clamp(A / double(Sub * Sub) * 255.0 + 0.5, 0.0, 255.0));
+		}
+	}
+
+	TArray64<uint8> Png;
+	FImageUtils::PNGCompressImageArray(OutputSize, OutputSize, TArrayView64<const FColor>(Out.GetData(), Out.Num()), Png);
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(AbsolutePngPath), true);
+	return Png.Num() > 0 && FFileHelper::SaveArrayToFile(Png, *AbsolutePngPath);
+}
+
+UUserWidget* UBoarUIAuthoringLibrary::CreateVerificationUnlockReveal(UUserWidget* Loadout, TSubclassOf<UUserWidget> RevealClass)
+{
+	if (!Loadout || !RevealClass || !RevealClass->IsChildOf(UBoarGadgetUnlockRevealWidget::StaticClass()) || !Loadout->GetOwningPlayer())
+		return nullptr;
+	return CreateWidget<UUserWidget>(Loadout->GetOwningPlayer(), RevealClass);
+}
+
+bool UBoarUIAuthoringLibrary::SeekVerificationUnlockReveal(UUserWidget* RevealWidget, UUserWidget* LoadoutWidget, FName GadgetId,
+	float Elapsed, bool bGamepad)
+{
+	auto* Reveal = Cast<UBoarGadgetUnlockRevealWidget>(RevealWidget);
+	auto* Loadout = Cast<UBoarLoadoutWidget>(LoadoutWidget);
+	if (!Reveal)
+		return false;
+
+	// 表示データは装備画面のPresenter（表示した後に作られる）から取る。装備画面が既に閉じていれば、前回の開始で受け取った内容を使う。
+	FBoarGadgetUnlockRevealData Data;
+	if (Loadout && Loadout->Presenter)
+	{
+		const int32 Index = Loadout->Presenter->FindCandidate(GadgetId);
+		if (Index == INDEX_NONE)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[UnlockRevealVerify] %s is not a candidate (%d)"), *GadgetId.ToString(), Loadout->Presenter->GetCandidateCount());
+			return false;
+		}
+		const FBoarLoadoutEntryViewData View = Loadout->Presenter->GetCandidate(Index);
+		Data.GadgetId = GadgetId;
+		Data.Name = View.Name;
+		Data.Role = View.Role;
+		Data.Description = View.Description;
+		Data.Portrait = View.Portrait;
+	}
+	else if (Reveal->GadgetId == GadgetId && !GadgetId.IsNone())
+	{
+		Data.GadgetId = Reveal->GadgetId;
+		Data.Name = Reveal->GadgetName;
+		Data.Role = Reveal->GadgetRole;
+		Data.Description = Reveal->GadgetDescription;
+		Data.Portrait = Reveal->PortraitTexture;
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[UnlockRevealVerify] no loadout data for %s (render the loadout first)"), *GadgetId.ToString());
+		return false;
+	}
+
+	// 毎回最初から始め直し、指定の時刻まで進める（形成のSEは鳴らさない）。
+	Reveal->Phase = EBoarUnlockRevealPhase::Idle;
+	Reveal->bFinished = false;
+	Reveal->bGamepadLabels = bGamepad;
+	if (!Reveal->StartReveal(Data))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[UnlockRevealVerify] StartReveal refused (phase %d)"), static_cast<int32>(Reveal->Phase));
+		return false;
+	}
+	TGuardValue<bool> Skipping(Reveal->bSkipping, true);
+	Reveal->Advance(Elapsed);
+	Reveal->ApplyVisuals();
+	return true;
+}
+
+void UBoarUIAuthoringLibrary::EndVerificationLoadout()
+{
+	if (UBoarGameInstance* Instance = LoadoutVerificationInstance.Get())
+	{
+		UWorld* World = Instance->GetWorld();
+		if (APlayerController* PC = LoadoutVerificationPlayer.Get())
+			PC->Player = nullptr;
+		if (LoadoutVerificationLocalPlayer.IsValid())
+			LoadoutVerificationLocalPlayer->PlayerController = nullptr;
+		Instance->Shutdown();
+		if (World)
+		{
+			World->DestroyWorld(false);
+			GEngine->DestroyWorldContext(World);
+		}
+	}
+	LoadoutVerificationPlayer.Reset();
+	LoadoutVerificationLocalPlayer.Reset();
+	LoadoutVerificationInstance.Reset();
+}
+
+bool UBoarUIAuthoringLibrary::OpenVerificationTitleOptions(UUserWidget* Widget)
+{
+	auto* Options = Cast<UBoarTitleOptionsWidget>(Widget);
+	if (!Options)
+		return false;
+
+	Options->OpenPanel();
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::HideVerificationTutorial(UUserWidget* Widget, uint8 Style)
+{
+	auto* Tutorial = Cast<UBoarTutorialWidget>(Widget);
+	if (!Tutorial || Style > static_cast<uint8>(EBoarTutorialHideStyle::Abort))
+		return false;
+
+	Tutorial->HidePresentation(static_cast<EBoarTutorialHideStyle>(Style));
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::ShowVerificationCommunication(UUserWidget* Widget, const FBoarTutorialDefinition& Definition)
+{
+	auto* Tutorial = Cast<UBoarTutorialWidget>(Widget);
+	if (!Tutorial || Definition.Presentation != EBoarTutorialPresentation::Communication)
+		return false;
+
+	FBoarTutorialWidgetContent Content;
+	Content.Definition = Definition;
+	Content.HeaderOverride = Definition.Header;
+	Content.bSuccessAccent = Definition.bAccentHeader;
+	Content.HeaderIcon = Definition.HeaderIcon.LoadSynchronous();
+	Content.bDimBackground = Definition.bPausesGameplay;
+	Tutorial->ShowPresentation(Content);
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::ShowVerificationTutorial(UUserWidget* Widget, uint8 Presentation, const FText& Message, const FText& InputLabel,
+	const FText& ConfirmLabel, bool bConfirmWithMouse, bool bConfirmable, bool bDimBackground, UUserWidget* FocusOwner, FName FocusWidgetName)
+{
+	auto* Tutorial = Cast<UBoarTutorialWidget>(Widget);
+	if (!Tutorial || Presentation > static_cast<uint8>(EBoarTutorialPresentation::MenuFocus))
+		return false;
+
+	FBoarTutorialWidgetContent Content;
+	Content.Definition.Presentation = static_cast<EBoarTutorialPresentation>(Presentation);
+	Content.Definition.Message = Message;
+	Content.InputLabel = InputLabel;
+	Content.ConfirmLabel = ConfirmLabel;
+	Content.bConfirmWithMouse = bConfirmWithMouse;
+	Content.bConfirmable = bConfirmable;
+	Content.bDimBackground = bDimBackground;
+
+	if (FocusOwner)
+	{
+		// Root（SafeZoneなど）の下の最初のCanvasへ重ねる。
+		UCanvasPanel* Canvas = nullptr;
+		if (FocusOwner->WidgetTree)
+			FocusOwner->WidgetTree->ForEachWidget([&Canvas](UWidget* Candidate)
+			{
+				if (!Canvas)
+					Canvas = Cast<UCanvasPanel>(Candidate);
+			});
+		// 「一覧の名前#番号」は一覧（AddVerificationEntriesで足した行など）の子を番号で指す。実行時に作る行は名前が決まらないため。
+		UWidget* Target = nullptr;
+		FString PanelName, IndexText;
+		if (FocusWidgetName.ToString().Split(TEXT("#"), &PanelName, &IndexText) && FocusOwner->WidgetTree)
+		{
+			const auto* Panel = Cast<UPanelWidget>(FocusOwner->WidgetTree->FindWidget(FName(*PanelName)));
+			Target = Panel ? Panel->GetChildAt(FCString::Atoi(*IndexText)) : nullptr;
+		}
+		else if (FocusOwner->WidgetTree)
+			Target = FocusOwner->WidgetTree->FindWidget(FocusWidgetName);
+		if (!Canvas || !Target)
+			return false;
+
+		if (Tutorial->GetParent() != Canvas)
+		{
+			UCanvasPanelSlot* Slot = Canvas->AddChildToCanvas(Tutorial);
+			Slot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
+			Slot->SetOffsets(FMargin(0.f));
+			Slot->SetZOrder(1000);
+		}
+		Content.FocusTarget = Target;
+		// 撮影ではViewportへ追加しないため、強調の対象の表示判定からViewportの条件を外す。
+		Tutorial->SetFocusRequiresViewport(false);
+	}
+
+	Tutorial->ShowPresentation(Content);
+	return true;
+}
+
 bool UBoarUIAuthoringLibrary::CallVerificationFunction(UObject* Target, FName FunctionName)
 {
 	UFunction* Function = Target ? Target->FindFunction(FunctionName) : nullptr;
@@ -756,6 +1211,35 @@ bool UBoarUIAuthoringLibrary::InitializeVerificationResult(UUserWidget* ResultWi
 	Run.bResultFrozen = true;
 	Result->InitializeResult(Run, TargetCount);
 	Result->SetSaveFailed(false);
+	return true;
+}
+
+bool UBoarUIAuthoringLibrary::ShowVerificationDestinationMarker(UUserWidget* Widget, const FText& Label, FVector Target, FVector ViewLocation,
+	FRotator ViewRotation, float HorizontalFOV, FVector2D ViewSize)
+{
+	auto* Marker = Cast<UBoarDestinationMarkerWidget>(Widget);
+	if (!Marker)
+	{
+		// HUDを渡された場合は、その中のマーカーを使う（左上の目的との重なりも一緒に確かめるため）。
+		if (Widget && Widget->WidgetTree)
+			Widget->WidgetTree->ForEachWidget([&Marker](UWidget* Child)
+			{
+				if (!Marker)
+					Marker = Cast<UBoarDestinationMarkerWidget>(Child);
+			});
+	}
+	if (!Marker || HorizontalFOV <= 0.f || HorizontalFOV >= 180.f)
+		return false;
+
+	bool bInFront = false;
+	const FVector2D Direction = UBoarDestinationMarkerWidget::GetScreenDirection(ViewLocation, ViewRotation, Target, bInFront);
+	const double Depth = FVector::DotProduct(Target - ViewLocation, ViewRotation.Vector());
+	const double Focal = ViewSize.X * 0.5 / FMath::Tan(FMath::DegreesToRadians(HorizontalFOV * 0.5));
+	const FVector2D Projected = bInFront ? ViewSize * 0.5 + Direction * (Focal / Depth) : FVector2D::ZeroVector;
+	// 撮影用のWorldには操作するPlayerがいないため、文と位置だけを直接反映する。
+	Marker->SetVisibility(ESlateVisibility::HitTestInvisible);
+	SetVerificationText(Marker, TEXT("MarkerLabel"), Label);
+	Marker->ApplyPlacement(UBoarDestinationMarkerWidget::ComputePlacement(bInFront, Projected, Direction, ViewSize, Marker->GetMarkerLayout()));
 	return true;
 }
 
@@ -933,6 +1417,8 @@ bool UBoarUIAuthoringLibrary::RenderWidgetToPng(UUserWidget* Widget, FVector2D S
 	{
 		// Retainer Boxなどは「新しいフレームか」をGFrameCounterで判断するため、ゲームのフレームと同じく1枚ごとに進める。
 		++GFrameCounter;
+		// UI MaterialのTimeはアプリ時間で進む。撮影中はEngineのループが回らず止まるため、走査線・ノイズも同じ刻みで進める。
+		FApp::SetCurrentTime(FApp::GetCurrentTime() + DeltaTime);
 		FTSTicker::GetCoreTicker().Tick(DeltaTime);
 		// Stage Selectのジオラマは撮り直しと自動回転をActor Tickで行う。ここではWorldをTickしないので、ゲームと同じ刻みでここから進める。
 		if (UWorld* World = Widget->GetWorld())

@@ -8,7 +8,7 @@ import unreal
 
 ML = unreal.MaterialEditingLibrary
 PATHS = [
-    '/Game/Art/Materials/Cage/M_CageFrameState',
+    '/Game/REBoarGetch/Art/Materials/Cage/M_CageFrameState',
     '/Game/REBoarGetch/Art/VFX/Cage/M_CageElectricArc',
     '/Game/REBoarGetch/Art/VFX/Cage/M_CageDataBit',
 ]

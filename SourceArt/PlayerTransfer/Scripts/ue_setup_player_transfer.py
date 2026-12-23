@@ -4,6 +4,8 @@ headless commandlet。Editorを閉じて実行します。再実行しても同�
   bash Tools/Verification/run_ue_py.sh "$PWD/SourceArt/PlayerTransfer/Scripts/ue_setup_player_transfer.py" -ptstep=<step>
 
 step
+  voxels  : 圧縮後の残留粒子専用MaterialとMotesの描画設定だけ更新
+  materials : 転送専用Materialと光のMIのみ更新
   vfx     : M_PlayerTransferRing（白い芯＋シアンの光の整った円のリング。足元・拡がるリング・スキャンのリングで使用）、
             M_PlayerTransferForm（グリッド状に現れる輪郭。代理Meshへ掛ける）、M_PlayerTransferScan（頭から足元へのスキャンで
             実体化するOverlay。線より下はグリッドの輪郭、通った所は残留の発光）、
@@ -50,6 +52,7 @@ VFX_DIR = '/Game/REBoarGetch/Art/VFX/PlayerTransfer'
 NS = 'NS_PlayerTransfer'
 NS_COMPRESS = 'NS_PlayerTransferCompress'
 NS_EXPAND = 'NS_PlayerTransferExpand'
+M_VOXEL = VFX_DIR + '/M_PlayerTransferVoxel'
 M_DATA = VFX_DIR + '/M_PlayerTransferData'
 # 以下のNiagaraツールの対象System（build_system / configure_* の前に切り替える）。
 CURRENT = {'system': NS}
@@ -78,17 +81,17 @@ FORM_SECONDS = 0.30
 FLASH_SECONDS = 0.55
 TAIL_SECONDS = 0.50
 # 開始：既存の転送音（ステージ開始演出で使用済み）。実体化：Stage Clearの「転送完了」音（同じ転送技術の到着として再利用）。
-START_SOUND = '/Game/REBoarGetch/Art/Audio/Capture/SFX_Capture_Transfer'
-MATERIALIZE_SOUND = '/Game/InportAssets/Audio/SE/Cyber15-4__mp3cut_net_'
+START_SOUND = '/Game/REBoarGetch/Audio/SE/Capture/SFX_Capture_Transfer'
+MATERIALIZE_SOUND = '/Game/REBoarGetch/Audio/SE/Cyber15-4__mp3cut_net_'
 
-DA_DIR, DA_NAME = '/Game/DataAssets/Presentation', 'DA_PlayerTransfer'
-BP_DIR = '/Game/BP/Presentation'
+DA_DIR, DA_NAME = '/Game/REBoarGetch/DataAssets/Presentation', 'DA_PlayerTransfer'
+BP_DIR = '/Game/REBoarGetch/BP/Presentation'
 LOBBY_BP = 'BP_LobbyArrivalPresentation'
 STAGE_BP = BP_DIR + '/BP_StageIntroductionPresentation'
 STAGE_CLEAR_BP = BP_DIR + '/BP_StageClearPresentation'
-CONTROLLER = '/Game/BP/Player/BP_BoarPlayerController'
+CONTROLLER = '/Game/REBoarGetch/BP/Player/BP_BoarPlayerController'
 # Boarの捕獲演出（CapturePresentationComponent）を持つController。捕獲のデータ化も同じ潰れる転送にする。
-CAPTURE_CONTROLLERS = [CONTROLLER, '/Game/BP/Lobby/BP_PC_Lobby']
+CAPTURE_CONTROLLERS = [CONTROLLER, '/Game/REBoarGetch/BP/Lobby/BP_PC_Lobby']
 
 FLOAT, INT, COLOR = '/Script/Niagara.NiagaraFloat', '/Script/Niagara.NiagaraInt32', '/Script/CoreUObject.LinearColor'
 VEC3 = '/Script/CoreUObject.Vector3f'
@@ -260,8 +263,19 @@ def emitter_names():
 
 
 # ---------------------------------------------------------------- vfx
-# 整った円の転送リング：白い芯＋内外にやわらかいシアンの光＋内側のうっすらした光（GIF参照の見た目）。
-TRANSFER_RING_CODE = r'''
+def save_transfer_material(path):
+    """保存に失敗した場合は後続の更新を止め、失敗したパスを記録する。"""
+    if not E.save_asset(path, only_if_is_dirty=False):
+        raise SetupError('転送Materialの保存に失敗: ' + path)
+
+
+# ロビーと屋外の露出差を転送の発光だけで吸収する。暗所では過度な増幅を避ける。
+TRANSFER_EXPOSURE = r'''
+float transferScale = max(0.65, View.OneOverPreExposure * 0.85);
+'''
+
+# リングの発光は粒子色を土台にし、局所的に白い芯を重ねる。
+TRANSFER_RING_CODE = TRANSFER_EXPOSURE + r'''
 float2 d = UV - 0.5;
 float r = length(d) * 2.0;
 float dd = r - Radius;
@@ -269,14 +283,19 @@ float core = exp(-(dd * dd) / max(CoreWidth * CoreWidth, 1e-5));
 float halo = exp(-abs(dd) / max(GlowWidth, 1e-4)) + 0.35 * exp(-abs(dd) / max(GlowWidth * 3.0, 1e-4));
 float fill = saturate(1.0 - r / Radius) * InnerFill;
 float edge = saturate((1.0 - r) / 0.04);
-float3 col = lerp(C.rgb, float3(1.0, 1.0, 1.0), saturate(core * 1.2) * 0.0) * (core * 1.4 + halo + fill) * Intensity;
-float a = saturate(core + halo * 0.8 + fill) * edge * A;
-return float4(col, a);
+// リングの対向する2か所だけ白い芯を出し、残りは粒子色を保つ。
+float2 axis = d / max(length(d), 0.001);
+float arc = saturate(abs(dot(axis, float2(0.8, 0.6))));
+arc *= arc; arc *= arc; arc *= arc;
+float hot = core * core * (0.12 + 0.88 * arc) * saturate(A);
+float power = max(C.r, max(C.g, C.b));
+float3 col = C.rgb * (core * 1.8 + halo * 0.8 + fill) + power * hot * float3(3.6, 4.8, 5.2);
+return float4(col * Intensity * transferScale, saturate(core + halo * 0.62 + fill) * edge * saturate(A));
 '''
 
 
 def build_transfer_ring_material():
-    """M_PlayerTransferRing を作る（既存なら残す。作り直すときは .uasset を消してから実行）。"""
+    """M_PlayerTransferRing のノードを構築する。"""
     # 既存のときは中身（ノード）だけを作り直す（アセットは消さない）。
     if E.does_asset_exist(M_TRANSFER_RING):
         mat = unreal.load_asset(M_TRANSFER_RING)
@@ -318,13 +337,13 @@ def build_transfer_ring_material():
     ML.connect_material_property(rgb, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     ML.connect_material_property(alpha, '', unreal.MaterialProperty.MP_OPACITY)
     ML.recompile_material(mat)
-    E.save_asset(M_TRANSFER_RING, only_if_is_dirty=False)
+    save_transfer_material(M_TRANSFER_RING)
     LOG.append('MATERIAL %s' % M_TRANSFER_RING)
 
 
 # ---------------------------------------------------------------- 輪郭形成・実体化スキャンのMaterial
 # 共通のグリッド：ワールド座標の立方格子（GridCell cm）の境界線。体の表面では縦横の細い線の網に見える。
-GRID_HLSL = r'''
+GRID_HLSL = TRANSFER_EXPOSURE + r'''
 float3 cellPos = WP / max(GridCell, 0.5);
 float3 g = abs(frac(cellPos) - 0.5);
 float lw = 0.5 - LineWidth;
@@ -336,15 +355,20 @@ float fres = pow(1.0 - saturate(abs(dot(normalize(N), normalize(V)))), 2.0);
 float h = saturate((WP.z - MinZ) / max(HeightRange, 1.0));
 '''
 
-# 輪郭形成（代理Mesh）：Progress 0→1 でグリッドのセルが上寄りから順不同に点き、輪郭（フレネル）と線が明滅しながら強まる。
+# 輪郭形成（代理Mesh）：Progress 0→1 でグリッドのセルが上寄りから順不同に点き、輪郭（フレネル）と格子に圧縮率に応じた強弱を付ける。
 FORM_CODE = GRID_HLSL + r'''
 float thr = rnd * 0.55 + (1.0 - h) * 0.45;
 float cellOn = saturate((Progress * 1.2 - thr) / 0.12);
 float outline = fres * saturate(Progress * 3.0);
-float flicker = 0.8 + 0.2 * sin(T * 47.0 + rnd * 31.0 + h * 19.0);
-float a = saturate(cellOn * (0.32 + 1.0 * gridLine) + outline) * flicker * Amount;
-float3 col = Color.rgb * (2.5 + 4.0 * gridLine + 3.0 * fres) + float3(1.0, 1.0, 1.0) * gridLine * 1.5;
-return float4(col * flicker * Amount, a);
+// 圧縮率に沿ってセルごとに一度だけ白いハイライトが通る。
+float charge = saturate((Amount - 1.0) * 0.5);
+float spark = saturate(1.0 - abs(charge - rnd) * 5.0);
+float pulse = 0.88 + 0.12 * sin(T * 13.0 + rnd * 6.28 + h * 8.0);
+float wire = gridLine * (0.45 + rnd * 0.95);
+float a = saturate(cellOn * (0.2 + wire) + outline) * pulse * saturate(Amount);
+float3 col = Color.rgb * (0.7 + 3.4 * wire + 2.0 * fres);
+col += float3(1.0, 1.45, 1.32) * (wire + fres) * (0.12 + spark * spark * 3.2 + charge * charge);
+return float4(col * pulse * Amount * transferScale, a);
 '''
 
 # 実体化スキャン（元Meshへ重ねるOverlay）：頭から足元へ下りる白い線。線より下はグリッドの輪郭で覆い、
@@ -356,12 +380,13 @@ float d = WP.z - scanZ;
 float bandOn = saturate((1.0 - Scan) * 25.0);
 float band = exp(-abs(d) / max(BandWidth, 0.5)) * bandOn;
 float below = saturate(lerp(-d, d, Reverse) / 2.0) * bandOn;
-float3 grid = GridColor.rgb * (1.2 + 3.0 * gridLine + 2.0 * fres);
-float3 glow = Color.rgb * (1.5 + 2.5 * fres) + GridColor.rgb * gridLine * 1.5;
-float aboveA = Amount * saturate(0.35 + 0.55 * fres + 0.4 * gridLine);
-float3 col = lerp(glow * Amount, grid, below) + float3(1.0, 1.0, 1.0) * band * 6.0;
-float a = saturate(lerp(aboveA, 0.92, below) + band);
-return float4(col, a);
+float wire = gridLine * (0.55 + 0.85 * rnd);
+float3 grid = GridColor.rgb * (0.55 + 3.6 * wire + 2.0 * fres);
+float3 glow = Color.rgb * (0.85 + 2.4 * fres) + GridColor.rgb * wire * 1.5;
+float aboveA = Amount * saturate(0.25 + 0.6 * fres + 0.4 * gridLine);
+float3 rim = GridColor.rgb * band * 2.5 + float3(6.0, 7.0, 6.8) * band * band;
+float3 col = lerp(glow * Amount, grid, below) + rim;
+return float4(col * transferScale, saturate(lerp(aboveA, 0.92, below) + band));
 '''
 
 M_FORM = VFX_DIR + '/M_PlayerTransferForm'
@@ -369,10 +394,18 @@ M_SCAN = VFX_DIR + '/M_PlayerTransferScan'
 
 
 def build_mesh_material(path, code, scalars, vectors):
-    """Skeletal/Static Mesh用の半透明・Unlit Material を作る（既存なら残す。作り直すときは .uasset を消してから実行）。
+    """Skeletal/Static Mesh用の半透明・Unlit Material を作る（既存ならCustom式だけ更新）。
     scalars / vectors: [(Custom入力名, パラメータ名, 既定値)]。WP・N・V・T は位置・法線・視線・時刻。"""
     if E.does_asset_exist(path):
-        LOG.append('MATERIAL kept %s' % path)
+        mat = unreal.load_asset(path)
+        node, = [n for n in unreal.ObjectIterator(unreal.MaterialExpressionCustom) if n.get_outer() == mat]
+        if node.get_editor_property('code') != code:
+            node.set_editor_property('code', code)
+            ML.recompile_material(mat)
+            save_transfer_material(path)
+            LOG.append('MATERIAL updated %s' % path)
+        else:
+            LOG.append('MATERIAL kept %s' % path)
         return
     name = path.split('/')[-1]
     mat = TOOLS.create_asset(name, VFX_DIR, unreal.Material, unreal.MaterialFactoryNew())
@@ -414,7 +447,7 @@ def build_mesh_material(path, code, scalars, vectors):
     ML.connect_material_property(rgb, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     ML.connect_material_property(alpha, '', unreal.MaterialProperty.MP_OPACITY)
     ML.recompile_material(mat)
-    E.save_asset(path, only_if_is_dirty=False)
+    save_transfer_material(path)
     LOG.append('MATERIAL %s skeletal=%s' % (path, mat.get_editor_property('used_with_skeletal_mesh')))
 
 
@@ -828,7 +861,7 @@ def configure_compress():
     set_parameters('BeamGlow', 'ParticleSpawnScript', [('Particles.SpriteAlignment', VEC3, {'x': 0, 'y': 0, 'z': 1}, 'float3(0.0, 0.0, 1.0)')])
     renderer('BeamGlow', MI_PILLAR, 'CustomAlignment', 'FaceCamera')
 
-    # --- Motes：光の玉が膨らんでから柱が消えるまで、周りから緑系・白・濃い水色の丸い光の粒がゆっくり昇る（残留期間内で消える）。
+    # --- Motes：光の玉が膨らんでから柱が消えるまで、周りから緑系・白・濃い水色の発光するデータキューブがゆっくり昇る（残留期間内で消える）。
     for mn in ['GravityForce', 'Drag']:
         call('SetModuleEnabled', {'moduleRef': ref('Motes', 'ParticleUpdateScript', mn), 'bEnabled': False}, quiet=True)
     setin('Motes', 'EmitterUpdateScript', 'SpawnRate', 'SpawnRate',
@@ -848,7 +881,7 @@ def configure_compress():
         ('Particles.Color', COLOR, {'r': .3, 'g': 1, 'b': .4, 'a': 1},
          'float4((%s).rgb * User.MoteBrightness, '
          'saturate(Particles.NormalizedAge / 0.15) * (1.0 - Particles.NormalizedAge))' % palette('13.1', MOTE_MIX))])
-    renderer('Motes', MI_GLOW, order=1)
+    renderer('Motes', M_VOXEL, order=1)
 
 
 # ---------------------------------------------------------------- 現れる側：データの到着と展開
@@ -937,14 +970,61 @@ def fountain_data(em, rate, life_min, life_max, offset, velocity):
 
 
 # データ片・データの塊：四角の縁と3×3のグリッド線が濃い、半透明の四角いSprite（色・透明度は粒の色）。
-DATA_CODE = r'''
+DATA_CODE = TRANSFER_EXPOSURE + r'''
 float2 d = abs(UV - 0.5) * 2.0;
 float edge = saturate((max(d.x, d.y) - 0.72) / 0.28);
 float2 g = abs(frac(UV * 3.0) - 0.5);
 float gridLine = saturate((max(g.x, g.y) - 0.42) / 0.08);
 float v = saturate(0.55 + 0.45 * edge + 0.3 * gridLine);
-return float4(C.rgb * Intensity, v * saturate(A));
+float facet = saturate(0.75 - d.x * 0.65 + (0.5 - UV.y) * 0.6);
+float hot = gridLine * facet * facet * saturate(A);
+float3 col = C.rgb * (0.54 + facet + edge * 0.7) + float3(1.6, 2.2, 2.0) * hot;
+return float4(col * Intensity * transferScale, v * saturate(A));
 '''
+
+
+# 圧縮後の残留粒子専用。正面を広く取り、薄い上面と側面を残光に溶け込ませる。
+VOXEL_CODE = TRANSFER_EXPOSURE + r'''
+float2 p = (UV - 0.5) * 2.0;
+float energy = saturate(A);
+float size = clamp(CubeSize, 0.1, 1.0) * lerp(0.56, 1.0, smoothstep(0.0, 0.68, energy));
+float2 q = p / size;
+// 正方形を右上へ浅く押し出した輪郭。遠ざかるほど面の境界を弱める。
+float boxDist = max(abs(q.x), abs(q.y)) - 0.88;
+float dist = max(boxDist, (abs(q.x + q.y) - 1.5) * 0.7071);
+float edge = lerp(0.20, 0.09, energy);
+float mask = 1.0 - smoothstep(-edge, edge, dist);
+float top = smoothstep(0.52, 0.72, -q.y);
+float side = smoothstep(0.52, 0.72, q.x);
+float power = max(C.r, max(C.g, C.b));
+float3 tint = lerp(C.rgb, float3(0.10, 0.82, 0.98) * power, 0.32);
+float3 face = tint * (1.12 - 0.36 * side + 0.14 * clamp(-q.y - q.x, -1.5, 1.5));
+face += power * float3(0.65, 0.94, 1.0) * CapGain * energy * (0.28 + top);
+float halo = saturate(1.0 - length(p));
+float3 col = lerp(tint * 1.3, face, mask);
+float opacity = saturate(mask * 0.94 + halo * HaloGain) * energy;
+return float4(col * Intensity * transferScale, opacity);
+'''
+
+
+def build_voxel_material():
+    build_sprite_material(M_VOXEL, VOXEL_CODE, [('Intensity', 1.1), ('CubeSize', 0.59),
+                                               ('CapGain', 0.85), ('HaloGain', 0.48)])
+
+
+def voxels():
+    """クリアとBoar捕獲で共用する圧縮側だけを対象にし、到着側の同名Emitterは維持する。"""
+    CURRENT['system'] = NS_COMPRESS
+    build_voxel_material()
+    renderer('Motes', M_VOXEL, order=1)
+    data = call('GetRendererData', {'rendererRef': ref('Motes', renderer=0)}, quiet=True)
+    props = json.loads(data['returnValue']['propertyValues'])
+    rep['material'] = props['Material']['refPath']
+    if rep['material'].split('.')[0] != M_VOXEL:
+        raise SetupError('MotesのMaterial設定に失敗')
+    if not E.save_asset(VFX_DIR + '/' + NS_COMPRESS, only_if_is_dirty=False):
+        raise SetupError('圧縮側のNiagara System保存に失敗')
+    rep['compile_state'] = call('GetSystemCompileState', {'system': sysref()}, quiet=True)
 
 
 def build_data_material():
@@ -1008,16 +1088,35 @@ GLOW_TONE = {CAPTURE_VFX + 'Glow': {'CoreWhite': .08, 'Intensity': 1.3}, CAPTURE
 
 
 # 転送専用の光（円・縦の筋・光柱）。形は ShapeX / ShapeY / Falloff、濃さは Density（中心の不透明な部分の広さ）。
-GLOW_CODE = r'''
-float2 d = (UV - 0.5) * 2.0 * float2(ShapeX, ShapeY);
-float g = saturate(1.0 - length(d));
-float a = saturate(pow(g, Falloff) * Density) * saturate(A);
-return float4(C.rgb * Intensity, a);
+GLOW_CODE = TRANSFER_EXPOSURE + r'''
+// Bloomが無効でも光の縁に色を残す。Niagaraの透明度で芯を外周より早く減衰させる。
+float2 p = abs(UV - 0.5) * 2.0;
+float2 q = p * float2(ShapeX, ShapeY);
+float r = length(q);
+float g = saturate(1.0 - r);
+float body = saturate(pow(g, Falloff) * Density);
+float energy = saturate(A);
+float peak = energy * energy;
+float spine = saturate(1.0 - q.x * 2.6) * saturate(1.0 - q.y * q.y);
+float nucleus = 1.0 - smoothstep(0.18, 0.39, r);
+float core = lerp(spine, nucleus, saturate(StarShape));
+float ray = saturate(1.0 - min(p.x, p.y) * (7.0 + 19.0 * max(p.x,p.y)));
+ray *= saturate((1.0 - length(p)) * 1.6) * saturate(StarShape);
+float flare = (core * core * CoreGain + ray * ray * GlintGain) * peak;
+float power = max(C.r, max(C.g, C.b));
+float3 tint = lerp(C.rgb, float3(0.0, 0.86, 0.78) * power, saturate(min(C.r, C.b)) * 0.96);
+float3 shoulder = tint * (0.5 + g * 1.3) * HaloGain;
+float opacity = saturate(body + ray * 1.4 + core * 0.4);
+float glint = saturate(ray + core) * saturate(StarShape);
+float3 col = shoulder + power * float3(0.86, 1.0, 1.0) * flare;
+return float4(col * Intensity * transferScale, opacity * lerp(energy, saturate(energy * 1.65), glint));
 '''
-GLOW_DEFAULTS = [('ShapeX', 1.0), ('ShapeY', 1.0), ('Falloff', 1.6), ('Density', 1.0), ('Intensity', 1.0)]
-GLOW_INSTANCES = {MI_GLOW: {'ShapeX': 1.0, 'Falloff': 1.5, 'Density': 1.3},
-                  MI_STREAK: {'ShapeX': 8.0, 'Falloff': 0.9, 'Density': 1.8},
-                  MI_PILLAR: {'ShapeX': 2.5, 'Falloff': 0.9, 'Density': 1.0}}
+GLOW_DEFAULTS = [('ShapeX', 1.0), ('ShapeY', 1.0), ('Falloff', 1.6), ('Density', 1.0), ('Intensity', 1.0),
+                 ('CoreGain', 3.8), ('GlintGain', 7.0), ('HaloGain', 1.0), ('StarShape', 0.0)]
+GLOW_INSTANCES = {MI_GLOW: {'StarShape': 1.0, 'ShapeX': 1.0, 'Falloff': 1.25, 'Density': 1.5,
+                            'CoreGain': 6.0, 'GlintGain': 12.0},
+                  MI_STREAK: {'CoreGain': 5.0, 'ShapeX': 7.0, 'Falloff': 0.9, 'Density': 1.8},
+                  MI_PILLAR: {'CoreGain': 2.0, 'HaloGain': 0.85, 'ShapeX': 2.5, 'Falloff': 0.9, 'Density': 1.0}}
 
 
 def build_sprite_material(path, code, scalars):
@@ -1059,7 +1158,7 @@ def build_sprite_material(path, code, scalars):
     ML.connect_material_property(rgb, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     ML.connect_material_property(alpha, '', unreal.MaterialProperty.MP_OPACITY)
     ML.recompile_material(mat)
-    E.save_asset(path, only_if_is_dirty=False)
+    save_transfer_material(path)
     LOG.append('MATERIAL %s blend=%s' % (path, mat.get_editor_property('blend_mode')))
 
 
@@ -1072,7 +1171,7 @@ def build_glow_materials():
         ML.set_material_instance_parent(mi, unreal.load_asset(M_GLOW))
         for k, v in values.items():
             ML.set_material_instance_scalar_parameter_value(mi, k, v)
-        E.save_asset(path, only_if_is_dirty=False)
+        save_transfer_material(path)
         LOG.append('MI %s %s' % (path, values))
 
 
@@ -1120,14 +1219,20 @@ def tone_star_material():
     LOG.append('MATERIAL star EmissiveStrength %.2f' % STAR_EMISSIVE)
 
 
+def transfer_materials():
+    """転送用の見た目だけを更新し、Niagaraと共通Profileの設定を維持する。"""
+    build_form_materials()
+    build_glow_materials()
+    build_transfer_ring_material()
+    build_data_material()
+    build_voxel_material()
+
+
 def vfx():
     tone_star_material()
     tone_glow_materials()
-    build_glow_materials()
+    transfer_materials()
     build_ring_mi()
-    build_transfer_ring_material()
-    build_form_materials()
-    build_data_material()
     build_system()
     configure_system()
     E.save_asset(VFX_DIR + '/' + NS, only_if_is_dirty=False)
@@ -1292,7 +1397,7 @@ def inspect():
 
 
 try:
-    {'vfx': vfx, 'assets': assets, 'inspect': inspect}[STEP]()
+    {'voxels': voxels, 'materials': transfer_materials, 'vfx': vfx, 'assets': assets, 'inspect': inspect}[STEP]()
     rep['ok'] = True
 except Exception:
     rep['ok'] = False

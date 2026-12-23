@@ -2,7 +2,7 @@
 import json, math, os, sys, unreal
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import s02_layout as L
-w = unreal.EditorLoadingAndSavingUtils.load_map('/Game/Level/L_Stage02')
+w = unreal.EditorLoadingAndSavingUtils.load_map('/Game/REBoarGetch/Levels/Stage02/L_Stage02')
 r = {}
 pts = {'pond_center': L.POND[:2], 'pond_n': (L.POND[0] + 300, L.POND[1] + 140), 'pond_s': (L.POND[0] - 300, L.POND[1] - 140),
        'river_mid': (800.0, -2450.0), 'river_old_bridge': (-1500.0, -2860.0), 'river_south': (-2300.0, -3250.0)}

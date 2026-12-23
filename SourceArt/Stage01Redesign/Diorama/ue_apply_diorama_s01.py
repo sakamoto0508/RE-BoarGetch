@@ -1,6 +1,6 @@
 """Import the rebuilt Stage 1 diorama and switch BP_Stage01_Diorama to it (headless commandlet, editor closed):
   sh Tools/Verification/run_ue_py.sh C:/UnrealGames/REBoarGetch/SourceArt/Stage01Redesign/Diorama/ue_apply_diorama_s01.py
-FBX/SM_S01_Diorama_{Island,Props}.fbx -> /Game/UI/StagePreview/Meshes (vertex colours, no collision, no Nanite),
+FBX/SM_S01_Diorama_{Island,Props}.fbx -> /Game/REBoarGetch/UI/StagePreview/Meshes (vertex colours, no collision, no Nanite),
 material MI_Preview_Diorama (created by SourceArt/Stage02/Diorama/ue_apply_diorama_lighting.py), parts at yaw 135 / z -87.
 The camera is framed from the parts' bounds at runtime (ABoarStagePreviewActor), so no camera value is set here.
 The previous 53 primitive parts are dumped to ../Logs/stage01_diorama_old_parts.json before being replaced.
@@ -10,7 +10,7 @@ import unreal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOGS = os.path.join(os.path.dirname(HERE), 'Logs')
-BASE = '/Game/UI/StagePreview'
+BASE = '/Game/REBoarGetch/UI/StagePreview'
 AS = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
 AT = unreal.AssetToolsHelpers.get_asset_tools()
 R = {'saved': []}

@@ -3,6 +3,7 @@
 #include "Presentation/Transfer/BoarDataSquash.h"
 #include "Presentation/Common/BoarPresentationDirector.h"
 #include "Presentation/StageFlow/StageClearPresentationCurves.h"
+#include "Item/SpecialCoinMotion.h"
 #include "StageClearPresentationDirector.generated.h"
 
 class ACameraActor;
@@ -18,6 +19,7 @@ class UPrimitiveComponent;
 class USceneComponent;
 class UStaticMeshComponent;
 class UBoarPlayerTransferProfile;
+class ASpecialCoin;
 
 /** 消失演出中に一時的に置き換えたMeshの元状態です。 */
 USTRUCT()
@@ -106,6 +108,77 @@ struct REBOARGETCH_API FStageClearPresentationTimeline
 	float FinishTime = 5.f;
 };
 
+/**
+ * 初回Clear報酬の降下演出の調整値です。時刻は演出開始からの実時間（秒）。報酬が付与されたClearでだけ使います。
+ * 降下は勝利カメラから見た向き（X：カメラ側、Y：画面の右、Z：上）で開始位置を決め、Playerの現在位置へ吸い寄せます。
+ */
+USTRUCT(BlueprintType)
+struct REBOARGETCH_API FStageClearRewardCoinSettings
+{
+	GENERATED_BODY()
+
+	/** 見た目に使う特別コインClass（BP_SpecialCoin）。演出用として生成し、取得判定・記録は行いません。未設定なら降下演出を省きます（報酬の付与は変わりません）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reward Coin")
+	TSubclassOf<ASpecialCoin> CoinClass;
+
+	/** コインが出現する時刻（秒）。勝利カメラへの回り込み（CameraBlendTime）が終わる頃に合わせます。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reward Coin", meta = (ClampMin = "0", Units = "s"))
+	float AppearTime = .45f;
+
+	/** 出現時に大きさ0から等倍へ広がる時間（秒）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reward Coin", meta = (ClampMin = "0", Units = "s"))
+	float AppearScaleDuration = .15f;
+
+	/** 出現からPlayerへ到達して取得演出を始めるまでの時間（秒）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reward Coin", meta = (ClampMin = "0.05", Units = "s"))
+	float DropDuration = .8f;
+
+	/**
+	 * 出現位置の、到達点からのOffset（cm）。X：勝利カメラ側、Y：画面の右、Z：上。
+	 * 既定はPlayerの真上（X・Y＝0）。Zは画面の上端のすぐ外に出し、降り始めから画面へ入るようにします。
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reward Coin")
+	FVector StartOffset = FVector(0.f, 0.f, 120.f);
+
+	/** 到達点にするPlayer MeshのSocket。Noneまたは見つからなければPlayerの中心（Capsule中心）を使います。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reward Coin")
+	FName TargetSocket;
+
+	/**
+	 * 到達点のOffset（cm、ワールド）。毎フレームPlayerの現在位置から求めるので、勝利モーションの移動に付いて行きます。
+	 * 既定は頭の少し上。体の中に入れると、取得の発光・拡大が体に隠れます。
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reward Coin")
+	FVector TargetOffset = FVector(0.f, 0.f, 115.f);
+
+	/** 降下の進み具合のカーブ（入力0〜1→出力0〜1）。未設定ならDropEaseExponentのEase Inで、終盤ほど速く吸い寄せられます。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reward Coin")
+	TObjectPtr<UCurveFloat> DropCurve;
+
+	/** DropCurve未設定時のEase Inの指数（1で等速、大きいほど最初はゆっくり降り、最後に吸い寄せられる）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reward Coin", meta = (ClampMin = "1"))
+	float DropEaseExponent = 2.f;
+
+	/** 降下中に画面の横へふくらむ量（cm、片側）。始点と到達点では0です。既定の0は真上からまっすぐ降ります。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reward Coin", meta = (Units = "cm"))
+	float SwayAmplitude = 0.f;
+
+	/** 降下中の回転・浮遊（コインの演出Componentの待機中の値を置き換えます）。浮遊は0にして軌道をぶらさないのが基本です。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reward Coin")
+	FSpecialCoinIdleMotion DropMotion;
+
+	/** 報酬演出がある時だけ、発光（Glow）以降の段階を遅らせる時間（秒）。取得の発光・星をPlayerの消失より先に見せます。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reward Coin", meta = (ClampMin = "0", Units = "s"))
+	float FollowingStepsDelay = .55f;
+
+	/** 降下中は待機中より速めに回し、軌道がぶれないよう浮遊を止めた値を初期値にします。 */
+	FStageClearRewardCoinSettings()
+	{
+		DropMotion.SpinDegreesPerSecond = 270.f;
+		DropMotion.BobAmplitude = 0.f;
+	}
+};
+
 // Stage Clear勝利演出です。順序とタイミングはTimelineの時刻でMakePresentationStepsが組み立て、実時間で進めます。
 // 毎フレーム処理が必要な下位処理（勝利カメラの選定・回り込み・後退、Montageの最終ポーズ保持、データ化Proxy、粒子）と、
 // Level遷移・中断時の見た目の復元もこのクラスが担当します。Player/網のActorはDestroyせず、Mesh表示とOverlayだけを一時変更します。
@@ -155,6 +228,16 @@ public:
 	/** 残った星・粒子を片付け、画面を黒へフェードして保持します。 */
 	UFUNCTION(BlueprintCallable, Category = "Stage Clear Presentation")
 	void BeginScreenFadeOut(float Duration = .6f);
+
+	/**
+	 * 確定済みの初回Clear報酬ID（無ければNone）を受け取ります。StageClearPresentationComponentが段階を組む前に1回だけ呼びます。
+	 * 付与・保存には関与せず、降下演出の再生だけを決めます。
+	 */
+	void SetFirstClearRewardCoin(FName CoinId) { FirstClearRewardCoinId = CoinId; }
+
+	/** 初回Clear報酬の降下演出を出現させます（報酬が無い・CoinClass未設定・Player不在なら何もしません）。 */
+	UFUNCTION(BlueprintCallable, Category = "Stage Clear Presentation")
+	void BeginRewardCoinDrop();
 
 	/** Result表示時に呼ばれます（Result BGMなど）。 */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Stage Clear Presentation")
@@ -310,6 +393,11 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|UI", meta = (ClampMin = "0"))
 	float BannerFadeOutTime = .35f;
 
+	// ---- Reward ----
+	/** 初回Clear報酬の降下演出。報酬が付与されたClearでだけ再生します。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stage Clear Presentation|Reward")
+	FStageClearRewardCoinSettings RewardCoin;
+
 	// ---- Timeline ----
 	/** 演出の段取り（各段階の時刻と値）。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Stage Clear Presentation|Timeline", meta = (ShowOnlyInnerProperties))
@@ -376,6 +464,16 @@ private:
 	void RestoreCamera();
 	void ShowBanner();
 	void HideBanner(float Duration);
+	/** 降下演出を再生するか（報酬IDがあり、CoinClassが設定されている）。 */
+	bool ShouldPlayRewardCoin() const;
+	/** 報酬コインの到達点（Playerの現在位置＋Offset）。Playerがいなければfalse。 */
+	bool GetRewardCoinTarget(FVector& OutTarget) const;
+	/** 報酬コインの降下・取得演出を進めます。 */
+	void UpdateRewardCoin(float Dt);
+	/** 降下中なら到達させ、取得演出を始めます（発光の開始時に未到達でも、Playerの消失前に取得を見せる）。 */
+	void CollectRewardCoin();
+	/** 報酬コインを破棄します（取得演出の後・中断・Level遷移）。 */
+	void DestroyRewardCoin();
 
 	/** 勝利カメラへ切り替え済みか。 */
 	bool bVictoryShot = false;
@@ -483,6 +581,21 @@ private:
 	/** DataFragmentVFXの生成物。自動破棄せず、DestroyParticles()でだけ破棄します。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UNiagaraComponent> FragmentComponent;
+
+	/** 確定済みの初回Clear報酬ID（無ければNone）。 */
+	FName FirstClearRewardCoinId;
+	/** 報酬コインの降下開始位置（ワールド、cm）と、画面の横方向（ふくらみの向き）。 */
+	FVector RewardCoinStart = FVector::ZeroVector;
+	FVector RewardCoinSwayAxis = FVector::RightVector;
+	/** 報酬コインの出現からの実時間（秒）。 */
+	float RewardCoinAge = 0.f;
+	/** 報酬コインが降下中か／取得演出に入ったか。 */
+	bool bRewardCoinDropping = false;
+	bool bRewardCoinCollected = false;
+
+	/** 降下演出で生成した見た目だけの特別コイン。 */
+	UPROPERTY(Transient)
+	TObjectPtr<ASpecialCoin> RewardCoinActor;
 
 	/** 勝利演出中に表示するステージクリアバナー。 */
 	UPROPERTY(Transient)

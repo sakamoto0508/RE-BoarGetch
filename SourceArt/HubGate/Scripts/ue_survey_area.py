@@ -1,5 +1,5 @@
 """Read-only survey of a hub area level (headless). Saves nothing.
-  -run=pythonscript -script=<this> -HubSurveyLevel=/Game/Level/L_Archive_Redesign
+  -run=pythonscript -script=<this> -HubSurveyLevel=/Game/REBoarGetch/Levels/Unused/L_Archive_Redesign
 Lists every actor (class, folder, location, bounds, meshes, materials, visibility, collision), lights, post process,
 blueprint classes, the class / mesh / material histograms and the overall bounds of the visible geometry.
 Writes Logs/ue_survey_area_<level>.json."""
@@ -7,7 +7,7 @@ import os, json, collections, traceback, unreal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 args = unreal.SystemLibrary.get_command_line().split()
-LEVEL = next((t.split('=', 1)[1] for t in args if t.startswith('-HubSurveyLevel=')), '/Game/Level/L_Archive_Redesign')
+LEVEL = next((t.split('=', 1)[1] for t in args if t.startswith('-HubSurveyLevel=')), '/Game/REBoarGetch/Levels/Unused/L_Archive_Redesign')
 r = lambda v: [round(v.x), round(v.y), round(v.z)]
 rep = {'level': LEVEL, 'actors': [], 'lights': [], 'pp': []}
 try:

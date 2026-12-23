@@ -38,6 +38,10 @@ struct FBoarCRTSignalPreset
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "CRT", meta = (ClampMin = "0.05", ClampMax = "2.0"))
 	float Duration = 0.3f;
 
+	/** 演出の長さのうち、最初に最大の強さを保つ時間（秒、実時間）。残りの時間で通常の表示へなめらかに戻します。 */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "CRT", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float HoldDuration = 0.f;
+
 	/** Retainer Boxで描画結果を加工するか。falseならOverlayの信号強調と発光だけを使い、Render Targetを確保しません。 */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "CRT")
 	bool bUseRetainer = true;
@@ -46,6 +50,10 @@ struct FBoarCRTSignalPreset
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "CRT", meta = (ClampMin = "0.0", ClampMax = "12.0"))
 	float RGBSplitIntensity = 0.f;
 
+	/** 乱れていない行にも掛ける色ずれの割合（0～1）。0なら乱れた行だけを色ずれさせ、文字全体は動かしません。 */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "CRT", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float BaseSplitRatio = 0.6f;
+
 	/** 乱れた行を水平にずらす最大量（1080p基準のpx）。 */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "CRT", meta = (ClampMin = "0.0", ClampMax = "40.0"))
 	float GlitchIntensity = 0.f;
@@ -53,6 +61,10 @@ struct FBoarCRTSignalPreset
 	/** 乱れる行の割合（0～1）。 */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "CRT", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float GlitchAmount = 0.f;
+
+	/** まとめてずらす行の高さ（1080p基準のpx）。 */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "CRT", meta = (ClampMin = "1.0", ClampMax = "40.0"))
+	float GlitchLineHeight = 7.f;
 
 	/** Overlayのノイズ・走査線へ一時的に足す強さ（0～1）。 */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category = "CRT", meta = (ClampMin = "0.0", ClampMax = "1.0"))
@@ -127,6 +139,13 @@ public:
 	/** 同じ部品で次の信号演出を受け付けるまでの最短間隔（秒）。連続操作で演出が重ならないようにします。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Signal", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float MinSignalInterval = 0.12f;
+
+	/**
+	 * 通常時に、Overlayの横ノイズと同時に起こす小さな横ずれのPreset。発生時刻と長さはOverlay MaterialのLineNoiseInterval・LineNoiseDurationに従い、
+	 * ここのDuration・HoldDuration・NoiseBoost・GlowIntensityは使いません。
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Signal")
+	FBoarCRTSignalPreset NormalNoise;
 
 	/** 選択・成功のPreset。 */
 	UPROPERTY(Config, EditAnywhere, Category = "Signal")

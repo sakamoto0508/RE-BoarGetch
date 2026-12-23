@@ -11,6 +11,8 @@ class ULevelSequence;
 class ULevelSequencePlayer;
 class UMovieSceneSequencePlayer;
 class UBoarConfirmationWidget;
+class UBoarControlsWidget;
+class UWidget;
 class UBoarTitleOptionsWidget;
 class UBoarTitleWidget;
 enum class EBoarUISound : uint8;
@@ -40,6 +42,9 @@ public:
 	/** 現在の進行段階（検証・デバッグ表示用。進行の判断には使わない）。 */
 	UFUNCTION(BlueprintPure, Category = "Title")
 	EBoarTitleState GetTitleState() const { return Flow.GetState(); }
+
+	/** 最後にControllerへ届いたキーがゲームパッドだったか（操作一覧の最初のタブに使う。入力処理は変えない）。 */
+	bool WasLastInputGamepad() const { return bLastInputGamepad; }
 
 protected:
 	/**
@@ -84,6 +89,10 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "Title|Options")
 	TSubclassOf<UBoarTitleOptionsWidget> OptionsWidgetClass;
 
+	/** オプションから開く操作一覧（Pauseと同じWBP_Controls_CRT）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Title|Options")
+	TSubclassOf<UBoarControlsWidget> ControlsWidgetClass;
+
 	/** セーブリセットの確認ダイアログ。否定側が初期フォーカスになる。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Title|Options")
 	TSubclassOf<UBoarConfirmationWidget> ResetConfirmWidgetClass;
@@ -111,6 +120,17 @@ private:
 	/** オプションパネル。最初に開くときに生成し、閉じても破棄せずEndPlayで外す。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UBoarTitleOptionsWidget> OptionsWidget;
+
+	/** 表示中の操作一覧。開くたびに作り、閉じたら外す。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UBoarControlsWidget> ControlsWidget;
+
+	/** 操作一覧を閉じた後にFocusを戻すパネルの項目。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> ControlsReturnFocus;
+
+	/** 最後にControllerへ届いたキーがゲームパッドだったか。 */
+	bool bLastInputGamepad = false;
 
 	/** 表示中の確認・結果ダイアログ。同時には1つだけで、閉じるときに外す。 */
 	UPROPERTY(Transient)
@@ -194,6 +214,15 @@ private:
 
 	/** パネルを閉じて入力待ちへ戻す。 */
 	void CloseOptions();
+
+	/** パネルの操作一覧が選ばれた。パネルを隠して操作一覧を前に出す。 */
+	void OpenControls(UWidget* ReturnFocus, bool bGamepad);
+
+	/** 操作一覧を閉じてパネルへ戻る。bImmediateなら終了演出を省く（EndPlay）。 */
+	void CloseControls(bool bImmediate = false);
+
+	UFUNCTION()
+	void HandleControlsClosed();
 
 	/** パネルのセーブリセットが選ばれた。確認ダイアログを出すだけで、データには触れない。 */
 	void HandleResetRequested();

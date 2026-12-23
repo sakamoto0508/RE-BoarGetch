@@ -3,7 +3,7 @@
   bash Tools/Verification/run_ue_py.sh "$PWD/SourceArt/BoarPhoto/Scripts/ue_setup_boar_photos.py"
 EditorとPIEを閉じた状態で、リポジトリのルートから実行します。
 
-1. SourceArt/BoarPhoto/Textures/T_BoarPhoto_<BoarUniqueId>.png を /Game/UI/BoarPhoto/ へImportします。
+1. SourceArt/BoarPhoto/Textures/T_BoarPhoto_<BoarUniqueId>.png を /Game/REBoarGetch/UI/BoarPhoto/ へImportします。
    設定は既存のUI用Texture（T_Result_*）と同じ：UserInterface2D（無圧縮）・UI Group・Mipなし・sRGB。
 2. DA_Stage01Config / DA_Stage02StageConfig の BoarSpawnDefinitions を BoarUniqueId で探し、EncyclopediaPhotoへ設定します。
    同じTextureを図鑑・展示選択・リザルトが共通で参照します（画面ごとに複製しません）。
@@ -15,14 +15,14 @@ import unreal
 
 ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 TEX_DIR = os.path.join(ROOT, 'SourceArt/BoarPhoto/Textures')
-DEST = '/Game/UI/BoarPhoto'
-CONFIGS = ['/Game/DataAssets/StageConfig/DA_Stage01Config', '/Game/DataAssets/StageConfig/DA_Stage02StageConfig']
+DEST = '/Game/REBoarGetch/UI/BoarPhoto'
+CONFIGS = ['/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage01Config', '/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage02StageConfig']
 IDS = ['Stage01_Boar_001', 'Stage01_Boar_002', 'Stage01_Boar_003',
        'Stage02_Boar_001', 'Stage02_Boar_002', 'Stage02_Boar_003', 'Stage02_Boar_004']
 # (Widget Blueprint, 写真のImage, 包むScaleBoxの名前)
 FIT_WIDGETS = [
-    ('/Game/BP/Widget/WBP_BoarEncyclopedia_CRT', 'Image_Photo', 'PhotoFit'),
-    ('/Game/BP/Widget/WBP_ArchiveBoarCard_CRT', 'Portrait', 'PortraitFit'),
+    ('/Game/REBoarGetch/BP/Widget/WBP_BoarEncyclopedia_CRT', 'Image_Photo', 'PhotoFit'),
+    ('/Game/REBoarGetch/BP/Widget/WBP_ArchiveBoarCard_CRT', 'Portrait', 'PortraitFit'),
 ]
 EAL = unreal.EditorAssetLibrary
 L = unreal.BoarUIAuthoringLibrary

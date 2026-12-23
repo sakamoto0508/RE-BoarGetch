@@ -4,7 +4,7 @@ import os, json, traceback, unreal
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BPS = ['BP_HubPortal', 'BP_Portal_ToGadgetLab', 'BP_Portal_ToArchive', 'BP_Portal_ReturnToLobby', 'BP_Portal_GadgetTest',
        'BP_StageEntrance_Stage01', 'BP_Display_Net']
-MESHES = ['/Game/Lobby/Meshes/SM_Hub3_Portal_Ivory', '/Game/Lobby/Meshes/SM_GateEnergy_Ivory', '/Game/Lobby/Meshes/SM_DataPortal_Surface']
+MESHES = ['/Game/REBoarGetch/Levels/Lobby/Meshes/SM_Hub3_Portal_Ivory', '/Game/REBoarGetch/Levels/Lobby/Meshes/SM_GateEnergy_Ivory', '/Game/REBoarGetch/Levels/Lobby/Meshes/SM_DataPortal_Surface']
 rep = {}
 sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
 lib = unreal.SubobjectDataBlueprintFunctionLibrary
@@ -16,7 +16,7 @@ def v(x):
 
 for n in BPS:
     try:
-        bp = unreal.load_asset('/Game/BP/Lobby/' + n)
+        bp = unreal.load_asset('/Game/REBoarGetch/BP/Lobby/' + n)
         out = {'parent': str(bp.get_editor_property('parent_class').get_name()) if bp else None, 'comps': []}
         for h in sds.k2_gather_subobject_data_for_blueprint(bp):
             o = lib.get_object(lib.get_data(h))
