@@ -93,14 +93,26 @@ void UBoarTutorialPresenterComponent::Shutdown()
 {
 	UBoarTutorialComponent* Tutorial = GetTutorial();
 
-	// 表示中なら中断として返す（確認済みにしない）。Level遷移なのでフェードせずに外す。
+	// 表示中なら中断として返す。Level遷移なのでフェードせずに外す。
 	if (ActiveHandle != 0)
 	{
+		RememberSeenActive();
 		const int32 Handle = ActiveHandle;
 		ClearActive(true);
 		if (Tutorial && Tutorial->GetActivePresentationHandle() == Handle)
 			Tutorial->NotifyPresentationInterrupted(Handle, false);
 	}
+
+	// 十分に見せた説明は、最後まで表示する前に移動しても確認済みにする（次に来たときに繰り返さない）。自動表示OFFなら追加しない。
+	UBoarGameInstance* Instance = GetWorld() ? GetWorld()->GetGameInstance<UBoarGameInstance>() : nullptr;
+	if (Instance && Instance->IsAutoTutorialEnabled())
+		for (const FName SeenId : SeenTutorialIds)
+			if (!Instance->IsTutorialAcknowledged(SeenId))
+			{
+				UE_LOG(LogREBoarGetch, Log, TEXT("[Tutorial] %s は表示の途中で移動しましたが、確認済みにします。"), *SeenId.ToString());
+				Instance->SaveTutorialAcknowledged(SeenId);
+			}
+	SeenTutorialIds.Reset();
 
 	if (Tutorial)
 	{
@@ -517,11 +529,25 @@ void UBoarTutorialPresenterComponent::HandlePresentationRequested(const FBoarTut
 	UpdateTicker();
 }
 
+void UBoarTutorialPresenterComponent::RememberSeenActive()
+{
+	if (ActiveHandle == 0 || ShownElapsed < LeaveAcknowledgeSeconds
+		|| ActiveDefinition.Completion == EBoarTutorialCompletion::Practice || GetAutoCloseSeconds(ActiveDefinition) <= 0.f)
+		return;
+
+	// 開発時の表示確認はCatalogに無いので保存しない。
+	const UBoarTutorialComponent* Tutorial = GetTutorial();
+	if (Tutorial && Tutorial->FindTutorialDefinition(ActiveDefinition.TutorialId))
+		SeenTutorialIds.Add(ActiveDefinition.TutorialId);
+}
+
 void UBoarTutorialPresenterComponent::AbortActive(bool bRequeue)
 {
 	const int32 Handle = ActiveHandle;
 	if (Handle == 0)
 		return;
+
+	RememberSeenActive();
 
 	// 先に表示側を片付ける（停止理由・確認入力を戻す）。中断の通知の中から次の表示が始まっても、それを片付けない。
 	ClearActive(true);
@@ -560,6 +586,10 @@ void UBoarTutorialPresenterComponent::HandlePresentationEnded(FName TutorialId, 
 	// 古い表示の終了通知で、今の表示を閉じない。
 	if (PresentationHandle == 0 || PresentationHandle != ActiveHandle)
 		return;
+
+	// TutorialComponentが先に終わる順でも、見せた説明を失わない（保存はShutdownで行う）。
+	if (Reason == EBoarTutorialEndReason::LevelEnding)
+		RememberSeenActive();
 
 	// 正常終了は信号の切断、実践成功は成功の発光、OFF・中断・Stage終了は短いフェードで下げる。
 	EBoarTutorialHideStyle Style = EBoarTutorialHideStyle::Abort;

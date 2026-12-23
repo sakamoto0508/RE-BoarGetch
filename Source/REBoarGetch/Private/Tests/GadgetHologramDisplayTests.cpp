@@ -81,7 +81,9 @@ bool FBoarGadgetHologramDisplayTest::RunTest(const FString& Parameters)
 	auto* Display = World->SpawnActor<ABoarGadgetHologramDisplay>(DisplayClass);
 	if (!TestNotNull(TEXT("展示Actor"), Display))
 		return false;
+	Display->SetActorHiddenInGame(true);
 	Display->DispatchBeginPlay();
+	TestFalse(TEXT("配置側に非表示の設定が残っていても、ゲームでは表示する"), Display->IsHidden());
 	auto Settle = [Display]()
 	{
 		for (int32 i = 0; i < 60; ++i)

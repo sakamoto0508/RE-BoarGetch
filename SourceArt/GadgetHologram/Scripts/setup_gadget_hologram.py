@@ -10,6 +10,7 @@
   BP_GadgetLab_LoadoutTerminal                                 StationDisplay（固定のアミの展示）を BP_GadgetHologramDisplay へ差し替え
   L_GadgetLab_Redesign_ArtPass                                 差し替えた展示を作り直して保存（配置は変えない）
 -HologramLookOnly を付けると、見た目の値（MI_GadgetHologram）と展示Actorの既定値だけを更新します（他のアセットとLevelは保存しない）。
+-HologramStationOnly を付けると、端末BPの展示の差し替えとLevelの保存だけを行います（Material・Data Asset・展示Actorは保存しない）。
 結果は Saved/Verification/GadgetHologram/setup_gadget_hologram.json。
 """
 import json
@@ -200,6 +201,9 @@ def attach_to_station(display_cls):
     found.set_editor_property('relative_location', unreal.Vector(*STATION_OFFSET))
     found.set_editor_property('relative_rotation', unreal.Rotator(0, 0, 0))
     found.set_editor_property('relative_scale3d', unreal.Vector(1, 1, 1))
+    # クラスを差し替えても、ひな形は以前の展示の「ゲーム中は非表示」を引き継ぐ。エディタの撮影では見えるのにゲームでは出なくなるため外す。
+    template = found.get_editor_property('child_actor_template')
+    template.set_editor_property('hidden', False)
     unreal.BlueprintEditorLibrary.compile_blueprint(bp)
     OUT['terminal'] = C.E.save_loaded_asset(bp, False)
 
@@ -211,6 +215,7 @@ def resave_level():
     for a in sub.get_all_level_actors():
         if isinstance(a, unreal.BoarGadgetHologramDisplay):
             l = a.get_actor_location()
+            a.set_editor_property('hidden', False)
             shown.append('%s @(%d,%d,%d)' % (a.get_actor_label(), l.x, l.y, l.z))
     OUT['level_displays'] = shown
     if len(shown) != 1:
@@ -223,6 +228,10 @@ def main():
     try:
         if '-HologramLookOnly' in unreal.SystemLibrary.get_command_line():
             build_display(build_instance(unreal.load_asset(MAT_DIR + '/M_GadgetHologram')))
+            return
+        if '-HologramStationOnly' in unreal.SystemLibrary.get_command_line():
+            attach_to_station(unreal.load_class(None, '%s/%s.%s_C' % (BP_DIR, BP_NAME, BP_NAME)))
+            resave_level()
             return
         mi = build_material()
         set_definitions()

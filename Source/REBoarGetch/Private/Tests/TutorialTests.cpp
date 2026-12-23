@@ -731,6 +731,24 @@ bool FBoarTutorialPresenterTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("実践完了を保存"), Instance->IsTutorialCompleted(Focus));
 	TestFalse(TEXT("強調を閉じる"), Presenter->IsPresenting());
 
+	// 十分に見せた時間経過型は、中断の時点では確認済みにせず、Levelを出るときに確認済みにする。一瞬だけの表示は含めない。
+	const FName Seen(TEXT("Tutorial.Test.Seen"));
+	const FName Glimpse(TEXT("Tutorial.Test.Glimpse"));
+	Catalog->Definitions.Add(MakeDefinition(Seen, 0, EBoarTutorialCompletion::Timed));
+	Catalog->Definitions.Add(MakeDefinition(Glimpse, 0, EBoarTutorialCompletion::Timed));
+	for (const TPair<FName, float>& Shown : {TPair<FName, float>(Seen, Presenter->LeaveAcknowledgeSeconds + 0.1f), TPair<FName, float>(Glimpse, 0.5f)})
+	{
+		TestTrue(TEXT("途中で中断する説明を受付"), Tutorial->RequestTutorial(Shown.Key));
+		Presenter->TickPresentation(Shown.Value);
+		TestEqual(TEXT("まだ表示中"), Tutorial->GetActiveTutorialId(), Shown.Key);
+		Flow->AcquirePause(EBoarPauseReason::PauseMenu);
+		Presenter->HandleMenuStateChanged();
+		TestFalse(TEXT("中断した時点では確認済みにしない"), Instance->IsTutorialAcknowledged(Shown.Key));
+		Tutorial->CancelAll(EBoarTutorialEndReason::Interrupted);
+		Flow->ReleasePause(EBoarPauseReason::PauseMenu, true);
+		Presenter->HandleMenuStateChanged();
+	}
+
 	// Level終了：表示中の停止型を中断として返し、停止を残さない。
 	const FName Late(TEXT("Tutorial.Test.Late"));
 	FBoarTutorialDefinition LateDef = MakeDefinition(Late);
@@ -741,6 +759,8 @@ bool FBoarTutorialPresenterTest::RunTest(const FString& Parameters)
 	Presenter->Shutdown();
 	TestFalse(TEXT("Shutdownで再開"), Scene.IsPaused() || Flow->IsTutorialPausing());
 	TestFalse(TEXT("Shutdownは確認済みにしない"), Instance->IsTutorialAcknowledged(Late));
+	TestTrue(TEXT("十分に見せた説明は、Levelを出るときに確認済み"), Instance->IsTutorialAcknowledged(Seen));
+	TestFalse(TEXT("一瞬だけの表示は確認済みにしない"), Instance->IsTutorialAcknowledged(Glimpse));
 	TestFalse(TEXT("Shutdown後は表示しない"), Presenter->IsPresenting() || Presenter->TickerHandle.IsValid());
 	return true;
 }

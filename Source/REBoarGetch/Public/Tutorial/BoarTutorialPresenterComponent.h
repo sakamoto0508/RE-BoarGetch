@@ -171,6 +171,13 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "Tutorial|Reading", meta = (ClampMin = "0.5", Units = "s"))
 	float ReadingMaxSeconds = 12.f;
 
+	/**
+	 * 時間で閉じる説明を、この時間（秒、実時間）以上表示していれば、最後まで表示する前にLevelを移動しても確認済みにします。
+	 * 読んで次の場所へ向かった人に、戻るたびに同じ説明を出さないためです。
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "Tutorial|Reading", meta = (ClampMin = "0.5", Units = "s"))
+	float LeaveAcknowledgeSeconds = 2.f;
+
 	/** 表示待ちがあるときに、表示できる状態へ戻ったかを見直す間隔（秒、実時間）。演出の終了などを待つためです。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Tutorial", meta = (ClampMin = "0.05", ClampMax = "1.0", Units = "s"))
 	float PendingCheckInterval = 0.2f;
@@ -207,6 +214,8 @@ private:
 	bool bClosing = false;
 	/** 表示してからの経過（秒、実時間）。時間経過型の判定・確認入力の受付開始に使います。 */
 	float ShownElapsed = 0.f;
+	/** 途中で中断したが、LeaveAcknowledgeSeconds以上は表示した説明。このLevelを出るときに確認済みとして保存します。 */
+	TSet<FName> SeenTutorialIds;
 	/** 表示待ちの見直しまでの経過（秒、実時間）。 */
 	float PendingCheckElapsed = 0.f;
 
@@ -247,6 +256,8 @@ private:
 	void HandlePresentationEnded(FName TutorialId, int32 PresentationHandle, EBoarTutorialEndReason Reason);
 	/** 表示を始められなかった。途中まで用意したWidget・停止・入力を戻し、確認済みにせずTutorialへ中断を返します。 */
 	void AbortActive(bool bRequeue);
+	/** 表示中の説明を十分に見せていれば覚えておきます（時間で閉じる確認済みの対象だけ。実践型・閉じる入力のある説明は含めない）。 */
+	void RememberSeenActive();
 	/** 表示中の状態を片付けます。bImmediateなら演出せずに外し、それ以外はStyleの終了演出を表示側で再生します（演出の完了は待たない）。 */
 	void ClearActive(bool bImmediate, EBoarTutorialHideStyle Style = EBoarTutorialHideStyle::Abort);
 	void HandleInputDeviceChanged(bool bGamepad);

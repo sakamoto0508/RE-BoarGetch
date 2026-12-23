@@ -105,6 +105,9 @@ void ABoarGadgetHologramDisplay::BeginPlay()
 {
 	Super::BeginPlay();
 
+	// 何を見せるかは部品ごとの表示で決める。端末のChild Actorのひな形に「ゲーム中は非表示」が残っていても、展示は隠さない。
+	SetActorHiddenInGame(false);
+
 	EnsureMaterial();
 	if (!HologramMaterial)
 		UE_LOG(LogREBoarGetch, Warning, TEXT("[GadgetHologram] %s: HologramMaterial が未設定です"), *GetActorNameOrLabel());
