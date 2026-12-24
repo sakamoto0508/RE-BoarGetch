@@ -9,7 +9,7 @@ class UAnimSequenceBase;
 
 /**
  * PlayerのAnimation Blueprint（ABP_Player）の親クラスです。
- * Gameplayの正本（装備中のガジェット・使用中か）を毎フレーム読み、ボアレーダーの右腕レイヤーの重みと再生位置を
+ * Gameplayの正本（装備中のガジェット・使用中か）を毎フレーム読み、ボアレーダーと剣の右腕レイヤーの重みと再生位置を
  * AnimGraphへ渡します。使用の開始・終了、探知、Cooldown、入力はここでは決めず、Notify・Montageの終了も使いません。
  * 使うアニメーションと時間の調整値は ABP_Player の Class Defaults で編集します。
  */
@@ -106,8 +106,32 @@ protected:
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "Radar|State")
 	float RadarLowerTime = 0.0f;
 
+	/**
+	 * 空中で剣を持つ右腕（clavicle_r 以下の静止姿勢）。踏み切り・落下・二段ジャンプ・着地で共通です。
+	 * 地上の右腕は AnimGraph の BlendSpace（BS_Player_Locomotion_SwordArm）が作ります。未設定なら空中も地上の腕のままです。
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Sword|Animation")
+	TObjectPtr<UAnimSequenceBase> SwordCarryAirAnimation;
+
+	/** 剣を持つ右腕の、地上と空中の姿勢の切り替えにかける時間（秒）。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Sword|Timing", meta = (ClampMin = "0.0", Units = "s"))
+	float SwordCarryBlendSeconds = 0.15f;
+
+	/** 剣の装備・装備解除で、右腕レイヤーの重みを切り替える時間（秒）。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Sword|Timing", meta = (ClampMin = "0.0", Units = "s"))
+	float SwordEquipBlendSeconds = 0.1f;
+
+	/** 剣を持つ右腕のレイヤーの重み（0〜1）。攻撃中も1のままで、FullBodyのMontageが上から置き換えます。 */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "Sword|State")
+	float SwordCarryWeight = 0.0f;
+
+	/** 剣を持つ右腕の、地上（0）と空中（1）の混ぜ具合。 */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "Sword|State")
+	float SwordCarryAirAlpha = 0.0f;
+
 private:
 	friend class FBoarPlayerAnimInstanceRadarTest;
+	friend class FBoarPlayerAnimInstanceSwordTest;
 
 	/**
 	 * 装備・使用状態からレイヤーの値を更新します。Characterが無いEditorのプレビューでは両方falseで呼びます。
@@ -117,6 +141,14 @@ private:
 	 * @param DeltaSeconds  経過時間（秒、ゲーム時間）。
 	 */
 	void UpdateRadarArm(bool bEquipped, bool bInUse, bool bInAir, float DeltaSeconds);
+
+	/**
+	 * 装備状態から、剣を持つ右腕のレイヤーの値を更新します。
+	 * @param bEquipped     現在のガジェットが剣か。
+	 * @param bInAir        空中か。
+	 * @param DeltaSeconds  経過時間（秒、ゲーム時間）。
+	 */
+	void UpdateSwordArm(bool bEquipped, bool bInAir, float DeltaSeconds);
 
 	/** 右腕の進み具合（表示専用）。 */
 	FBoarRadarArmState RadarArm;

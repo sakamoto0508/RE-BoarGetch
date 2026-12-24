@@ -1,4 +1,4 @@
-"""剣の構え・攻撃アニメーション（build_sword_anims.py の書き出し）をUEへImportする。何度実行しても同じ結果になる。
+"""剣の構え・攻撃・移動中の右腕のアニメーション（build_sword_anims.py と build_sword_carry_anims.py の書き出し）をUEへImportする。何度実行しても同じ結果になる。
 Animation/ にある A_Player_Sword_*.fbx を /Game/REBoarGetch/Animation/Player/Sword へ、50fps・Root Motion なしで取り込むだけで、
 ABP_Player・Montage・ガジェットの Blueprint には触らない。
 

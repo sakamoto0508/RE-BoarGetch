@@ -14,6 +14,7 @@ class UGadgetComponent;
 class UCaptureComponent;
 class UPlayerHitReactionComponent;
 class UPlayerAirNetDropComponent;
+class UPlayerSwordAttackComponent;
 class UFootstepDustComponent;
 class UPlayerFootstepAudioComponent;
 class UPlayerJumpDustComponent;
@@ -140,13 +141,13 @@ protected:
 	virtual void PostInitializeComponents() override;
 	/** HPイベントと接触判定を登録し、ゲーム開始時の状態を初期化します。 */
 	virtual void BeginPlay() override;
-	/** ダッシュスタミナの消費・回復と、空中アミ捕獲中の急降下制御を更新します。 */
+	/** ダッシュスタミナの消費・回復と、空中アミ捕獲中の急降下制御、剣の攻撃を更新します。 */
 	virtual void Tick(float DeltaSeconds) override;
 	/** 地上・上昇・落下への遷移に合わせてプレイヤー行動状態を更新します。 */
 	virtual void OnMovementModeChanged(EMovementMode PrevMovementMode, uint8 PreviousCustomMode) override;
-	/** 空中被弾のStunは着地してから残り時間の計測を始めます。着地SE・着地の土煙もここで1回だけ通知します。 */
+	/** 空中被弾のStunは着地してから残り時間の計測を始めます。着地SE・着地の土煙・剣の空中攻撃の使用権もここで1回だけ通知します。 */
 	virtual void Landed(const FHitResult& Hit) override;
-	/** ジャンプが実際に成立したとき（入力の受付ではなく跳躍速度の適用後）に、土煙の演出へ地上／空中ジャンプを通知します。 */
+	/** ジャンプが実際に成立したとき（入力の受付ではなく跳躍速度の適用後）に、土煙の演出へ地上／空中ジャンプを、剣へ2段ジャンプの成立を通知します。 */
 	virtual void OnJumped_Implementation() override;
 	/** Level遷移・Retry・破棄でStunのTimerと状態を残さず、演出側へ終了を通知します。 */
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -187,7 +188,7 @@ public:
 	/** ダッシュ終了。 */
 	void StopDash();
 
-	/** ガジェット使用開始。 */
+	/** ガジェット使用開始。剣の攻撃中は、次の段への入力として扱います。 */
 	void StartGadgetUse();
 
 	/** ガジェット使用終了。 */
@@ -422,10 +423,16 @@ private:
 
 	/**
 	 * プレイ中のクイックSlot切替を受け付けられるか確認します。
-	 * Hold使用中は終了してから切り替え、OneShot使用中（アミ等）は従来どおり拒否します。
+	 * Hold使用中と剣の攻撃の後半は終了してから切り替え、それ以外のOneShot使用中（アミ等）は拒否します。
 	 * Pause Menuの装備変更（UGadgetComponent::SetGadgetSlot）はこの判定を通りません。
 	 */
 	bool CanSwitchGadgetSlot() const;
+
+	/** ジャンプ・ダッシュのために、今のガジェットの使用（剣の攻撃の後半）を打ち切れるか確認します。 */
+	bool CanCancelGadgetUse() const;
+
+	/** 剣の攻撃中かを返します。 */
+	bool IsSwordAttacking() const;
 
 	/** Gadget使用開始などGadget使用中は受け付けない行動入力を禁止する状態か確認します。 */
 	bool IsActionLocked() const;
@@ -468,6 +475,10 @@ private:
 	/** 空中アミ捕獲（予備動作→振り下ろし→急降下→引き戻し／着地）の実行を担当するComponentです。調整値はこのComponentのDetailsで変更します。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components",meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UPlayerAirNetDropComponent> AirNetDropComponent;
+
+	/** 剣の攻撃（連撃・向き・前進・空中攻撃の使用権）の実行を担当するComponentです。調整値はDA_Sword_Attacksで変更します。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components",meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UPlayerSwordAttackComponent> SwordAttackComponent;
 
 	/** 走行中の接地で足元に出す土煙（演出のみ）。量・勢い・色はこのComponentのDetailsで調整します。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components",meta = (AllowPrivateAccess = "true"))

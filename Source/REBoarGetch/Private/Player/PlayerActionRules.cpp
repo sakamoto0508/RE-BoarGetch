@@ -27,11 +27,16 @@ bool FPlayerActionRules::CanReceiveBoarContact(const FPlayerActionStatus& Status
 	return !bInvincible && !IsGameplayBlocked(Status);
 }
 
+bool FPlayerActionRules::CanCancelGadgetUse(const FPlayerActionStatus& Status)
+{
+	return !IsGameplayBlocked(Status) && Status.bGadgetInUse && Status.bGadgetUseCancelable;
+}
+
 bool FPlayerActionRules::CanSwitchGadgetSlot(const FPlayerActionStatus& Status)
 {
 	if (IsGameplayBlocked(Status))
 		return false;
-	if (!Status.bGadgetInUse)
+	if (!Status.bGadgetInUse || CanCancelGadgetUse(Status))
 		return true;
 	// OneShot（アミの振り・捕獲判定窓・空中アミ）は途中で切り替えず、完了または中断経路を待つ。
 	return Status.bGadgetUseIsHold && !Status.bAirNetDropActive;

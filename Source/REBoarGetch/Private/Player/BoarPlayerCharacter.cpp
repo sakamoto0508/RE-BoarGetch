@@ -12,6 +12,7 @@
 #include "Capture/CaptureComponent.h"
 #include "Player/PlayerHitReactionComponent.h"
 #include "Player/PlayerAirNetDropComponent.h"
+#include "Player/PlayerSwordAttackComponent.h"
 #include "Component/FootstepDustComponent.h"
 #include "Player/PlayerFootstepAudioComponent.h"
 #include "Player/PlayerJumpDustComponent.h"
@@ -22,6 +23,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Gadget/NetGadget.h"
+#include "Gadget/SwordGadget.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "TimerManager.h"
@@ -37,7 +39,7 @@ namespace BoarPlayer
 ABoarPlayerCharacter::ABoarPlayerCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<UBoarPlayerMovementComponent>(CharacterMovementComponentName))
 {
-	// Tickはダッシュスタミナの消費・回復と、空中アミ捕獲中の急降下制御（AirNetDropComponentへ委譲）に使う。
+	// Tickはダッシュスタミナの消費・回復と、空中アミ捕獲中の急降下制御・剣の攻撃（それぞれのComponentへ委譲）に使う。
 	// Pause中はTickしない（bTickEvenWhenPaused=false）ため、回復待ち時間も進まない。
 	PrimaryActorTick.bCanEverTick = true;
 
@@ -55,6 +57,9 @@ ABoarPlayerCharacter::ABoarPlayerCharacter(const FObjectInitializer& ObjectIniti
 
 	// 空中アミ捕獲の段階進行・急降下・Animation。使用開始の可否とガジェット使用の終了はCharacterが行う。
 	AirNetDropComponent = CreateDefaultSubobject<UPlayerAirNetDropComponent>(TEXT("AirNetDropComponent"));
+
+	// 剣の連撃・向き・前進。使用開始の可否とガジェット使用の終了はCharacterが行う。
+	SwordAttackComponent = CreateDefaultSubobject<UPlayerSwordAttackComponent>(TEXT("SwordAttackComponent"));
 
 	// 走行の土煙（演出のみ）。Walk（〜250cm/s）では出さず、Run（500）で軽く、Dash（900）でやや強く。
 	FootstepDustComponent = CreateDefaultSubobject<UFootstepDustComponent>(TEXT("FootstepDustComponent"));
@@ -228,6 +233,12 @@ void ABoarPlayerCharacter::Tick(float DeltaSeconds)
 	{
 		AirNetDropComponent->TickDrop(DeltaSeconds);
 	}
+
+	// 攻撃していない間も、着地後の受付と構え戻りのために呼ぶ。
+	if (SwordAttackComponent && SwordAttackComponent->TickAttack(DeltaSeconds))
+	{
+		EndGadgetUse(false);
+	}
 }
 
 void ABoarPlayerCharacter::OnMovementModeChanged(EMovementMode PrevMovementMode, uint8 PreviousCustomMode)
@@ -263,8 +274,11 @@ void ABoarPlayerCharacter::Move(const FVector2D& Input)
 	if (!Controller)
 		return;
 
-	const bool bAirSteering = AirNetDropComponent && AirNetDropComponent->AllowsAirSteering();
-	if (!FPlayerActionRules::CanApplyMovementInput(MakeActionStatus(), bAirSteering))
+	const bool bSwordAttacking = IsSwordAttacking();
+	const bool bAirSteering = (AirNetDropComponent && AirNetDropComponent->AllowsAirSteering()) ||
+		(bSwordAttacking && SwordAttackComponent->AllowsMoveInput());
+	const bool bCanMove = FPlayerActionRules::CanApplyMovementInput(MakeActionStatus(), bAirSteering);
+	if (!bCanMove && (!bSwordAttacking || IsGameplayActionBlocked()))
 		return;
 
 	// カメラのYaw回転だけを使用し、上下のカメラ角度によって移動方向が傾かないようにする。
@@ -272,6 +286,18 @@ void ABoarPlayerCharacter::Move(const FVector2D& Input)
 	const FRotator YawRot(0.f, ControlRot.Yaw, 0.f);
 	const FVector Forward = FRotationMatrix(YawRot).GetUnitAxis(EAxis::X);
 	const FVector Right = FRotationMatrix(YawRot).GetUnitAxis(EAxis::Y);
+
+	if (bSwordAttacking)
+	{
+		// 地上の攻撃中は動かさないが、次の段の向きと、攻撃後に戻る行動状態のために入力は覚えておく。
+		SwordAttackComponent->SetMoveInput(Forward * Input.Y + Right * Input.X);
+		if (!bCanMove)
+		{
+			bHadMoveInput = !Input.IsNearlyZero();
+			return;
+		}
+	}
+
 	if (!FMath::IsNearlyZero(Input.Y))
 	{
 		AddMovementInput(Forward, Input.Y);
@@ -309,7 +335,8 @@ void ABoarPlayerCharacter::Look(const FVector2D& Input)
 
 	// 移動を止める使用（アミ）では、カメラのYawにキャラクターの向きを即座に追従させる。
 	// 移動を許可するHold型（レーダー等）はここで向きを変えない。移動中は移動方向を優先し、静止中はTickで滑らかに旋回する。
-	if (bIsGadgetInUse && !bGadgetUseAllowsMovement)
+	// 剣の攻撃は、段の始めに決めた向きを振り終わりまで保つ。
+	if (bIsGadgetInUse && !bGadgetUseAllowsMovement && !IsSwordAttacking())
 	{
 		const FRotator ControlRotation = Controller->GetControlRotation();
 		SetActorRotation(FRotator(0.0f, ControlRotation.Yaw, 0.0f));
@@ -318,10 +345,15 @@ void ABoarPlayerCharacter::Look(const FVector2D& Input)
 
 void ABoarPlayerCharacter::StartJump()
 {
-	if (!CanUseMovementActions())
+	const bool bCancelsGadgetUse = CanCancelGadgetUse();
+	if (!CanUseMovementActions() && !bCancelsGadgetUse)
 		return;
 	if (!CanJump())
 		return;
+
+	// 跳べると分かってから攻撃を打ち切る。跳べない入力で攻撃だけが止まらないようにする。
+	if (bCancelsGadgetUse)
+		EndGadgetUse(true);
 
 	// 地上ジャンプ前は0、二段ジャンプ前は1
 	const bool bIsDoubleJump = GetCharacterMovement() &&
@@ -348,6 +380,14 @@ void ABoarPlayerCharacter::StopJump()
 
 void ABoarPlayerCharacter::StartGadgetUse()
 {
+	// 剣の攻撃中の押し直しは、新しい使用ではなく次の段への入力として扱う。
+	if (IsSwordAttacking())
+	{
+		if (!IsGameplayActionBlocked())
+			SwordAttackComponent->PressAttack();
+		return;
+	}
+
 	if (GadgetComponent && !IsActionLocked())
 	{
 		AGadgetBase* CurrentGadget = GadgetComponent->GetCurrentGadget();
@@ -365,6 +405,11 @@ void ABoarPlayerCharacter::StartGadgetUse()
 			return;
 		}
 
+		// 空中攻撃を使い切った・Montageが無い場合も、使用開始より前に拒否して通常の移動を保つ。
+		const bool bSword = SwordAttackComponent && CurrentGadget->IsA<ASwordGadget>();
+		if (bSword && !SwordAttackComponent->CanStart())
+			return;
+
 		// 使用開始後にガジェットが切り替わっても判定できるよう、UseStyleをCharacter側へ保存する。
 		CurrentGadgetUseStyle = CurrentGadget->GetUseStyle();
 
@@ -379,8 +424,9 @@ void ABoarPlayerCharacter::StartGadgetUse()
 		RefreshOrientRotationToMovement();
 
 		// 空中アミは鉛直速度を残したまま急降下へ移るため、StopMovementImmediatelyを通さない。
+		// 剣もダッシュの勢いや空中の速度を使うため通さず、攻撃ごとの速度はSwordAttackComponentが決める。
 		if (UCharacterMovementComponent* Move = GetCharacterMovement();
-				Move && !bAirNetDrop && !bGadgetUseAllowsMovement)
+				Move && !bAirNetDrop && !bSword && !bGadgetUseAllowsMovement)
 		{
 				// ガジェット使用中は移動入力を受けても動かないようにする。
 				Move->StopMovementImmediately();
@@ -400,6 +446,18 @@ void ABoarPlayerCharacter::StartGadgetUse()
 			if (!AirNetDropComponent->Begin())
 			{
 				UE_LOG(LogREBoarGetch, Warning, TEXT("[AirNetDrop] アニメーションを再生できないため、ガジェットの使用を終了します"));
+				EndGadgetUse(true);
+			}
+
+			return;
+		}
+
+		if (bSword)
+		{
+			// 剣のMontageもC++側で再生する（BPの使用開始イベントはアミ用のMontageを再生するため通さない）。
+			if (!SwordAttackComponent->Begin())
+			{
+				UE_LOG(LogREBoarGetch, Warning, TEXT("[Sword] 攻撃を再生できないため、ガジェットの使用を終了します"));
 				EndGadgetUse(true);
 			}
 
@@ -443,6 +501,10 @@ void ABoarPlayerCharacter::StopGadgetUse()
 
 void ABoarPlayerCharacter::FinishGadgetUseAnimation(bool bWasInterrupted)
 {
+	// 剣の攻撃は再生位置で終わりを決める。ここへ届くのは、持ち替える前のアミのMontageの遅れた終了通知だけ。
+	if (IsSwordAttacking())
+		return;
+
 	// BPのPlayMontageはどのMontageの終了かを渡さない。今回の使用で開始したMontageがまだ再生中
 	// （BlendOutも始まっていない）なら、届いたのは以前の使用の古い終了通知なので今回の使用を終えない。
 	if (bIsGadgetInUse && GadgetUseMontageInstanceID != INDEX_NONE)
@@ -513,7 +575,7 @@ void ABoarPlayerCharacter::SwitchGadgetSlot(int32 SlotIndex)
 
 	if (bIsGadgetInUse)
 	{
-		// CanSwitchGadgetSlotによりここへ来るのはHold使用中だけ。ボタンを離した時と同じ通常終了経路で
+		// CanSwitchGadgetSlotによりここへ来るのは、Hold使用中か剣の攻撃の後半だけ。ボタンを離した時と同じ通常終了経路で
 		// 演出停止・使用状態解除・既存のCooldown開始を一度だけ行ってから切り替える。
 		// 後続のUnequipGadget→InterruptGadgetUseは使用中フラグが下りているため重複しない。
 		EndGadgetUse(false);
@@ -543,12 +605,16 @@ void ABoarPlayerCharacter::Capture()
 
 void ABoarPlayerCharacter::StartDash()
 {
-	if (!CanUseMovementActions())
+	const bool bCancelsGadgetUse = CanCancelGadgetUse();
+	if (!CanUseMovementActions() && !bCancelsGadgetUse)
 		return;
 	// Dash入力のStarted（押した瞬間）からだけ呼ばれる。スタミナ切れで拒否した入力は、
 	// 押し続けても再試行されないため、回復後も押し直しが必要になる。
 	if (!CanStartDash())
 		return;
+
+	if (bCancelsGadgetUse)
+		EndGadgetUse(true);
 
 	bIsDashing = true;
 	PlayPlayerSound(PlayerAudio.DashStart);
@@ -910,6 +976,9 @@ void ABoarPlayerCharacter::Landed(const FHitResult& Hit)
 {
 	Super::Landed(Hit);
 
+	if (SwordAttackComponent)
+		SwordAttackComponent->HandleLanded();
+
 	// 先読み（TickLandSoundPrediction）で鳴らし済みなら、この着地では鳴らさない。次の落下に備えて戻す。
 	const bool bLandSoundAlreadyPlayed = bLandSoundPlayedThisFall;
 	bLandSoundPlayedThisFall = false;
@@ -958,6 +1027,8 @@ void ABoarPlayerCharacter::OnJumped_Implementation()
 	// JumpCurrentCountは加算済み。地上ジャンプだけが1になり、二段ジャンプ・段差から落ちた後の空中ジャンプは2以上になる。
 	if (JumpDustComponent)
 		JumpDustComponent->HandleJumped(JumpCurrentCount > 1);
+	if (SwordAttackComponent && JumpCurrentCount > 1)
+		SwordAttackComponent->HandleDoubleJumped();
 }
 
 void ABoarPlayerCharacter::PlayPlayerSound(USoundBase* Sound, float VolumeMultiplier) const
@@ -1135,6 +1206,13 @@ void ABoarPlayerCharacter::EndGadgetUse(bool bWasInterrupted)
 		AirNetDropComponent->End();
 	}
 
+	// 剣の攻撃の移動の上書きと連撃も、どの終了経路でも必ず片付ける。通常の終わりでは、構えへ戻る動きだけ続ける。
+	const bool bWasSwordAttack = IsSwordAttacking();
+	if (SwordAttackComponent)
+	{
+		SwordAttackComponent->End(bWasInterrupted);
+	}
+
 	if (GadgetComponent)
 	{
 		GadgetComponent->EndUseCurrentGadget();
@@ -1167,8 +1245,8 @@ void ABoarPlayerCharacter::EndGadgetUse(bool bWasInterrupted)
 		OnGadgetUseInterrupted();
 	}
 
-	// 空中で引き戻しまで終えた場合は、UseGadgetのまま落下しないよう通常のFallへ戻す。
-	if (bWasAirNetDrop && !bIsStunned && !bIsDowned && GetCharacterMovement() && GetCharacterMovement()->IsFalling())
+	// 空中で引き戻しや剣の空中攻撃まで終えた場合は、UseGadgetのまま落下しないよう通常のFallへ戻す。
+	if ((bWasAirNetDrop || bWasSwordAttack) && !bIsStunned && !bIsDowned && GetCharacterMovement() && GetCharacterMovement()->IsFalling())
 	{
 		SetPlayerActionState(EPlayerActionState::Fall);
 	}
@@ -1201,6 +1279,7 @@ FPlayerActionStatus ABoarPlayerCharacter::MakeActionStatus() const
 	Status.bGadgetUseAllowsMovement = bGadgetUseAllowsMovement;
 	Status.bGadgetUseIsHold = CurrentGadgetUseStyle == EGadgetUseStyle::Hold;
 	Status.bAirNetDropActive = IsAirNetDropActive();
+	Status.bGadgetUseCancelable = bIsGadgetInUse && SwordAttackComponent && SwordAttackComponent->CanCancel();
 	Status.bFalling = GetCharacterMovement() && GetCharacterMovement()->IsFalling();
 	Status.bDashing = bIsDashing;
 	return Status;
@@ -1219,6 +1298,16 @@ bool ABoarPlayerCharacter::CanUseMovementActions() const
 bool ABoarPlayerCharacter::CanSwitchGadgetSlot() const
 {
 	return FPlayerActionRules::CanSwitchGadgetSlot(MakeActionStatus());
+}
+
+bool ABoarPlayerCharacter::CanCancelGadgetUse() const
+{
+	return FPlayerActionRules::CanCancelGadgetUse(MakeActionStatus());
+}
+
+bool ABoarPlayerCharacter::IsSwordAttacking() const
+{
+	return SwordAttackComponent && SwordAttackComponent->IsAttacking();
 }
 
 bool ABoarPlayerCharacter::IsActionLocked() const

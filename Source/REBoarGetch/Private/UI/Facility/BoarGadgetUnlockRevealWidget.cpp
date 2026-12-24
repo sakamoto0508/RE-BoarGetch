@@ -22,7 +22,7 @@
 
 namespace
 {
-	float EaseOut(float U)
+	float RevealEaseOut(float U)
 	{
 		U = FMath::Clamp(U, 0.f, 1.f);
 		return 1.f - FMath::Square(1.f - U);
@@ -39,7 +39,7 @@ namespace
 		return Duration <= KINDA_SMALL_NUMBER ? (Elapsed >= Start ? 1.f : 0.f) : FMath::Clamp((Elapsed - Start) / Duration, 0.f, 1.f);
 	}
 
-	void SetShown(UWidget* Widget, bool bShown, bool bHitTest = false)
+	void SetRevealShown(UWidget* Widget, bool bShown, bool bHitTest = false)
 	{
 		if (Widget)
 			Widget->SetVisibility(!bShown ? ESlateVisibility::Collapsed
@@ -260,7 +260,7 @@ void UBoarGadgetUnlockRevealWidget::EnterPhase(EBoarUnlockRevealPhase NewPhase)
 		break;
 	case EBoarUnlockRevealPhase::AwaitConfirm:
 		StopBuildSound();
-		SetShown(ConfirmButton, true, true);
+		SetRevealShown(ConfirmButton, true, true);
 		break;
 	default:
 		break;
@@ -306,7 +306,7 @@ void UBoarGadgetUnlockRevealWidget::Confirm()
 	Phase = EBoarUnlockRevealPhase::Closing;
 	CloseElapsed = 0.f;
 	PendingConfirmKey = FKey();
-	SetShown(ConfirmButton, true, false);
+	SetRevealShown(ConfirmButton, true, false);
 	if (CloseDuration <= 0.f)
 		FinishClose();
 }
@@ -384,12 +384,12 @@ void UBoarGadgetUnlockRevealWidget::ApplyVisuals()
 {
 	const float E = Elapsed;
 	const float Close = Phase == EBoarUnlockRevealPhase::Closing ? Progress(CloseElapsed, 0.f, CloseDuration) : 0.f;
-	const float Open = EaseOut(Progress(E, 0.f, OpeningDuration));
+	const float Open = RevealEaseOut(Progress(E, 0.f, OpeningDuration));
 	const float Build = Progress(E, BuildStart(), HologramBuildDuration);
 	const float Mat = Progress(E, MaterializeStart(), MaterializeDuration);
 	const float Succ = Progress(E, SuccessStart(), SuccessDuration);
 	const float Move = EaseInOut(Progress(E, IntroduceStart(), PortraitMoveDuration));
-	const float Info = EaseOut(Progress(E, IntroduceStart(), InfoRevealDuration));
+	const float Info = RevealEaseOut(Progress(E, IntroduceStart(), InfoRevealDuration));
 	const bool bSucceeded = E >= SuccessStart();
 
 	// 背景の暗転とウィンドウの出現（控えめな拡大とフェード）。
@@ -407,7 +407,7 @@ void UBoarGadgetUnlockRevealWidget::ApplyVisuals()
 	}
 
 	// ウィンドウ枠：形成中はシアン、成功でシアン→黄色。
-	const float FrameAccent = EaseOut(Progress(E, SuccessStart(), SuccessDuration * 0.5f));
+	const float FrameAccent = RevealEaseOut(Progress(E, SuccessStart(), SuccessDuration * 0.5f));
 	Tint(WindowFrame, FMath::Lerp(HologramColor, AccentColor, FrameAccent));
 
 	// 見出し：認証中 → GADGET UNLOCKED（成功の瞬間に切り替え、色も黄色へ）。
@@ -421,24 +421,24 @@ void UBoarGadgetUnlockRevealWidget::ApplyVisuals()
 	}
 	if (SubHeading)
 	{
-		SetShown(SubHeading, bSucceeded);
-		SubHeading->SetRenderOpacity(EaseOut(Progress(E, SuccessStart(), SuccessDuration * 0.6f)));
+		SetRevealShown(SubHeading, bSucceeded);
+		SubHeading->SetRenderOpacity(RevealEaseOut(Progress(E, SuccessStart(), SuccessDuration * 0.6f)));
 	}
 
 	// 投影台と光の柱：形成の開始で点き、実体化が終わると消える。
-	const float ProjectorOn = EaseOut(Progress(E, BuildStart() - 0.15f, 0.25f)) * (1.f - EaseOut(Progress(E, SuccessStart(), SuccessDuration)));
+	const float ProjectorOn = RevealEaseOut(Progress(E, BuildStart() - 0.15f, 0.25f)) * (1.f - RevealEaseOut(Progress(E, SuccessStart(), SuccessDuration)));
 	const float Pulse = 0.85f + 0.15f * FMath::Sin(E * 9.f);
-	SetShown(Projector, ProjectorOn > 0.f);
+	SetRevealShown(Projector, ProjectorOn > 0.f);
 	Tint(Projector, HologramColor, ProjectorOn * Pulse);
-	const float BeamOn = EaseOut(Progress(E, BuildStart(), 0.2f)) * (1.f - EaseOut(Progress(E, MaterializeStart(), MaterializeDuration)));
-	SetShown(ProjectorBeam, BeamOn > 0.f);
+	const float BeamOn = RevealEaseOut(Progress(E, BuildStart(), 0.2f)) * (1.f - RevealEaseOut(Progress(E, MaterializeStart(), MaterializeDuration)));
+	SetRevealShown(ProjectorBeam, BeamOn > 0.f);
 	Tint(ProjectorBeam, HologramColor, BeamOn * 0.55f);
 
 	// 形成の進捗バー（形成中だけ）。
 	if (BuildProgress)
 	{
 		const bool bShowBar = E >= BuildStart() && E < SuccessStart();
-		SetShown(BuildProgress, bShowBar);
+		SetRevealShown(BuildProgress, bShowBar);
 		BuildProgress->SetPercent(Build);
 		BuildProgress->SetRenderOpacity(1.f - Mat);
 	}
@@ -458,15 +458,15 @@ void UBoarGadgetUnlockRevealWidget::ApplyVisuals()
 	const bool bBurst = Succ > 0.f && Succ < 1.f;
 	if (SuccessRing)
 	{
-		SetShown(SuccessRing, bBurst);
-		const float Ring = EaseOut(Succ);
+		SetRevealShown(SuccessRing, bBurst);
+		const float Ring = RevealEaseOut(Succ);
 		const float Scale = FMath::Lerp(SuccessRingScale.X, SuccessRingScale.Y, Ring);
 		SuccessRing->SetRenderScale(FVector2D(Scale, Scale));
 		Tint(SuccessRing, AccentColor, 1.f - Ring);
 	}
 	if (SparkPanel)
 	{
-		SetShown(SparkPanel, bBurst);
+		SetRevealShown(SparkPanel, bBurst);
 		const int32 Count = SparkPanel->GetChildrenCount();
 		for (int32 I = 0; I < Count; ++I)
 		{
@@ -474,7 +474,7 @@ void UBoarGadgetUnlockRevealWidget::ApplyVisuals()
 			if (!Spark)
 				continue;
 			const float Angle = 2.f * PI * (I + 0.5f * (I % 2)) / FMath::Max(Count, 1) + 0.3f;
-			const float Distance = SparkDistance * (0.75f + 0.25f * (I % 3) / 2.f) * EaseOut(Succ);
+			const float Distance = SparkDistance * (0.75f + 0.25f * (I % 3) / 2.f) * RevealEaseOut(Succ);
 			Spark->SetRenderTranslation(FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Distance);
 			Spark->SetRenderOpacity((1.f - Succ) * FMath::Min(Succ * 6.f, 1.f));
 			if (auto* SparkImage = Cast<UImage>(Spark))
@@ -485,12 +485,12 @@ void UBoarGadgetUnlockRevealWidget::ApplyVisuals()
 	// 名前・説明・確認ボタン：画像の移動と同時に右から出す。
 	if (InfoPanel)
 	{
-		SetShown(InfoPanel, E >= IntroduceStart());
+		SetRevealShown(InfoPanel, E >= IntroduceStart());
 		InfoPanel->SetRenderOpacity(Info);
 		InfoPanel->SetRenderTranslation(FVector2D(FMath::Lerp(40.f, 0.f, Info), 0.f));
 	}
 	if (ConfirmButton)
-		SetShown(ConfirmButton, E >= IntroduceStart(), Phase == EBoarUnlockRevealPhase::AwaitConfirm);
+		SetRevealShown(ConfirmButton, E >= IntroduceStart(), Phase == EBoarUnlockRevealPhase::AwaitConfirm);
 }
 
 #undef LOCTEXT_NAMESPACE

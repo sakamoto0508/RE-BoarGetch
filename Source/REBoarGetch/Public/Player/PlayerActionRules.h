@@ -48,6 +48,8 @@ struct FPlayerActionStatus
 	bool bGadgetUseIsHold = false;
 	/** 空中アミ捕獲を実行中か。 */
 	bool bAirNetDropActive = false;
+	/** 使用を途中で打ち切り、ダッシュ・ジャンプ・Slot切替へ移れる区間か（剣の攻撃の後半）。 */
+	bool bGadgetUseCancelable = false;
 	/** CharacterMovementが空中（Falling）か。 */
 	bool bFalling = false;
 	/** Dash速度を適用中か。 */
@@ -78,7 +80,10 @@ struct REBOARGETCH_API FPlayerActionRules
 	/** 進行中の接触被弾を状態上受けられるか。接触相手の有効性・攻撃窓・HP処理は呼び出し側が扱います。 */
 	static bool CanReceiveBoarContact(const FPlayerActionStatus& Status, bool bInvincible);
 
-	/** プレイ中のクイックSlot切替を受け付けられるか。Hold使用中は可、OneShot使用中（アミ・空中アミ）は不可です。 */
+	/** ダッシュ・ジャンプ・Slot切替のために、今のガジェットの使用を打ち切れるか。 */
+	static bool CanCancelGadgetUse(const FPlayerActionStatus& Status);
+
+	/** プレイ中のクイックSlot切替を受け付けられるか。Hold使用中と打ち切れる区間は可、それ以外のOneShot使用中（アミ・空中アミ）は不可です。 */
 	static bool CanSwitchGadgetSlot(const FPlayerActionStatus& Status);
 
 	/**

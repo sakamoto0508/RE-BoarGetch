@@ -3,6 +3,7 @@
 #include "Animation/AnimSequenceBase.h"
 #include "Gadget/BoarRadarGadget.h"
 #include "Gadget/GadgetComponent.h"
+#include "Gadget/SwordGadget.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Player/BoarPlayerCharacter.h"
 
@@ -14,6 +15,8 @@ void UBoarPlayerAnimInstance::NativeInitializeAnimation()
 	RadarArmWeight = 0.0f;
 	RadarCarryWeight = 0.0f;
 	RadarCarryMoveAlpha = 0.0f;
+	SwordCarryWeight = 0.0f;
+	SwordCarryAirAlpha = 0.0f;
 }
 
 void UBoarPlayerAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
@@ -25,7 +28,21 @@ void UBoarPlayerAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	const AGadgetBase* Gadget = Gadgets ? Gadgets->GetCurrentGadget() : nullptr;
 	const bool bEquipped = Gadget && Gadget->IsA<ABoarRadarGadget>();
 	const UCharacterMovementComponent* Movement = Character ? Character->GetCharacterMovement() : nullptr;
-	UpdateRadarArm(bEquipped, bEquipped && Character->IsGadgetInUse(), Movement && Movement->IsFalling(), DeltaSeconds);
+	const bool bInAir = Movement && Movement->IsFalling();
+	UpdateRadarArm(bEquipped, bEquipped && Character->IsGadgetInUse(), bInAir, DeltaSeconds);
+	UpdateSwordArm(Gadget && Gadget->IsA<ASwordGadget>(), bInAir, DeltaSeconds);
+}
+
+void UBoarPlayerAnimInstance::UpdateSwordArm(bool bEquipped, bool bInAir, float DeltaSeconds)
+{
+	const auto StepToward = [Delta = FMath::Max(0.0f, DeltaSeconds)](float Current, float Target, float Seconds)
+	{
+		return Seconds > UE_KINDA_SMALL_NUMBER ? FMath::FInterpConstantTo(Current, Target, Delta, 1.0f / Seconds) : Target;
+	};
+
+	// 剣の握りは右腕の姿勢に含まれるため、レーダーのような握りだけのレイヤーは持たない。
+	SwordCarryWeight = StepToward(SwordCarryWeight, bEquipped ? 1.0f : 0.0f, SwordEquipBlendSeconds);
+	SwordCarryAirAlpha = StepToward(SwordCarryAirAlpha, bInAir && SwordCarryAirAnimation ? 1.0f : 0.0f, SwordCarryBlendSeconds);
 }
 
 void UBoarPlayerAnimInstance::UpdateRadarArm(bool bEquipped, bool bInUse, bool bInAir, float DeltaSeconds)

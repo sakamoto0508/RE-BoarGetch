@@ -261,6 +261,7 @@ class Player:
         self.scn.frame_set(f)
         out = {p.name: p.matrix_basis.copy() for p in self.pb}
         ad.action = None
+        self.rig.matrix_world = self.W      # アニメーションが動かした Root の位置・回転が Rig に残ると、体と剣がずれる
         return out
 
     def set(self, bases):
@@ -585,4 +586,5 @@ def main():
     print('ROW COMPLETE')
 
 
-main()
+if __name__ == '__main__':
+    main()
