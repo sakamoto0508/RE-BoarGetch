@@ -72,6 +72,8 @@ bool FBoarGadgetHologramDisplayTest::RunTest(const FString& Parameters)
 	const TSet<FName> CoinsBefore = Instance->Progress->SpecialCoinIds;
 
 	World->SetGameMode(FURL(nullptr, TEXT("?game=/Script/REBoarGetch.BoarFacilityGameMode"), TRAVEL_Absolute));
+	// 初期化前のワールドではActorへの変更通知（Dynamic Delegate）もEndPlayも呼ばれない。
+	World->InitializeActorsForPlay(FURL());
 	auto* Gadgets = Instance->GetSubsystem<UBoarGadgetSubsystem>();
 	if (!TestTrue(TEXT("研究所の試用対象を選べる"), Gadgets && Gadgets->IsInGadgetLab()))
 		return false;
@@ -101,12 +103,8 @@ bool FBoarGadgetHologramDisplayTest::RunTest(const FString& Parameters)
 	UMaterialInstanceDynamic* MID = Display->HologramMID;
 	TestNotNull(TEXT("Dynamic Material Instanceを1つ作る"), MID);
 	TestTrue(TEXT("展示にホログラムのMaterialを付ける"), MID && Display->SkeletalModel->GetMaterial(0) == MID);
-	AFacilitySign* Sign = Display->GetSign();
-	if (TestNotNull(TEXT("名前表示"), Sign))
-	{
-		TestTrue(TEXT("名前表示：定義の名前"), Display->SignTitle.EqualTo(NetDef->DisplayName) && !Display->bSignDimmed);
-		TestTrue(TEXT("名前表示：現在の試用対象"), Sign->Subtitle.EqualTo(Display->SignSubtitle));
-	}
+	// 展示BPはホログラムの上に名札を出さない。
+	TestNull(TEXT("名札を出さない"), Display->GetSign());
 	const int32 InitialSwitches = Display->SwitchCount;
 
 	// 同じ対象の再選択（Subsystemは通知する）：切り替えない。
@@ -125,8 +123,6 @@ bool FBoarGadgetHologramDisplayTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("変更：形成の後は展示中"), Display->GetPhase() == EBoarHologramDisplayPhase::Showing);
 	TestEqual(TEXT("変更：ボアレーダーを展示"), Display->GetDisplayedGadgetId(), RadarId);
 	TestTrue(TEXT("変更：Dynamic Material Instanceを作り直さない"), Display->HologramMID == MID && Display->StaticModel->GetMaterial(0) == MID);
-	if (Sign)
-		TestTrue(TEXT("変更：名前表示が新しい対象"), Display->SignTitle.EqualTo(RadarDef->DisplayName));
 
 	// 連続した変更：途中の対象を経ず、最後に確定した対象で終わる。
 	TestTrue(TEXT("連続変更1"), Gadgets->SelectTestGadget(NetId));
@@ -160,8 +156,6 @@ bool FBoarGadgetHologramDisplayTest::RunTest(const FString& Parameters)
 	Settle();
 	TestTrue(TEXT("未選択：展示なし"), Display->GetPhase() == EBoarHologramDisplayPhase::Hidden);
 	TestTrue(TEXT("未選択：Meshを描かない"), !Display->StaticModel->IsVisible() && !Display->SkeletalModel->IsVisible());
-	if (Sign)
-		TestTrue(TEXT("未選択：名前表示は未選択（減光）"), Display->SignTitle.EqualTo(Display->NoTargetTitle) && Display->bSignDimmed);
 
 	// 展示は進行・装備・セーブを変えない。
 	TestTrue(TEXT("解放状態は変わらない"), Instance->Progress->UnlockedGadgetIds.Num() == UnlockedBefore.Num()

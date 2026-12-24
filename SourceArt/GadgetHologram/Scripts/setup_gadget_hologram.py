@@ -11,6 +11,7 @@
   L_GadgetLab_Redesign_ArtPass                                 差し替えた展示を作り直して保存（配置は変えない）
 -HologramLookOnly を付けると、見た目の値（MI_GadgetHologram）と展示Actorの既定値だけを更新します（他のアセットとLevelは保存しない）。
 -HologramStationOnly を付けると、端末BPの展示の差し替えとLevelの保存だけを行います（Material・Data Asset・展示Actorは保存しない）。
+-HologramSignOnly を付けると、展示Actorの名前表示の有無（SHOW_SIGN）だけを更新します（他のアセットとLevelは保存しない）。
 結果は Saved/Verification/GadgetHologram/setup_gadget_hologram.json。
 """
 import json
@@ -38,6 +39,8 @@ DISPLAY_DEFAULTS = {
     'fit_size': 155.0, 'rotation_period': 16.0, 'bob_amplitude': 7.0, 'bob_period': 2.6,
     'dissolve_duration': 0.2, 'form_duration': 0.4,
 }
+# ホログラムの上の名前表示を出すか。Falseなら看板のActorを作りません（ほかの施設サインには影響しない）。
+SHOW_SIGN = False
 SIGN_HEIGHT = 128.0
 # 名前表示の初期の向き（文字面は+X）。入口側（-X）へ向けておき、ゲーム中はカメラの方へ水平に向き直ります。
 SIGN_YAW = 180.0
@@ -162,6 +165,32 @@ def set_definitions():
         OUT['definitions'][gid] = C.E.save_loaded_asset(d, False)
 
 
+def apply_sign(bp, cdo):
+    cdo.set_editor_property('face_sign_to_camera', SHOW_SIGN)
+    sub = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
+    lib = unreal.SubobjectDataBlueprintFunctionLibrary
+    found = 0
+    for h in sub.k2_gather_subobject_data_for_blueprint(bp):
+        comp = lib.get_object(lib.get_data(h))
+        if isinstance(comp, unreal.ChildActorComponent) and comp.get_name().startswith('NameSign'):
+            comp.set_editor_property('child_actor_class', unreal.FacilitySign if SHOW_SIGN else None)
+            comp.set_editor_property('relative_location', unreal.Vector(0, 0, SIGN_HEIGHT))
+            comp.set_editor_property('relative_rotation', unreal.Rotator(roll=0.0, pitch=0.0, yaw=SIGN_YAW))
+            if SHOW_SIGN:
+                comp.get_editor_property('child_actor_template').set_editor_property('tier', unreal.FacilitySignTier.FACILITY_LABEL)
+            found += 1
+    if found == 0:
+        raise C.SetupError('NameSign not found in ' + BP_NAME)
+
+
+def update_sign_only():
+    path = BP_DIR + '/' + BP_NAME
+    bp = unreal.load_asset(path)
+    apply_sign(bp, unreal.get_default_object(unreal.load_class(None, path + '.' + BP_NAME + '_C')))
+    unreal.BlueprintEditorLibrary.compile_blueprint(bp)
+    OUT['display_bp'] = C.E.save_loaded_asset(bp, False)
+
+
 def build_display(mi):
     path = BP_DIR + '/' + BP_NAME
     if not C.E.does_asset_exist(path):
@@ -174,13 +203,7 @@ def build_display(mi):
     cdo.set_editor_property('hologram_material', mi)
     for k, v in DISPLAY_DEFAULTS.items():
         cdo.set_editor_property(k, v)
-    sub = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
-    lib = unreal.SubobjectDataBlueprintFunctionLibrary
-    for h in sub.k2_gather_subobject_data_for_blueprint(bp):
-        comp = lib.get_object(lib.get_data(h))
-        if isinstance(comp, unreal.ChildActorComponent) and comp.get_name().startswith('NameSign'):
-            comp.set_editor_property('relative_location', unreal.Vector(0, 0, SIGN_HEIGHT))
-            comp.set_editor_property('relative_rotation', unreal.Rotator(roll=0.0, pitch=0.0, yaw=SIGN_YAW))
+    apply_sign(bp, cdo)
     unreal.BlueprintEditorLibrary.compile_blueprint(bp)
     OUT['display_bp'] = C.E.save_loaded_asset(bp, False)
     return cls
@@ -226,6 +249,9 @@ def resave_level():
 def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     try:
+        if '-HologramSignOnly' in unreal.SystemLibrary.get_command_line():
+            update_sign_only()
+            return
         if '-HologramLookOnly' in unreal.SystemLibrary.get_command_line():
             build_display(build_instance(unreal.load_asset(MAT_DIR + '/M_GadgetHologram')))
             return
