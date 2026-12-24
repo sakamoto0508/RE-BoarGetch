@@ -215,11 +215,8 @@ void AHubPortal::RefreshTestTarget()
 		const auto* Def = Class ? Class.GetDefaultObject()->GetGadgetDefinition() : nullptr;
 		Label->SetActorHiddenInGame(!Def);
 
-		if (Def)Label->GetTextRender()->SetText(FText::Format(FText::FromString(TEXT("{0}  {1}")),
-			FText::FromString(
-				GI->IsGadgetUnlocked(Def->GadgetId)
-					? TEXT("READY")
-					: TEXT("LOCKED")), Def->DisplayName));
+		if (Def)Label->GetTextRender()->SetText(FText::Format(GadgetLabelFormat,
+			GI->IsGadgetUnlocked(Def->GadgetId) ? GadgetReadyText : GadgetLockedText, Def->DisplayName));
 	}
 
 	const bool bShow = GI && GI->IsInGadgetLab() && !GI->GetSelectedTestGadget().IsNone() && GI->IsGadgetUnlocked(
@@ -243,10 +240,10 @@ void AHubPortal::RefreshTestTarget()
 	const auto Class = GI ? GI->FindGadgetClass(GI->GetSelectedTestGadget()) : nullptr;
 	const auto* Def = Class ? Class.GetDefaultObject()->GetGadgetDefinition() : nullptr;
 	const FText LabelText = Def
-		? FText::Format(NSLOCTEXT("HubPortal", "TestTarget", "TEST : {0}{1}"), Def->DisplayName,
+		? FText::Format(TestTargetFormat, Def->DisplayName,
 			bHasLevel ? FText::GetEmpty()
-			: NSLOCTEXT("HubPortal", "TestLevelMissing", " - Level未登録"))
-		: NSLOCTEXT("HubPortal", "SelectTestTarget", "SELECT GADGET TO TEST");
+			: TestLevelMissingText)
+		: SelectTestTargetText;
 
 	if (TestLabel)
 	{

@@ -32,6 +32,54 @@ public:
     UPROPERTY(EditDefaultsOnly,Category="Archive|Style")
     FLinearColor ErrorColor=FLinearColor(1,0.24f,0.2f);
 
+    /** 空いている展示枠の名前。 */
+    UPROPERTY(EditDefaultsOnly, Category = "Archive|Text")
+    FText EmptySlotText = NSLOCTEXT("ArchiveSelection", "Empty", "EMPTY");
+
+    /** 展示枠のカードに出す番号。{0}=枠の番号。 */
+    UPROPERTY(EditDefaultsOnly, Category = "Archive|Text")
+    FText SlotBadgeFormat = NSLOCTEXT("ArchiveSelection", "SlotBadge", "展示{0}");
+
+    /** 展示中の候補カードに出す番号。{0}=枠の番号。 */
+    UPROPERTY(EditDefaultsOnly, Category = "Archive|Text")
+    FText DisplayBadgeFormat = NSLOCTEXT("ArchiveSelection", "DisplayBadge", "DISPLAY {0}");
+
+    /** 画面を開いたときの案内。 */
+    UPROPERTY(EditDefaultsOnly, Category = "Archive|Text")
+    FText ChoosePromptText = NSLOCTEXT("ArchiveSelection", "ChoosePrompt", "ボアを選び、展示に設定してください。");
+
+    /** 捕獲済みのボアがいないときの案内。 */
+    UPROPERTY(EditDefaultsOnly, Category = "Archive|Text")
+    FText NoCandidatesText = NSLOCTEXT("ArchiveSelection", "NoCandidates", "捕獲済みのボアがいません");
+
+    /** 候補を選んでいないときの詳細欄。 */
+    UPROPERTY(EditDefaultsOnly, Category = "Archive|Text")
+    FText SelectPromptText = NSLOCTEXT("ArchiveSelection", "SelectPrompt", "ボアを選択してください");
+
+    /** 候補の詳細。{0}=名前、{1}=種類、{2}=初捕獲ステージ名。 */
+    UPROPERTY(EditDefaultsOnly, Category = "Archive|Text", meta = (MultiLine = "true"))
+    FText DetailFormat = NSLOCTEXT("ArchiveSelection", "DetailFormat", "{0}\n種類：{1}\n初捕獲Stage：{2}");
+
+    /** 詳細に図鑑の説明を続けるときの並べ方。{0}=詳細、{1}=説明。 */
+    UPROPERTY(EditDefaultsOnly, Category = "Archive|Text", meta = (MultiLine = "true"))
+    FText DetailDescriptionFormat = NSLOCTEXT("ArchiveSelection", "DetailDescription", "{0}\n{1}");
+
+    /** 個体の定義が見つからないときの詳細。{0}=名前。 */
+    UPROPERTY(EditDefaultsOnly, Category = "Archive|Text", meta = (MultiLine = "true"))
+    FText DetailMissingFormat = NSLOCTEXT("ArchiveSelection", "DetailMissing", "{0}\n個体情報未登録");
+
+    /** 同じ枠に同じボアを設定しようとしたときの結果。 */
+    UPROPERTY(EditDefaultsOnly, Category = "Archive|Text")
+    FText AlreadyDisplayedText = NSLOCTEXT("ArchiveSelection", "AlreadyDisplayed", "この枠には選択中のボアが展示されています。");
+
+    /** 展示の変更と保存に成功したときの結果。 */
+    UPROPERTY(EditDefaultsOnly, Category = "Archive|Text")
+    FText SavedText = NSLOCTEXT("ArchiveSelection", "Saved", "展示を更新・保存しました。");
+
+    /** 展示を保存できなかったときの結果。 */
+    UPROPERTY(EditDefaultsOnly, Category = "Archive|Text")
+    FText SaveFailedText = NSLOCTEXT("ArchiveSelection", "SaveFailed", "保存できませんでした。展示は変更されていません。");
+
     void FocusInitialChoice();
 	bool IsReadyForDisplay() const { return BackButton && SlotsPanel && Grid && Status; }
 

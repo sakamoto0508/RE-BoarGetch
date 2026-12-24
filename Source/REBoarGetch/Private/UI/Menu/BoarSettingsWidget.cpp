@@ -142,10 +142,10 @@ void UBoarSettingsWidget::RefreshValues()
 	if (!Audio)
 	{
 		if (BGMValueText)
-			BGMValueText->SetText(FText::FromString(TEXT("—")));
+			BGMValueText->SetText(NoValueText);
 
 		if (SEValueText)
-			SEValueText->SetText(FText::FromString(TEXT("—")));
+			SEValueText->SetText(NoValueText);
 
 		return;
 	}

@@ -1,5 +1,9 @@
 #include "Boar/BoarDataAsset.h"
 
+#if WITH_EDITOR
+#include "Misc/DataValidation.h"
+#endif
+
 namespace
 {
 	FBoarArchetypeSettings MakeSettings(
@@ -75,3 +79,25 @@ const FBoarArchetypeSettings& UBoarDataAsset::GetDefaultSettings(EBoarArchetype 
 
 	return Settings.FindChecked(EBoarArchetype::Normal);
 }
+
+#if WITH_EDITOR
+EDataValidationResult UBoarDataAsset::IsDataValid(FDataValidationContext& Context) const
+{
+	EDataValidationResult Result = Super::IsDataValid(Context);
+	const UEnum* Enum = StaticEnum<EBoarArchetype>();
+
+	// 未登録でもコード既定値で動いてしまい、ゲーム中には気付けない。末尾の自動生成される_MAXは除く。
+	for (int32 Index = 0; Index < Enum->NumEnums() - 1; ++Index)
+	{
+		if (ArchetypeSettings.Contains(static_cast<EBoarArchetype>(Enum->GetValueByIndex(Index))))
+			continue;
+
+		Context.AddError(FText::Format(
+			NSLOCTEXT("BoarDataAsset", "ArchetypeMissing", "ArchetypeSettingsに種別 {0} が登録されていません。コード上の既定値で動いてしまうため、追加してください。"),
+			FText::FromString(Enum->GetNameStringByIndex(Index))));
+		Result = EDataValidationResult::Invalid;
+	}
+
+	return Result;
+}
+#endif

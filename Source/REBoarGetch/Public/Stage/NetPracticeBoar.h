@@ -17,6 +17,14 @@ public:
  UPROPERTY(EditAnywhere, Category="Practice",meta=(ClampMin="0.5"))
  float ResetDelay=2.f;
 
+ /** 捕獲を待っている間に頭上へ出す文。プレイ開始時に反映します。 */
+ UPROPERTY(EditAnywhere, Category="Practice|Text")
+ FText ReadyText=NSLOCTEXT("NetPracticeBoar", "Ready", "NET TARGET");
+
+ /** 捕獲に成功したときに頭上へ出す文。 */
+ UPROPERTY(EditAnywhere, Category="Practice|Text")
+ FText CapturedText=NSLOCTEXT("NetPracticeBoar", "Captured", "CAPTURE OK");
+
 private:
  UFUNCTION()
  void Captured(AActor* Capturer);

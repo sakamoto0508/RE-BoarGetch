@@ -42,13 +42,15 @@ ANetPracticeBoar::ANetPracticeBoar()
 	Feedback->SetRelativeLocation(FVector(0, 0, 125));
 	Feedback->SetWorldSize(24);
 	Feedback->SetHorizontalAlignment(EHTA_Center);
-	Feedback->SetText(FText::FromString(TEXT("NET TARGET")));
+	Feedback->SetText(ReadyText);
 }
 
 void ANetPracticeBoar::BeginPlay()
 {
 	Super::BeginPlay();
 	GetCharacterMovement()->DisableMovement();
+	// 配置済みのComponentは保存時の文字を持つため、Actorに設定した文をここで反映する。
+	Feedback->SetText(ReadyText);
 
 	if (auto* C = FindComponentByClass<UCaptureComponent>())
 	{
@@ -58,7 +60,7 @@ void ANetPracticeBoar::BeginPlay()
 
 void ANetPracticeBoar::Captured(AActor*)
 {
-	Feedback->SetText(FText::FromString(TEXT("CAPTURE OK")));
+	Feedback->SetText(CapturedText);
 	Feedback->SetTextRenderColor(FColor::Yellow);
 
 	// 表示を読めるよう、最低0.5秒は「CAPTURE OK」を残す。
@@ -72,7 +74,7 @@ void ANetPracticeBoar::ResetDummy()
 		C->Release();
 
 	GetCharacterMovement()->DisableMovement();
-	Feedback->SetText(FText::FromString(TEXT("NET TARGET")));
+	Feedback->SetText(ReadyText);
 	Feedback->SetTextRenderColor(FColor::Cyan);
 }
 

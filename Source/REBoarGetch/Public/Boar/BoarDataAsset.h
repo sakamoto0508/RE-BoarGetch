@@ -302,6 +302,11 @@ public:
 	/** DataAsset未設定時にも使用できる、指定種別のコード既定値を返します。 */
 	static const FBoarArchetypeSettings& GetDefaultSettings(EBoarArchetype Archetype);
 
+#if WITH_EDITOR
+	/** 全種別がArchetypeSettingsに登録されているかを検証します。 */
+	virtual EDataValidationResult IsDataValid(class FDataValidationContext& Context) const override;
+#endif
+
 private:
 	/** 調整したい種別を開き、その種別の行動・戦闘・移動設定を変更します。未登録の種別にはコード上の既定値が使われます。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boar", meta = (AllowPrivateAccess = "true"))

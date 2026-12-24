@@ -34,6 +34,34 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Encyclopedia")
 	TSubclassOf<UBoarLoadoutEntry> EntryClass;
 
+	/** 一覧の行。{0}=ステージ名、{1}=個体の名前。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Encyclopedia|Text")
+	FText RowFormat = NSLOCTEXT("BoarEncyclopedia", "Row", "{0}  /  {1}");
+
+	/** 図鑑データが1件も無いときの文。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Encyclopedia|Text")
+	FText EmptyListText = NSLOCTEXT("BoarEncyclopedia", "Empty", "図鑑データはまだ登録されていません");
+
+	/** 全体の捕獲進捗。{0}=捕獲済みの数、{1}=総数。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Encyclopedia|Text")
+	FText ProgressFormat = NSLOCTEXT("BoarEncyclopedia", "Progress", "捕獲済み {0} / {1}");
+
+	/** 未捕獲の個体の詳細。{0}=出現ステージ名。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Encyclopedia|Text", meta = (MultiLine = "true"))
+	FText HiddenDetailFormat = NSLOCTEXT("BoarEncyclopedia", "Hidden", "出現Stage：{0}\n\n名前：???\n種類：???\n\n説明：???\n特徴：???");
+
+	/** 捕獲済みの個体の詳細。{0}=名前、{1}=種類、{2}=初捕獲ステージ名、{3}=説明、{4}=特徴。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Encyclopedia|Text", meta = (MultiLine = "true"))
+	FText DetailFormat = NSLOCTEXT("BoarEncyclopedia", "Details", "{0}\n種類：{1} / 捕獲済み\n初捕獲Stage：{2}\n\n{3}\n\n特徴：{4}");
+
+	/** 未捕獲の個体で、名前と写真の代わりに出す文。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Encyclopedia|Text")
+	FText HiddenNameText = NSLOCTEXT("BoarEncyclopedia", "HiddenName", "???");
+
+	/** 種類ごとの捕獲進捗の1行。{0}=種類の名前、{1}=捕獲済みの数、{2}=総数。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Encyclopedia|Text")
+	FText TypeProgressFormat = NSLOCTEXT("BoarEncyclopedia", "TypeProgress", "{0}  {1} / {2}");
+
 	/** WBPで個体一覧を探すWidget名。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Bindings")
 	FName ListWidgetName;

@@ -73,7 +73,7 @@ FBoarStageSelectViewData UBoarStageSelectPresenter::GetStage(int32 Index) const
 {
 	// 表示用データは最新の正本から導出する。Widgetへ進捗や解放フラグの所有権を渡さない。
 	FBoarStageSelectViewData Data;
-	Data.Status = NSLOCTEXT("StageSelect", "NoStage", "選択できるステージがありません");
+	Data.Status = Texts.NoStage;
 
 	if (!Stages.IsValidIndex(Index))
 		return Data;
@@ -94,21 +94,17 @@ FBoarStageSelectViewData UBoarStageSelectPresenter::GetStage(int32 Index) const
 
 	// スライド中は表示中と移動先が異なるため、確定するまで開始操作を無効にします。
 	Data.bCanStart = Data.bUnlocked && !Stage->Level.IsNull() && !IsTransitionPending();
-	Data.Badge = FText::FromString(!Data.bUnlocked ? TEXT("LOCKED") : Data.bCleared ? TEXT("CLEAR") : TEXT(""));
-	const FText State = FText::FromString(!Data.bUnlocked
-			? TEXT("LOCKED")
-			: Data.bCleared
-			? TEXT("CLEAR")
-			: TEXT("未クリア"));
+	Data.Badge = !Data.bUnlocked ? Texts.Locked : Data.bCleared ? Texts.Clear : FText::GetEmpty();
+	const FText State = !Data.bUnlocked ? Texts.Locked : Data.bCleared ? Texts.Clear : Texts.NotClear;
 
-	Data.EntryLabel = FText::Format(NSLOCTEXT("StageSelect", "Entry", "{0}\n{1}"),
+	Data.EntryLabel = FText::Format(Texts.Entry,
 		Stage->DisplayName.IsEmpty() ? FText::FromName(Stage->StageId) : Stage->DisplayName,
 		State);
 	Data.Status = Stage->Level.IsNull()
-			? NSLOCTEXT("StageSelect", "NoLevel", "出発先未登録")
+			? Texts.NoLevel
 			: Data.bCleared
-			? FText::FromString(TEXT("CLEAR"))
-			: NSLOCTEXT("StageSelect", "NotClear", "未クリア");
+			? Texts.Clear
+			: Texts.NotClear;
 	// ステージに定義された有効なIDだけを数え、重複IDや他ステージの取得履歴を集計から除きます。
 	// 特別コインはフィールド配置用と初回Clear報酬用の両方を対象にします（総数はStageConfigの定義から決まる）。
 	TSet<FName> Coins(Stage->GetAllSpecialCoinIds()), Boars;
@@ -132,11 +128,9 @@ FBoarStageSelectViewData UBoarStageSelectPresenter::GetStage(int32 Index) const
 	Data.BoarsFound = BoarsFound;
 	Data.BoarsTotal = Boars.Num();
 	const FText BoarProgress = Boars.IsEmpty()
-			? NSLOCTEXT("StageSelect", "NoIndividuals", "個体データ未登録")
-			: FText::Format(
-				NSLOCTEXT("StageSelect", "Count", "{0} / {1}"), BoarsFound, Boars.Num());
-	Data.Progress = FText::Format(
-		NSLOCTEXT("StageSelect", "Progress", "ギアチップ：{0} / {1}\n図鑑：{2}"), CoinsFound, Coins.Num(), BoarProgress);
+			? Texts.NoIndividuals
+			: FText::Format(Texts.Count, BoarsFound, Boars.Num());
+	Data.Progress = FText::Format(Texts.Progress, CoinsFound, Coins.Num(), BoarProgress);
 	return Data;
 }
 

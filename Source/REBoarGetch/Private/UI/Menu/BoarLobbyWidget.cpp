@@ -143,6 +143,7 @@ void UBoarLobbyWidget::ShowStageCatalog(const TArray<UStageConfig*>& Stages, USt
 	if (!Presenter)
 		Presenter = NewObject<UBoarStageSelectPresenter>(this);
 
+	Presenter->SetTexts(Texts);
 	Presenter->Initialize(GetGameInstance(), Stages, FallbackStage);
 	Presenter->OnViewChanged.AddUniqueDynamic(this, &UBoarLobbyWidget::RefreshSelectedStage);
 
@@ -273,13 +274,13 @@ void UBoarLobbyWidget::RefreshSelectedStage()
 	if (StageProgress)
 		StageProgress->SetText(Data.Progress);
 
-	auto Ratio = [](int32 Found, int32 Total) { return FText::Format(NSLOCTEXT("StageSelect", "Ratio", "{0} / {1}"), Found, Total); };
+	auto Ratio = [this](int32 Found, int32 Total) { return FText::Format(Texts.Count, Found, Total); };
 
 	if (auto* Coin = ResolveLobbyWidget<UTextBlock>(WidgetTree, CoinProgressTextWidgetName))
-		Coin->SetText(Data.bValid && Data.bUnlocked ? Ratio(Data.CoinsFound, Data.CoinsTotal) : FText::FromString(TEXT("—")));
+		Coin->SetText(Data.bValid && Data.bUnlocked ? Ratio(Data.CoinsFound, Data.CoinsTotal) : Texts.NoValue);
 
 	if (auto* Book = ResolveLobbyWidget<UTextBlock>(WidgetTree, EncyclopediaProgressTextWidgetName))
-		Book->SetText(Data.bValid && Data.bUnlocked ? Ratio(Data.BoarsFound, Data.BoarsTotal) : FText::FromString(TEXT("—")));
+		Book->SetText(Data.bValid && Data.bUnlocked ? Ratio(Data.BoarsFound, Data.BoarsTotal) : Texts.NoValue);
 
 	RefreshStatusBadge(Data.bValid && Data.bUnlocked && Data.bCleared);
 
@@ -569,7 +570,7 @@ void UBoarLobbyWidget::RefreshCarousel()
 			Label->SetText(!Stage.bValid
 					? FText::GetEmpty()
 					: !bUnlocked
-					? FText::FromString(TEXT("???"))
+					? Texts.HiddenName
 					: I == 2
 					? FText::FromName(Stage.StageId)
 					: Stage.DisplayName);
@@ -614,19 +615,19 @@ void UBoarLobbyWidget::RefreshCarousel()
 	{
 		// ロック中の中央カードは閲覧できますが、詳細名・説明・進捗は伏せます。
 		if (StageNameText)
-			StageNameText->SetText(FText::FromString(TEXT("???")));
+			StageNameText->SetText(Texts.HiddenName);
 
 		if (StageDescriptionText)
 			StageDescriptionText->SetText(FText::GetEmpty());
 
 		if (TargetCaptureCountText)
-			TargetCaptureCountText->SetText(FText::FromString(TEXT("—")));
+			TargetCaptureCountText->SetText(Texts.NoValue);
 
 		if (StageProgress)
 			StageProgress->SetText(FText::GetEmpty());
 
 		if (StageStatus)
-			StageStatus->SetText(FText::FromString(TEXT("LOCKED")));
+			StageStatus->SetText(Texts.Locked);
 	}
 
 	// 上の処理は中央カードを通常表示へ戻すため、切り替えの途中（進捗通知による再描画など）なら途中の見え方を掛け直す。

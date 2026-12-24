@@ -1,0 +1,16 @@
+﻿Key,Description,Min,Max,Normal,PlayerAttacker,EscapeSpecialist,CageBreaker
+SightRange,プレイヤーや檻を視覚認識できる最大距離です。,0,,1200,1200,1200,1200
+SightAngleDegrees,正面を中心とした視野角です。,0,360,120,120,120,120
+AbsoluteDetectionRange,視野角の外側でも必ず発見できる至近距離です。,0,,200,200,200,200
+ChaseRange,プレイヤー追跡へ移行する距離条件です。,0,,900,900,900,900
+EscapeRange,プレイヤーからの逃走を開始する距離条件です。,0,,300,500,500,500
+ThreatMemoryRange,一度見つけたプレイヤーを、視界から外れてもこの距離内なら脅威として認識し続けます。逃げて背を向けると視野角から外れるため、追われている間の逃走継続に使います。0で無効です。,0,,1200,0,1200,0
+bUseStamina,移動時のスタミナ消費と回復制御を使用するかを表します。,,,FALSE,FALSE,TRUE,FALSE
+MaxStamina,スタミナの最大値です。,0,,100,100,100,100
+StaminaDrainPerSecond,移動中に1秒あたり消費するスタミナ量です。,0,,20,20,30,20
+StaminaRecoveryPerSecond,停止中または回復待機中に1秒あたり回復するスタミナ量です。,0,,25,25,35,25
+StaminaRecoverExitRatio,スタミナ切れ後、通常移動へ復帰する最大値に対する回復割合です。,0,1,0.4,0.4,0.4,0.4
+BaseWalkSpeed,通常時に使用する歩行速度です。,0,,150,450,450,450
+EscapeSpeedMultiplier,逃走State中に通常速度へ掛ける倍率です。1.0なら徘徊と同じ速度で逃走します。,0.1,,2.6666667,1,1.5,1
+TurnRateDegreesPerSecond,1秒あたりに回転できる最大Yaw角度です。,0,,360,360,360,360
+StaminaRecoverySpeedMultiplier,スタミナ回復待機中に通常速度へ掛ける倍率です。,0,1,0.35,0.35,0.35,0.35

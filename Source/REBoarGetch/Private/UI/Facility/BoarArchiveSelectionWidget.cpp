@@ -1,6 +1,7 @@
 #include "UI/Facility/BoarArchiveSelectionWidget.h"
 #include "UI/CRT/BoarCRTFeedbackLibrary.h"
 #include "UI/Common/BoarUIInput.h"
+#include "UI/Common/BoarUITextSettings.h"
 #include "REBoarGetch.h"
 #include "UI/Facility/BoarArchiveCard.h"
 #include "Blueprint/WidgetTree.h"
@@ -18,8 +19,6 @@
 #include "Boar/BoarBase.h"
 #include "Engine/Texture2D.h"
 #include "InputCoreTypes.h"
-
-#define LOCTEXT_NAMESPACE "ArchiveSelection"
 
 namespace
 {
@@ -138,8 +137,8 @@ void UBoarArchiveSelectionWidget::NativeConstruct()
 	}
 
 	SetStatus(Candidates.IsEmpty()
-			? LOCTEXT("NoCandidates", "捕獲済みのボアがいません")
-			: LOCTEXT("ChoosePrompt", "ボアを選び、展示に設定してください。"));
+			? NoCandidatesText
+			: ChoosePromptText);
 
 	RefreshSlotRows();
 	RefreshDetail();
@@ -158,7 +157,7 @@ void UBoarArchiveSelectionWidget::SetStatus(const FText& Message, bool bError)
 FText UBoarArchiveSelectionWidget::LabelFor(FName Id) const
 {
 	if (Id.IsNone())
-		return LOCTEXT("Empty", "EMPTY");
+		return EmptySlotText;
 
 	const UStageConfig* S;
 	const auto* D = Definition(UBoarGameInstance::GetStageCatalog(this), Id, S);
@@ -173,7 +172,7 @@ void UBoarArchiveSelectionWidget::UpdatePortrait(UBoarLoadoutEntry* Entry, FName
 		const auto* D = Definition(UBoarGameInstance::GetStageCatalog(this), Id, S);
 		auto* Texture = D ? D->EncyclopediaPhoto.LoadSynchronous() : nullptr;
 		// 空き枠の「EMPTY」はカードの名前欄（LabelFor）が表示するので、写真欄には重ねて出さない。
-		Card->SetPortrait(Texture, Id.IsNone() ? FText::GetEmpty() : LOCTEXT("NoPhoto", "写真未登録"), Badge,
+		Card->SetPortrait(Texture, Id.IsNone() ? FText::GetEmpty() : GetDefault<UBoarUITextSettings>()->PhotoUnregistered, Badge,
 			bActive);
 	}
 }
@@ -183,7 +182,7 @@ void UBoarArchiveSelectionWidget::RefreshSlotRows()
 	for (int32 I = 0; I < SlotRows.Num(); ++I)
 	{
 		SlotRows[I]->Setup(I, LabelFor(PendingIds[I]), ActiveSlot == I);
-		UpdatePortrait(SlotRows[I], PendingIds[I], FText::Format(LOCTEXT("SlotBadge", "展示{0}"), I + 1),
+		UpdatePortrait(SlotRows[I], PendingIds[I], FText::Format(SlotBadgeFormat, I + 1),
 			ActiveSlot == I);
 	}
 
@@ -192,7 +191,7 @@ void UBoarArchiveSelectionWidget::RefreshSlotRows()
 		const int32 DisplayIndex = PendingIds.Find(Candidates[I]);
 		FText Badge = DisplayIndex == INDEX_NONE
 				? FText::GetEmpty()
-				: FText::Format(LOCTEXT("DisplayBadge", "DISPLAY {0}"), DisplayIndex + 1);
+				: FText::Format(DisplayBadgeFormat, DisplayIndex + 1);
 
 		UpdatePortrait(CandidateRows[I], Candidates[I], Badge, false);
 	}
@@ -206,25 +205,24 @@ void UBoarArchiveSelectionWidget::RefreshDetail()
 	const FName Id = Candidates.IsValidIndex(FocusedCandidate) ? Candidates[FocusedCandidate] : NAME_None;
 	const UStageConfig* S;
 	const auto* D = Definition(UBoarGameInstance::GetStageCatalog(this), Id, S);
-	FText Value = Id.IsNone() ? LOCTEXT("SelectPrompt", "ボアを選択してください") : LabelFor(Id);
+	FText Value = Id.IsNone() ? SelectPromptText : LabelFor(Id);
 
 	if (D)
 	{
 		const FText Type = D->BoarClass
-				? StaticEnum<EBoarArchetype>()->GetDisplayNameTextByValue(
-					static_cast<int64>(D->BoarClass.GetDefaultObject()->GetBoarArchetype()))
-				: LOCTEXT("Unregistered", "未登録");
+				? UBoarUITextSettings::GetBoarTypeName(D->BoarClass.GetDefaultObject()->GetBoarArchetype())
+				: GetDefault<UBoarUITextSettings>()->Unregistered;
 
 		const FText StageName = S->DisplayName.IsEmpty() ? FText::FromName(S->StageId) : S->DisplayName;
-		Value = FText::Format(LOCTEXT("DetailFormat", "{0}\n種類：{1}\n初捕獲Stage：{2}"), Value, Type, StageName);
+		Value = FText::Format(DetailFormat, Value, Type, StageName);
 
 		if (!D->EncyclopediaDescription.IsEmpty())
 			Value = FText::Format(
-			LOCTEXT("DetailDescription", "{0}\n{1}"), Value,
+			DetailDescriptionFormat, Value,
 			FText::FromString(D->EncyclopediaDescription.ToString().Left(DetailDescriptionMaxChars)));
 	}
 	else if (!Id.IsNone())
-		Value = FText::Format(LOCTEXT("DetailMissing", "{0}\n個体情報未登録"), Value);
+		Value = FText::Format(DetailMissingFormat, Value);
 
 	auto* Texture = D ? D->EncyclopediaPhoto.LoadSynchronous() : nullptr;
 
@@ -269,20 +267,20 @@ void UBoarArchiveSelectionWidget::AssignBoar(FName Id)
 		return;
 	if (!Id.IsNone() && PendingIds[ActiveSlot] == Id)
 	{
-		SetStatus(LOCTEXT("AlreadyDisplayed", "この枠には選択中のボアが展示されています。"));
+		SetStatus(AlreadyDisplayedText);
 		return;
 	}
 
 	auto* GI = GetGameInstance<UBoarGameInstance>();
 	if (!GI || !GI->AssignArchiveDisplay(ActiveSlot, Id))
 	{
-		SetStatus(LOCTEXT("SaveFailed", "保存できませんでした。展示は変更されていません。"), true);
+		SetStatus(SaveFailedText, true);
 		return;
 	}
 
 	PendingIds = GI->GetArchiveDisplayIds();
 	RefreshSlotRows();
-	SetStatus(LOCTEXT("Saved", "展示を更新・保存しました。"));
+	SetStatus(SavedText);
 	// 保存に成功した後だけ、展示枠の更新を光で見せる。
 	UBoarCRTFeedbackLibrary::PlayCRTFeedback(this, CRTFeedbackTags::Assign);
 }
@@ -436,5 +434,3 @@ FReply UBoarArchiveSelectionWidget::NativeOnKeyDown(const FGeometry& G, const FK
 {
 	return Super::NativeOnKeyDown(G, E);
 }
-
-#undef LOCTEXT_NAMESPACE

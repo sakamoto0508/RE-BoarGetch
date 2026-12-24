@@ -1,5 +1,6 @@
 #include "UI/Facility/BoarEncyclopediaWidget.h"
 #include "UI/CRT/BoarCRTFeedbackLibrary.h"
+#include "UI/Common/BoarUITextSettings.h"
 #include "UI/Facility/BoarLoadoutEntry.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/ScrollBox.h"
@@ -21,7 +22,7 @@ namespace
 
 	FText RegisteredText(const FText& Text)
 	{
-		return Text.IsEmpty() ? FText::FromString(TEXT("未登録")) : Text;
+		return Text.IsEmpty() ? GetDefault<UBoarUITextSettings>()->Unregistered : Text;
 	}
 }
 
@@ -92,10 +93,10 @@ void UBoarEncyclopediaWidget::BuildEntries()
 			Counts.X += bCaptured ? 1 : 0;
 			++Counts.Y;
 			const int32 Index = Definitions.Add(FIntPoint(S, D));
-			Labels.Add(FText::Format(NSLOCTEXT("BoarEncyclopedia", "Row", "{0}  /  {1}"), StageLabel(Stage),
+			Labels.Add(FText::Format(RowFormat, StageLabel(Stage),
 				bCaptured
 					? RegisteredText(Def.EncyclopediaName)
-					: FText::FromString(TEXT("???"))));
+					: HiddenNameText));
 
 			Entries.Add(nullptr);
 
@@ -116,9 +117,9 @@ void UBoarEncyclopediaWidget::BuildEntries()
 
 	if (ProgressText)
 		ProgressText->SetText(Definitions.IsEmpty()
-				? NSLOCTEXT("BoarEncyclopedia", "Empty", "図鑑データはまだ登録されていません")
+				? EmptyListText
 				: FText::Format(
-					NSLOCTEXT("BoarEncyclopedia", "Progress", "捕獲済み {0} / {1}"), Captured,
+					ProgressFormat, Captured,
 					Definitions.Num()));
 	FString Summary;
 	TArray<EBoarArchetype> Types;
@@ -133,10 +134,7 @@ void UBoarEncyclopediaWidget::BuildEntries()
 		if (Counts.X == 0)
 			continue;
 
-		Summary += FString::Printf(
-			TEXT("%s  %d / %d\n"),
-			*StaticEnum<EBoarArchetype>()->GetDisplayNameTextByValue(static_cast<int64>(Type)).ToString(), Counts.X,
-			Counts.Y);
+		Summary += FText::Format(TypeProgressFormat, UBoarUITextSettings::GetBoarTypeName(Type), Counts.X, Counts.Y).ToString() + TEXT("\n");
 	}
 
 	if (TypeProgressText)
@@ -190,15 +188,14 @@ void UBoarEncyclopediaWidget::SelectEntry(int32 Index)
 	if (!bCaptured)
 	{
 		Detail = FText::Format(
-			NSLOCTEXT("BoarEncyclopedia", "Hidden", "出現Stage：{0}\n\n名前：???\n種類：???\n\n説明：???\n特徴：???"),
+			HiddenDetailFormat,
 			StageLabel(Stage));
 	}
 	else
 	{
-		const FText Type = StaticEnum<EBoarArchetype>()->GetDisplayNameTextByValue(
-			static_cast<int64>(Def.BoarClass.GetDefaultObject()->GetBoarArchetype()));
+		const FText Type = UBoarUITextSettings::GetBoarTypeName(Def.BoarClass.GetDefaultObject()->GetBoarArchetype());
 		Detail = FText::Format(
-			NSLOCTEXT("BoarEncyclopedia", "Details", "{0}\n種類：{1} / 捕獲済み\n初捕獲Stage：{2}\n\n{3}\n\n特徴：{4}"),
+			DetailFormat,
 			RegisteredText(Def.EncyclopediaName), Type, StageLabel(Stage), RegisteredText(Def.EncyclopediaDescription),
 			RegisteredText(Def.EncyclopediaTraits));
 	}
@@ -216,7 +213,7 @@ void UBoarEncyclopediaWidget::SelectEntry(int32 Index)
 
 	if (PhotoStatus) PhotoStatus->SetText(Texture
 			? FText::GetEmpty()
-			: FText::FromString(bCaptured ? TEXT("写真未登録") : TEXT("???")));
+			: bCaptured ? GetDefault<UBoarUITextSettings>()->PhotoUnregistered : HiddenNameText);
 }
 
 // 一覧行と戻るボタンの通知を解除し、破棄後のViewへの呼び出しを残さないようにします。

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UI/StageSelect/BoarStageSelectTexts.h"
 #include "UObject/Object.h"
 #include "BoarStageSelectPresenter.generated.h"
 
@@ -70,6 +71,8 @@ public:
 	void Initialize(UGameInstance* Instance, const TArray<UStageConfig*>& Stages, UStageConfig* FallbackStage);
 	/** 画面を閉じる際に進捗通知の購読と選択状態を解除します。複数回呼び出せます。 */
 	void Shutdown();
+	/** 画面に出す文を渡します。表示データを取得する前に呼んでください。渡さなければ既定の文を使います。 */
+	void SetTexts(const FBoarStageSelectTexts& InTexts) { Texts = InTexts; }
 	virtual void BeginDestroy() override;
 	/** 進捗や選択表示の更新をViewに通知する。 */
 	UPROPERTY()
@@ -94,6 +97,10 @@ public:
 private:
 	bool IsUnlocked(const UStageConfig* Stage) const;
 	void HandleProgressChanged();
+
+	/** 画面に出す文。正本はWBPのClass Defaultsで、ここには画面を開くときに受け取ったコピーを持つ。 */
+	UPROPERTY(Transient)
+	FBoarStageSelectTexts Texts;
 
 	/** ステージの解放と収集進捗を取得する参照。 */
 	UPROPERTY(Transient)

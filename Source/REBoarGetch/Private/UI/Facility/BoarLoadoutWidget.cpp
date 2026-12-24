@@ -19,8 +19,6 @@
 #include "Components/Border.h"
 #include "Components/ScrollBox.h"
 
-#define LOCTEXT_NAMESPACE "BoarLoadoutWidget"
-
 namespace
 {
 	/** 状態表示の文字色：エラー（赤）／通常（水色）。 */
@@ -93,6 +91,7 @@ void UBoarLoadoutWidget::NativeConstruct()
 		bGamepadLabels = BoarPC->WasLastInputGamepad();
 
 	Presenter = NewObject<UBoarLoadoutPresenter>(this);
+	Presenter->SetTexts(Texts);
 	const bool bReady = Presenter->Initialize(GetOwningPlayer(), bRequestedLabContext);
 	if (!bReady || !EntryClass || !SlotsPanel || !CandidatesPanel)
 	{
@@ -100,7 +99,7 @@ void UBoarLoadoutWidget::NativeConstruct()
 			*GetName(), bReady ? 1 : 0, EntryClass ? 1 : 0, SlotsPanel ? 1 : 0, CandidatesPanel ? 1 : 0);
 		SetCollapsed(TabBar, true);
 		RefreshInputLabels();
-		SetStatus(LOCTEXT("Unavailable", "装備情報を取得できません。戻ってから開き直してください。"), true);
+		SetStatus(Texts.Unavailable, true);
 		return;
 	}
 
@@ -435,7 +434,7 @@ void UBoarLoadoutWidget::RefreshTabView()
 	const EBoarLabMode Mode = Presenter->GetLabMode();
 	for (int32 I = 0; I < LabModeEntries.Num(); ++I)
 		if (LabModeEntries[I])
-			LabModeEntries[I]->Setup(I, UBoarLoadoutPresenter::GetLabModeLabel(static_cast<EBoarLabMode>(I)), I == static_cast<int32>(Mode));
+			LabModeEntries[I]->Setup(I, Presenter->GetLabModeLabel(static_cast<EBoarLabMode>(I)), I == static_cast<int32>(Mode));
 
 	// 左列：装備タブは装備枠、解放・試用タブは累計ギアチップ・現在のTest対象の情報。
 	SetCollapsed(SlotsArea, Mode != EBoarLabMode::Equip);
@@ -448,8 +447,8 @@ void UBoarLoadoutWidget::RefreshTabView()
 		CandidatesCaption->SetText(Presenter->GetCandidatesCaption());
 	if (Heading)
 		Heading->SetText(Presenter->IsLabContext()
-				? LOCTEXT("HeadingLab", "ガジェットギア研究所")
-				: LOCTEXT("HeadingPause", "ガジェットギア装備"));
+				? Texts.HeadingLab
+				: Texts.HeadingPause);
 }
 
 void UBoarLoadoutWidget::RefreshInputLabels()
@@ -459,7 +458,7 @@ void UBoarLoadoutWidget::RefreshInputLabels()
 	const FText Back = Lib::GetKeyLabel(bGamepadLabels ? EKeys::Gamepad_FaceButton_Bottom : EKeys::Escape);
 	const FText Prev = bGamepadLabels
 			? Lib::GetKeyLabel(EKeys::Gamepad_LeftShoulder)
-			: FText::Format(LOCTEXT("ShiftTab", "{0}+{1}"), Lib::GetKeyLabel(EKeys::LeftShift), Lib::GetKeyLabel(EKeys::Tab));
+			: FText::Format(Texts.ShiftTab, Lib::GetKeyLabel(EKeys::LeftShift), Lib::GetKeyLabel(EKeys::Tab));
 	const FText Next = Lib::GetKeyLabel(bGamepadLabels ? EKeys::Gamepad_RightShoulder : EKeys::Tab);
 
 	if (TabPrevKey)
@@ -471,8 +470,8 @@ void UBoarLoadoutWidget::RefreshInputLabels()
 	{
 		const bool bTabs = Presenter && Presenter->IsLabContext();
 		Guide->SetText(bTabs
-				? FText::Format(LOCTEXT("GuideLab", "{0} / {1}  タブ切替      {2}  決定      {3}  戻る"), Prev, Next, Confirm, Back)
-				: FText::Format(LOCTEXT("GuidePause", "{0}  決定      {1}  戻る"), Confirm, Back));
+				? FText::Format(Texts.GuideLab, Prev, Next, Confirm, Back)
+				: FText::Format(Texts.GuidePause, Confirm, Back));
 	}
 }
 
@@ -493,7 +492,7 @@ void UBoarLoadoutWidget::ChooseSlot(int32 Index)
 	}
 	RefreshSlots();
 	RefreshCandidateMarkers();
-	SetStatus(FText::Format(LOCTEXT("ChooseCandidateForSlot", "Slot {0} に装備するガジェットを選んでください。"), FText::AsNumber(Index + 1)));
+	SetStatus(FText::Format(Texts.ChooseCandidateForSlot, FText::AsNumber(Index + 1)));
 
 	if (CandidateEntries.IsValidIndex(CandidateIndex) && CandidateEntries[CandidateIndex])
 		FocusEntrySafely(CandidateEntries[CandidateIndex]);
@@ -686,8 +685,6 @@ void UBoarLoadoutWidget::FocusBack()
 	if (BackButton)
 		BackButton->SetKeyboardFocus();
 }
-
-#undef LOCTEXT_NAMESPACE
 
 bool UBoarLoadoutWidget::IsUnlockRevealActive() const
 {

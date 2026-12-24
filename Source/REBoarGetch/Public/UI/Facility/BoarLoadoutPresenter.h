@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UI/Facility/BoarLoadoutTexts.h"
 #include "UObject/Object.h"
 #include "BoarLoadoutPresenter.generated.h"
 
@@ -92,6 +93,8 @@ class REBOARGETCH_API UBoarLoadoutPresenter : public UObject
 	/** モデルの取得に失敗した場合はfalseを返し、Viewに利用不能状態を表示させます。 */
 	bool Initialize(APlayerController *Owner, bool bRequestedLabContext);
 	void Shutdown();
+	/** 画面に出す文を渡します。表示データを取得する前に呼んでください。渡さなければ既定の文を使います。 */
+	void SetTexts(const FBoarLoadoutTexts& InTexts) { Texts = InTexts; }
 
 	/** 装備枠の表示データが変わったことを画面へ通知する。 */
 	UPROPERTY()
@@ -121,7 +124,7 @@ class REBOARGETCH_API UBoarLoadoutPresenter : public UObject
 	/** タブの数です。 */
 	static constexpr int32 LabModeCount = 3;
 	/** タブに表示する名前です。 */
-	static FText GetLabModeLabel(EBoarLabMode Mode);
+	FText GetLabModeLabel(EBoarLabMode Mode) const;
 	int32 GetSlotCount() const;
 	int32 GetCandidateCount() const
 	{
@@ -154,6 +157,10 @@ class REBOARGETCH_API UBoarLoadoutPresenter : public UObject
 	bool CancelPendingCandidate();
 
   private:
+	/** 画面に出す文。正本はWBPのClass Defaultsで、ここには画面を開くときに受け取ったコピーを持つ。 */
+	UPROPERTY(Transient)
+	FBoarLoadoutTexts Texts;
+
 	FBoarLoadoutEntryViewData BuildDetails(TSubclassOf<AGadgetBase> Class) const;
 	EBoarGadgetUnlockState GetUnlockState(TSubclassOf<AGadgetBase> Class) const;
 	/** 解放条件の文（必要枚数・現在の累計枚数・足りない枚数）。 */

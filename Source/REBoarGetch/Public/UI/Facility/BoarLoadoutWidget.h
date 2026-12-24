@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "UI/Facility/BoarLoadoutTexts.h"
 #include "BoarLoadoutWidget.generated.h"
 
 class UBoarLoadoutEntry;
@@ -84,6 +85,10 @@ protected:
 	/** 装備枠と候補・タブに使う項目Widgetクラス。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Loadout")
 	TSubclassOf<UBoarLoadoutEntry> EntryClass;
+
+	/** この画面に出す文（見出し・案内・状態・結果）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Text")
+	FBoarLoadoutTexts Texts;
 
 	/** WBPで装備枠のコンテナを探すWidget名。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Bindings")

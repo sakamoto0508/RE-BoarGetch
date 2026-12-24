@@ -123,6 +123,30 @@ public:
     UPROPERTY(EditDefaultsOnly, Category="Portal|Test Preview")
     TObjectPtr<UMaterialInterface> TestPreviewMaterial;
 
+    /** 看板の文。{0}=解放状態、{1}=ガジェット名。 */
+    UPROPERTY(EditDefaultsOnly, Category="Portal|Text")
+    FText GadgetLabelFormat=NSLOCTEXT("HubPortal", "GadgetLabelFormat", "{0}  {1}");
+
+    /** 看板に出す解放状態（解放済み）。 */
+    UPROPERTY(EditDefaultsOnly, Category="Portal|Text")
+    FText GadgetReadyText=NSLOCTEXT("HubPortal", "GadgetReady", "READY");
+
+    /** 看板に出す解放状態（未解放）。 */
+    UPROPERTY(EditDefaultsOnly, Category="Portal|Text")
+    FText GadgetLockedText=NSLOCTEXT("HubPortal", "GadgetLocked", "LOCKED");
+
+    /** Test対象の案内。{0}=ガジェット名、{1}=Levelが無いときの補足（TestLevelMissingText。Levelがあれば空）。 */
+    UPROPERTY(EditDefaultsOnly, Category="Portal|Text")
+    FText TestTargetFormat=NSLOCTEXT("HubPortal", "TestTarget", "TEST : {0}{1}");
+
+    /** Test対象の専用Levelが無いときに、案内の後ろへ付ける補足。 */
+    UPROPERTY(EditDefaultsOnly, Category="Portal|Text")
+    FText TestLevelMissingText=NSLOCTEXT("HubPortal", "TestLevelMissing", " - Level未登録");
+
+    /** Test対象を選んでいないときの案内。 */
+    UPROPERTY(EditDefaultsOnly, Category="Portal|Text")
+    FText SelectTestTargetText=NSLOCTEXT("HubPortal", "SelectTestTarget", "SELECT GADGET TO TEST");
+
     /** 看板設定の不正（ID未設定・未登録ID・Label未設定・IDやLabelの重複）を列挙します。GIが無い場合は未登録IDを判定しません。 */
     static TArray<FString> FindGadgetLabelProblems(const TArray<FGadgetCollectionLabel>& Labels, const class UBoarGameInstance* GI);
 #if WITH_EDITOR

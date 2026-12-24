@@ -73,6 +73,22 @@ public:
     UPROPERTY(EditInstanceOnly, Category="Collection")
     TObjectPtr<class ATextRenderActor> StatusLabel;
 
+    /** 解放状況の文。{0}=ガジェット名、{1}=解放状態。 */
+    UPROPERTY(EditDefaultsOnly, Category="Collection|Text")
+    FText StatusFormat = NSLOCTEXT("GadgetCollectionPod", "Status", "{0} / {1}");
+
+    /** 解放状態（解放済み）。 */
+    UPROPERTY(EditDefaultsOnly, Category="Collection|Text")
+    FText UnlockedText = NSLOCTEXT("GadgetCollectionPod", "Unlocked", "UNLOCKED");
+
+    /** 解放状態（未解放）。 */
+    UPROPERTY(EditDefaultsOnly, Category="Collection|Text")
+    FText LockedText = NSLOCTEXT("GadgetCollectionPod", "Locked", "LOCKED");
+
+    /** GadgetIdに対応するガジェットが無いときの文。 */
+    UPROPERTY(EditDefaultsOnly, Category="Collection|Text")
+    FText UnregisteredText = NSLOCTEXT("GadgetCollectionPod", "Unregistered", "UNREGISTERED");
+
     /**
      * 展示物を「その場で」回すための回転中心を、回転するコンポーネントの回転フレームで返す（cm、Scale非適用）。
      * メッシュの原点が見た目の中心からずれていても、水平方向の中心を軸にするため鉛直成分は0にする。

@@ -115,10 +115,8 @@ void AGadgetCollectionPod::RefreshDisplay()
             Actor->SetActorEnableCollision(false);
         }
     const FText Status = Def
-        ? FText::Format(NSLOCTEXT("GadgetCollectionPod", "Status", "{0} / {1}"), Def->DisplayName,
-                        bUnlocked ? NSLOCTEXT("GadgetCollectionPod", "Unlocked", "UNLOCKED")
-                                  : NSLOCTEXT("GadgetCollectionPod", "Locked", "LOCKED"))
-        : NSLOCTEXT("GadgetCollectionPod", "Unregistered", "UNREGISTERED");
+        ? FText::Format(StatusFormat, Def->DisplayName, bUnlocked ? UnlockedText : LockedText)
+        : UnregisteredText;
     if (auto* Sign = Cast<AFacilitySign>(Nameplate->GetChildActor()))
         Sign->SetDisplayText(Status, !bUnlocked);
     if (StatusLabel)

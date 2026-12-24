@@ -5,3 +5,6 @@
 *.wav filter=lfs diff=lfs merge=lfs -text
 # Shell scripts must keep LF so Git Bash can run them on Windows checkouts (core.autocrlf).
 *.sh text eol=lf
+# 調整値CSVはExcelの保存形式に合わせてCRLFに固定する。Editorの出力と常に同じ内容になり、改行だけの差分が出ない。
+Tuning/BoarArchetypes.csv text eol=crlf
+Tuning/Base/BoarArchetypes.base.csv text eol=crlf

@@ -95,6 +95,22 @@ private:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "REBoarGetch|UI", meta = (AllowPrivateAccess = "true"))
 	TSubclassOf<UBoarLobbyWidget> LobbyWidgetClass;
 
+	/** 読めないセーブを退避して新規で始めたときの案内。{0}=退避したセーブの名前。 */
+	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Text")
+	FText UnreadableSaveBackedUpText = NSLOCTEXT("StageSelect", "UnreadableSaveBackedUp", "読み込めないセーブデータを「{0}」として退避し、新しい記録で始めます。");
+
+	/** 出発前の保存に失敗したときの案内。 */
+	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Text")
+	FText SaveFailedText = NSLOCTEXT("StageSelect", "SaveFailed", "保存に失敗しました。出発を選んで再試行してください。");
+
+	/** 読めないセーブを退避できず、保存を禁止している間の案内。 */
+	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Text")
+	FText UnreadableSaveLockedText = NSLOCTEXT("StageSelect", "UnreadableSaveLocked", "セーブデータを読み込めず退避もできないため、記録を守るために出発を止めています。");
+
+	/** 進行データを取得できないときの案内。 */
+	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Text")
+	FText NoProgressText = NSLOCTEXT("StageSelect", "NoProgress", "進行データを取得できません。");
+
 	/** 現在Viewportへ表示しているステージ選択Widgetです。 */
 	UPROPERTY(Transient)
 	TObjectPtr<UBoarLobbyWidget> LobbyWidget;

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "InputCoreTypes.h"
+#include "UI/StageSelect/BoarStageSelectTexts.h"
 #include "UI/StageSelect/StageDioramaCache.h"
 #include "UI/StageSelect/StageDioramaSwitch.h"
 #include "BoarLobbyWidget.generated.h"
@@ -60,6 +61,10 @@ protected:
 	virtual void NativeDestruct() override;
 	virtual void NativeTick(const FGeometry& Geometry, float DeltaTime) override;
 	virtual FReply NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
+
+	/** この画面に出す文（状態・一覧・進捗）。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Text")
+	FBoarStageSelectTexts Texts;
 
 	/** ステージ一覧に使う項目Widgetクラス。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Stage Select")

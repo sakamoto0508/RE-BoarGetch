@@ -54,6 +54,10 @@ protected:
 	UFUNCTION()
 	void SaveVolumes();
 
+	/** 音量を取得できないときに、数値の代わりに出す文。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Settings|Text")
+	FText NoValueText = NSLOCTEXT("BoarSettings", "NoValue", "—");
+
 	/** WBPでBGM音量スライダーを探すWidget名。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Settings|Bindings")
 	FName BGMSliderName;

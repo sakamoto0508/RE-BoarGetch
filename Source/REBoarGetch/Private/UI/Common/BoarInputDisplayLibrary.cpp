@@ -5,8 +5,7 @@
 #include "InputModifiers.h"
 #include "InputTriggers.h"
 #include "Player/BoarPlayerController.h"
-
-#define LOCTEXT_NAMESPACE "BoarInputDisplay"
+#include "UI/Common/BoarUITextSettings.h"
 
 namespace
 {
@@ -66,7 +65,7 @@ TArray<FBoarInputKeyDisplay> UBoarInputDisplayLibrary::ResolveActionKeys(const U
 				continue;
 
 			Display.Label = Display.ChordKey.IsValid()
-				? FText::Format(LOCTEXT("Chord", "{0} + {1}"), GetKeyLabel(Display.ChordKey), GetKeyLabel(Display.Key))
+				? FText::Format(GetDefault<UBoarUITextSettings>()->ChordFormat, GetKeyLabel(Display.ChordKey), GetKeyLabel(Display.Key))
 				: GetKeyLabel(Display.Key);
 			Result.Add(MoveTemp(Display));
 		}
@@ -90,57 +89,9 @@ TArray<FBoarInputKeyDisplay> UBoarInputDisplayLibrary::ResolveActionKeysForPlaye
 FText UBoarInputDisplayLibrary::GetKeyLabel(const FKey& Key)
 {
 	if (!Key.IsValid())
-		return LOCTEXT("InvalidKey", "?");
+		return GetDefault<UBoarUITextSettings>()->InvalidKeyLabel;
 
-	// UIの操作表記はPlayStation式に合わせる（○決定・×戻る）。ここに無いキーはエンジンの表示名を使う。
-	static const TMap<FKey, FText> Labels = {
-		{EKeys::Gamepad_FaceButton_Right, LOCTEXT("PadCircle", "○")},
-		{EKeys::Gamepad_FaceButton_Bottom, LOCTEXT("PadCross", "×")},
-		{EKeys::Gamepad_FaceButton_Left, LOCTEXT("PadSquare", "□")},
-		{EKeys::Gamepad_FaceButton_Top, LOCTEXT("PadTriangle", "△")},
-		{EKeys::Gamepad_LeftShoulder, LOCTEXT("PadL1", "L1")},
-		{EKeys::Gamepad_RightShoulder, LOCTEXT("PadR1", "R1")},
-		{EKeys::Gamepad_LeftTrigger, LOCTEXT("PadL2", "L2")},
-		{EKeys::Gamepad_LeftTriggerAxis, LOCTEXT("PadL2Axis", "L2")},
-		{EKeys::Gamepad_RightTrigger, LOCTEXT("PadR2", "R2")},
-		{EKeys::Gamepad_RightTriggerAxis, LOCTEXT("PadR2Axis", "R2")},
-		{EKeys::Gamepad_LeftThumbstick, LOCTEXT("PadL3", "L3")},
-		{EKeys::Gamepad_RightThumbstick, LOCTEXT("PadR3", "R3")},
-		{EKeys::Gamepad_Left2D, LOCTEXT("PadLeftStick", "左スティック")},
-		{EKeys::Gamepad_LeftX, LOCTEXT("PadLeftX", "左スティック")},
-		{EKeys::Gamepad_LeftY, LOCTEXT("PadLeftY", "左スティック")},
-		{EKeys::Gamepad_Right2D, LOCTEXT("PadRightStick", "右スティック")},
-		{EKeys::Gamepad_RightX, LOCTEXT("PadRightX", "右スティック")},
-		{EKeys::Gamepad_RightY, LOCTEXT("PadRightY", "右スティック")},
-		{EKeys::Gamepad_DPad_Up, LOCTEXT("PadUp", "方向キー↑")},
-		{EKeys::Gamepad_DPad_Down, LOCTEXT("PadDown", "方向キー↓")},
-		{EKeys::Gamepad_DPad_Left, LOCTEXT("PadLeft", "方向キー←")},
-		{EKeys::Gamepad_DPad_Right, LOCTEXT("PadRight", "方向キー→")},
-		{EKeys::Gamepad_Special_Right, LOCTEXT("PadOptions", "OPTIONS")},
-		{EKeys::Gamepad_Special_Left, LOCTEXT("PadTouch", "タッチパッド")},
-		{EKeys::LeftMouseButton, LOCTEXT("MouseLeft", "左クリック")},
-		{EKeys::RightMouseButton, LOCTEXT("MouseRight", "右クリック")},
-		{EKeys::MiddleMouseButton, LOCTEXT("MouseMiddle", "ホイールクリック")},
-		{EKeys::MouseWheelAxis, LOCTEXT("MouseWheel", "マウスホイール")},
-		{EKeys::Mouse2D, LOCTEXT("Mouse2D", "マウス")},
-		{EKeys::MouseX, LOCTEXT("MouseX", "マウス")},
-		{EKeys::MouseY, LOCTEXT("MouseY", "マウス")},
-		{EKeys::SpaceBar, LOCTEXT("Space", "Space")},
-		{EKeys::Enter, LOCTEXT("Enter", "Enter")},
-		{EKeys::Escape, LOCTEXT("Escape", "Esc")},
-		{EKeys::LeftShift, LOCTEXT("LeftShift", "Shift")},
-		{EKeys::RightShift, LOCTEXT("RightShift", "Shift")},
-		{EKeys::Tab, LOCTEXT("Tab", "Tab")},
-		{EKeys::LeftControl, LOCTEXT("LeftControl", "Ctrl")},
-		{EKeys::RightControl, LOCTEXT("RightControl", "Ctrl")},
-		{EKeys::LeftAlt, LOCTEXT("LeftAlt", "Alt")},
-		{EKeys::Up, LOCTEXT("ArrowUp", "↑")},
-		{EKeys::Down, LOCTEXT("ArrowDown", "↓")},
-		{EKeys::Left, LOCTEXT("ArrowLeft", "←")},
-		{EKeys::Right, LOCTEXT("ArrowRight", "→")},
-	};
-
-	if (const FText* Found = Labels.Find(Key))
+	if (const FText* Found = GetDefault<UBoarUITextSettings>()->KeyLabels.Find(Key))
 		return *Found;
 
 	// 未対応のキーも空欄にせず、エンジンの表示名で出す。
@@ -157,7 +108,7 @@ FText UBoarInputDisplayLibrary::JoinLabels(const TArray<FBoarInputKeyDisplay>& K
 	for (const FBoarInputKeyDisplay& Display : Keys)
 		Labels.Add(Display.Label);
 
-	return FText::Join(LOCTEXT("Separator", " / "), Labels);
+	return FText::Join(GetDefault<UBoarUITextSettings>()->KeySeparator, Labels);
 }
 
 FText UBoarInputDisplayLibrary::FormatActionLabel(const APlayerController* Player, const UInputAction* Action, bool bGamepad)
@@ -167,7 +118,7 @@ FText UBoarInputDisplayLibrary::FormatActionLabel(const APlayerController* Playe
 
 FText UBoarInputDisplayLibrary::GetUnassignedLabel()
 {
-	return LOCTEXT("Unassigned", "未設定");
+	return GetDefault<UBoarUITextSettings>()->UnassignedKeyLabel;
 }
 
 namespace
@@ -195,13 +146,14 @@ namespace
 		FText Label;
 	};
 
-	const TArray<FKeyGroup>& GetKeyGroups()
+	TArray<FKeyGroup> GetKeyGroups()
 	{
-		static const TArray<FKeyGroup> Groups = {
-			{{EKeys::Up, EKeys::Left, EKeys::Down, EKeys::Right}, LOCTEXT("ArrowKeys", "矢印キー")},
-			{{EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_DPad_Right}, LOCTEXT("DPad", "方向キー")},
+		// 設定の変更がすぐ反映されるよう、表記は保持せず毎回読む。
+		const UBoarUITextSettings* Settings = GetDefault<UBoarUITextSettings>();
+		return {
+			{{EKeys::Up, EKeys::Left, EKeys::Down, EKeys::Right}, Settings->ArrowKeysLabel},
+			{{EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_DPad_Right}, Settings->DPadLabel},
 		};
-		return Groups;
 	}
 
 	/** 1つのActionの表記の部品を、優先するContextの順・割り当ての順に集める。同じキーは1回だけ。 */
@@ -310,10 +262,8 @@ FText UBoarInputDisplayLibrary::FormatControlLabel(TConstArrayView<const UInputA
 	for (const FKey& Key : PlainKeys)
 		Parts.Add(GetKeyLabel(Key));
 
-	FText Label = FText::Join(LOCTEXT("ControlSeparator", " / "), Parts);
+	FText Label = FText::Join(GetDefault<UBoarUITextSettings>()->KeySeparator, Parts);
 	if (HoldAction)
-		Label = FText::Format(LOCTEXT("Hold", "{0} + {1}"), GetKeyLabel(FindFirstKey(HoldAction, ContextsInPriorityOrder, bGamepad)), Label);
+		Label = FText::Format(GetDefault<UBoarUITextSettings>()->ChordFormat, GetKeyLabel(FindFirstKey(HoldAction, ContextsInPriorityOrder, bGamepad)), Label);
 	return Label;
 }
-
-#undef LOCTEXT_NAMESPACE
