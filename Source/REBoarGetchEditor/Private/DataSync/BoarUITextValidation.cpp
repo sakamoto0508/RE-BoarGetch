@@ -125,7 +125,8 @@ bool BoarUITextValidation::MayBeConvertedByExcel(const FString& Text)
 			Char -= 0xFEE0;
 	}
 
-	return Matches(TEXT("^[=+\\-@]"), Normalized)
+	// 「+」や「---」のような記号だけの文章は、数式にならない。
+	return Matches(TEXT("^[=+\\-@]+[^=+\\-@]"), Normalized)
 		|| Matches(TEXT("^(true|false)$"), Normalized)
 		|| Matches(TEXT("^\\(?[\\\\¥$]?\\s*(\\d[\\d,]*\\.?\\d*|\\.\\d+)(e[+\\-]?\\d+)?\\s*[%円]?\\)?$"), Normalized)
 		|| Matches(TEXT("^\\d+ \\d+/\\d+$"), Normalized)
@@ -141,9 +142,15 @@ void BoarUITextValidation::CheckEditedText(const FBoarUITextRow& AssetRow, const
 {
 	const FString& Key = AssetRow.Key;
 
+	if (NewText.IsEmpty())
+	{
+		Report.Warning(FString::Printf(TEXT("%s：文章を空にします。画面には何も表示されなくなります。"), *Key));
+		return;
+	}
+
 	if (NewText.TrimStartAndEnd().IsEmpty())
 	{
-		Report.Error(FString::Printf(TEXT("%s：文章が空か、空白だけです。空にしたい場合はDataAsset側で消し、Exportしてください。"), *Key));
+		Report.Error(FString::Printf(TEXT("%s：文章が空白だけです。空にする場合は、セルの空白や改行も消してください。"), *Key));
 		return;
 	}
 
@@ -160,7 +167,13 @@ void BoarUITextValidation::CheckEditedText(const FBoarUITextRow& AssetRow, const
 
 	const FString Placeholders = DescribePlaceholders(NewText, AssetRow.bIsFormat);
 
-	if (!Placeholders.Equals(AssetRow.Placeholders, ESearchCase::CaseSensitive))
+	if (AssetRow.bIsFormat && AssetRow.Value->Text.IsEmpty() && AssetRow.Placeholders.IsEmpty())
+	{
+		// 空の文章からは使える目印が分からない。エラーにすると、一度空にした文章を元に戻せなくなる。
+		if (!Placeholders.IsEmpty())
+			Report.Warning(FString::Printf(TEXT("%s：元の文章が空のため、プレースホルダー %s が使えるか確認できません。画面で確かめてください。"), *Key, *Placeholders));
+	}
+	else if (!Placeholders.Equals(AssetRow.Placeholders, ESearchCase::CaseSensitive))
 	{
 		Report.Error(FString::Printf(TEXT("%s：プレースホルダーがDataAssetと違います（DataAsset=%s、CSV=%s）。増減や改名はDataAsset側で行ってください。"), *Key,
 			AssetRow.Placeholders.IsEmpty() ? TEXT("なし") : *AssetRow.Placeholders, Placeholders.IsEmpty() ? TEXT("なし") : *Placeholders));

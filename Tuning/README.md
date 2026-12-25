@@ -124,7 +124,7 @@ CSVのキーは変数名そのものです。**先にリダイレクトを書か
 
 # 表示テキスト
 
-チュートリアル、目的表示、ステージ、ボア図鑑、ガジェットの文章を、1つのCSVで編集します。
+チュートリアル、目的表示、ステージ、ボア図鑑、ガジェット、各画面の文章を、1つのCSVで編集します。
 
 | もの | 役割 |
 |---|---|
@@ -139,6 +139,15 @@ CSVのキーは変数名そのものです。**先にリダイレクトを書か
 | `Stage` | DA_Stage01Config、DA_Stage02StageConfig | DisplayName、Description |
 | `Boar` | 同上 | EncyclopediaName、EncyclopediaDescription、EncyclopediaTraits |
 | `Gadget` | DA_Gadget、DA_Gadget_BoarRadar | DisplayName、RoleText、Description、TeaserText |
+| `Screen` | 使用中の全WBP、BP_GM_GadgetTest_Radar、BP_StageEntrance_Stage01_Redesign | Class Defaultsにある文章。操作一覧は`Entries.（Input Action名）.Label`と`.Note` |
+| `Layout` | 使用中の全WBP | Designerで部品に入力した文章。Keyの最後は部品の名前 |
+
+`Screen`と`Layout`の正本はWBPやBPです。以下の説明の「DataAsset」は、これらにも当てはまります。
+
+- 対象のWBPは、`/Game/REBoarGetch/`から自動で見つけます。新しいWBPも、次のExportかImportでCSVに加わります。`Unused`と`Dev`フォルダーは除きます
+- 実行中に必ず別の文章へ差し替わる部品（体力の数字、ステージ名など）は、直しても画面に出ないため含みません
+- 部品やWBPの名前、操作一覧のInput Actionを変えると、Keyも変わります
+- WBPを開いたままImportすると、Designerの見た目には開き直すまで反映されません
 
 ## 表示テキストの使い方
 
@@ -152,7 +161,7 @@ Editorの**Tools**メニュー、「表示テキスト（CSV）」から実行�
 
 ### Excelで文章を直す
 
-1. `UITexts.csv`をExcelで開き、**Text列だけ**を直す。セル内の改行は`Alt+Enter`
+1. `UITexts.csv`をExcelで開き、**Text列だけ**を直す。セル内の改行は`Alt+Enter`。文章を消したいときは、セルを空にする
 2. 上書き保存する。形式を聞かれたら「**CSV UTF-8（コンマ区切り）**」を選ぶ
 3. **Excelでファイルを閉じる**
 4. EditorでPIEを止め、DataAssetを保存した状態で**Import**を実行する
@@ -178,13 +187,15 @@ DataAsset内の並べ替えは、CSVに影響しません。IDを変えると、
 
 別のDataAssetを対象にするときは、`Source/REBoarGetchEditor/Private/DataSync/BoarUITextAsset.cpp`の`SyncedAssetPaths`に追加してビルドし、Exportします。対象にしないDataAssetは`ExcludedAssetPaths`に入れます。どちらにもなければ警告が出ます。
 
+WBP以外のBlueprintを対象にするときは、同じファイルの`SyncedBlueprintPaths`に追加します。実行中に差し替わる部品は`GetRuntimeTexts`に追加すると、CSVに出なくなります。
+
 ## プレースホルダー
 
-`{Input}`や`{TargetCaptureCount}`は、ゲーム中にボタン名や数へ置き換わる目印です。**文章の中で動かすのは自由ですが、消す、増やす、名前を変えるとImportは中止します。** 大文字と小文字も区別します。使われている名前は`Placeholders`列で確認できます。
+`{Input}`や`{TargetCaptureCount}`は、ゲーム中にボタン名や数へ置き換わる目印です。**文章の中で動かすのは自由ですが、消す、増やす、名前を変えるとImportは中止します。** 文章全体を空にするのは構いません。 大文字と小文字も区別します。`Screen`では`{0}`のような番号を使います。使われている名前は`Placeholders`列で確認できます。
 
 増減が必要なときは、C++側の対応を確かめてから、DataAssetで変更してExportします。
 
-`Tutorial`の`Message`と`Objective`の`Hint`では、`{`と`}`の対応も検査します。文字として`{`を出すときは`` `{ ``と書きます。
+`Tutorial`の`Message`、`Objective`の`Hint`、`Screen`のプレースホルダーがある文章では、`{`と`}`の対応も検査します。文字として`{`を出すときは`` `{ ``と書きます。
 
 ## 表示テキストの衝突の直し方
 
@@ -204,7 +215,9 @@ DataAsset内の並べ替えは、CSVに影響しません。IDを変えると、
 
 | 表示 | 対処 |
 |---|---|
-| `文章が空か、空白だけです` | 文章を戻す。空にしたいときは、DataAssetで消してExportする |
+| `文章を空にします` | 警告だけ。消すつもりがなければ、確認で「いいえ」を選び、文章を戻す |
+| `文章が空白だけです` | 空にするなら、セルの空白や改行も消す |
+| `元の文章が空のため、プレースホルダー～` | 警告だけ。ゲーム画面で、ボタン名や数字に置き換わるか確かめる |
 | `プレースホルダーがDataAssetと違います` | 表示された`{～}`を元に戻す |
 | `Excelのエラー値` | 先頭が`=`などの文章が数式になっている。元の文章を、先頭に`'`を付けて入力し直す |
 | `数式、数値、日付などに変わるおそれ` | 警告だけ。Excelで保存した後、その行の文章が変わっていないか確かめる |

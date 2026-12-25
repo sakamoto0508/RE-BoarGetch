@@ -1,17 +1,23 @@
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Blueprint/WidgetBlueprintGeneratedClass.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/TextBlock.h"
 #include "DataSync/BoarTuningCsv.h"
 #include "DataSync/BoarTuningSync.h"
 #include "DataSync/BoarUITextAsset.h"
 #include "DataSync/BoarUITextCsv.h"
 #include "DataSync/BoarUITextSync.h"
 #include "DataSync/BoarUITextValidation.h"
+#include "Engine/Blueprint.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformFileManager.h"
 #include "Internationalization/StringTableRegistry.h"
 #include "Internationalization/TextPackageNamespaceUtil.h"
+#include "Kismet2/KismetEditorUtilities.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Guid.h"
+#include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "Serialization/Csv/CsvParser.h"
 #include "Stage/StageConfig.h"
@@ -20,6 +26,7 @@
 #include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/UnrealType.h"
+#include "WidgetBlueprint.h"
 
 // 本物のDataAssetとTuningには触れない。/TempはSavedに対応するため、使い捨てのパッケージで実際の保存処理まで確かめられる。
 
@@ -560,8 +567,7 @@ bool FBoarUITextInvalidInputTest::RunTest(const FString& Parameters)
 	};
 
 	const FTextCase Cases[] = {
-		{FirstTitle, TEXT(""), TEXT("文章が空")},
-		{FirstTitle, TEXT(" 　\n"), TEXT("文章が空")},
+		{FirstTitle, TEXT(" 　\n"), TEXT("文章が空白だけ")},
 		{UseMessage, TEXT("ボタンを押そう"), TEXT("DataAsset={Input}、CSV=なし")},
 		{UseMessage, TEXT("{input}を押そう"), TEXT("CSV={input}")},
 		{UseMessage, TEXT("{Input}と{Other}"), TEXT("CSV={Input} {Other}")},
@@ -591,7 +597,7 @@ bool FBoarUITextInvalidInputTest::RunTest(const FString& Parameters)
 	// 複数のエラーは1回で報告する。
 	Fixture.SetCsv(FirstTitle, TEXT("#NAME?"));
 	Fixture.SetCsv(UseMessage, TEXT("ボタンを押そう"));
-	Fixture.SetCsv(StageDescription, TEXT(""));
+	Fixture.SetCsv(StageDescription, TEXT(" "));
 	Fixture.RemoveCsvRow(BoarName);
 	Fixture.Import();
 	TestEqual(*FString::Printf(TEXT("4件をまとめて報告：%s"), *Fixture.JoinMessages()), Fixture.Report.Count(EBoarTuningSeverity::Error), 4);
@@ -637,6 +643,38 @@ bool FBoarUITextInvalidInputTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("参照を維持"), Fixture.Catalog->Definitions[1].Message.IsFromStringTable());
 	Fixture.Catalog->Definitions[1].Message = FText::GetEmpty();
 	FStringTableRegistry::Get().UnregisterStringTable(TableId);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarUITextEmptyTest, "REBoarGetch.DataSync.Text.EmptyText",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FBoarUITextEmptyTest::RunTest(const FString& Parameters)
+{
+	FFixture Fixture;
+	Fixture.Export();
+	Fixture.SetCsv(FirstTitle, TEXT(""));
+	Fixture.SetCsv(UseMessage, TEXT(""));
+	Fixture.SetCsv(StageName, TEXT(""));
+	TArray<FString> Shown;
+	Fixture.Context.ConfirmChanges = [&Shown](const TArray<FString>& Changes) { Shown = Changes; return true; };
+	TestTrue(*FString::Printf(TEXT("空にする変更を取り込む：%s"), *Fixture.JoinMessages()), Fixture.Import());
+	TestTrue(TEXT("確認の一覧で空になることを示す"), Shown.Num() == 3 && Shown[0].Contains(TEXT("→ （空）")));
+	TestEqual(TEXT("1件ずつ警告"), Fixture.Report.Count(EBoarTuningSeverity::Warning), 3);
+
+	for (const TCHAR* Key : {FirstTitle, UseMessage, StageName})
+	{
+		TestTrue(TEXT("DataAssetが空になる"), Fixture.GetAssetText(Key).IsEmpty());
+		TestTrue(TEXT("CSVの行は残る"), Fixture.HasRow(Key, Fixture.Context.CsvPath));
+	}
+
+	Fixture.SetCsv(UseMessage, TEXT("{Input}を押そう"));
+	Fixture.SetCsv(StageName, TEXT("戻した名前"));
+	TestTrue(TEXT("空から元に戻せる"), Fixture.Import());
+	TestTrue(TEXT("確認できないプレースホルダーを警告"), Fixture.HasMessage(EBoarTuningSeverity::Warning, UseMessage));
+	TestEqual(TEXT("反映される"), Fixture.GetAsset(UseMessage), FString(TEXT("{Input}を押そう")));
+	Fixture.SetCsv(UseMessage, TEXT("ボタンを押そう"));
+	TestFalse(TEXT("戻した後はプレースホルダーを検査する"), Fixture.Import());
 	return true;
 }
 
@@ -895,11 +933,11 @@ bool FBoarUITextExcelTest::RunTest(const FString& Parameters)
 {
 	using namespace BoarUITextValidation;
 
-	for (const TCHAR* Text : {TEXT("=A1"), TEXT("+1"), TEXT("-攻撃"), TEXT("@名前"), TEXT("123"), TEXT("1,200"), TEXT("0.5"), TEXT(".5"), TEXT("50%"), TEXT("1e5"), TEXT("１２"),
+	for (const TCHAR* Text : {TEXT("=A1"), TEXT("+1"), TEXT("-攻撃"), TEXT("--5"), TEXT("@名前"), TEXT("123"), TEXT("1,200"), TEXT("0.5"), TEXT(".5"), TEXT("50%"), TEXT("1e5"), TEXT("１２"),
 		TEXT("¥100"), TEXT("1/2"), TEXT("3-4"), TEXT("2026/12/25"), TEXT("12:30"), TEXT("12月25日"), TEXT("Jan 5"), TEXT("5-Jan"), TEXT("TRUE"), TEXT("false"), TEXT(" 12 ")})
 		TestTrue(*FString::Printf(TEXT("「%s」は変換のおそれあり"), Text), MayBeConvertedByExcel(Text));
 
-	for (const TCHAR* Text : {TEXT(""), TEXT("Stage 1"), TEXT("3体を捕獲しよう"), TEXT("「解放」タブ"), TEXT("真偽 TRUE"), TEXT("May the net be with you"), TEXT("1匹目")})
+	for (const TCHAR* Text : {TEXT(""), TEXT("Stage 1"), TEXT("3体を捕獲しよう"), TEXT("「解放」タブ"), TEXT("真偽 TRUE"), TEXT("+"), TEXT("---"), TEXT("May the net be with you"), TEXT("1匹目")})
 		TestFalse(*FString::Printf(TEXT("「%s」は変換されない"), Text), MayBeConvertedByExcel(Text));
 
 	for (const TCHAR* Text : {TEXT("#1 ボア"), TEXT("#NAME? とは"), TEXT("#")})
@@ -948,6 +986,118 @@ bool FBoarUITextRegenerateTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarUITextClassDefaultsTest, "REBoarGetch.DataSync.Text.ClassDefaults",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FBoarUITextClassDefaultsTest::RunTest(const FString& Parameters)
+{
+	const TCHAR* const Body = TEXT("Screen/WBP_TestLoadout/InfoBodyTest");
+	const TCHAR* const Selected = TEXT("Screen/WBP_TestLoadout/TestSelected");
+	const TCHAR* const Heading = TEXT("Screen/WBP_TestLoadout/HeadingLab");
+	const TCHAR* const Label = TEXT("Layout/WBP_TestLoadout/TestLabel");
+	const TCHAR* const NewBody = TEXT("{0}\n\n新しい説明");
+
+	FFixture Fixture;
+	const FString PackageName = FPackageName::GetLongPackagePath(Fixture.Catalog->GetPackage()->GetName()) / TEXT("WBP_TestLoadout");
+	const TStrongObjectPtr<UBlueprint> Blueprint(FKismetEditorUtilities::CreateBlueprint(FindObject<UClass>(nullptr, TEXT("/Script/REBoarGetch.BoarLoadoutWidget")), CreatePackage(*PackageName),
+		TEXT("WBP_TestLoadout"), BPTYPE_Normal, FindObject<UClass>(nullptr, TEXT("/Script/UMGEditor.WidgetBlueprint")), FindObject<UClass>(nullptr, TEXT("/Script/UMG.WidgetBlueprintGeneratedClass"))));
+
+	if (!TestTrue(TEXT("WBPを作れる"), Blueprint.IsValid() && Blueprint->GeneratedClass))
+		return false;
+
+	UWidgetBlueprint* WidgetBlueprint = CastChecked<UWidgetBlueprint>(Blueprint.Get());
+	UTextBlock* TextBlock = WidgetBlueprint->WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("TestLabel"));
+	TextBlock->SetText(FText::AsCultureInvariant(TEXT("部品の文章")));
+	WidgetBlueprint->WidgetTree->RootWidget = TextBlock;
+	WidgetBlueprint->OnVariableAdded(TextBlock->GetFName());
+	FKismetEditorUtilities::CompileBlueprint(WidgetBlueprint);
+	Fixture.Context.Assets.Add(WidgetBlueprint);
+	auto GetCompiledLabel = [WidgetBlueprint]()
+	{
+		const UWidgetTree* Tree = CastChecked<UWidgetBlueprintGeneratedClass>(WidgetBlueprint->GeneratedClass)->GetWidgetTreeArchetype();
+		const UTextBlock* Compiled = FindObject<UTextBlock>(const_cast<UWidgetTree*>(Tree), TEXT("TestLabel"));
+		return Compiled ? Compiled->GetText().ToString() : FString();
+	};
+	Fixture.SaveAll();
+	TestTrue(*FString::Printf(TEXT("Export：%s"), *Fixture.JoinMessages()), Fixture.Export());
+	const FRows Rows = FFixture::ReadRows(Fixture.Context.CsvPath);
+	const int32 BodyRow = FFixture::FindRow(Rows, Body);
+
+	if (!TestTrue(TEXT("Class Defaultsの行がある"), BodyRow != INDEX_NONE && FFixture::HasRow(Selected, Fixture.Context.CsvPath)))
+		return false;
+
+	TestEqual(TEXT("Designerの文章"), Fixture.GetCsv(Label, Fixture.Context.CsvPath), FString(TEXT("部品の文章")));
+	TestEqual(TEXT("プレースホルダーを示す"), Rows[BodyRow][2], FString(TEXT("{0}")));
+	const FString NativeHeading = DescribeText(Fixture.GetAssetText(Heading));
+
+	for (const TCHAR* Invalid : {TEXT("目印を消した"), TEXT("{0}と{1}"), TEXT("{0}と{")})
+	{
+		Fixture.SetCsv(Body, Invalid);
+		const FSnapshot Before = Fixture.Capture();
+		TestFalse(TEXT("不正な文章で中止"), Fixture.Import());
+		TestTrue(TEXT("Keyを示す"), Fixture.HasError(Body));
+		TestTrue(TEXT("何も変わらない"), Fixture.Capture() == Before);
+	}
+
+	Fixture.SetCsv(Body, NewBody);
+	Fixture.SetCsv(Selected, TEXT("選びました"));
+	Fixture.SetCsv(Label, TEXT("新しい部品の文章"));
+	const FSnapshot BeforeFailure = Fixture.Capture();
+	Fixture.Context.SaveAsset = [](UObject&) { return false; };
+	TestFalse(TEXT("保存の失敗で中止"), Fixture.Import());
+	TestTrue(TEXT("WBPの名前を示す"), Fixture.HasError(TEXT("WBP_TestLoadout を保存できません")));
+	TestTrue(TEXT("文章もファイルも元どおり"), Fixture.Capture() == BeforeFailure);
+	TestEqual(TEXT("コンパイル済みの部品も元どおり"), GetCompiledLabel(), FString(TEXT("部品の文章")));
+	TestFalse(TEXT("未保存の変更が残らない"), Blueprint->GetPackage()->IsDirty());
+	Fixture.ResetSave();
+
+	TestTrue(*FString::Printf(TEXT("Import：%s"), *Fixture.JoinMessages()), Fixture.Import());
+	TestEqual(TEXT("変更のあるWBPだけ保存"), Fixture.SavedNames.Num(), 1);
+	TestEqual(TEXT("コンパイルし直さなくても部品に反映"), GetCompiledLabel(), FString(TEXT("新しい部品の文章")));
+	const FTextId FirstId = FTextInspector::GetTextId(Fixture.GetAssetText(Body));
+	TestEqual(TEXT("C++の既定値と別のKeyになる"), TextNamespaceUtil::ExtractPackageNamespace(FirstId.GetNamespace().ToString()), TextNamespaceUtil::GetPackageNamespace(Blueprint.Get()));
+	TestEqual(TEXT("変えていない文章は既定値のまま"), DescribeText(Fixture.GetAssetText(Heading)), NativeHeading);
+	Fixture.SetCsv(Selected, TEXT("もう一度変更"));
+	const FTextId SelectedId = FTextInspector::GetTextId(Fixture.GetAssetText(Selected));
+	TestTrue(TEXT("2回目のImport"), Fixture.Import());
+	TestTrue(TEXT("2回目からはKeyを保つ"), FTextInspector::GetTextId(Fixture.GetAssetText(Selected)) == SelectedId);
+
+	// 空にした後も、C++の既定値と同じプレースホルダーを求める。
+	Fixture.SetCsv(Body, TEXT(""));
+	Fixture.SetCsv(Heading, TEXT(""));
+	TestTrue(TEXT("空にできる"), Fixture.Import() && Fixture.GetAssetText(Body).IsEmpty() && Fixture.GetAssetText(Heading).IsEmpty());
+	TestEqual(TEXT("空でもプレースホルダーを示す"), FFixture::ReadRows(Fixture.Context.CsvPath)[BodyRow][2], FString(TEXT("{0}")));
+	Fixture.SetCsv(Body, TEXT("目印なし"));
+	TestFalse(TEXT("プレースホルダーがなければ中止"), Fixture.Import());
+	Fixture.SetCsv(Body, NewBody);
+	TestTrue(TEXT("空から元に戻せる"), Fixture.Import());
+	const FString Expected = DescribeText(Fixture.GetAssetText(Body));
+
+	// 保存したファイルを別の名前で読み直し、WBPとして保存されていることを確かめる。
+	const FString Copy = Fixture.Directory / TEXT("WBP_TestLoadout_Copy.uasset");
+	IFileManager::Get().Copy(*Copy, *(Fixture.Directory / TEXT("WBP_TestLoadout.uasset")));
+	UPackage* Package = LoadPackage(nullptr, *Copy, LOAD_None);
+	UBlueprint* Loaded = Package ? FindObject<UBlueprint>(Package, TEXT("WBP_TestLoadout")) : nullptr;
+
+	if (TestTrue(TEXT("読み直せる"), Loaded && Loaded->GeneratedClass))
+	{
+		const TMap<FString, FText> Texts = BoarUITextAsset::ReadTexts(*Loaded);
+		TestEqual(TEXT("保存した文章"), DescribeText(Texts.FindRef(Body)), Expected);
+		TestEqual(TEXT("保存した文章（2件目）"), Texts.FindRef(Selected).ToString(), FString(TEXT("もう一度変更")));
+		TestTrue(TEXT("空のまま保存される"), Texts.Contains(Heading) && Texts.FindRef(Heading).IsEmpty());
+		TestEqual(TEXT("保存した部品の文章"), Texts.FindRef(Label).ToString(), FString(TEXT("新しい部品の文章")));
+	}
+
+	if (Package)
+		ResetLoaders(Package);
+
+	FKismetEditorUtilities::CompileBlueprint(Blueprint.Get());
+	TestEqual(TEXT("コンパイルしても残る"), DescribeText(Fixture.GetAssetText(Body)), Expected);
+	TestEqual(TEXT("コンパイルしても部品の文章が残る"), GetCompiledLabel(), FString(TEXT("新しい部品の文章")));
+	Blueprint->ClearFlags(RF_Public | RF_Standalone);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarUITextAssetListTest, "REBoarGetch.DataSync.Text.AssetList",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -958,15 +1108,11 @@ bool FBoarUITextAssetListTest::RunTest(const FString& Parameters)
 	FBoarTuningReport Report;
 	BoarUITextAsset::WarnUnlistedAssets(Candidates, Report);
 	TestEqual(TEXT("登録漏れがない"), Report.Messages.Num(), 0);
-	TArray<UObject*> Assets;
 
 	for (const TCHAR* Path : BoarUITextAsset::GetSyncedAssetPaths())
-	{
 		TestTrue(*FString::Printf(TEXT("%s が見つかる"), Path), Candidates.Contains(Path));
 
-		if (UObject* Asset = LoadObject<UObject>(nullptr, *FString::Printf(TEXT("%s.%s"), Path, *FPaths::GetBaseFilename(Path))))
-			Assets.Add(Asset);
-	}
+	const TArray<UObject*> Assets = BoarUITextAsset::LoadSyncedAssets(Report);
 
 	for (const TCHAR* Path : BoarUITextAsset::GetExcludedAssetPaths())
 		TestTrue(*FString::Printf(TEXT("対象外の %s が見つかる"), Path), Candidates.Contains(Path));
@@ -974,9 +1120,11 @@ bool FBoarUITextAssetListTest::RunTest(const FString& Parameters)
 	const FBoarUITextTable Table = BoarUITextAsset::Read(Assets, Report);
 	TestFalse(TEXT("IDと文章に問題がない"), Report.HasErrors());
 
-	for (const TCHAR* Prefix : {TEXT("Tutorial/"), TEXT("Objective/"), TEXT("Stage/"), TEXT("Boar/"), TEXT("Gadget/")})
+	for (const TCHAR* Prefix : {TEXT("Tutorial/"), TEXT("Objective/"), TEXT("Stage/"), TEXT("Boar/"), TEXT("Gadget/"), TEXT("Screen/WBP_GadgetLoadout_CRT/"), TEXT("Screen/WBP_Controls_CRT/Entries."),
+		TEXT("Screen/BP_GM_GadgetTest_Radar/"), TEXT("Screen/BP_StageEntrance_Stage01_Redesign/"), TEXT("Layout/WBP_PauseMenu_CRT/"), TEXT("Layout/WBP_Result_CRT/")})
 		TestTrue(*FString::Printf(TEXT("%s の行がある"), Prefix), Table.ContainsByPredicate([Prefix](const FBoarUITextRow& Row) { return Row.Key.StartsWith(Prefix); }));
 
+	TestFalse(TEXT("実行時に差し替わる部品は含めない"), Table.ContainsByPredicate([](const FBoarUITextRow& Row) { return Row.Key == TEXT("Layout/WBP_GadgetLoadout_CRT/Heading"); }));
 	BoarUITextAsset::WarnUnlistedAssets({TEXT("/Game/REBoarGetch/DataAssets/StageConfig/DA_NewStage")}, Report);
 	TestTrue(TEXT("一覧にないDataAssetを警告"), Report.Count(EBoarTuningSeverity::Warning) == 1 && Report.Messages.Last().Text.Contains(TEXT("DA_NewStage")));
 	return true;

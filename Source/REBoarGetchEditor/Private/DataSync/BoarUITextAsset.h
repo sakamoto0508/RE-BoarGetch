@@ -5,14 +5,17 @@
 
 /**
  * 表示テキストを持つDataAssetとWBPを、Reflectionだけを使って読み書きする。
- * WBPはClass Defaultsの文章だけを対象とし、DataAssetの代わりにClass Default Objectを渡す。
+ * WBPでは、Class Defaultsの文章（Keyは「Screen/～」）と、Designerで部品に入力した文章（「Layout/～」）を扱う。
  */
 namespace BoarUITextAsset
 {
 	/** 同期するDataAssetのパス。CSVの行もこの順に並ぶ。対象を増減するときに変更するのは、ここと次の一覧だけ。 */
 	TConstArrayView<const TCHAR*> GetSyncedAssetPaths();
 
-	/** 同期するDataAssetと、WBPのClass Default Objectを、CSVに並べる順で読み込む。読み込めないものはエラーにする。 */
+	/** 使用中のWBPのパスをすべて返す。UnusedとDevのフォルダーは除く。 */
+	TArray<FString> FindWidgetBlueprintPaths();
+
+	/** 同期するDataAssetとBlueprintを、CSVに並べる順で読み込む。読み込めないものはエラーにする。 */
 	TArray<UObject*> LoadSyncedAssets(FBoarTuningReport& Report);
 
 	/** 同じ型でも、意図して同期しないDataAssetのパス。 */
@@ -30,7 +33,7 @@ namespace BoarUITextAsset
 	/** 1つのDataAssetのFTextを、Keyをキーにしてそのまま返す。保存に失敗したときの復元に使う。 */
 	TMap<FString, FText> ReadTexts(UObject& Asset);
 
-	/** Keyが一致するFTextを置き換える。Undoの記録と保存は行わない。 */
+	/** Keyが一致するFTextを置き換える。Asset自身のUndoの記録と、保存は行わない。 */
 	void WriteTexts(UObject& Asset, const TMap<FString, FText>& Texts);
 
 	/** NamespaceとKeyを保って文章だけを変えたFTextを返す。空だった場合と、C++の既定値を初めて変える場合は、Editorで入力したときと同じ新しいKeyを付ける。 */

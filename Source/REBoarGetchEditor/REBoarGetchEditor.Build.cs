@@ -6,6 +6,6 @@ public class REBoarGetchEditor : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PrivateDependencyModuleNames.AddRange(new[] {
-			"Core", "CoreUObject", "Engine", "UnrealEd", "Slate", "SlateCore", "ToolMenus", "MessageLog", "AssetRegistry", "REBoarGetch" });
+			"Core", "CoreUObject", "Engine", "UnrealEd", "Slate", "SlateCore", "ToolMenus", "MessageLog", "AssetRegistry", "UMG", "UMGEditor", "REBoarGetch" });
 	}
 }

@@ -101,3 +101,74 @@ Gadget/BoarRadar/DisplayName,DA_Gadget_BoarRadar > DisplayName,,ボアレーダ�
 Gadget/BoarRadar/RoleText,DA_Gadget_BoarRadar > RoleText,,探索
 Gadget/BoarRadar/Description,DA_Gadget_BoarRadar > Description,,ボタンを押している間、近くのイノシシに反応する。正面に捉えるほど反応が強くなる。
 Gadget/BoarRadar/TeaserText,DA_Gadget_BoarRadar > TeaserText,,周囲の探索を補助するギア
+Screen/WBP_GadgetLoadout_CRT/HeadingLab,WBP_GadgetLoadout_CRT > Class Defaults > Texts > HeadingLab,,ガジェットギア研究所
+Screen/WBP_GadgetLoadout_CRT/HeadingPause,WBP_GadgetLoadout_CRT > Class Defaults > Texts > HeadingPause,,ガジェットギア装備
+Screen/WBP_GadgetLoadout_CRT/GuideLab,WBP_GadgetLoadout_CRT > Class Defaults > Texts > GuideLab,{0} {1} {2} {3},{0} / {1}  タブ切替      {2}  決定      {3}  戻る
+Screen/WBP_GadgetLoadout_CRT/GuidePause,WBP_GadgetLoadout_CRT > Class Defaults > Texts > GuidePause,{0} {1},{0}  決定      {1}  戻る
+Screen/WBP_GadgetLoadout_CRT/ShiftTab,WBP_GadgetLoadout_CRT > Class Defaults > Texts > ShiftTab,{0} {1},{0}+{1}
+Screen/WBP_GadgetLoadout_CRT/Unavailable,WBP_GadgetLoadout_CRT > Class Defaults > Texts > Unavailable,,装備情報を取得できません。戻ってから開き直してください。
+Screen/WBP_GadgetLoadout_CRT/LabModeEquip,WBP_GadgetLoadout_CRT > Class Defaults > Texts > LabModeEquip,,装備
+Screen/WBP_GadgetLoadout_CRT/LabModeUnlock,WBP_GadgetLoadout_CRT > Class Defaults > Texts > LabModeUnlock,,解放
+Screen/WBP_GadgetLoadout_CRT/LabModeTest,WBP_GadgetLoadout_CRT > Class Defaults > Texts > LabModeTest,,テスト
+Screen/WBP_GadgetLoadout_CRT/LabStatusEquip,WBP_GadgetLoadout_CRT > Class Defaults > Texts > LabStatusEquip,,スロットを決定し、装備候補を選んでください。
+Screen/WBP_GadgetLoadout_CRT/LabStatusUnlock,WBP_GadgetLoadout_CRT > Class Defaults > Texts > LabStatusUnlock,,解放するガジェットを選んでください。
+Screen/WBP_GadgetLoadout_CRT/LabStatusTest,WBP_GadgetLoadout_CRT > Class Defaults > Texts > LabStatusTest,,試用するガジェット（Test対象）を選んでください。
+Screen/WBP_GadgetLoadout_CRT/CaptionEquip,WBP_GadgetLoadout_CRT > Class Defaults > Texts > CaptionEquip,,装備候補
+Screen/WBP_GadgetLoadout_CRT/CaptionUnlock,WBP_GadgetLoadout_CRT > Class Defaults > Texts > CaptionUnlock,,ガジェット一覧
+Screen/WBP_GadgetLoadout_CRT/CaptionTest,WBP_GadgetLoadout_CRT > Class Defaults > Texts > CaptionTest,,Test対象の候補
+Screen/WBP_GadgetLoadout_CRT/InfoTitleUnlock,WBP_GadgetLoadout_CRT > Class Defaults > Texts > InfoTitleUnlock,,累計ギアチップ
+Screen/WBP_GadgetLoadout_CRT/InfoBodyUnlock,WBP_GadgetLoadout_CRT > Class Defaults > Texts > InfoBodyUnlock,{0},"{0} 枚
+
+必要な枚数に届いたガジェットを解放できます。"
+Screen/WBP_GadgetLoadout_CRT/InfoTitleTest,WBP_GadgetLoadout_CRT > Class Defaults > Texts > InfoTitleTest,,現在のTest対象
+Screen/WBP_GadgetLoadout_CRT/InfoBodyTest,WBP_GadgetLoadout_CRT > Class Defaults > Texts > InfoBodyTest,{0},"{0}
+
+Test Portalへ入ると試用できます。"
+Screen/WBP_GadgetLoadout_CRT/NoTestTarget,WBP_GadgetLoadout_CRT > Class Defaults > Texts > NoTestTarget,,未選択
+Screen/WBP_GadgetLoadout_CRT/EmptySlotName,WBP_GadgetLoadout_CRT > Class Defaults > Texts > EmptySlotName,,― 空き ―
+Screen/WBP_GadgetLoadout_CRT/UnnamedGadget,WBP_GadgetLoadout_CRT > Class Defaults > Texts > UnnamedGadget,,名称未設定
+Screen/WBP_GadgetLoadout_CRT/EmptySlotDescription,WBP_GadgetLoadout_CRT > Class Defaults > Texts > EmptySlotDescription,,このスロットには何も装備しません。
+Screen/WBP_GadgetLoadout_CRT/SlotLabel,WBP_GadgetLoadout_CRT > Class Defaults > Texts > SlotLabel,{0} {1} {2},Slot {0} {1}   {2}
+Screen/WBP_GadgetLoadout_CRT/SlotDirectionUp,WBP_GadgetLoadout_CRT > Class Defaults > Texts > SlotDirectionUp,,↑
+Screen/WBP_GadgetLoadout_CRT/SlotDirectionLeft,WBP_GadgetLoadout_CRT > Class Defaults > Texts > SlotDirectionLeft,,←
+Screen/WBP_GadgetLoadout_CRT/SlotDirectionRight,WBP_GadgetLoadout_CRT > Class Defaults > Texts > SlotDirectionRight,,→
+Screen/WBP_GadgetLoadout_CRT/SlotDirectionDown,WBP_GadgetLoadout_CRT > Class Defaults > Texts > SlotDirectionDown,,↓
+Screen/WBP_GadgetLoadout_CRT/SlotState,WBP_GadgetLoadout_CRT > Class Defaults > Texts > SlotState,{0},Slot {0} に装備中
+Screen/WBP_GadgetLoadout_CRT/SlotEmptyState,WBP_GadgetLoadout_CRT > Class Defaults > Texts > SlotEmptyState,{0},Slot {0} は空きです
+Screen/WBP_GadgetLoadout_CRT/SlotNumberSeparator,WBP_GadgetLoadout_CRT > Class Defaults > Texts > SlotNumberSeparator,,・
+Screen/WBP_GadgetLoadout_CRT/UnlockRowDone,WBP_GadgetLoadout_CRT > Class Defaults > Texts > UnlockRowDone,{0},{0}   解放済み
+Screen/WBP_GadgetLoadout_CRT/UnlockRowReady,WBP_GadgetLoadout_CRT > Class Defaults > Texts > UnlockRowReady,{0},{0}   解放できます
+Screen/WBP_GadgetLoadout_CRT/UnlockRowLocked,WBP_GadgetLoadout_CRT > Class Defaults > Texts > UnlockRowLocked,{0} {1} {2},{0}   LOCK  {1}/{2}
+Screen/WBP_GadgetLoadout_CRT/BadgeUnlocked,WBP_GadgetLoadout_CRT > Class Defaults > Texts > BadgeUnlocked,,解放済み
+Screen/WBP_GadgetLoadout_CRT/BadgeUnlockable,WBP_GadgetLoadout_CRT > Class Defaults > Texts > BadgeUnlockable,,解放可能
+Screen/WBP_GadgetLoadout_CRT/BadgeLocked,WBP_GadgetLoadout_CRT > Class Defaults > Texts > BadgeLocked,,未解放
+Screen/WBP_GadgetLoadout_CRT/RequirementUnlocked,WBP_GadgetLoadout_CRT > Class Defaults > Texts > RequirementUnlocked,,解放済み ― 装備タブで装備、テストタブで試せます。
+Screen/WBP_GadgetLoadout_CRT/RequirementMet,WBP_GadgetLoadout_CRT > Class Defaults > Texts > RequirementMet,{0} {1},解放可能 ― ギアチップ {1} ／ 必要 {0}枚。決定で解放します（ギアチップは減りません）。
+Screen/WBP_GadgetLoadout_CRT/RequirementUnmet,WBP_GadgetLoadout_CRT > Class Defaults > Texts > RequirementUnmet,{0} {1} {2},未解放 ― ギアチップ {1} ／ 必要 {0}枚（あと {2}枚）。ステージでギアチップを集めよう。
+Screen/WBP_GadgetLoadout_CRT/UnlockAlready,WBP_GadgetLoadout_CRT > Class Defaults > Texts > UnlockAlready,{0},{0}は解放済みです。
+Screen/WBP_GadgetLoadout_CRT/UnlockNotEnough,WBP_GadgetLoadout_CRT > Class Defaults > Texts > UnlockNotEnough,{0} {1},ギアチップが足りません（累計 {0} ／ 必要 {1}）。
+Screen/WBP_GadgetLoadout_CRT/UnlockSaved,WBP_GadgetLoadout_CRT > Class Defaults > Texts > UnlockSaved,{0},{0}を解放・保存しました。
+Screen/WBP_GadgetLoadout_CRT/UnlockSaveFailed,WBP_GadgetLoadout_CRT > Class Defaults > Texts > UnlockSaveFailed,,解放を保存できませんでした。もう一度決定すると再試行します。
+Screen/WBP_GadgetLoadout_CRT/ClearTestTarget,WBP_GadgetLoadout_CRT > Class Defaults > Texts > ClearTestTarget,,Test対象を解除
+Screen/WBP_GadgetLoadout_CRT/TestRowCurrent,WBP_GadgetLoadout_CRT > Class Defaults > Texts > TestRowCurrent,{0},{0}   現在のTest対象
+Screen/WBP_GadgetLoadout_CRT/TestClearState,WBP_GadgetLoadout_CRT > Class Defaults > Texts > TestClearState,,Test対象を選んでいない状態に戻します。
+Screen/WBP_GadgetLoadout_CRT/TestCurrentState,WBP_GadgetLoadout_CRT > Class Defaults > Texts > TestCurrentState,,
+Screen/WBP_GadgetLoadout_CRT/TestNoLevelState,WBP_GadgetLoadout_CRT > Class Defaults > Texts > TestNoLevelState,,決定でTest対象にします（専用のTest Levelは未登録です）。
+Screen/WBP_GadgetLoadout_CRT/TestPickState,WBP_GadgetLoadout_CRT > Class Defaults > Texts > TestPickState,,決定でTest対象にします。装備の設定は変わりません。
+Screen/WBP_GadgetLoadout_CRT/TestClearDescription,WBP_GadgetLoadout_CRT > Class Defaults > Texts > TestClearDescription,,Test Portalは、Test対象を選ぶまで開きません。
+Screen/WBP_GadgetLoadout_CRT/TestLocked,WBP_GadgetLoadout_CRT > Class Defaults > Texts > TestLocked,,未解放のガジェットはTestできません。
+Screen/WBP_GadgetLoadout_CRT/TestCleared,WBP_GadgetLoadout_CRT > Class Defaults > Texts > TestCleared,,Test対象を解除しました。
+Screen/WBP_GadgetLoadout_CRT/TestSelectedNoLevel,WBP_GadgetLoadout_CRT > Class Defaults > Texts > TestSelectedNoLevel,,Test対象を選択しました。専用のTest Levelは未登録です。
+Screen/WBP_GadgetLoadout_CRT/TestSelected,WBP_GadgetLoadout_CRT > Class Defaults > Texts > TestSelected,,
+Screen/WBP_GadgetLoadout_CRT/ClearSlot,WBP_GadgetLoadout_CRT > Class Defaults > Texts > ClearSlot,,スロットを空にする
+Screen/WBP_GadgetLoadout_CRT/EquipRowEquipped,WBP_GadgetLoadout_CRT > Class Defaults > Texts > EquipRowEquipped,{0} {1},{0}   装備中 {1}
+Screen/WBP_GadgetLoadout_CRT/ClearSlotState,WBP_GadgetLoadout_CRT > Class Defaults > Texts > ClearSlotState,,選んだスロットを空きにします。
+Screen/WBP_GadgetLoadout_CRT/NotEquippedState,WBP_GadgetLoadout_CRT > Class Defaults > Texts > NotEquippedState,,未装備
+Screen/WBP_GadgetLoadout_CRT/EquippedState,WBP_GadgetLoadout_CRT > Class Defaults > Texts > EquippedState,{0},装備中：Slot {0}
+Screen/WBP_GadgetLoadout_CRT/ChooseCandidateForSlot,WBP_GadgetLoadout_CRT > Class Defaults > Texts > ChooseCandidateForSlot,{0},Slot {0} に装備するガジェットを選んでください。
+Screen/WBP_GadgetLoadout_CRT/ChooseTargetSlot,WBP_GadgetLoadout_CRT > Class Defaults > Texts > ChooseTargetSlot,,装備するスロットを選んでください。
+Screen/WBP_GadgetLoadout_CRT/EquipLocked,WBP_GadgetLoadout_CRT > Class Defaults > Texts > EquipLocked,,未解放のガジェットは装備できません。Gadget Labで解放してください。
+Screen/WBP_GadgetLoadout_CRT/EquipFailed,WBP_GadgetLoadout_CRT > Class Defaults > Texts > EquipFailed,,装備を変更できませんでした。
+Screen/WBP_GadgetLoadout_CRT/EquipTemporary,WBP_GadgetLoadout_CRT > Class Defaults > Texts > EquipTemporary,,Test用の装備を変更しました。通常の装備設定は維持されます。
+Screen/WBP_GadgetLoadout_CRT/EquipSaved,WBP_GadgetLoadout_CRT > Class Defaults > Texts > EquipSaved,,装備を変更・保存しました。
+Screen/WBP_GadgetLoadout_CRT/EquipSaveFailed,WBP_GadgetLoadout_CRT > Class Defaults > Texts > EquipSaveFailed,,装備は変更されましたが保存に失敗しました。同じ候補を選ぶと再試行します。
