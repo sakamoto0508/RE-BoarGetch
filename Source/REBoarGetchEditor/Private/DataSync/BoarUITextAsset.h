@@ -1,0 +1,32 @@
+#pragma once
+
+#include "DataSync/BoarTuningTypes.h"
+#include "DataSync/BoarUITextTypes.h"
+
+/** 表示テキストを持つDataAssetを、Reflectionだけを使って読み書きする。 */
+namespace BoarUITextAsset
+{
+	/** 同期するDataAssetのパス。CSVの行もこの順に並ぶ。対象を増減するときに変更するのは、ここと次の一覧だけ。 */
+	TConstArrayView<const TCHAR*> GetSyncedAssetPaths();
+
+	/** 同じ型でも、意図して同期しないDataAssetのパス。 */
+	TConstArrayView<const TCHAR*> GetExcludedAssetPaths();
+
+	/** /Game/REBoarGetch/にある、同期の対象になり得る型のDataAssetのパスをすべて返す。 */
+	TArray<FString> FindCandidateAssetPaths();
+
+	/** 対象と対象外のどちらの一覧にもないDataAssetを警告する。 */
+	void WarnUnlistedAssets(const TArray<FString>& CandidatePaths, FBoarTuningReport& Report);
+
+	/** 全DataAssetの文章を決まった順に読む。空や重複したIDと、書き戻せないFText（String Table参照など）はエラーにする。 */
+	FBoarUITextTable Read(TConstArrayView<UObject*> Assets, FBoarTuningReport& Report);
+
+	/** 1つのDataAssetのFTextを、Keyをキーにしてそのまま返す。保存に失敗したときの復元に使う。 */
+	TMap<FString, FText> ReadTexts(UObject& Asset);
+
+	/** Keyが一致するFTextを置き換える。Undoの記録と保存は行わない。 */
+	void WriteTexts(UObject& Asset, const TMap<FString, FText>& Texts);
+
+	/** NamespaceとKeyを保って文章だけを変えたFTextを返す。空だった場合は、Editorで入力したときと同じくローカライズ可能にする。 */
+	FText MakeEditedText(UObject& Asset, const FText& Current, const FString& NewText);
+}

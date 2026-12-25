@@ -38,9 +38,29 @@ namespace BoarTuningSync
 	/** CSVの内容を捨ててDataAssetから作り直す。旧CSVとBaseは先にBackupDirectoryへ退避する。確認は呼び出し側で行う。 */
 	bool Regenerate(const FBoarTuningSyncContext& Context, FBoarTuningReport& Report);
 
+	// ここから下はDataAssetの型に依存せず、表示テキストの同期でも使う。
+
 	/** Assetのパッケージを元のファイルへ保存する。SaveAssetの既定の実装。 */
-	bool SaveAssetPackage(UBoarDataAsset& Asset);
+	bool SaveAssetPackage(UObject& Asset);
 
 	/** Assetのパッケージに対応する.uassetのパスを返す。 */
-	FString GetAssetFilename(const UBoarDataAsset& Asset);
+	FString GetAssetFilename(const UObject& Asset);
+
+	/** Assetに未保存の変更があればエラーを追加する。 */
+	void CheckAssetIsSaved(const UObject& Asset, FBoarTuningReport& Report);
+
+	/** ファイルに書き込めなければエラーを追加する。 */
+	void CheckWritable(const FString& Path, FBoarTuningReport& Report);
+
+	/** 取り込みの前提（PIE中でない、CSVとBaseがある、全ファイルに書き込める、未保存の変更がない）を調べ、満たさなければエラーを追加する。 */
+	void CheckImportPreconditions(TConstArrayView<UObject*> Assets, const FString& CsvPath, const FString& BasePath, FBoarTuningReport& Report);
+
+	/** 内容が違うときだけファイルを置き換える。失敗したらエラーを追加してfalseを返す。 */
+	bool UpdateFile(const FString& Path, const TArray<uint8>& Bytes, FBoarTuningReport& Report);
+
+	/** CSVとBaseのうち存在するものをDirectoryの下へ複製する。失敗したらエラーを追加してfalseを返す。 */
+	bool BackupFiles(const FString& CsvPath, const FString& BasePath, const FString& Directory, FBoarTuningReport& Report);
+
+	/** Undoを記録しながらApplyで値を変えて保存する。保存に失敗したらRestoreで値を戻し、変更なしの状態にしてfalseを返す。 */
+	bool ApplyAndSave(UObject& Asset, const FText& Description, TFunctionRef<void()> Apply, TFunctionRef<void()> Restore, TFunctionRef<bool()> Save);
 }

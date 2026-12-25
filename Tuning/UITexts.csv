@@ -1,0 +1,104 @@
+﻿Key,Location,Placeholders,Text
+Tutorial/Tutorial.Facility.Interact/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Facility.Interact/Message,DA_TutorialCatalog > Definitions > Message,,装置を操作する
+Tutorial/Tutorial.Lab.Enter/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Lab.Enter/Message,DA_TutorialCatalog > Definitions > Message,,ここでは新しいガジェットギアの解放や試用ができるぞ！
+Tutorial/Tutorial.Lab.EquipMode/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Lab.EquipMode/Message,DA_TutorialCatalog > Definitions > Message,,「装備」タブでボアレーダーを装備しよう
+Tutorial/Tutorial.Lab.EquipRadar/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Lab.EquipRadar/Message,DA_TutorialCatalog > Definitions > Message,,ボアレーダーを選ぼう。アミはそのまま残しておこう
+Tutorial/Tutorial.Lab.EquipRadarSlot/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Lab.EquipRadarSlot/Message,DA_TutorialCatalog > Definitions > Message,,空いているスロットに装備しよう（アミは外さなくてOK）
+Tutorial/Tutorial.Lab.SelectRadarTest/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Lab.SelectRadarTest/Message,DA_TutorialCatalog > Definitions > Message,,ボアレーダーをTest対象に選ぼう（装備とは別の設定だぞ）
+Tutorial/Tutorial.Lab.TestMode/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Lab.TestMode/Message,DA_TutorialCatalog > Definitions > Message,,「試用」タブで試すガジェットを選ぼう
+Tutorial/Tutorial.Lab.TestPortal/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Lab.TestPortal/Message,DA_TutorialCatalog > Definitions > Message,,"Test Portalが開いたぞ！
+ポータルに入って、ボアレーダーを試してみよう！"
+Tutorial/Tutorial.Lab.UnlockMode/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Lab.UnlockMode/Message,DA_TutorialCatalog > Definitions > Message,,「解放」タブを選ぼう
+Tutorial/Tutorial.Lab.UnlockRadar/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Lab.UnlockRadar/Message,DA_TutorialCatalog > Definitions > Message,,ギアチップでボアレーダーを解放しよう
+Tutorial/Tutorial.Radar.Reaction/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Radar.Reaction/Message,DA_TutorialCatalog > Definitions > Message,,イノシシのいる方向を向くと、反応が強くなるぞ！
+Tutorial/Tutorial.Radar.SwitchToNet/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Radar.SwitchToNet/Message,DA_TutorialCatalog > Definitions > Message,,アミに切り替えて、イノシシを捕まえよう！
+Tutorial/Tutorial.Radar.UseRadar/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Radar.UseRadar/Message,DA_TutorialCatalog > Definitions > Message,,使用ボタンを長押しして、ボアレーダーを使ってみよう！
+Tutorial/Tutorial.Stage01.ApproachBoar/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Stage01.ApproachBoar/Message,DA_TutorialCatalog > Definitions > Message,,イノシシにアミを使って捕まえよう！
+Tutorial/Tutorial.Stage01.CageDamage/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Stage01.CageDamage/Message,DA_TutorialCatalog > Definitions > Message,,檻が攻撃されている！ 壊されると捕まえたイノシシが逃げてしまうぞ。檻を守ろう！
+Tutorial/Tutorial.Stage01.CoinReward/Header,DA_TutorialCatalog > Definitions > Header,,ギアチップ獲得！
+Tutorial/Tutorial.Stage01.CoinReward/Message,DA_TutorialCatalog > Definitions > Message,,"ギアチップを集めると、ガジェットラボで
+新しいガジェットギアを解放できるぞ！
+解放してもギアチップは消費されないぞ。"
+Tutorial/Tutorial.Stage01.Controls/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Stage01.Controls/Message,DA_TutorialCatalog > Definitions > Message,,操作方法を忘れたら、オプションの操作一覧で確認できるぞ！
+Tutorial/Tutorial.Stage01.EquipNet/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Stage01.EquipNet/Message,DA_TutorialCatalog > Definitions > Message,,まずはアミを装備しよう！ ポーズメニューからガジェットギアの装備を変更できるぞ。
+Tutorial/Tutorial.Stage01.FirstCapture/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Stage01.FirstCapture/Message,DA_TutorialCatalog > Definitions > Message,{TargetCaptureCount},捕獲成功だ！ 捕まえたイノシシは檻に収容されるぞ。合計{TargetCaptureCount}匹を収容すればステージクリアだ！
+Tutorial/Tutorial.Stage01.HealPickup/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Stage01.HealPickup/Message,DA_TutorialCatalog > Definitions > Message,,回復アイテムが出現したぞ！ 拾うとHPを回復できる。
+Tutorial/Tutorial.Stage01.LoadoutFocus/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Stage01.LoadoutFocus/Message,DA_TutorialCatalog > Definitions > Message,,「ガジェットギア装備」からアミを装備しよう
+Tutorial/Tutorial.Stage01.LoadoutFocusNet/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Stage01.LoadoutFocusNet/Message,DA_TutorialCatalog > Definitions > Message,,アミを選ぼう
+Tutorial/Tutorial.Stage01.LoadoutFocusSlot/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Stage01.LoadoutFocusSlot/Message,DA_TutorialCatalog > Definitions > Message,,アミを装備するスロットを選ぼう
+Tutorial/Tutorial.Stage01.OpenPause/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Stage01.OpenPause/Message,DA_TutorialCatalog > Definitions > Message,{Input},"まずはイノシシを捕まえるための準備をしよう！
+{Input}を押してポーズメニューを開こう。"
+Tutorial/Tutorial.Stage01.UseNet/Header,DA_TutorialCatalog > Definitions > Header,,
+Tutorial/Tutorial.Stage01.UseNet/Message,DA_TutorialCatalog > Definitions > Message,,アミを使う
+Objective/GoToFirstStage/Title,DA_TutorialCatalog > ObjectiveGuides > Title,,Stage 1へ向かおう
+Objective/GoToFirstStage/Hint,DA_TutorialCatalog > ObjectiveGuides > Hint,,中央の転送ゲートから出発しよう。
+Objective/GoToGadgetLab/Title,DA_TutorialCatalog > ObjectiveGuides > Title,,ガジェットラボへ向かおう！
+Objective/GoToGadgetLab/Hint,DA_TutorialCatalog > ObjectiveGuides > Hint,,集めたギアチップで、新しいガジェットギアを解放できるぞ！
+Objective/UnlockRadar/Title,DA_TutorialCatalog > ObjectiveGuides > Title,,ボアレーダーを解放しよう
+Objective/UnlockRadar/Hint,DA_TutorialCatalog > ObjectiveGuides > Hint,{Current} {Required},解放タブを確認しよう。（ギアチップ {Current} / {Required}）
+Objective/CollectGearChips/Title,DA_TutorialCatalog > ObjectiveGuides > Title,,ギアチップを集めよう
+Objective/CollectGearChips/Hint,DA_TutorialCatalog > ObjectiveGuides > Hint,{Current} {Required},ステージで見つけよう。（ギアチップ {Current} / {Required}）
+Objective/EquipRadar/Title,DA_TutorialCatalog > ObjectiveGuides > Title,,ボアレーダーを装備しよう
+Objective/EquipRadar/Hint,DA_TutorialCatalog > ObjectiveGuides > Hint,,装備タブからスロットを選択しよう。
+Objective/SelectRadarTrial/Title,DA_TutorialCatalog > ObjectiveGuides > Title,,ボアレーダーを試してみよう
+Objective/SelectRadarTrial/Hint,DA_TutorialCatalog > ObjectiveGuides > Hint,,試用対象に設定してテストエリアへ向かおう。
+Objective/StartRadarTrial/Title,DA_TutorialCatalog > ObjectiveGuides > Title,,ボアレーダーを試してみよう
+Objective/StartRadarTrial/Hint,DA_TutorialCatalog > ObjectiveGuides > Hint,,テストエリアへ向かおう。
+Objective/GoToNextStage/Title,DA_TutorialCatalog > ObjectiveGuides > Title,,Stage 2へ向かおう
+Objective/GoToNextStage/Hint,DA_TutorialCatalog > ObjectiveGuides > Hint,,新しいガジェットギアを活用しよう。
+Stage/Stage01/DisplayName,DA_Stage01Config > DisplayName,,Stage 1
+Stage/Stage01/Description,DA_Stage01Config > Description,,3体を捕獲しよう
+Boar/Stage01_Boar_001/EncyclopediaName,DA_Stage01Config > BoarSpawnDefinitions > EncyclopediaName,,
+Boar/Stage01_Boar_001/EncyclopediaDescription,DA_Stage01Config > BoarSpawnDefinitions > EncyclopediaDescription,,
+Boar/Stage01_Boar_001/EncyclopediaTraits,DA_Stage01Config > BoarSpawnDefinitions > EncyclopediaTraits,,
+Boar/Stage01_Boar_002/EncyclopediaName,DA_Stage01Config > BoarSpawnDefinitions > EncyclopediaName,,
+Boar/Stage01_Boar_002/EncyclopediaDescription,DA_Stage01Config > BoarSpawnDefinitions > EncyclopediaDescription,,
+Boar/Stage01_Boar_002/EncyclopediaTraits,DA_Stage01Config > BoarSpawnDefinitions > EncyclopediaTraits,,
+Boar/Stage01_Boar_003/EncyclopediaName,DA_Stage01Config > BoarSpawnDefinitions > EncyclopediaName,,
+Boar/Stage01_Boar_003/EncyclopediaDescription,DA_Stage01Config > BoarSpawnDefinitions > EncyclopediaDescription,,
+Boar/Stage01_Boar_003/EncyclopediaTraits,DA_Stage01Config > BoarSpawnDefinitions > EncyclopediaTraits,,
+Stage/Stage02/DisplayName,DA_Stage02StageConfig > DisplayName,,段丘牧場
+Stage/Stage02/Description,DA_Stage02StageConfig > Description,,4体を捕獲しよう
+Boar/Stage02_Boar_001/EncyclopediaName,DA_Stage02StageConfig > BoarSpawnDefinitions > EncyclopediaName,,
+Boar/Stage02_Boar_001/EncyclopediaDescription,DA_Stage02StageConfig > BoarSpawnDefinitions > EncyclopediaDescription,,
+Boar/Stage02_Boar_001/EncyclopediaTraits,DA_Stage02StageConfig > BoarSpawnDefinitions > EncyclopediaTraits,,
+Boar/Stage02_Boar_002/EncyclopediaName,DA_Stage02StageConfig > BoarSpawnDefinitions > EncyclopediaName,,
+Boar/Stage02_Boar_002/EncyclopediaDescription,DA_Stage02StageConfig > BoarSpawnDefinitions > EncyclopediaDescription,,
+Boar/Stage02_Boar_002/EncyclopediaTraits,DA_Stage02StageConfig > BoarSpawnDefinitions > EncyclopediaTraits,,
+Boar/Stage02_Boar_003/EncyclopediaName,DA_Stage02StageConfig > BoarSpawnDefinitions > EncyclopediaName,,
+Boar/Stage02_Boar_003/EncyclopediaDescription,DA_Stage02StageConfig > BoarSpawnDefinitions > EncyclopediaDescription,,
+Boar/Stage02_Boar_003/EncyclopediaTraits,DA_Stage02StageConfig > BoarSpawnDefinitions > EncyclopediaTraits,,
+Boar/Stage02_Boar_004/EncyclopediaName,DA_Stage02StageConfig > BoarSpawnDefinitions > EncyclopediaName,,
+Boar/Stage02_Boar_004/EncyclopediaDescription,DA_Stage02StageConfig > BoarSpawnDefinitions > EncyclopediaDescription,,
+Boar/Stage02_Boar_004/EncyclopediaTraits,DA_Stage02StageConfig > BoarSpawnDefinitions > EncyclopediaTraits,,
+Gadget/Net/DisplayName,DA_Gadget > DisplayName,,アミ
+Gadget/Net/RoleText,DA_Gadget > RoleText,,捕獲
+Gadget/Net/Description,DA_Gadget > Description,,前方へアミを振り、命中したイノシシを捕獲する。
+Gadget/Net/TeaserText,DA_Gadget > TeaserText,,イノシシを捕まえる基本のギア
+Gadget/BoarRadar/DisplayName,DA_Gadget_BoarRadar > DisplayName,,ボアレーダー
+Gadget/BoarRadar/RoleText,DA_Gadget_BoarRadar > RoleText,,探索
+Gadget/BoarRadar/Description,DA_Gadget_BoarRadar > Description,,使用ボタンを押している間、近くのイノシシに反応する。正面に捉えるほど反応が強くなる。
+Gadget/BoarRadar/TeaserText,DA_Gadget_BoarRadar > TeaserText,,周囲の探索を補助するギア

@@ -4,7 +4,7 @@
 
 class IConsoleObject;
 
-/** ToolsメニューとコンソールコマンドからExport / Importを呼び出し、結果をMessage LogとOutput Logへ表示する。 */
+/** Toolsメニューとコンソールコマンドから、ボア調整値と表示テキストのExport / Importを呼び出す。結果はMessage LogとOutput Logへ表示する。 */
 class FBoarTuningCommands
 {
 public:

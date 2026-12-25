@@ -2,9 +2,24 @@
 
 #include "DataSync/BoarTuningTypes.h"
 
-/** 調整値CSVの文字列・ファイルとFBoarTuningTableを相互に変換する。DataAssetには触れない。 */
+/** 調整値CSVの文字列・ファイルとFBoarTuningTableを相互に変換する。DataAssetには触れない。表の形に依存しない関数は、表示テキストのCSVでも使う。 */
 namespace BoarTuningCsv
 {
+	/** 改行をLFにそろえる。CRLFとLFの違いを変更とみなさないために使う。 */
+	FString NormalizeNewLines(const FString& Text);
+
+	/** 1行分をCSVの文字列にして足す。必要なセルだけを引用符で囲み、改行はCRLFにそろえる。 */
+	void AppendRow(FString& Out, const TArray<FString>& Cells);
+
+	/** 文字列をBOM付きUTF-8へ変換する。 */
+	TArray<uint8> EncodeUtf8(const FString& Text);
+
+	/** 見出しの列位置を、Expectedの順で返す。列の並べ替えは許し、未知・重複・不足の列はエラーにする。ない列はINDEX_NONE。 */
+	TArray<int32> FindColumns(const TArray<FString>& Expected, const TArray<const TCHAR*>& Header, const FString& FileLabel, FBoarTuningReport& Report);
+
+	/** ファイルをUTF-8として読む。ファイルがない、または不正なUTF-8ならエラーを追加してfalseを返す。 */
+	bool ReadTextFile(const FString& Path, FString& OutText, FBoarTuningReport& Report);
+
 	/** 読み戻すと同じ値になる表記を返す。真偽値はExcelの保存形式に合わせてTRUE / FALSEとする。 */
 	FString FormatValue(const FBoarTuningValue& Value);
 

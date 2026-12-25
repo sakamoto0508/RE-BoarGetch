@@ -38,31 +38,6 @@ namespace
 		return Limit.IsSet() ? BoarTuningCsv::FormatValue(FBoarTuningValue::MakeNumber(Limit.GetValue())) : FString();
 	}
 
-	FString NormalizeNewLines(const FString& Text)
-	{
-		return Text.Replace(TEXT("\r\n"), TEXT("\n")).Replace(TEXT("\r"), TEXT("\n"));
-	}
-
-	void AppendRow(FString& Out, const TArray<FString>& Cells)
-	{
-		for (int32 Index = 0; Index < Cells.Num(); ++Index)
-		{
-			// GitのCRLF固定はセル内の改行にも及ぶため、checkout後と同じCRLFにそろえる。
-			FString Cell = NormalizeNewLines(Cells[Index]).Replace(TEXT("\n"), TEXT("\r\n"));
-			int32 Unused = 0;
-
-			if (Cell.FindChar(TEXT(','), Unused) || Cell.FindChar(TEXT('"'), Unused) || Cell.FindChar(TEXT('\n'), Unused))
-				Cell = TEXT("\"") + Cell.Replace(TEXT("\""), TEXT("\"\"")) + TEXT("\"");
-
-			if (Index > 0)
-				Out += TEXT(",");
-
-			Out += Cell;
-		}
-
-		Out += TEXT("\r\n");
-	}
-
 	// Excelは0.0を0に変えて保存するため、数値として比べる。
 	bool IsSameLimit(const FString& A, const FString& B)
 	{
@@ -74,9 +49,90 @@ namespace
 
 	bool IsSameReference(const FBoarTuningReference& A, const FBoarTuningReference& B)
 	{
-		return NormalizeNewLines(A.Description).Equals(NormalizeNewLines(B.Description), ESearchCase::CaseSensitive)
+		return BoarTuningCsv::NormalizeNewLines(A.Description).Equals(BoarTuningCsv::NormalizeNewLines(B.Description), ESearchCase::CaseSensitive)
 			&& IsSameLimit(A.Min, B.Min) && IsSameLimit(A.Max, B.Max);
 	}
+}
+
+FString BoarTuningCsv::NormalizeNewLines(const FString& Text)
+{
+	return Text.Replace(TEXT("\r\n"), TEXT("\n")).Replace(TEXT("\r"), TEXT("\n"));
+}
+
+void BoarTuningCsv::AppendRow(FString& Out, const TArray<FString>& Cells)
+{
+	for (int32 Index = 0; Index < Cells.Num(); ++Index)
+	{
+		// GitのCRLF固定はセル内の改行にも及ぶため、checkout後と同じCRLFにそろえる。
+		FString Cell = NormalizeNewLines(Cells[Index]).Replace(TEXT("\n"), TEXT("\r\n"));
+		int32 Unused = 0;
+
+		if (Cell.FindChar(TEXT(','), Unused) || Cell.FindChar(TEXT('"'), Unused) || Cell.FindChar(TEXT('\n'), Unused))
+			Cell = TEXT("\"") + Cell.Replace(TEXT("\""), TEXT("\"\"")) + TEXT("\"");
+
+		if (Index > 0)
+			Out += TEXT(",");
+
+		Out += Cell;
+	}
+
+	Out += TEXT("\r\n");
+}
+
+TArray<uint8> BoarTuningCsv::EncodeUtf8(const FString& Text)
+{
+	// BOMがないと、ExcelがShift-JISとして開き、日本語が文字化けする。
+	TArray<uint8> Bytes = {0xEF, 0xBB, 0xBF};
+	const FTCHARToUTF8 Utf8(*Text, Text.Len());
+	Bytes.Append(reinterpret_cast<const uint8*>(Utf8.Get()), Utf8.Length());
+	return Bytes;
+}
+
+TArray<int32> BoarTuningCsv::FindColumns(const TArray<FString>& Expected, const TArray<const TCHAR*>& Header, const FString& FileLabel, FBoarTuningReport& Report)
+{
+	TArray<int32> SourceColumns;
+	SourceColumns.Init(INDEX_NONE, Expected.Num());
+
+	for (int32 Column = 0; Column < Header.Num(); ++Column)
+	{
+		const FString Name = Header[Column];
+		const int32 Found = Expected.IndexOfByPredicate([&Name](const FString& Candidate) { return Candidate.Equals(Name, ESearchCase::CaseSensitive); });
+
+		if (Found == INDEX_NONE)
+			Report.Error(FString::Printf(TEXT("%s：未知の列「%s」（%d列目）があります。"), *FileLabel, *Name, Column + 1));
+		else if (SourceColumns[Found] != INDEX_NONE)
+			Report.Error(FString::Printf(TEXT("%s：列「%s」が重複しています。"), *FileLabel, *Name));
+		else
+			SourceColumns[Found] = Column;
+	}
+
+	for (int32 Index = 0; Index < Expected.Num(); ++Index)
+	{
+		if (SourceColumns[Index] == INDEX_NONE)
+			Report.Error(FString::Printf(TEXT("%s：列「%s」がありません。"), *FileLabel, *Expected[Index]));
+	}
+
+	return SourceColumns;
+}
+
+bool BoarTuningCsv::ReadTextFile(const FString& Path, FString& OutText, FBoarTuningReport& Report)
+{
+	const FString FileLabel = FPaths::GetCleanFilename(Path);
+	TArray<uint8> Bytes;
+
+	if (!IFileManager::Get().FileExists(*Path) || !FFileHelper::LoadFileToArray(Bytes, *Path))
+	{
+		Report.Error(FString::Printf(TEXT("%s：ファイルがないか、読み込めません（%s）。"), *FileLabel, *Path));
+		return false;
+	}
+
+	if (!DecodeUtf8(Bytes, OutText))
+	{
+		Report.Error(FString::Printf(TEXT("%s：UTF-8として読めません。Excelでは「CSV UTF-8（コンマ区切り）」で保存してください。"), *FileLabel));
+		return false;
+	}
+
+	return true;
 }
 
 FString BoarTuningCsv::FormatValue(const FBoarTuningValue& Value)
@@ -187,11 +243,7 @@ TArray<uint8> BoarTuningCsv::Write(const FBoarTuningSchema& Schema, const FBoarT
 		AppendRow(Text, Row);
 	}
 
-	// BOMがないと、ExcelがShift-JISとして開き、日本語の説明が文字化けする。
-	TArray<uint8> Bytes = {0xEF, 0xBB, 0xBF};
-	const FTCHARToUTF8 Utf8(*Text, Text.Len());
-	Bytes.Append(reinterpret_cast<const uint8*>(Utf8.Get()), Utf8.Length());
-	return Bytes;
+	return EncodeUtf8(Text);
 }
 
 FBoarTuningTable BoarTuningCsv::Read(const FBoarTuningSchema& Schema, const FString& Text, const FString& FileLabel, FBoarTuningReport& Report)
@@ -209,29 +261,7 @@ FBoarTuningTable BoarTuningCsv::Read(const FBoarTuningSchema& Schema, const FStr
 		return Table;
 	}
 
-	// 列の並べ替えは許し、過不足と重複は許さない。
-	const TArray<FString> Expected = MakeHeader(Schema);
-	TArray<int32> SourceColumns;
-	SourceColumns.Init(INDEX_NONE, Expected.Num());
-
-	for (int32 Column = 0; Column < Rows[0].Num(); ++Column)
-	{
-		const FString Name = Rows[0][Column];
-		const int32 Found = Expected.IndexOfByPredicate([&Name](const FString& Candidate) { return Candidate.Equals(Name, ESearchCase::CaseSensitive); });
-
-		if (Found == INDEX_NONE)
-			Report.Error(FString::Printf(TEXT("%s：未知の列「%s」（%d列目）があります。"), *FileLabel, *Name, Column + 1));
-		else if (SourceColumns[Found] != INDEX_NONE)
-			Report.Error(FString::Printf(TEXT("%s：列「%s」が重複しています。"), *FileLabel, *Name));
-		else
-			SourceColumns[Found] = Column;
-	}
-
-	for (int32 Index = 0; Index < Expected.Num(); ++Index)
-	{
-		if (SourceColumns[Index] == INDEX_NONE)
-			Report.Error(FString::Printf(TEXT("%s：列「%s」がありません。"), *FileLabel, *Expected[Index]));
-	}
+	const TArray<int32> SourceColumns = FindColumns(MakeHeader(Schema), Rows[0], FileLabel, Report);
 
 	if (SourceColumns[KeyColumn] == INDEX_NONE)
 		return Table;
@@ -308,24 +338,8 @@ FBoarTuningTable BoarTuningCsv::ReadFile(const FBoarTuningSchema& Schema, const 
 	Unreadable.Cells.SetNum(Schema.NumCells());
 	Unreadable.References.SetNum(Schema.Items.Num());
 
-	const FString FileLabel = FPaths::GetCleanFilename(Path);
-	TArray<uint8> Bytes;
-
-	if (!IFileManager::Get().FileExists(*Path) || !FFileHelper::LoadFileToArray(Bytes, *Path))
-	{
-		Report.Error(FString::Printf(TEXT("%s：ファイルがないか、読み込めません（%s）。"), *FileLabel, *Path));
-		return Unreadable;
-	}
-
 	FString Text;
-
-	if (!DecodeUtf8(Bytes, Text))
-	{
-		Report.Error(FString::Printf(TEXT("%s：UTF-8として読めません。Excelでは「CSV UTF-8（コンマ区切り）」で保存してください。"), *FileLabel));
-		return Unreadable;
-	}
-
-	return Read(Schema, Text, FileLabel, Report);
+	return ReadTextFile(Path, Text, Report) ? Read(Schema, Text, FPaths::GetCleanFilename(Path), Report) : Unreadable;
 }
 
 void BoarTuningCsv::WarnEditedReferences(const FBoarTuningSchema& Schema, const FBoarTuningTable& Csv, const FBoarTuningTable& Base, FBoarTuningReport& Report)

@@ -8,3 +8,5 @@
 # 調整値CSVはExcelの保存形式に合わせてCRLFに固定する。Editorの出力と常に同じ内容になり、改行だけの差分が出ない。
 Tuning/BoarArchetypes.csv text eol=crlf
 Tuning/Base/BoarArchetypes.base.csv text eol=crlf
+Tuning/UITexts.csv text eol=crlf
+Tuning/Base/UITexts.base.csv text eol=crlf

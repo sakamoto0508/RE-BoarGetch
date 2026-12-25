@@ -31,19 +31,6 @@ namespace
 		return FString::Printf(TEXT("Base=%s、DataAsset=%s、CSV=%s"), *DescribeCell(Base), *DescribeCell(Asset), *DescribeCell(Csv));
 	}
 
-	// 未保存の値を同期すると、あとで変更を破棄したときに「最後に同期した値」がディスク上のどの状態とも一致しなくなる。
-	void CheckAssetIsSaved(const UBoarDataAsset& Asset, FBoarTuningReport& Report)
-	{
-		if (Asset.GetPackage()->IsDirty())
-			Report.Error(FString::Printf(TEXT("%s に未保存の変更があります。保存するか元に戻してから、もう一度実行してください。"), *Asset.GetName()));
-	}
-
-	void CheckWritable(const FString& Path, FBoarTuningReport& Report)
-	{
-		if (!BoarTuningCsv::CanWriteFile(Path))
-			Report.Error(FString::Printf(TEXT("%s に書き込めません。Excelなどで開いていれば閉じ、読み取り専用なら解除してください（%s）。"), *FPaths::GetCleanFilename(Path), *Path));
-	}
-
 	void CheckRange(const FBoarTuningSchema& Schema, const FBoarTuningTable& Table, const FString& SourceLabel, EBoarTuningSeverity Severity, FBoarTuningReport& Report)
 	{
 		for (int32 CellIndex = 0; CellIndex < Table.Cells.Num(); ++CellIndex)
@@ -64,24 +51,6 @@ namespace
 		}
 	}
 
-	// 内容が同じなら書かない。更新日時だけが変わる、意味のない差分を作らないため。
-	bool UpdateFile(const FString& Path, const TArray<uint8>& Bytes, FBoarTuningReport& Report)
-	{
-		TArray<uint8> Current;
-
-		if (HasFile(Path) && FFileHelper::LoadFileToArray(Current, *Path) && Current == Bytes)
-			return true;
-
-		if (BoarTuningCsv::WriteFileAtomically(Path, Bytes))
-		{
-			Report.Info(FString::Printf(TEXT("%s を更新しました。"), *FPaths::GetCleanFilename(Path)));
-			return true;
-		}
-
-		Report.Error(FString::Printf(TEXT("%s を更新できませんでした。ファイルを閉じてから、同じ操作をもう一度実行してください（%s）。"), *FPaths::GetCleanFilename(Path), *Path));
-		return false;
-	}
-
 	/** Export系の共通準備の結果。 */
 	struct FExportSource
 	{
@@ -96,7 +65,7 @@ namespace
 	FExportSource PrepareExport(const FBoarTuningSyncContext& Context, FBoarTuningReport& Report)
 	{
 		FExportSource Source;
-		CheckAssetIsSaved(*Context.Asset, Report);
+		BoarTuningSync::CheckAssetIsSaved(*Context.Asset, Report);
 		Source.Schema = BoarTuningAsset::BuildSchema(BoarTuningAsset::GetSyncedKeys(), Report);
 
 		if (Report.HasErrors())
@@ -107,31 +76,9 @@ namespace
 
 		for (const FString& Path : {Context.CsvPath, Context.BasePath})
 			if (HasFile(Path))
-				CheckWritable(Path, Report);
+				BoarTuningSync::CheckWritable(Path, Report);
 
 		return Source;
-	}
-
-	bool ApplyAndSave(const FBoarTuningSyncContext& Context, const FBoarTuningSchema& Schema, const FBoarTuningTable& Original, const FBoarTuningTable& Merged)
-	{
-		UBoarDataAsset& Asset = *Context.Asset;
-		FScopedTransaction Transaction(NSLOCTEXT("BoarTuningSync", "ImportTransaction", "ボア調整値をCSVから取り込む"));
-
-		// このフラグがないと、Modifyを呼んでもUndoに記録されない。
-		Asset.SetFlags(RF_Transactional);
-		Asset.Modify();
-		BoarTuningAsset::Write(Asset, Schema, Merged);
-		Asset.PostEditChange();
-
-		if (Context.SaveAsset(Asset))
-			return true;
-
-		// 開始前に未保存の変更がないことを確認済みなので、値を戻せばディスクの内容と一致し、変更なしの状態に戻せる。
-		BoarTuningAsset::Write(Asset, Schema, Original);
-		Asset.PostEditChange();
-		Transaction.Cancel();
-		Asset.GetPackage()->SetDirtyFlag(false);
-		return false;
 	}
 }
 
@@ -178,24 +125,7 @@ bool BoarTuningSync::Export(const FBoarTuningSyncContext& Context, FBoarTuningRe
 bool BoarTuningSync::Import(const FBoarTuningSyncContext& Context, FBoarTuningReport& Report)
 {
 	UBoarDataAsset& Asset = *Context.Asset;
-
-	if (GEditor && GEditor->IsPlaySessionInProgress())
-		Report.Error(TEXT("PIEの実行中は取り込めません。PIEを終了してから、もう一度実行してください。"));
-
-	CheckAssetIsSaved(Asset, Report);
-
-	// 読み込み時のファイルハンドルが残っていると、書き込みの確認が誤って失敗する。保存処理も同じ理由で最初に解放している。
-	ResetLoaders(Asset.GetPackage());
-	CheckWritable(GetAssetFilename(Asset), Report);
-
-	for (const FString& Path : {Context.CsvPath, Context.BasePath})
-	{
-		if (HasFile(Path))
-			CheckWritable(Path, Report);
-		else
-			Report.Error(FString::Printf(TEXT("%s がありません。CSVがなければ「Export」を、Baseだけがなければ「CSVを破棄して再生成」を実行してください（%s）。"), *FPaths::GetCleanFilename(Path), *Path));
-	}
-
+	CheckImportPreconditions({&Asset}, Context.CsvPath, Context.BasePath, Report);
 	const FBoarTuningSchema Schema = BoarTuningAsset::BuildSchema(BoarTuningAsset::GetSyncedKeys(), Report);
 
 	if (Report.HasErrors())
@@ -245,7 +175,8 @@ bool BoarTuningSync::Import(const FBoarTuningSyncContext& Context, FBoarTuningRe
 	CheckRange(Schema, Original, Asset.GetName(), EBoarTuningSeverity::Warning, Report);
 	BoarTuningCsv::WarnEditedReferences(Schema, Csv, Base, Report);
 
-	if (Merged.Cells != Original.Cells && !ApplyAndSave(Context, Schema, Original, Merged))
+	if (Merged.Cells != Original.Cells && !ApplyAndSave(Asset, NSLOCTEXT("BoarTuningSync", "ImportTransaction", "ボア調整値をCSVから取り込む"),
+		[&]() { BoarTuningAsset::Write(Asset, Schema, Merged); }, [&]() { BoarTuningAsset::Write(Asset, Schema, Original); }, [&]() { return Context.SaveAsset(Asset); }))
 	{
 		Report.Error(FString::Printf(TEXT("%s を保存できませんでした。値を元に戻しました。CSVとBaseは変更していません。"), *Asset.GetName()));
 		return false;
@@ -274,31 +205,15 @@ bool BoarTuningSync::Regenerate(const FBoarTuningSyncContext& Context, FBoarTuni
 	if (Report.HasErrors())
 		return false;
 
-	// 連続で実行しても前の退避を上書きしないよう、ミリ秒まで含める。
-	const FString Directory = Context.BackupDirectory / FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S-%s"));
-
-	for (const FString& Path : {Context.CsvPath, Context.BasePath})
-	{
-		if (!HasFile(Path))
-			continue;
-
-		const FString BackupPath = Directory / FPaths::GetCleanFilename(Path);
-
-		if (IFileManager::Get().Copy(*BackupPath, *Path) != COPY_OK)
-		{
-			Report.Error(FString::Printf(TEXT("%s を退避できないため、再生成を中止しました（%s）。"), *FPaths::GetCleanFilename(Path), *BackupPath));
-			return false;
-		}
-
-		Report.Info(FString::Printf(TEXT("%s を退避しました：%s"), *FPaths::GetCleanFilename(Path), *FPaths::ConvertRelativePathToFull(BackupPath)));
-	}
+	if (!BackupFiles(Context.CsvPath, Context.BasePath, Context.BackupDirectory, Report))
+		return false;
 
 	// CSVを先に書く。Baseだけが新しくなると、捨てるはずの古いCSVの値がImportで「CSVだけ変更」と扱われてしまう。
 	const TArray<uint8> Bytes = BoarTuningCsv::Write(Source.Schema, Source.Asset);
 	return UpdateFile(Context.CsvPath, Bytes, Report) && UpdateFile(Context.BasePath, Bytes, Report);
 }
 
-bool BoarTuningSync::SaveAssetPackage(UBoarDataAsset& Asset)
+bool BoarTuningSync::SaveAssetPackage(UObject& Asset)
 {
 	FSavePackageArgs Args;
 	Args.TopLevelFlags = RF_Public | RF_Standalone;
@@ -309,7 +224,106 @@ bool BoarTuningSync::SaveAssetPackage(UBoarDataAsset& Asset)
 	return UPackage::SavePackage(Asset.GetPackage(), &Asset, *GetAssetFilename(Asset), Args);
 }
 
-FString BoarTuningSync::GetAssetFilename(const UBoarDataAsset& Asset)
+FString BoarTuningSync::GetAssetFilename(const UObject& Asset)
 {
 	return FPackageName::LongPackageNameToFilename(Asset.GetPackage()->GetName(), FPackageName::GetAssetPackageExtension());
+}
+
+void BoarTuningSync::CheckAssetIsSaved(const UObject& Asset, FBoarTuningReport& Report)
+{
+	// 未保存の値を同期すると、あとで変更を破棄したときに「最後に同期した値」がディスク上のどの状態とも一致しなくなる。
+	if (Asset.GetPackage()->IsDirty())
+		Report.Error(FString::Printf(TEXT("%s に未保存の変更があります。保存するか元に戻してから、もう一度実行してください。"), *Asset.GetName()));
+}
+
+void BoarTuningSync::CheckWritable(const FString& Path, FBoarTuningReport& Report)
+{
+	if (!BoarTuningCsv::CanWriteFile(Path))
+		Report.Error(FString::Printf(TEXT("%s に書き込めません。Excelなどで開いていれば閉じ、読み取り専用なら解除してください（%s）。"), *FPaths::GetCleanFilename(Path), *Path));
+}
+
+void BoarTuningSync::CheckImportPreconditions(TConstArrayView<UObject*> Assets, const FString& CsvPath, const FString& BasePath, FBoarTuningReport& Report)
+{
+	if (GEditor && GEditor->IsPlaySessionInProgress())
+		Report.Error(TEXT("PIEの実行中は取り込めません。PIEを終了してから、もう一度実行してください。"));
+
+	for (UObject* Asset : Assets)
+	{
+		CheckAssetIsSaved(*Asset, Report);
+
+		// 読み込み時のファイルハンドルが残っていると、書き込みの確認が誤って失敗する。保存処理も同じ理由で最初に解放している。
+		ResetLoaders(Asset->GetPackage());
+		CheckWritable(GetAssetFilename(*Asset), Report);
+	}
+
+	for (const FString& Path : {CsvPath, BasePath})
+	{
+		if (HasFile(Path))
+			CheckWritable(Path, Report);
+		else
+			Report.Error(FString::Printf(TEXT("%s がありません。CSVがなければ「Export」を、Baseだけがなければ「CSVを破棄して再生成」を実行してください（%s）。"), *FPaths::GetCleanFilename(Path), *Path));
+	}
+}
+
+bool BoarTuningSync::UpdateFile(const FString& Path, const TArray<uint8>& Bytes, FBoarTuningReport& Report)
+{
+	// 内容が同じなら書かない。更新日時だけが変わる、意味のない差分を作らないため。
+	TArray<uint8> Current;
+
+	if (HasFile(Path) && FFileHelper::LoadFileToArray(Current, *Path) && Current == Bytes)
+		return true;
+
+	if (BoarTuningCsv::WriteFileAtomically(Path, Bytes))
+	{
+		Report.Info(FString::Printf(TEXT("%s を更新しました。"), *FPaths::GetCleanFilename(Path)));
+		return true;
+	}
+
+	Report.Error(FString::Printf(TEXT("%s を更新できませんでした。ファイルを閉じてから、同じ操作をもう一度実行してください（%s）。"), *FPaths::GetCleanFilename(Path), *Path));
+	return false;
+}
+
+bool BoarTuningSync::BackupFiles(const FString& CsvPath, const FString& BasePath, const FString& Directory, FBoarTuningReport& Report)
+{
+	// 連続で実行しても前の退避を上書きしないよう、ミリ秒まで含める。
+	const FString Destination = Directory / FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S-%s"));
+
+	for (const FString& Path : {CsvPath, BasePath})
+	{
+		if (!HasFile(Path))
+			continue;
+
+		const FString BackupPath = Destination / FPaths::GetCleanFilename(Path);
+
+		if (IFileManager::Get().Copy(*BackupPath, *Path) != COPY_OK)
+		{
+			Report.Error(FString::Printf(TEXT("%s を退避できないため、再生成を中止しました（%s）。"), *FPaths::GetCleanFilename(Path), *BackupPath));
+			return false;
+		}
+
+		Report.Info(FString::Printf(TEXT("%s を退避しました：%s"), *FPaths::GetCleanFilename(Path), *FPaths::ConvertRelativePathToFull(BackupPath)));
+	}
+
+	return true;
+}
+
+bool BoarTuningSync::ApplyAndSave(UObject& Asset, const FText& Description, TFunctionRef<void()> Apply, TFunctionRef<void()> Restore, TFunctionRef<bool()> Save)
+{
+	FScopedTransaction Transaction(Description);
+
+	// このフラグがないと、Modifyを呼んでもUndoに記録されない。
+	Asset.SetFlags(RF_Transactional);
+	Asset.Modify();
+	Apply();
+	Asset.PostEditChange();
+
+	if (Save())
+		return true;
+
+	// 開始前に未保存の変更がないことを確認済みなので、値を戻せばディスクの内容と一致し、変更なしの状態に戻せる。
+	Restore();
+	Asset.PostEditChange();
+	Transaction.Cancel();
+	Asset.GetPackage()->SetDirtyFlag(false);
+	return false;
 }
