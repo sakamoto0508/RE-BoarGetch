@@ -1018,6 +1018,16 @@ bool FBoarUITextClassDefaultsTest::RunTest(const FString& Parameters)
 		const UTextBlock* Compiled = FindObject<UTextBlock>(const_cast<UWidgetTree*>(Tree), TEXT("TestLabel"));
 		return Compiled ? Compiled->GetText().ToString() : FString();
 	};
+
+	// ゲーム中と同じように、WBPのクラスから作った画面が持つ文章を読む。
+	auto MakeScreen = [WidgetBlueprint]() { return TStrongObjectPtr<UObject>(NewObject<UObject>(GetTransientPackage(), WidgetBlueprint->GeneratedClass)); };
+	auto GetScreenText = [](const TStrongObjectPtr<UObject>& Screen, const TCHAR* Name)
+	{
+		const FStructProperty* Texts = FindFProperty<FStructProperty>(Screen->GetClass(), TEXT("Texts"));
+		const FTextProperty* Text = FindFProperty<FTextProperty>(Texts->Struct, Name);
+		return Text->ContainerPtrToValuePtr<FText>(Texts->ContainerPtrToValuePtr<void>(Screen.Get()))->ToString();
+	};
+	const TStrongObjectPtr<UObject> ExistingScreen = MakeScreen();
 	Fixture.SaveAll();
 	TestTrue(*FString::Printf(TEXT("Export：%s"), *Fixture.JoinMessages()), Fixture.Export());
 	const FRows Rows = FFixture::ReadRows(Fixture.Context.CsvPath);
@@ -1054,6 +1064,8 @@ bool FBoarUITextClassDefaultsTest::RunTest(const FString& Parameters)
 	TestTrue(*FString::Printf(TEXT("Import：%s"), *Fixture.JoinMessages()), Fixture.Import());
 	TestEqual(TEXT("変更のあるWBPだけ保存"), Fixture.SavedNames.Num(), 1);
 	TestEqual(TEXT("コンパイルし直さなくても部品に反映"), GetCompiledLabel(), FString(TEXT("新しい部品の文章")));
+	TestEqual(TEXT("Import直後に作った画面に反映"), GetScreenText(MakeScreen(), TEXT("InfoBodyTest")), FString(NewBody));
+	TestEqual(TEXT("作成済みの画面にも反映"), GetScreenText(ExistingScreen, TEXT("InfoBodyTest")), FString(NewBody));
 	const FTextId FirstId = FTextInspector::GetTextId(Fixture.GetAssetText(Body));
 	TestEqual(TEXT("C++の既定値と別のKeyになる"), TextNamespaceUtil::ExtractPackageNamespace(FirstId.GetNamespace().ToString()), TextNamespaceUtil::GetPackageNamespace(Blueprint.Get()));
 	TestEqual(TEXT("変えていない文章は既定値のまま"), DescribeText(Fixture.GetAssetText(Heading)), NativeHeading);
@@ -1066,6 +1078,7 @@ bool FBoarUITextClassDefaultsTest::RunTest(const FString& Parameters)
 	Fixture.SetCsv(Body, TEXT(""));
 	Fixture.SetCsv(Heading, TEXT(""));
 	TestTrue(TEXT("空にできる"), Fixture.Import() && Fixture.GetAssetText(Body).IsEmpty() && Fixture.GetAssetText(Heading).IsEmpty());
+	TestTrue(TEXT("空にした文章が画面でも空になる"), GetScreenText(MakeScreen(), TEXT("InfoBodyTest")).IsEmpty());
 	TestEqual(TEXT("空でもプレースホルダーを示す"), FFixture::ReadRows(Fixture.Context.CsvPath)[BodyRow][2], FString(TEXT("{0}")));
 	Fixture.SetCsv(Body, TEXT("目印なし"));
 	TestFalse(TEXT("プレースホルダーがなければ中止"), Fixture.Import());

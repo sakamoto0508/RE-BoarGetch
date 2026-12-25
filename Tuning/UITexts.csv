@@ -101,6 +101,60 @@ Gadget/BoarRadar/DisplayName,DA_Gadget_BoarRadar > DisplayName,,ボアレーダ�
 Gadget/BoarRadar/RoleText,DA_Gadget_BoarRadar > RoleText,,探索
 Gadget/BoarRadar/Description,DA_Gadget_BoarRadar > Description,,ボタンを押している間、近くのイノシシに反応する。正面に捉えるほど反応が強くなる。
 Gadget/BoarRadar/TeaserText,DA_Gadget_BoarRadar > TeaserText,,周囲の探索を補助するギア
+Screen/WBP_ArchiveDisplaySelection_CRT/EmptySlotText,WBP_ArchiveDisplaySelection_CRT > Class Defaults > EmptySlotText,,EMPTY
+Screen/WBP_ArchiveDisplaySelection_CRT/SlotBadgeFormat,WBP_ArchiveDisplaySelection_CRT > Class Defaults > SlotBadgeFormat,{0},展示{0}
+Screen/WBP_ArchiveDisplaySelection_CRT/DisplayBadgeFormat,WBP_ArchiveDisplaySelection_CRT > Class Defaults > DisplayBadgeFormat,{0},DISPLAY {0}
+Screen/WBP_ArchiveDisplaySelection_CRT/ChoosePromptText,WBP_ArchiveDisplaySelection_CRT > Class Defaults > ChoosePromptText,,ボアを選び、展示に設定してください。
+Screen/WBP_ArchiveDisplaySelection_CRT/NoCandidatesText,WBP_ArchiveDisplaySelection_CRT > Class Defaults > NoCandidatesText,,捕獲済みのボアがいません
+Screen/WBP_ArchiveDisplaySelection_CRT/SelectPromptText,WBP_ArchiveDisplaySelection_CRT > Class Defaults > SelectPromptText,,ボアを選択してください
+Screen/WBP_ArchiveDisplaySelection_CRT/DetailFormat,WBP_ArchiveDisplaySelection_CRT > Class Defaults > DetailFormat,{0} {1} {2},"{0}
+種類：{1}
+初捕獲Stage：{2}"
+Screen/WBP_ArchiveDisplaySelection_CRT/DetailDescriptionFormat,WBP_ArchiveDisplaySelection_CRT > Class Defaults > DetailDescriptionFormat,{0} {1},"{0}
+{1}"
+Screen/WBP_ArchiveDisplaySelection_CRT/DetailMissingFormat,WBP_ArchiveDisplaySelection_CRT > Class Defaults > DetailMissingFormat,{0},"{0}
+個体情報未登録"
+Screen/WBP_ArchiveDisplaySelection_CRT/AlreadyDisplayedText,WBP_ArchiveDisplaySelection_CRT > Class Defaults > AlreadyDisplayedText,,この枠には選択中のボアが展示されています。
+Screen/WBP_ArchiveDisplaySelection_CRT/SavedText,WBP_ArchiveDisplaySelection_CRT > Class Defaults > SavedText,,展示を更新・保存しました。
+Screen/WBP_ArchiveDisplaySelection_CRT/SaveFailedText,WBP_ArchiveDisplaySelection_CRT > Class Defaults > SaveFailedText,,保存できませんでした。展示は変更されていません。
+Layout/WBP_ArchiveDisplaySelection_CRT/BackButtonLabel,WBP_ArchiveDisplaySelection_CRT > Designer > BackButtonLabel,,戻る  [Esc / South]
+Layout/WBP_ArchiveDisplaySelection_CRT/CandidatesHeader,WBP_ArchiveDisplaySelection_CRT > Designer > CandidatesHeader,,CAPTURED BOARS  /  捕獲済み
+Layout/WBP_ArchiveDisplaySelection_CRT/InputGuide,WBP_ArchiveDisplaySelection_CRT > Designer > InputGuide,,枠切替  1 / 2 / 3・L1 / R1     一覧移動  矢印 / WASD・D-Pad / Stick
+Layout/WBP_ArchiveDisplaySelection_CRT/Notice,WBP_ArchiveDisplaySelection_CRT > Designer > Notice,,別の枠に展示中のボアを選ぶと入れ替わります。
+Layout/WBP_ArchiveDisplaySelection_CRT/RemoveButtonLabel,WBP_ArchiveDisplaySelection_CRT > Designer > RemoveButtonLabel,,外す  [Delete / West]
+Layout/WBP_ArchiveDisplaySelection_CRT/SetButtonLabel,WBP_ArchiveDisplaySelection_CRT > Designer > SetButtonLabel,,展示に設定  [E / East]
+Layout/WBP_ArchiveDisplaySelection_CRT/SlotsHeader,WBP_ArchiveDisplaySelection_CRT > Designer > SlotsHeader,,DISPLAY SLOTS  /  展示枠
+Layout/WBP_ArchiveDisplaySelection_CRT/Steps,WBP_ArchiveDisplaySelection_CRT > Designer > Steps,,"1  展示枠を選ぶ
+2  捕獲済みボアを選ぶ
+3  展示に設定"
+Layout/WBP_ArchiveDisplaySelection_CRT/Subtitle,WBP_ArchiveDisplaySelection_CRT > Designer > Subtitle,,アーカイブに展示するボアを選択してください
+Layout/WBP_ArchiveDisplaySelection_CRT/Title,WBP_ArchiveDisplaySelection_CRT > Designer > Title,,展示ボア選択
+Screen/WBP_BoarEncyclopedia_CRT/RowFormat,WBP_BoarEncyclopedia_CRT > Class Defaults > RowFormat,{0} {1},{0}  /  {1}
+Screen/WBP_BoarEncyclopedia_CRT/EmptyListText,WBP_BoarEncyclopedia_CRT > Class Defaults > EmptyListText,,図鑑データはまだ登録されていません
+Screen/WBP_BoarEncyclopedia_CRT/ProgressFormat,WBP_BoarEncyclopedia_CRT > Class Defaults > ProgressFormat,{0} {1},捕獲済み {0} / {1}
+Screen/WBP_BoarEncyclopedia_CRT/HiddenDetailFormat,WBP_BoarEncyclopedia_CRT > Class Defaults > HiddenDetailFormat,{0},"出現Stage：{0}
+
+名前：???
+種類：???
+
+説明：???
+特徴：???"
+Screen/WBP_BoarEncyclopedia_CRT/DetailFormat,WBP_BoarEncyclopedia_CRT > Class Defaults > DetailFormat,{0} {1} {2} {3} {4},"{0}
+種類：{1} / 捕獲済み
+初捕獲Stage：{2}
+
+{3}
+
+特徴：{4}"
+Screen/WBP_BoarEncyclopedia_CRT/HiddenNameText,WBP_BoarEncyclopedia_CRT > Class Defaults > HiddenNameText,,???
+Screen/WBP_BoarEncyclopedia_CRT/TypeProgressFormat,WBP_BoarEncyclopedia_CRT > Class Defaults > TypeProgressFormat,{0} {1} {2},{0}  {1} / {2}
+Layout/WBP_BoarEncyclopedia_CRT/ArchiveCaption,WBP_BoarEncyclopedia_CRT > Designer > ArchiveCaption,,BOAR ARCHIVE DATABASE
+Layout/WBP_BoarEncyclopedia_CRT/BackLabel,WBP_BoarEncyclopedia_CRT > Designer > BackLabel,,戻る
+Layout/WBP_BoarEncyclopedia_CRT/Guide,WBP_BoarEncyclopedia_CRT > Designer > Guide,,項目選択 / 戻る
+Layout/WBP_BoarEncyclopedia_CRT/Heading,WBP_BoarEncyclopedia_CRT > Designer > Heading,,イノシシ図鑑
+Layout/WBP_BoarEncyclopedia_CRT/ListCaption,WBP_BoarEncyclopedia_CRT > Designer > ListCaption,,個体一覧
+Layout/WBP_BoarEncyclopedia_CRT/PhotoCaption,WBP_BoarEncyclopedia_CRT > Designer > PhotoCaption,,記録写真
+Layout/WBP_BoarEncyclopedia_CRT/TypeCaption,WBP_BoarEncyclopedia_CRT > Designer > TypeCaption,,種類別の捕獲状況
 Screen/WBP_GadgetLoadout_CRT/HeadingLab,WBP_GadgetLoadout_CRT > Class Defaults > Texts > HeadingLab,,ガジェットギア研究所
 Screen/WBP_GadgetLoadout_CRT/HeadingPause,WBP_GadgetLoadout_CRT > Class Defaults > Texts > HeadingPause,,ガジェットギア装備
 Screen/WBP_GadgetLoadout_CRT/GuideLab,WBP_GadgetLoadout_CRT > Class Defaults > Texts > GuideLab,{0} {1} {2} {3},{0} / {1}  タブ切替      {2}  決定      {3}  戻る
@@ -172,3 +226,180 @@ Screen/WBP_GadgetLoadout_CRT/EquipFailed,WBP_GadgetLoadout_CRT > Class Defaults 
 Screen/WBP_GadgetLoadout_CRT/EquipTemporary,WBP_GadgetLoadout_CRT > Class Defaults > Texts > EquipTemporary,,Test用の装備を変更しました。通常の装備設定は維持されます。
 Screen/WBP_GadgetLoadout_CRT/EquipSaved,WBP_GadgetLoadout_CRT > Class Defaults > Texts > EquipSaved,,装備を変更・保存しました。
 Screen/WBP_GadgetLoadout_CRT/EquipSaveFailed,WBP_GadgetLoadout_CRT > Class Defaults > Texts > EquipSaveFailed,,装備は変更されましたが保存に失敗しました。同じ候補を選ぶと再試行します。
+Layout/WBP_GadgetLoadout_CRT/BackLabel,WBP_GadgetLoadout_CRT > Designer > BackLabel,,戻る
+Layout/WBP_GadgetLoadout_CRT/LabCaption,WBP_GadgetLoadout_CRT > Designer > LabCaption,,GADGET LOADOUT TERMINAL
+Layout/WBP_GadgetLoadout_CRT/SlotsCaption,WBP_GadgetLoadout_CRT > Designer > SlotsCaption,,SLOT 1–4
+Screen/WBP_GadgetUnlockReveal_CRT/AuthenticatingHeading,WBP_GadgetUnlockReveal_CRT > Class Defaults > AuthenticatingHeading,,ガジェットギア認証中
+Screen/WBP_GadgetUnlockReveal_CRT/UnlockedHeading,WBP_GadgetUnlockReveal_CRT > Class Defaults > UnlockedHeading,,GADGET UNLOCKED
+Screen/WBP_GadgetUnlockReveal_CRT/UnlockedSubHeading,WBP_GadgetUnlockReveal_CRT > Class Defaults > UnlockedSubHeading,,ガジェットギア解放
+Screen/WBP_GadgetUnlockReveal_CRT/RoleFormat,WBP_GadgetUnlockReveal_CRT > Class Defaults > RoleFormat,{Role},{Role}ギア
+Screen/WBP_GadgetUnlockReveal_CRT/UnlockNote,WBP_GadgetUnlockReveal_CRT > Class Defaults > UnlockNote,,装備・試用が可能になりました。
+Screen/WBP_GadgetUnlockReveal_CRT/ConfirmFormat,WBP_GadgetUnlockReveal_CRT > Class Defaults > ConfirmFormat,{Key},{Key}  確認
+Layout/WBP_PlayerHUD_CRT/CaptureHoloPanelCaption,WBP_PlayerHUD_CRT > Designer > CaptureHoloPanelCaption,,現在収容数 / 目標数
+Layout/WBP_PlayerHUD_CRT/CaptureLabel,WBP_PlayerHUD_CRT > Designer > CaptureLabel,,捕獲数
+Layout/WBP_PlayerHUD_CRT/CaptureLabel_2,WBP_PlayerHUD_CRT > Designer > CaptureLabel_2,,/
+Layout/WBP_PlayerHUD_CRT/HPHoloPanelCaption,WBP_PlayerHUD_CRT > Designer > HPHoloPanelCaption,,VITAL STATUS
+Layout/WBP_PlayerHUD_CRT/HPLabel,WBP_PlayerHUD_CRT > Designer > HPLabel,,体力
+Layout/WBP_PlayerHUD_CRT/TextBlock_196,WBP_PlayerHUD_CRT > Designer > TextBlock_196,,/
+Layout/WBP_LobbyExitConfirmation_CRT/Guide,WBP_LobbyExitConfirmation_CRT > Designer > Guide,,選択して決定 / 戻る操作でキャンセル
+Layout/WBP_LobbyExitConfirmation_CRT/Heading,WBP_LobbyExitConfirmation_CRT > Designer > Heading,,Lobbyへ戻る
+Layout/WBP_LobbyExitConfirmation_CRT/NoLabel,WBP_LobbyExitConfirmation_CRT > Designer > NoLabel,,いいえ
+Layout/WBP_LobbyExitConfirmation_CRT/Question,WBP_LobbyExitConfirmation_CRT > Designer > Question,,Lobbyへ戻りますか？
+Layout/WBP_LobbyExitConfirmation_CRT/Warning,WBP_LobbyExitConfirmation_CRT > Designer > Warning,,ステージ挑戦中の進行は破棄されます。
+Layout/WBP_LobbyExitConfirmation_CRT/YesLabel,WBP_LobbyExitConfirmation_CRT > Designer > YesLabel,,はい
+Layout/WBP_LobbyHUD_CRT/LobbyLabel,WBP_LobbyHUD_CRT > Designer > LobbyLabel,,LOBBY  /  RE:BoarGetch
+Layout/WBP_LobbyHUD_CRT/ObjectiveHint,WBP_LobbyHUD_CRT > Designer > ObjectiveHint,,入口の選択ボックスへ進もう
+Layout/WBP_LobbyHUD_CRT/ObjectiveText,WBP_LobbyHUD_CRT > Designer > ObjectiveText,,中央のポータルへ向かう
+Screen/WBP_LobbyStageSelect_CRT/Locked,WBP_LobbyStageSelect_CRT > Class Defaults > Texts > Locked,,LOCKED
+Screen/WBP_LobbyStageSelect_CRT/Clear,WBP_LobbyStageSelect_CRT > Class Defaults > Texts > Clear,,CLEAR
+Screen/WBP_LobbyStageSelect_CRT/NotClear,WBP_LobbyStageSelect_CRT > Class Defaults > Texts > NotClear,,未クリア
+Screen/WBP_LobbyStageSelect_CRT/NoStage,WBP_LobbyStageSelect_CRT > Class Defaults > Texts > NoStage,,選択できるステージがありません
+Screen/WBP_LobbyStageSelect_CRT/NoLevel,WBP_LobbyStageSelect_CRT > Class Defaults > Texts > NoLevel,,出発先未登録
+Screen/WBP_LobbyStageSelect_CRT/Entry,WBP_LobbyStageSelect_CRT > Class Defaults > Texts > Entry,{0} {1},"{0}
+{1}"
+Screen/WBP_LobbyStageSelect_CRT/HiddenName,WBP_LobbyStageSelect_CRT > Class Defaults > Texts > HiddenName,,???
+Screen/WBP_LobbyStageSelect_CRT/Count,WBP_LobbyStageSelect_CRT > Class Defaults > Texts > Count,{0} {1},{0} / {1}
+Screen/WBP_LobbyStageSelect_CRT/Progress,WBP_LobbyStageSelect_CRT > Class Defaults > Texts > Progress,{0} {1} {2},"ギアチップ：{0} / {1}
+図鑑：{2}"
+Screen/WBP_LobbyStageSelect_CRT/NoIndividuals,WBP_LobbyStageSelect_CRT > Class Defaults > Texts > NoIndividuals,,個体データ未登録
+Screen/WBP_LobbyStageSelect_CRT/NoValue,WBP_LobbyStageSelect_CRT > Class Defaults > Texts > NoValue,,—
+Layout/WBP_LobbyStageSelect_CRT/BookLabel,WBP_LobbyStageSelect_CRT > Designer > BookLabel,,図鑑登録
+Layout/WBP_LobbyStageSelect_CRT/Button_CancelLabel,WBP_LobbyStageSelect_CRT > Designer > Button_CancelLabel,,戻る
+Layout/WBP_LobbyStageSelect_CRT/Button_StartLabel,WBP_LobbyStageSelect_CRT > Designer > Button_StartLabel,,入る
+Layout/WBP_LobbyStageSelect_CRT/CarouselCurrentEmpty,WBP_LobbyStageSelect_CRT > Designer > CarouselCurrentEmpty,,"PREVIEW
+素材未登録"
+Layout/WBP_LobbyStageSelect_CRT/CarouselCurrentLock,WBP_LobbyStageSelect_CRT > Designer > CarouselCurrentLock,,LOCKED
+Layout/WBP_LobbyStageSelect_CRT/CarouselNextEmpty,WBP_LobbyStageSelect_CRT > Designer > CarouselNextEmpty,,"PREVIEW
+素材未登録"
+Layout/WBP_LobbyStageSelect_CRT/CarouselNextLock,WBP_LobbyStageSelect_CRT > Designer > CarouselNextLock,,LOCKED
+Layout/WBP_LobbyStageSelect_CRT/CarouselPreviousEmpty,WBP_LobbyStageSelect_CRT > Designer > CarouselPreviousEmpty,,"PREVIEW
+素材未登録"
+Layout/WBP_LobbyStageSelect_CRT/CarouselPreviousLock,WBP_LobbyStageSelect_CRT > Designer > CarouselPreviousLock,,LOCKED
+Layout/WBP_LobbyStageSelect_CRT/CoinLabel,WBP_LobbyStageSelect_CRT > Designer > CoinLabel,,ギアチップ
+Layout/WBP_LobbyStageSelect_CRT/DescriptionSlash,WBP_LobbyStageSelect_CRT > Designer > DescriptionSlash,,/
+Layout/WBP_LobbyStageSelect_CRT/GuideEnterText,WBP_LobbyStageSelect_CRT > Designer > GuideEnterText,,で入る
+Layout/WBP_LobbyStageSelect_CRT/GuideEscText,WBP_LobbyStageSelect_CRT > Designer > GuideEscText,,で戻る
+Layout/WBP_LobbyStageSelect_CRT/TargetLabel,WBP_LobbyStageSelect_CRT > Designer > TargetLabel,,目標捕獲数
+Screen/WBP_Controls_CRT/Entries.IA_Move.Label,WBP_Controls_CRT > Class Defaults > Entries.IA_Move.Label,,移動
+Screen/WBP_Controls_CRT/Entries.IA_Move.Note,WBP_Controls_CRT > Class Defaults > Entries.IA_Move.Note,,
+Screen/WBP_Controls_CRT/Entries.IA_Look.Label,WBP_Controls_CRT > Class Defaults > Entries.IA_Look.Label,,カメラ
+Screen/WBP_Controls_CRT/Entries.IA_Look.Note,WBP_Controls_CRT > Class Defaults > Entries.IA_Look.Note,,
+Screen/WBP_Controls_CRT/Entries.IA_Jump.Label,WBP_Controls_CRT > Class Defaults > Entries.IA_Jump.Label,,ジャンプ／二段ジャンプ
+Screen/WBP_Controls_CRT/Entries.IA_Jump.Note,WBP_Controls_CRT > Class Defaults > Entries.IA_Jump.Note,,空中でもう一度押すと二段ジャンプ
+Screen/WBP_Controls_CRT/Entries.IA_Dash.Label,WBP_Controls_CRT > Class Defaults > Entries.IA_Dash.Label,,ダッシュ
+Screen/WBP_Controls_CRT/Entries.IA_Dash.Note,WBP_Controls_CRT > Class Defaults > Entries.IA_Dash.Note,,押している間
+Screen/WBP_Controls_CRT/Entries.IA_Gadget.Label,WBP_Controls_CRT > Class Defaults > Entries.IA_Gadget.Label,,ガジェットギアを使う
+Screen/WBP_Controls_CRT/Entries.IA_Gadget.Note,WBP_Controls_CRT > Class Defaults > Entries.IA_Gadget.Note,,装備中のガジェットギア
+Screen/WBP_Controls_CRT/Entries.IA_North.Label,WBP_Controls_CRT > Class Defaults > Entries.IA_North.Label,,装備スロットの切り替え
+Screen/WBP_Controls_CRT/Entries.IA_North.Note,WBP_Controls_CRT > Class Defaults > Entries.IA_North.Note,,押しながらスロット1〜4を選ぶ
+Screen/WBP_Controls_CRT/Entries.IA_Pause.Label,WBP_Controls_CRT > Class Defaults > Entries.IA_Pause.Label,,ポーズ
+Screen/WBP_Controls_CRT/Entries.IA_Pause.Note,WBP_Controls_CRT > Class Defaults > Entries.IA_Pause.Note,,
+Screen/WBP_Controls_CRT/Entries.IA_FacilityInteract.Label,WBP_Controls_CRT > Class Defaults > Entries.IA_FacilityInteract.Label,,インタラクト
+Screen/WBP_Controls_CRT/Entries.IA_FacilityInteract.Note,WBP_Controls_CRT > Class Defaults > Entries.IA_FacilityInteract.Note,,ロビー・研究所などの施設内のみ
+Layout/WBP_Controls_CRT/BackLabel,WBP_Controls_CRT > Designer > BackLabel,,戻る
+Layout/WBP_Controls_CRT/GadgetHeading,WBP_Controls_CRT > Designer > GadgetHeading,,GADGET
+Layout/WBP_Controls_CRT/GadgetSub,WBP_Controls_CRT > Designer > GadgetSub,,ガジェットギア
+Layout/WBP_Controls_CRT/GamepadTabLabel,WBP_Controls_CRT > Designer > GamepadTabLabel,,GAMEPAD
+Layout/WBP_Controls_CRT/KeyboardTabLabel,WBP_Controls_CRT > Designer > KeyboardTabLabel,,KEYBOARD / MOUSE
+Layout/WBP_Controls_CRT/ManualKind,WBP_Controls_CRT > Designer > ManualKind,,OPERATION MANUAL
+Layout/WBP_Controls_CRT/ManualLab,WBP_Controls_CRT > Designer > ManualLab,,LAB SUPPORT
+Layout/WBP_Controls_CRT/ManualReadOnly,WBP_Controls_CRT > Designer > ManualReadOnly,,閲覧専用：キーの割り当ては変更できません
+Layout/WBP_Controls_CRT/ManualTitle,WBP_Controls_CRT > Designer > ManualTitle,,操作マニュアル
+Layout/WBP_Controls_CRT/MovementHeading,WBP_Controls_CRT > Designer > MovementHeading,,MOVEMENT
+Layout/WBP_Controls_CRT/MovementSub,WBP_Controls_CRT > Designer > MovementSub,,移動
+Layout/WBP_Controls_CRT/SystemHeading,WBP_Controls_CRT > Designer > SystemHeading,,SYSTEM
+Layout/WBP_Controls_CRT/SystemSub,WBP_Controls_CRT > Designer > SystemSub,,システム
+Layout/WBP_PauseMenu_CRT/Caption,WBP_PauseMenu_CRT > Designer > Caption,,ゲームを一時停止しています
+Layout/WBP_PauseMenu_CRT/ExitNote,WBP_PauseMenu_CRT > Designer > ExitNote,,ロビーへ戻ると今回の挑戦を終了します
+Layout/WBP_PauseMenu_CRT/Heading,WBP_PauseMenu_CRT > Designer > Heading,,PAUSE
+Layout/WBP_PauseMenu_CRT/InputGuide,WBP_PauseMenu_CRT > Designer > InputGuide,,P / メニューボタンで再開
+Layout/WBP_PauseMenu_CRT/LoadoutLabel,WBP_PauseMenu_CRT > Designer > LoadoutLabel,,ガジェットギア装備
+Layout/WBP_PauseMenu_CRT/LobbyLabel,WBP_PauseMenu_CRT > Designer > LobbyLabel,,ロビーへ戻る
+Layout/WBP_PauseMenu_CRT/ResumeLabel,WBP_PauseMenu_CRT > Designer > ResumeLabel,,ゲームに戻る
+Layout/WBP_PauseMenu_CRT/SettingsLabel,WBP_PauseMenu_CRT > Designer > SettingsLabel,,設定
+Screen/WBP_Settings_CRT/NoValueText,WBP_Settings_CRT > Class Defaults > NoValueText,,—
+Layout/WBP_Settings_CRT/BackLabel,WBP_Settings_CRT > Designer > BackLabel,,戻る
+Layout/WBP_Settings_CRT/BGMLabel,WBP_Settings_CRT > Designer > BGMLabel,,BGM
+Layout/WBP_Settings_CRT/Caption,WBP_Settings_CRT > Designer > Caption,,SYSTEM SETTINGS / AUDIO
+Layout/WBP_Settings_CRT/ControlsHint,WBP_Settings_CRT > Designer > ControlsHint,,MANUAL ▸
+Layout/WBP_Settings_CRT/ControlsLabel,WBP_Settings_CRT > Designer > ControlsLabel,,操作一覧
+Layout/WBP_Settings_CRT/EncyclopediaLabel,WBP_Settings_CRT > Designer > EncyclopediaLabel,,イノシシ図鑑
+Layout/WBP_Settings_CRT/Guide,WBP_Settings_CRT > Designer > Guide,,上下で選択 / 左右で音量 / 決定で切り替え
+Layout/WBP_Settings_CRT/Heading,WBP_Settings_CRT > Designer > Heading,,設定
+Layout/WBP_Settings_CRT/SELabel,WBP_Settings_CRT > Designer > SELabel,,SE
+Layout/WBP_Settings_CRT/TutorialLabel,WBP_Settings_CRT > Designer > TutorialLabel,,チュートリアル
+Layout/WBP_Settings_CRT/TutorialNote,WBP_Settings_CRT > Designer > TutorialNote,,操作やゲーム進行に関する案内を表示します。
+Layout/WBP_Settings_CRT/TutorialOffText,WBP_Settings_CRT > Designer > TutorialOffText,,OFF
+Layout/WBP_Settings_CRT/TutorialOnText,WBP_Settings_CRT > Designer > TutorialOnText,,ON
+Layout/WBP_GameOver_CRT/LobbyLabel,WBP_GameOver_CRT > Designer > LobbyLabel,,ロビーへ戻る
+Layout/WBP_GameOver_CRT/RetryLabel,WBP_GameOver_CRT > Designer > RetryLabel,,リトライ
+Layout/WBP_GameOverEffect/SubLabelText,WBP_GameOverEffect > Designer > SubLabelText,,GADGET LINK // OFFLINE
+Layout/WBP_GameOverEffect/WarningLabelText,WBP_GameOverEffect > Designer > WarningLabelText,,▲ VITAL SIGNAL LOST
+Screen/WBP_Result_CRT/SaveFailedText,WBP_Result_CRT > Class Defaults > SaveFailedText,,"進行を保存できませんでした
+○ / Enter：再試行　　× / Esc：保存せず戻る"
+Screen/WBP_Result_CRT/SaveRetryFailedText,WBP_Result_CRT > Class Defaults > SaveRetryFailedText,,"再試行しましたが保存できませんでした
+○ / Enter：再試行　　× / Esc：保存せず戻る"
+Screen/WBP_Result_CRT/DiscardConfirmText,WBP_Result_CRT > Class Defaults > DiscardConfirmText,,"今回の記録は失われます。よろしいですか？
+○ / Enter：保存せず戻る　　× / Esc：やめる"
+Screen/WBP_Result_CRT/CaptureLineFormat,WBP_Result_CRT > Class Defaults > CaptureLineFormat,{Captured} {Target},ボア捕獲数 {Captured} / {Target}
+Screen/WBP_Result_CRT/CoinLineFormat,WBP_Result_CRT > Class Defaults > CoinLineFormat,{Coins},ギアチップ +{Coins}
+Screen/WBP_Result_CRT/BoarCardNumberFormat,WBP_Result_CRT > Class Defaults > BoarCardNumberFormat,{Number},No.{Number}
+Screen/WBP_Result_CRT/NewBoarEntryFormat,WBP_Result_CRT > Class Defaults > NewBoarEntryFormat,{Name},NEW  {Name}
+Screen/WBP_Result_CRT/NewBoarListEmptyText,WBP_Result_CRT > Class Defaults > NewBoarListEmptyText,,今回の新規登録はありません
+Screen/WBP_Result_CRT/ClearTimeFormat,WBP_Result_CRT > Class Defaults > ClearTimeFormat,{Hundredths} {Minutes} {Seconds},{Minutes}:{Seconds}.{Hundredths}
+Layout/WBP_Result_CRT/CaptureRowLabel,WBP_Result_CRT > Designer > CaptureRowLabel,,収容数
+Layout/WBP_Result_CRT/ClearTimeRowLabel,WBP_Result_CRT > Designer > ClearTimeRowLabel,,クリアタイム
+Layout/WBP_Result_CRT/CoinPlus,WBP_Result_CRT > Designer > CoinPlus,,+
+Layout/WBP_Result_CRT/CoinRowLabel,WBP_Result_CRT > Designer > CoinRowLabel,,ギアチップ
+Layout/WBP_Result_CRT/KeyboardGuideClick,WBP_Result_CRT > Designer > KeyboardGuideClick,,クリック
+Layout/WBP_Result_CRT/KeyboardGuideSlash,WBP_Result_CRT > Designer > KeyboardGuideSlash,,/
+Layout/WBP_Result_CRT/KeyboardGuideText,WBP_Result_CRT > Designer > KeyboardGuideText,,ロビーへ戻る
+Layout/WBP_Result_CRT/NewBoarCountPrefix,WBP_Result_CRT > Designer > NewBoarCountPrefix,,図鑑に
+Layout/WBP_Result_CRT/NewBoarCountSuffix,WBP_Result_CRT > Designer > NewBoarCountSuffix,,件登録
+Layout/WBP_Result_CRT/NewBoarHeadingText,WBP_Result_CRT > Designer > NewBoarHeadingText,,新規登録ボア
+Layout/WBP_Result_CRT/PadGuideText,WBP_Result_CRT > Designer > PadGuideText,,ロビーへ戻る
+Layout/WBP_Result_CRT/ResultsHeadingText,WBP_Result_CRT > Designer > ResultsHeadingText,,捕獲結果
+Layout/WBP_Result_CRT/Text_Slash,WBP_Result_CRT > Designer > Text_Slash,,/
+Screen/WBP_ResultBoarCard_CRT/EmptyNumberText,WBP_ResultBoarCard_CRT > Class Defaults > EmptyNumberText,,No.---
+Screen/WBP_ResultBoarCard_CRT/EmptyNameText,WBP_ResultBoarCard_CRT > Class Defaults > EmptyNameText,,---
+Screen/WBP_ResultBoarCard_CRT/EmptySubText,WBP_ResultBoarCard_CRT > Class Defaults > EmptySubText,,未登録スロット
+Screen/WBP_StageIntroductionTitle/TargetFormat,WBP_StageIntroductionTitle > Class Defaults > TargetFormat,{Count},捕獲目標  {Count} 頭
+Layout/WBP_SaveResetConfirm/Guide,WBP_SaveResetConfirm > Designer > Guide,,選択して決定 / 戻る操作でキャンセル
+Layout/WBP_SaveResetConfirm/Heading,WBP_SaveResetConfirm > Designer > Heading,,本当にセーブデータを削除しますか？
+Layout/WBP_SaveResetConfirm/NoLabel,WBP_SaveResetConfirm > Designer > NoLabel,,キャンセル
+Layout/WBP_SaveResetConfirm/Warning,WBP_SaveResetConfirm > Designer > Warning,,削除したデータは元に戻せません。
+Layout/WBP_SaveResetConfirm/YesLabel,WBP_SaveResetConfirm > Designer > YesLabel,,削除する
+Layout/WBP_SaveResetFailed/Guide,WBP_SaveResetFailed > Designer > Guide,,選択して決定 / 戻る操作で閉じる
+Layout/WBP_SaveResetFailed/Heading,WBP_SaveResetFailed > Designer > Heading,,セーブデータを削除できませんでした
+Layout/WBP_SaveResetFailed/NoLabel,WBP_SaveResetFailed > Designer > NoLabel,,OK
+Layout/WBP_SaveResetFailed/Warning,WBP_SaveResetFailed > Designer > Warning,,データは変更されていません。
+Layout/WBP_SaveResetSucceeded/Guide,WBP_SaveResetSucceeded > Designer > Guide,,選択して決定 / 戻る操作で閉じる
+Layout/WBP_SaveResetSucceeded/Heading,WBP_SaveResetSucceeded > Designer > Heading,,セーブデータを削除しました
+Layout/WBP_SaveResetSucceeded/NoLabel,WBP_SaveResetSucceeded > Designer > NoLabel,,OK
+Layout/WBP_SaveResetSucceeded/Warning,WBP_SaveResetSucceeded > Designer > Warning,,初めて遊ぶときの状態に戻りました。
+Layout/WBP_Title/PressStartCRTText,WBP_Title > Designer > PressStartCRTText,,PRESS START
+Layout/WBP_Title/PressStartLabel,WBP_Title > Designer > PressStartLabel,,PRESS START
+Screen/WBP_TitleOptions/NoValueText,WBP_TitleOptions > Class Defaults > NoValueText,,—
+Layout/WBP_TitleOptions/BGMLabel,WBP_TitleOptions > Designer > BGMLabel,,BGM
+Layout/WBP_TitleOptions/BGMPercent,WBP_TitleOptions > Designer > BGMPercent,,%
+Layout/WBP_TitleOptions/ControlsHint,WBP_TitleOptions > Designer > ControlsHint,,MANUAL ▸
+Layout/WBP_TitleOptions/ControlsLabel,WBP_TitleOptions > Designer > ControlsLabel,,操作一覧
+Layout/WBP_TitleOptions/ResetLabel,WBP_TitleOptions > Designer > ResetLabel,,セーブリセット
+Layout/WBP_TitleOptions/SELabel,WBP_TitleOptions > Designer > SELabel,,SE
+Layout/WBP_TitleOptions/SEPercent,WBP_TitleOptions > Designer > SEPercent,,%
+Layout/WBP_TitleOptions/TutorialLabel,WBP_TitleOptions > Designer > TutorialLabel,,チュートリアル
+Layout/WBP_TitleOptions/TutorialNote,WBP_TitleOptions > Designer > TutorialNote,,操作やゲーム進行に関する案内を表示します。
+Layout/WBP_TitleOptions/TutorialOffText,WBP_TitleOptions > Designer > TutorialOffText,,OFF
+Layout/WBP_TitleOptions/TutorialOnText,WBP_TitleOptions > Designer > TutorialOnText,,ON
+Screen/WBP_Tutorial_CRT/CommunicationHeader,WBP_Tutorial_CRT > Class Defaults > CommunicationHeader,,LAB SUPPORT
+Screen/WBP_Tutorial_CRT/ConfirmActionText,WBP_Tutorial_CRT > Class Defaults > ConfirmActionText,,閉じる
+Screen/WBP_Tutorial_CRT/MouseConfirmActionText,WBP_Tutorial_CRT > Class Defaults > MouseConfirmActionText,,クリックで閉じる
+Layout/WBP_Tutorial_CRT/CommStatusText,WBP_Tutorial_CRT > Designer > CommStatusText,,LINK
+Layout/WBP_Tutorial_CRT/GuideTagText,WBP_Tutorial_CRT > Designer > GuideTagText,,CONTROL
+Screen/BP_GM_GadgetTest_Radar/CompletedHeader,BP_GM_GadgetTest_Radar > Class Defaults > CompletedHeader,,TEST COMPLETE
+Screen/BP_GM_GadgetTest_Radar/CompletedMessage,BP_GM_GadgetTest_Radar > Class Defaults > CompletedMessage,,"ボアレーダーの試用完了！
+ポータルからガジェットラボへ戻ろう。"
+Screen/BP_StageEntrance_Stage01_Redesign/UnreadableSaveBackedUpText,BP_StageEntrance_Stage01_Redesign > Class Defaults > UnreadableSaveBackedUpText,{0},読み込めないセーブデータを「{0}」として退避し、新しい記録で始めます。
+Screen/BP_StageEntrance_Stage01_Redesign/SaveFailedText,BP_StageEntrance_Stage01_Redesign > Class Defaults > SaveFailedText,,保存に失敗しました。出発を選んで再試行してください。
+Screen/BP_StageEntrance_Stage01_Redesign/UnreadableSaveLockedText,BP_StageEntrance_Stage01_Redesign > Class Defaults > UnreadableSaveLockedText,,セーブデータを読み込めず退避もできないため、記録を守るために出発を止めています。
+Screen/BP_StageEntrance_Stage01_Redesign/NoProgressText,BP_StageEntrance_Stage01_Redesign > Class Defaults > NoProgressText,,進行データを取得できません。

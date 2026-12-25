@@ -9,6 +9,7 @@
 #include "DataSync/BoarTuningCsv.h"
 #include "DataSync/BoarUITextValidation.h"
 #include "Engine/Blueprint.h"
+#include "Engine/BlueprintGeneratedClass.h"
 #include "InputAction.h"
 #include "Internationalization/TextPackageNamespaceUtil.h"
 #include "Misc/PackageName.h"
@@ -17,6 +18,7 @@
 #include "UObject/Package.h"
 #include "UObject/TextProperty.h"
 #include "UObject/UnrealType.h"
+#include "UObject/UObjectHash.h"
 #include "WidgetBlueprint.h"
 
 namespace
@@ -410,6 +412,32 @@ namespace
 		return Slots;
 	}
 
+	// 開いているレベルに置かれたActorなど、作成済みのものにも反映する。残すと、レベルを保存したときに古い文章が個別の設定として残る。
+	void UpdateInstances(UObject& Defaults, const FText& Slot, const FText& NewText)
+	{
+		const int64 Offset = reinterpret_cast<const uint8*>(&Slot) - reinterpret_cast<const uint8*>(&Defaults);
+
+		// 配列の要素は別のメモリにあるため、位置からは求められない。
+		if (Offset < 0 || Offset >= Defaults.GetClass()->GetPropertiesSize())
+			return;
+
+		TArray<UObject*> Instances;
+		Defaults.GetArchetypeInstances(Instances);
+
+		for (UObject* Instance : Instances)
+		{
+			FText& Text = *reinterpret_cast<FText*>(reinterpret_cast<uint8*>(Instance) + Offset);
+
+			// 個別に変えてある文章は残す。
+			if (!Text.EqualTo(Slot))
+				continue;
+
+			// Class Defaultsと同じ値に戻るだけなので、レベルを未保存の状態にしない。
+			Instance->Modify(false);
+			Text = NewText;
+		}
+	}
+
 	bool IsListed(TConstArrayView<const TCHAR*> Paths, const FString& Path)
 	{
 		return Paths.ContainsByPredicate([&Path](const TCHAR* Listed) { return Path == Listed; });
@@ -602,8 +630,28 @@ void BoarUITextAsset::WriteTexts(UObject& Asset, const TMap<FString, FText>& Tex
 				Target.Key->Modify();
 			}
 
+			if (Target.Key->HasAnyFlags(RF_ClassDefaultObject))
+				UpdateInstances(*Target.Key, *Target.Value, *Text);
+
 			*Target.Value = *Text;
 		}
+	}
+
+	const UBlueprint* Blueprint = Cast<UBlueprint>(&Asset);
+
+	if (!Blueprint || !Blueprint->GeneratedClass)
+		return;
+
+	// 画面を作るときは、C++の既定値と違うと記録された変数だけがコピーされる。記録を作り直さないと、
+	// 既定値から初めて変えた文章は、Editorを開き直すまでゲームに出ない。
+	TArray<UClass*> Classes;
+	GetDerivedClasses(Blueprint->GeneratedClass, Classes);
+	Classes.Add(Blueprint->GeneratedClass);
+
+	for (UClass* Class : Classes)
+	{
+		if (UBlueprintGeneratedClass* GeneratedClass = Cast<UBlueprintGeneratedClass>(Class))
+			GeneratedClass->UpdateCustomPropertyListForPostConstruction();
 	}
 }
 
