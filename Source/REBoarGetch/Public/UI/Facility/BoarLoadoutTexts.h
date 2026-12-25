@@ -88,6 +88,30 @@ struct REBOARGETCH_API FBoarLoadoutTexts
 	UPROPERTY(EditAnywhere, Category = "List", meta = (MultiLine = "true"))
 	FText InfoBodyTest = NSLOCTEXT("BoarLoadoutPresenter", "InfoBodyTest", "{0}\n\nTest対象は装備とは別の設定です。選んだ後、Test Portalへ入ると試用できます。");
 
+	/** 試用タブで、左列に試用プレビューを出しているときの見出し。 */
+	UPROPERTY(EditAnywhere, Category = "List")
+	FText InfoTitlePreview = NSLOCTEXT("BoarLoadoutPresenter", "InfoTitlePreview", "試用プレビュー");
+
+	/** 試用プレビューの下に出す1行の案内。 */
+	UPROPERTY(EditAnywhere, Category = "List")
+	FText PreviewCaption = NSLOCTEXT("BoarLoadoutPresenter", "PreviewCaption", "決定してTest Portalへ入ると試用できます");
+
+	/** 解放タブで、左列にガジェットの映像を出しているときの見出し。 */
+	UPROPERTY(EditAnywhere, Category = "List")
+	FText InfoTitleUnlockPreview = NSLOCTEXT("BoarLoadoutPresenter", "InfoTitleUnlockPreview", "ガジェットの実演");
+
+	/** 解放するまで、映像の代わりに出す砂嵐の上の文字。 */
+	UPROPERTY(EditAnywhere, Category = "List")
+	FText PreviewNoSignal = NSLOCTEXT("BoarLoadoutPresenter", "PreviewNoSignal", "NO SIGNAL");
+
+	/** 解放タブの映像の下に出す枚数（未解放）。{0}=累計ギアチップ、{1}=必要枚数。 */
+	UPROPERTY(EditAnywhere, Category = "List")
+	FText UnlockPreviewCaption = NSLOCTEXT("BoarLoadoutPresenter", "UnlockPreviewCaption", "ギアチップ  所持 {0} ／ 必要 {1} 枚");
+
+	/** 解放タブの映像の下に出す枚数（解放済み）。{0}=累計ギアチップ。 */
+	UPROPERTY(EditAnywhere, Category = "List")
+	FText UnlockPreviewCaptionDone = NSLOCTEXT("BoarLoadoutPresenter", "UnlockPreviewCaptionDone", "所持ギアチップ {0} 枚");
+
 	/** Test対象を選んでいないときに、名前の代わりに出す文。 */
 	UPROPERTY(EditAnywhere, Category = "List")
 	FText NoTestTarget = NSLOCTEXT("BoarLoadoutPresenter", "NoTestTarget", "未選択");

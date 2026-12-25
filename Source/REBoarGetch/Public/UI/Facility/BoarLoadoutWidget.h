@@ -6,6 +6,7 @@
 
 class UBoarLoadoutEntry;
 class UBoarLoadoutPresenter;
+class UBoarGadgetPreviewImage;
 struct FBoarLoadoutEntryViewData;
 enum class EBoarLabMode : uint8;
 class UPanelWidget;
@@ -159,6 +160,18 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Bindings")
 	FName InfoBodyWidgetName = TEXT("Text_InfoBody");
 
+	/** WBPで試用プレビュー（UBoarGadgetPreviewImage）を探すWidget名。無ければ左列は従来の本文だけにします。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Bindings")
+	FName PreviewImageWidgetName = TEXT("Image_GadgetPreview");
+
+	/** WBPで試用プレビューの下の案内を探すWidget名。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Bindings")
+	FName PreviewCaptionWidgetName = TEXT("Text_PreviewCaption");
+
+	/** WBPで砂嵐の上の文字（NO SIGNAL）を探すWidget名。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Bindings")
+	FName PreviewNoSignalWidgetName = TEXT("Text_PreviewNoSignal");
+
 	/** WBPで候補一覧の見出しを探すWidget名。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Bindings")
 	FName CandidatesCaptionWidgetName = TEXT("CandidatesCaption");
@@ -197,6 +210,9 @@ private:
 
 	/** タブの印・左列（装備枠か情報か）・見出し・操作ガイドを今のタブに合わせます。 */
 	void RefreshTabView();
+
+	/** 左列の見出しと本文を、試用プレビューの有無と今のタブに合わせます。 */
+	void RefreshInfoArea();
 
 	/** 操作ガイドとタブのキー表記を、最後に使った入力機器に合わせて作り直します。 */
 	void RefreshInputLabels();
@@ -296,6 +312,26 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> InfoBody;
+
+	/** 試用タブで実演を流す欄。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UBoarGadgetPreviewImage> PreviewImage;
+
+	/** 試用プレビューの下の案内。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> PreviewCaption;
+
+	/** 砂嵐の上の文字。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> PreviewNoSignal;
+
+	/** 左列に試用プレビューを出しているか。 */
+	bool bPreviewShown = false;
+	/** プレビューの欄に、映像の代わりに砂嵐を出しているか。 */
+	bool bPreviewNoSignal = false;
+	/** プレビュー中の見出しと、映像の下の1行（表示データの値）。 */
+	FText PreviewTitleText;
+	FText PreviewCaptionText;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> CandidatesCaption;

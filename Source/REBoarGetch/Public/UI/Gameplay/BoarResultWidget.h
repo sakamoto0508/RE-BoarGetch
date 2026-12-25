@@ -101,17 +101,18 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "REBoarGetch|Result Save", meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Text_SaveWarning;
 
+	// 保存失敗の3つの文では、{Confirm}・{Back}が使用中の入力機器の決定・戻るの表記（Enter / Esc、○ / ×）に置き換わります。
 	/** クリア結果を保存できなかったときの警告文言。 */
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Result Save", meta = (MultiLine = "true"))
-	FText SaveFailedText = NSLOCTEXT("Result", "SaveFailed", "進行を保存できませんでした\n○ / Enter：再試行　　× / Esc：保存せず戻る");
+	FText SaveFailedText = NSLOCTEXT("Result", "SaveFailed", "進行を保存できませんでした\n{Confirm}：再試行　　{Back}：保存せず戻る");
 
 	/** 再試行でも保存できなかったときの警告文言。 */
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Result Save", meta = (MultiLine = "true"))
-	FText SaveRetryFailedText = NSLOCTEXT("Result", "SaveRetryFailed", "再試行しましたが保存できませんでした\n○ / Enter：再試行　　× / Esc：保存せず戻る");
+	FText SaveRetryFailedText = NSLOCTEXT("Result", "SaveRetryFailed", "再試行しましたが保存できませんでした\n{Confirm}：再試行　　{Back}：保存せず戻る");
 
 	/** 保存されていない結果を破棄する前に表示する確認文言。 */
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Result Save", meta = (MultiLine = "true"))
-	FText DiscardConfirmText = NSLOCTEXT("Result", "DiscardConfirm", "今回の記録は失われます。よろしいですか？\n○ / Enter：保存せず戻る　　× / Esc：やめる");
+	FText DiscardConfirmText = NSLOCTEXT("Result", "DiscardConfirm", "今回の記録は失われます。よろしいですか？\n{Confirm}：保存せず戻る　　{Back}：やめる");
 
 	/** 保存失敗中は隠すWidget名（「任意の入力で戻る」の案内）。保存できたら元に戻します。 */
 	UPROPERTY(EditDefaultsOnly, Category = "REBoarGetch|Result Save")
@@ -262,6 +263,8 @@ private:
 	/** 保存失敗中のキー入力を決定・取消へ振り分けます。どちらでもないキーは無視（消費）します。 */
 	FReply HandleSaveFailureKey(const FKey& Key);
 	void UpdateSaveWarning();
+	/** 警告の文面を、今の状態と使用中の入力機器の表記で作り直します。 */
+	void RefreshSaveWarningText();
 	/** クリア結果が未保存で警告の表示が必要か。 */
 	bool bSaveFailed = false;
 	/** 未保存の結果を破棄してよいか確認中か。 */

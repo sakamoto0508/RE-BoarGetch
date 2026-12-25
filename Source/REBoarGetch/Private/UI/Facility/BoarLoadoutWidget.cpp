@@ -5,6 +5,7 @@
 #include "UI/Common/BoarUIInput.h"
 #include "UI/Facility/BoarLoadoutEntry.h"
 #include "UI/Facility/BoarGadgetPortraitImage.h"
+#include "UI/Facility/BoarGadgetPreviewImage.h"
 #include "UI/Facility/BoarGadgetUnlockRevealWidget.h"
 #include "UI/Common/BoarUILayers.h"
 #include "Engine/World.h"
@@ -71,6 +72,9 @@ void UBoarLoadoutWidget::NativeConstruct()
 	InfoArea = Find(InfoAreaWidgetName);
 	InfoTitle = Cast<UTextBlock>(Find(InfoTitleWidgetName));
 	InfoBody = Cast<UTextBlock>(Find(InfoBodyWidgetName));
+	PreviewImage = Cast<UBoarGadgetPreviewImage>(Find(PreviewImageWidgetName));
+	PreviewCaption = Cast<UTextBlock>(Find(PreviewCaptionWidgetName));
+	PreviewNoSignal = Cast<UTextBlock>(Find(PreviewNoSignalWidgetName));
 	CandidatesCaption = Cast<UTextBlock>(Find(CandidatesCaptionWidgetName));
 	DetailName = Cast<UTextBlock>(Find(DetailNameWidgetName));
 	DetailRole = Cast<UTextBlock>(Find(DetailRoleWidgetName));
@@ -439,16 +443,32 @@ void UBoarLoadoutWidget::RefreshTabView()
 	// 左列：装備タブは装備枠、解放・試用タブは累計ギアチップ・現在のTest対象の情報。
 	SetCollapsed(SlotsArea, Mode != EBoarLabMode::Equip);
 	SetCollapsed(InfoArea, Mode == EBoarLabMode::Equip);
-	if (InfoTitle)
-		InfoTitle->SetText(Presenter->GetInfoTitle());
-	if (InfoBody)
-		InfoBody->SetText(Presenter->GetInfoBody());
+	RefreshInfoArea();
 	if (CandidatesCaption)
 		CandidatesCaption->SetText(Presenter->GetCandidatesCaption());
 	if (Heading)
 		Heading->SetText(Presenter->IsLabContext()
 				? Texts.HeadingLab
 				: Texts.HeadingPause);
+}
+
+void UBoarLoadoutWidget::RefreshInfoArea()
+{
+	if (!Presenter)
+		return;
+
+	SetCollapsed(PreviewImage, !bPreviewShown);
+	SetCollapsed(PreviewCaption, !bPreviewShown);
+	SetCollapsed(PreviewNoSignal, !bPreviewShown || !bPreviewNoSignal);
+	SetCollapsed(InfoBody, bPreviewShown);
+	if (InfoTitle)
+		InfoTitle->SetText(bPreviewShown ? PreviewTitleText : Presenter->GetInfoTitle());
+	if (InfoBody)
+		InfoBody->SetText(Presenter->GetInfoBody());
+	if (PreviewCaption)
+		PreviewCaption->SetText(PreviewCaptionText);
+	if (PreviewNoSignal)
+		PreviewNoSignal->SetText(Texts.PreviewNoSignal);
 }
 
 void UBoarLoadoutWidget::RefreshInputLabels()
@@ -613,6 +633,14 @@ void UBoarLoadoutWidget::ShowDetails(const FBoarLoadoutEntryViewData& Data)
 	// 詳細の切り替えを、情報パネルを横切る光で見せる。表示内容はPresenterの値のまま。
 	UBoarCRTFeedbackLibrary::PlayCRTFeedback(this, CRTFeedbackTags::Select);
 
+	// 解放・試用タブでは、カーソルを合わせたガジェットの実演を左列に流す（決定する前に見比べられるように）。
+	PreviewTitleText = Data.PreviewTitle;
+	PreviewCaptionText = Data.PreviewCaption;
+	bPreviewNoSignal = Data.bPreviewNoSignal;
+	bPreviewShown = Data.bShowPreview && PreviewImage
+		&& (bPreviewNoSignal ? PreviewImage->ShowNoSignal() : PreviewImage->ShowPreview(Data.PreviewClip, Data.Portrait));
+	RefreshInfoArea();
+
 	if (DetailName)
 		DetailName->SetText(Data.Name);
 
@@ -622,6 +650,8 @@ void UBoarLoadoutWidget::ShowDetails(const FBoarLoadoutEntryViewData& Data)
 	if (DetailState)
 	{
 		DetailState->SetText(Data.State);
+		// 文が無い項目では行ごと畳み、説明を名前のすぐ下へ詰める。
+		SetCollapsed(DetailState, Data.State.IsEmpty());
 		DetailState->SetColorAndOpacity(FSlateColor(Data.UnlockState == EBoarGadgetUnlockState::Unlockable
 				? StateUnlockableColor
 				: Data.UnlockState == EBoarGadgetUnlockState::Locked

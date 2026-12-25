@@ -103,7 +103,7 @@ Gadget/BoarRadar/Description,DA_Gadget_BoarRadar > Description,,ボタンを押�
 Gadget/BoarRadar/TeaserText,DA_Gadget_BoarRadar > TeaserText,,周囲の探索を補助するギア
 Screen/WBP_ArchiveDisplaySelection_CRT/EmptySlotText,WBP_ArchiveDisplaySelection_CRT > Class Defaults > EmptySlotText,,EMPTY
 Screen/WBP_ArchiveDisplaySelection_CRT/SlotBadgeFormat,WBP_ArchiveDisplaySelection_CRT > Class Defaults > SlotBadgeFormat,{0},展示{0}
-Screen/WBP_ArchiveDisplaySelection_CRT/DisplayBadgeFormat,WBP_ArchiveDisplaySelection_CRT > Class Defaults > DisplayBadgeFormat,{0},DISPLAY {0}
+Screen/WBP_ArchiveDisplaySelection_CRT/DisplayBadgeFormat,WBP_ArchiveDisplaySelection_CRT > Class Defaults > DisplayBadgeFormat,{0},展示{0}
 Screen/WBP_ArchiveDisplaySelection_CRT/ChoosePromptText,WBP_ArchiveDisplaySelection_CRT > Class Defaults > ChoosePromptText,,ボアを選び、展示に設定してください。
 Screen/WBP_ArchiveDisplaySelection_CRT/NoCandidatesText,WBP_ArchiveDisplaySelection_CRT > Class Defaults > NoCandidatesText,,捕獲済みのボアがいません
 Screen/WBP_ArchiveDisplaySelection_CRT/SelectPromptText,WBP_ArchiveDisplaySelection_CRT > Class Defaults > SelectPromptText,,ボアを選択してください
@@ -117,17 +117,15 @@ Screen/WBP_ArchiveDisplaySelection_CRT/DetailMissingFormat,WBP_ArchiveDisplaySel
 Screen/WBP_ArchiveDisplaySelection_CRT/AlreadyDisplayedText,WBP_ArchiveDisplaySelection_CRT > Class Defaults > AlreadyDisplayedText,,この枠には選択中のボアが展示されています。
 Screen/WBP_ArchiveDisplaySelection_CRT/SavedText,WBP_ArchiveDisplaySelection_CRT > Class Defaults > SavedText,,展示を更新・保存しました。
 Screen/WBP_ArchiveDisplaySelection_CRT/SaveFailedText,WBP_ArchiveDisplaySelection_CRT > Class Defaults > SaveFailedText,,保存できませんでした。展示は変更されていません。
-Layout/WBP_ArchiveDisplaySelection_CRT/BackButtonLabel,WBP_ArchiveDisplaySelection_CRT > Designer > BackButtonLabel,,戻る  [Esc / South]
-Layout/WBP_ArchiveDisplaySelection_CRT/CandidatesHeader,WBP_ArchiveDisplaySelection_CRT > Designer > CandidatesHeader,,CAPTURED BOARS  /  捕獲済み
-Layout/WBP_ArchiveDisplaySelection_CRT/InputGuide,WBP_ArchiveDisplaySelection_CRT > Designer > InputGuide,,枠切替  1 / 2 / 3・L1 / R1     一覧移動  矢印 / WASD・D-Pad / Stick
-Layout/WBP_ArchiveDisplaySelection_CRT/Notice,WBP_ArchiveDisplaySelection_CRT > Designer > Notice,,別の枠に展示中のボアを選ぶと入れ替わります。
-Layout/WBP_ArchiveDisplaySelection_CRT/RemoveButtonLabel,WBP_ArchiveDisplaySelection_CRT > Designer > RemoveButtonLabel,,外す  [Delete / West]
-Layout/WBP_ArchiveDisplaySelection_CRT/SetButtonLabel,WBP_ArchiveDisplaySelection_CRT > Designer > SetButtonLabel,,展示に設定  [E / East]
-Layout/WBP_ArchiveDisplaySelection_CRT/SlotsHeader,WBP_ArchiveDisplaySelection_CRT > Designer > SlotsHeader,,DISPLAY SLOTS  /  展示枠
-Layout/WBP_ArchiveDisplaySelection_CRT/Steps,WBP_ArchiveDisplaySelection_CRT > Designer > Steps,,"1  展示枠を選ぶ
-2  捕獲済みボアを選ぶ
-3  展示に設定"
+Layout/WBP_ArchiveDisplaySelection_CRT/BackButtonLabel,WBP_ArchiveDisplaySelection_CRT > Designer > BackButtonLabel,,戻る
+Layout/WBP_ArchiveDisplaySelection_CRT/CandidatesHeader,WBP_ArchiveDisplaySelection_CRT > Designer > CandidatesHeader,,捕獲済みボア
+Layout/WBP_ArchiveDisplaySelection_CRT/InputGuide,WBP_ArchiveDisplaySelection_CRT > Designer > InputGuide,,1 / 2 / 3  枠切替      矢印 / WASD  選択      E  展示に設定      Delete  外す      Esc  戻る
+Layout/WBP_ArchiveDisplaySelection_CRT/InputGuidePad,WBP_ArchiveDisplaySelection_CRT > Designer > InputGuidePad,,L1 / R1  枠切替      方向キー  選択      ○  展示に設定      □  外す      ×  戻る
+Layout/WBP_ArchiveDisplaySelection_CRT/RemoveButtonLabel,WBP_ArchiveDisplaySelection_CRT > Designer > RemoveButtonLabel,,外す
+Layout/WBP_ArchiveDisplaySelection_CRT/SetButtonLabel,WBP_ArchiveDisplaySelection_CRT > Designer > SetButtonLabel,,展示に設定
+Layout/WBP_ArchiveDisplaySelection_CRT/SlotsHeader,WBP_ArchiveDisplaySelection_CRT > Designer > SlotsHeader,,展示枠
 Layout/WBP_ArchiveDisplaySelection_CRT/Subtitle,WBP_ArchiveDisplaySelection_CRT > Designer > Subtitle,,アーカイブに展示するボアを選択してください
+Layout/WBP_ArchiveDisplaySelection_CRT/TerminalCaption,WBP_ArchiveDisplaySelection_CRT > Designer > TerminalCaption,,ARCHIVE DISPLAY TERMINAL
 Layout/WBP_ArchiveDisplaySelection_CRT/Title,WBP_ArchiveDisplaySelection_CRT > Designer > Title,,展示ボア選択
 Screen/WBP_BoarEncyclopedia_CRT/RowFormat,WBP_BoarEncyclopedia_CRT > Class Defaults > RowFormat,{0} {1},{0}  /  {1}
 Screen/WBP_BoarEncyclopedia_CRT/EmptyListText,WBP_BoarEncyclopedia_CRT > Class Defaults > EmptyListText,,図鑑データはまだ登録されていません
@@ -166,18 +164,20 @@ Screen/WBP_GadgetLoadout_CRT/LabModeUnlock,WBP_GadgetLoadout_CRT > Class Default
 Screen/WBP_GadgetLoadout_CRT/LabModeTest,WBP_GadgetLoadout_CRT > Class Defaults > Texts > LabModeTest,,テスト
 Screen/WBP_GadgetLoadout_CRT/LabStatusEquip,WBP_GadgetLoadout_CRT > Class Defaults > Texts > LabStatusEquip,,スロットを決定し、装備候補を選んでください。
 Screen/WBP_GadgetLoadout_CRT/LabStatusUnlock,WBP_GadgetLoadout_CRT > Class Defaults > Texts > LabStatusUnlock,,解放するガジェットを選んでください。
-Screen/WBP_GadgetLoadout_CRT/LabStatusTest,WBP_GadgetLoadout_CRT > Class Defaults > Texts > LabStatusTest,,試用するガジェット（Test対象）を選んでください。
+Screen/WBP_GadgetLoadout_CRT/LabStatusTest,WBP_GadgetLoadout_CRT > Class Defaults > Texts > LabStatusTest,,試用するガジェットを選んでください。
 Screen/WBP_GadgetLoadout_CRT/CaptionEquip,WBP_GadgetLoadout_CRT > Class Defaults > Texts > CaptionEquip,,装備候補
 Screen/WBP_GadgetLoadout_CRT/CaptionUnlock,WBP_GadgetLoadout_CRT > Class Defaults > Texts > CaptionUnlock,,ガジェット一覧
 Screen/WBP_GadgetLoadout_CRT/CaptionTest,WBP_GadgetLoadout_CRT > Class Defaults > Texts > CaptionTest,,Test対象の候補
 Screen/WBP_GadgetLoadout_CRT/InfoTitleUnlock,WBP_GadgetLoadout_CRT > Class Defaults > Texts > InfoTitleUnlock,,累計ギアチップ
 Screen/WBP_GadgetLoadout_CRT/InfoBodyUnlock,WBP_GadgetLoadout_CRT > Class Defaults > Texts > InfoBodyUnlock,{0},"{0} 枚
 
-必要な枚数に届いたガジェットを解放できます。"
+ガジェットを解放できます。"
 Screen/WBP_GadgetLoadout_CRT/InfoTitleTest,WBP_GadgetLoadout_CRT > Class Defaults > Texts > InfoTitleTest,,現在のTest対象
 Screen/WBP_GadgetLoadout_CRT/InfoBodyTest,WBP_GadgetLoadout_CRT > Class Defaults > Texts > InfoBodyTest,{0},"{0}
 
 Test Portalへ入ると試用できます。"
+Screen/WBP_GadgetLoadout_CRT/InfoTitlePreview,WBP_GadgetLoadout_CRT > Class Defaults > Texts > InfoTitlePreview,,試用プレビュー
+Screen/WBP_GadgetLoadout_CRT/PreviewCaption,WBP_GadgetLoadout_CRT > Class Defaults > Texts > PreviewCaption,,決定してTest Portalへ入ると試用できます
 Screen/WBP_GadgetLoadout_CRT/NoTestTarget,WBP_GadgetLoadout_CRT > Class Defaults > Texts > NoTestTarget,,未選択
 Screen/WBP_GadgetLoadout_CRT/EmptySlotName,WBP_GadgetLoadout_CRT > Class Defaults > Texts > EmptySlotName,,― 空き ―
 Screen/WBP_GadgetLoadout_CRT/UnnamedGadget,WBP_GadgetLoadout_CRT > Class Defaults > Texts > UnnamedGadget,,名称未設定
@@ -196,8 +196,8 @@ Screen/WBP_GadgetLoadout_CRT/UnlockRowLocked,WBP_GadgetLoadout_CRT > Class Defau
 Screen/WBP_GadgetLoadout_CRT/BadgeUnlocked,WBP_GadgetLoadout_CRT > Class Defaults > Texts > BadgeUnlocked,,解放済み
 Screen/WBP_GadgetLoadout_CRT/BadgeUnlockable,WBP_GadgetLoadout_CRT > Class Defaults > Texts > BadgeUnlockable,,解放可能
 Screen/WBP_GadgetLoadout_CRT/BadgeLocked,WBP_GadgetLoadout_CRT > Class Defaults > Texts > BadgeLocked,,未解放
-Screen/WBP_GadgetLoadout_CRT/RequirementUnlocked,WBP_GadgetLoadout_CRT > Class Defaults > Texts > RequirementUnlocked,,解放済み ― 装備タブで装備、テストタブで試せます。
-Screen/WBP_GadgetLoadout_CRT/RequirementMet,WBP_GadgetLoadout_CRT > Class Defaults > Texts > RequirementMet,{0} {1},解放可能 ― ギアチップ {1} ／ 必要 {0}枚。決定で解放します（ギアチップは減りません）。
+Screen/WBP_GadgetLoadout_CRT/RequirementUnlocked,WBP_GadgetLoadout_CRT > Class Defaults > Texts > RequirementUnlocked,,解放済み
+Screen/WBP_GadgetLoadout_CRT/RequirementMet,WBP_GadgetLoadout_CRT > Class Defaults > Texts > RequirementMet,{0} {1},解放可能 ― ギアチップ {1} ／ 必要 {0}枚。決定で解放します。
 Screen/WBP_GadgetLoadout_CRT/RequirementUnmet,WBP_GadgetLoadout_CRT > Class Defaults > Texts > RequirementUnmet,{0} {1} {2},未解放 ― ギアチップ {1} ／ 必要 {0}枚（あと {2}枚）。ステージでギアチップを集めよう。
 Screen/WBP_GadgetLoadout_CRT/UnlockAlready,WBP_GadgetLoadout_CRT > Class Defaults > Texts > UnlockAlready,{0},{0}は解放済みです。
 Screen/WBP_GadgetLoadout_CRT/UnlockNotEnough,WBP_GadgetLoadout_CRT > Class Defaults > Texts > UnlockNotEnough,{0} {1},ギアチップが足りません（累計 {0} ／ 必要 {1}）。
@@ -207,8 +207,8 @@ Screen/WBP_GadgetLoadout_CRT/ClearTestTarget,WBP_GadgetLoadout_CRT > Class Defau
 Screen/WBP_GadgetLoadout_CRT/TestRowCurrent,WBP_GadgetLoadout_CRT > Class Defaults > Texts > TestRowCurrent,{0},{0}   現在のTest対象
 Screen/WBP_GadgetLoadout_CRT/TestClearState,WBP_GadgetLoadout_CRT > Class Defaults > Texts > TestClearState,,Test対象を選んでいない状態に戻します。
 Screen/WBP_GadgetLoadout_CRT/TestCurrentState,WBP_GadgetLoadout_CRT > Class Defaults > Texts > TestCurrentState,,
-Screen/WBP_GadgetLoadout_CRT/TestNoLevelState,WBP_GadgetLoadout_CRT > Class Defaults > Texts > TestNoLevelState,,決定でTest対象にします（専用のTest Levelは未登録です）。
-Screen/WBP_GadgetLoadout_CRT/TestPickState,WBP_GadgetLoadout_CRT > Class Defaults > Texts > TestPickState,,決定でTest対象にします。装備の設定は変わりません。
+Screen/WBP_GadgetLoadout_CRT/TestNoLevelState,WBP_GadgetLoadout_CRT > Class Defaults > Texts > TestNoLevelState,,
+Screen/WBP_GadgetLoadout_CRT/TestPickState,WBP_GadgetLoadout_CRT > Class Defaults > Texts > TestPickState,,
 Screen/WBP_GadgetLoadout_CRT/TestClearDescription,WBP_GadgetLoadout_CRT > Class Defaults > Texts > TestClearDescription,,Test Portalは、Test対象を選ぶまで開きません。
 Screen/WBP_GadgetLoadout_CRT/TestLocked,WBP_GadgetLoadout_CRT > Class Defaults > Texts > TestLocked,,未解放のガジェットはTestできません。
 Screen/WBP_GadgetLoadout_CRT/TestCleared,WBP_GadgetLoadout_CRT > Class Defaults > Texts > TestCleared,,Test対象を解除しました。
@@ -229,6 +229,7 @@ Screen/WBP_GadgetLoadout_CRT/EquipSaveFailed,WBP_GadgetLoadout_CRT > Class Defau
 Layout/WBP_GadgetLoadout_CRT/BackLabel,WBP_GadgetLoadout_CRT > Designer > BackLabel,,戻る
 Layout/WBP_GadgetLoadout_CRT/LabCaption,WBP_GadgetLoadout_CRT > Designer > LabCaption,,GADGET LOADOUT TERMINAL
 Layout/WBP_GadgetLoadout_CRT/SlotsCaption,WBP_GadgetLoadout_CRT > Designer > SlotsCaption,,SLOT 1–4
+Layout/WBP_GadgetLoadout_CRT/Text_PreviewCaption,WBP_GadgetLoadout_CRT > Designer > Text_PreviewCaption,,
 Screen/WBP_GadgetUnlockReveal_CRT/AuthenticatingHeading,WBP_GadgetUnlockReveal_CRT > Class Defaults > AuthenticatingHeading,,ガジェットギア認証中
 Screen/WBP_GadgetUnlockReveal_CRT/UnlockedHeading,WBP_GadgetUnlockReveal_CRT > Class Defaults > UnlockedHeading,,GADGET UNLOCKED
 Screen/WBP_GadgetUnlockReveal_CRT/UnlockedSubHeading,WBP_GadgetUnlockReveal_CRT > Class Defaults > UnlockedSubHeading,,ガジェットギア解放
@@ -279,6 +280,8 @@ Layout/WBP_LobbyStageSelect_CRT/CoinLabel,WBP_LobbyStageSelect_CRT > Designer > 
 Layout/WBP_LobbyStageSelect_CRT/DescriptionSlash,WBP_LobbyStageSelect_CRT > Designer > DescriptionSlash,,/
 Layout/WBP_LobbyStageSelect_CRT/GuideEnterText,WBP_LobbyStageSelect_CRT > Designer > GuideEnterText,,で入る
 Layout/WBP_LobbyStageSelect_CRT/GuideEscText,WBP_LobbyStageSelect_CRT > Designer > GuideEscText,,で戻る
+Layout/WBP_LobbyStageSelect_CRT/PadGuideBackText,WBP_LobbyStageSelect_CRT > Designer > PadGuideBackText,,で戻る
+Layout/WBP_LobbyStageSelect_CRT/PadGuideConfirmText,WBP_LobbyStageSelect_CRT > Designer > PadGuideConfirmText,,で入る
 Layout/WBP_LobbyStageSelect_CRT/TargetLabel,WBP_LobbyStageSelect_CRT > Designer > TargetLabel,,目標捕獲数
 Screen/WBP_Controls_CRT/Entries.IA_Move.Label,WBP_Controls_CRT > Class Defaults > Entries.IA_Move.Label,,移動
 Screen/WBP_Controls_CRT/Entries.IA_Move.Note,WBP_Controls_CRT > Class Defaults > Entries.IA_Move.Note,,
@@ -312,7 +315,8 @@ Layout/WBP_Controls_CRT/SystemSub,WBP_Controls_CRT > Designer > SystemSub,,シ�
 Layout/WBP_PauseMenu_CRT/Caption,WBP_PauseMenu_CRT > Designer > Caption,,ゲームを一時停止しています
 Layout/WBP_PauseMenu_CRT/ExitNote,WBP_PauseMenu_CRT > Designer > ExitNote,,ロビーへ戻ると今回の挑戦を終了します
 Layout/WBP_PauseMenu_CRT/Heading,WBP_PauseMenu_CRT > Designer > Heading,,PAUSE
-Layout/WBP_PauseMenu_CRT/InputGuide,WBP_PauseMenu_CRT > Designer > InputGuide,,P / メニューボタンで再開
+Layout/WBP_PauseMenu_CRT/InputGuide,WBP_PauseMenu_CRT > Designer > InputGuide,,P / Esc で再開
+Layout/WBP_PauseMenu_CRT/InputGuidePad,WBP_PauseMenu_CRT > Designer > InputGuidePad,,OPTIONS / × で再開
 Layout/WBP_PauseMenu_CRT/LoadoutLabel,WBP_PauseMenu_CRT > Designer > LoadoutLabel,,ガジェットギア装備
 Layout/WBP_PauseMenu_CRT/LobbyLabel,WBP_PauseMenu_CRT > Designer > LobbyLabel,,ロビーへ戻る
 Layout/WBP_PauseMenu_CRT/ResumeLabel,WBP_PauseMenu_CRT > Designer > ResumeLabel,,ゲームに戻る
@@ -335,12 +339,12 @@ Layout/WBP_GameOver_CRT/LobbyLabel,WBP_GameOver_CRT > Designer > LobbyLabel,,ロ
 Layout/WBP_GameOver_CRT/RetryLabel,WBP_GameOver_CRT > Designer > RetryLabel,,リトライ
 Layout/WBP_GameOverEffect/SubLabelText,WBP_GameOverEffect > Designer > SubLabelText,,GADGET LINK // OFFLINE
 Layout/WBP_GameOverEffect/WarningLabelText,WBP_GameOverEffect > Designer > WarningLabelText,,▲ VITAL SIGNAL LOST
-Screen/WBP_Result_CRT/SaveFailedText,WBP_Result_CRT > Class Defaults > SaveFailedText,,"進行を保存できませんでした
-○ / Enter：再試行　　× / Esc：保存せず戻る"
-Screen/WBP_Result_CRT/SaveRetryFailedText,WBP_Result_CRT > Class Defaults > SaveRetryFailedText,,"再試行しましたが保存できませんでした
-○ / Enter：再試行　　× / Esc：保存せず戻る"
-Screen/WBP_Result_CRT/DiscardConfirmText,WBP_Result_CRT > Class Defaults > DiscardConfirmText,,"今回の記録は失われます。よろしいですか？
-○ / Enter：保存せず戻る　　× / Esc：やめる"
+Screen/WBP_Result_CRT/SaveFailedText,WBP_Result_CRT > Class Defaults > SaveFailedText,{Back} {Confirm},"進行を保存できませんでした
+{Confirm}：再試行　　{Back}：保存せず戻る"
+Screen/WBP_Result_CRT/SaveRetryFailedText,WBP_Result_CRT > Class Defaults > SaveRetryFailedText,{Back} {Confirm},"再試行しましたが保存できませんでした
+{Confirm}：再試行　　{Back}：保存せず戻る"
+Screen/WBP_Result_CRT/DiscardConfirmText,WBP_Result_CRT > Class Defaults > DiscardConfirmText,{Back} {Confirm},"今回の記録は失われます。よろしいですか？
+{Confirm}：保存せず戻る　　{Back}：やめる"
 Screen/WBP_Result_CRT/CaptureLineFormat,WBP_Result_CRT > Class Defaults > CaptureLineFormat,{Captured} {Target},ボア捕獲数 {Captured} / {Target}
 Screen/WBP_Result_CRT/CoinLineFormat,WBP_Result_CRT > Class Defaults > CoinLineFormat,{Coins},ギアチップ +{Coins}
 Screen/WBP_Result_CRT/BoarCardNumberFormat,WBP_Result_CRT > Class Defaults > BoarCardNumberFormat,{Number},No.{Number}

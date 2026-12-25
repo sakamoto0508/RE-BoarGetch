@@ -104,6 +104,13 @@ bool FBoarLoadoutTabsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("表記はギアチップ"), Locked.State.ToString().Contains(TEXT("ギアチップ")) && !Locked.State.ToString().Contains(TEXT("Coin")));
 	TestTrue(TEXT("左列は累計ギアチップ"), Presenter->GetInfoBody().ToString().StartsWith(TEXT("0 枚")));
 
+	// 解放タブの左列：解放済みは映像、未解放は砂嵐だけ（映像は渡さない）。どちらも下に枚数を出す。
+	const FBoarLoadoutEntryViewData Done = Presenter->GetCandidate(0);
+	TestTrue(TEXT("解放済みは映像と所持枚数"), Done.bShowPreview && !Done.bPreviewNoSignal && Done.PreviewClip.IsPlayable()
+		&& Done.PreviewCaption.ToString().Contains(TEXT("0")) && !Done.PreviewTitle.IsEmpty());
+	TestTrue(TEXT("未解放は砂嵐だけで、映像を渡さない"), Locked.bShowPreview && Locked.bPreviewNoSignal && !Locked.PreviewClip.Sheet);
+	TestTrue(TEXT("未解放は所持・必要枚数"), Locked.PreviewCaption.ToString().Contains(TEXT("所持 0 ／ 必要 2")));
+
 	const FBoarLoadoutActionResult AlreadyUnlocked = Presenter->ChooseCandidate(0);
 	TestTrue(TEXT("解放済みは解放し直さない"), !AlreadyUnlocked.bUnlocked && !AlreadyUnlocked.bError && !AlreadyUnlocked.Status.IsEmpty());
 	const FBoarLoadoutActionResult NotEnough = Presenter->ChooseCandidate(1);
@@ -111,6 +118,7 @@ bool FBoarLoadoutTabsTest::RunTest(const FString& Parameters)
 
 	Instance->Progress->SpecialCoinIds = {TEXT("C1"), TEXT("C2")};
 	TestTrue(TEXT("解放できる"), Presenter->GetCandidate(1).UnlockState == EBoarGadgetUnlockState::Unlockable);
+	TestTrue(TEXT("解放できても、解放するまでは砂嵐"), Presenter->GetCandidate(1).bPreviewNoSignal);
 	AddExpectedError(TEXT("\\[Save\\] Progress could not be saved\\."), EAutomationExpectedErrorFlags::Contains, 1);
 	const FBoarLoadoutActionResult SaveFailed = Presenter->ChooseCandidate(1);
 	TestTrue(TEXT("保存に失敗したら成功に見せない"), !SaveFailed.bUnlocked && SaveFailed.bError && SaveFailed.UnlockedGadgetId.IsNone());
@@ -121,6 +129,7 @@ bool FBoarLoadoutTabsTest::RunTest(const FString& Parameters)
 	Instance->Progress->UnlockedGadgetIds.Add(RadarId);
 	Presenter->RebuildCatalog();
 	TestTrue(TEXT("解放後は解放済みの表示"), Presenter->GetCandidate(1).UnlockState == EBoarGadgetUnlockState::Unlocked);
+	TestTrue(TEXT("解放すると映像に替わる"), !Presenter->GetCandidate(1).bPreviewNoSignal && Presenter->GetCandidate(1).PreviewClip.IsPlayable());
 
 	// 試用タブ：解放済みだけ。フォーカス（表示データの取得）だけでは対象を変えず、決定で変える。
 	TestTrue(TEXT("試用タブへ"), Presenter->ChooseLabMode(static_cast<int32>(EBoarLabMode::Test)));
@@ -128,6 +137,8 @@ bool FBoarLoadoutTabsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("未選択を示す"), Presenter->GetInfoBody().ToString().StartsWith(TEXT("未選択")));
 	Presenter->GetCandidate(2);
 	TestTrue(TEXT("見ただけでは変わらない"), Gadgets->GetSelectedTestGadget().IsNone());
+	TestTrue(TEXT("試用プレビューはガジェットの行だけ"), Presenter->GetCandidate(1).bShowPreview && Presenter->GetCandidate(2).bShowPreview
+		&& !Presenter->GetCandidate(0).bShowPreview);
 	const FBoarLoadoutActionResult Picked = Presenter->ChooseCandidate(Presenter->FindCandidate(RadarId));
 	TestTrue(TEXT("決定でTest対象にする"), !Picked.bError && Gadgets->GetSelectedTestGadget() == RadarId);
 	TestTrue(TEXT("現在のTest対象を示す"), Presenter->GetCandidate(2).bSelected
@@ -137,6 +148,7 @@ bool FBoarLoadoutTabsTest::RunTest(const FString& Parameters)
 	// 装備タブへ戻る：レーダーも候補に出る。候補を先に選ぶと装備先待ち、戻るで取り消せる。
 	TestTrue(TEXT("装備タブへ"), Presenter->ChooseLabMode(static_cast<int32>(EBoarLabMode::Equip)));
 	TestTrue(TEXT("解放したガジェットが装備候補に出る"), CandidateIds(Presenter) == TArray<FName>({NAME_None, NetId, RadarId}));
+	TestFalse(TEXT("装備タブでは試用プレビューを出さない"), Presenter->GetCandidate(1).bShowPreview);
 	const FBoarLoadoutActionResult Pending = Presenter->ChooseCandidate(2);
 	TestTrue(TEXT("装備先待ち"), Pending.bFocusSlots && Presenter->GetPendingCandidate() == 2);
 	TestTrue(TEXT("戻るで取り消す"), Presenter->CancelPendingCandidate() && Presenter->GetPendingCandidate() == INDEX_NONE);

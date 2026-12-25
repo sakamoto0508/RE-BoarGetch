@@ -2,6 +2,7 @@
 
 #include "Audio/BoarAudioManagerSubsystem.h"
 #include "Engine/GameInstance.h"
+#include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/NavigationConfig.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Layout/WidgetPath.h"
@@ -24,6 +25,53 @@ namespace
 			KeyActionRules.Add(EKeys::Gamepad_FaceButton_Bottom, EUINavigationAction::Back);
 		}
 	};
+
+	/** スティックを使ったとみなす傾き。放した状態のわずかなずれで表記が切り替わらない大きさにします。 */
+	constexpr float AnalogDeviceThreshold = 0.3f;
+
+	/** 画面へ届く前の入力から、使った機器だけを記録します。入力は消費しません（常にfalseを返す）。 */
+	class FBoarInputDeviceTracker : public IInputProcessor
+	{
+	public:
+		explicit FBoarInputDeviceTracker(UBoarUIInputSubsystem& InOwner) : Owner(&InOwner) {}
+
+		virtual void Tick(const float, FSlateApplication&, TSharedRef<ICursor>) override {}
+
+		virtual bool HandleKeyDownEvent(FSlateApplication&, const FKeyEvent& Event) override
+		{
+			return Notify(Event.GetKey().IsGamepadKey());
+		}
+
+		virtual bool HandleAnalogInputEvent(FSlateApplication&, const FAnalogInputEvent& Event) override
+		{
+			if (Event.GetKey().IsGamepadKey() && FMath::Abs(Event.GetAnalogValue()) >= AnalogDeviceThreshold)
+				Notify(true);
+			return false;
+		}
+
+		virtual bool HandleMouseMoveEvent(FSlateApplication&, const FPointerEvent& Event) override
+		{
+			if (!Event.GetCursorDelta().IsNearlyZero())
+				Notify(false);
+			return false;
+		}
+
+		virtual bool HandleMouseButtonDownEvent(FSlateApplication&, const FPointerEvent&) override { return Notify(false); }
+
+		virtual bool HandleMouseWheelOrGestureEvent(FSlateApplication&, const FPointerEvent&, const FPointerEvent*) override { return Notify(false); }
+
+		virtual const TCHAR* GetDebugName() const override { return TEXT("BoarInputDeviceTracker"); }
+
+	private:
+		bool Notify(bool bGamepad)
+		{
+			if (UBoarUIInputSubsystem* Subsystem = Owner.Get())
+				Subsystem->NotifyInputDevice(bGamepad);
+			return false;
+		}
+
+		TWeakObjectPtr<UBoarUIInputSubsystem> Owner;
+	};
 }
 
 void UBoarUIInputSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -39,6 +87,17 @@ void UBoarUIInputSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	InstalledConfig = MakeShared<FBoarUINavigationConfig>();
 	Slate.SetNavigationConfig(InstalledConfig.ToSharedRef());
 	Slate.OnFocusChanging().AddUObject(this, &UBoarUIInputSubsystem::HandleFocusChanging);
+	DeviceTracker = MakeShared<FBoarInputDeviceTracker>(*this);
+	Slate.RegisterInputPreProcessor(DeviceTracker);
+}
+
+void UBoarUIInputSubsystem::NotifyInputDevice(bool bGamepad)
+{
+	if (bUsingGamepad == bGamepad)
+		return;
+
+	bUsingGamepad = bGamepad;
+	OnInputDeviceChanged.Broadcast(bGamepad);
 }
 
 void UBoarUIInputSubsystem::Deinitialize()
@@ -47,12 +106,14 @@ void UBoarUIInputSubsystem::Deinitialize()
 	{
 		FSlateApplication& Slate = FSlateApplication::Get();
 		Slate.OnFocusChanging().RemoveAll(this);
+		Slate.UnregisterInputPreProcessor(DeviceTracker);
 		if (PreviousConfig.IsValid() && Slate.GetNavigationConfig() == InstalledConfig)
 			Slate.SetNavigationConfig(PreviousConfig.ToSharedRef());
 	}
 
 	PreviousConfig.Reset();
 	InstalledConfig.Reset();
+	DeviceTracker.Reset();
 	Super::Deinitialize();
 }
 

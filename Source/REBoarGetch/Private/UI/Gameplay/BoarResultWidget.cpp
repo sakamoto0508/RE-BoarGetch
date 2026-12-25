@@ -15,6 +15,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "Player/BoarPlayerController.h"
+#include "UI/Common/BoarInputDisplayLibrary.h"
 #include "UI/Common/BoarUIInput.h"
 
 namespace
@@ -347,6 +348,7 @@ void UBoarResultWidget::SetGuideDevice(bool bGamepad)
 	// 保存失敗中は「任意の入力で戻る」の案内を出さない（警告の文面に操作を書いている）。
 	if (bSaveFailed)
 	{
+		RefreshSaveWarningText();
 		if (auto* BoarPC = Cast<ABoarPlayerController>(GetOwningPlayer()))
 			BoarPC->NotifyInputDevice(bGamepad);
 		return;
@@ -497,6 +499,19 @@ FReply UBoarResultWidget::HandleSaveFailureKey(const FKey& Key)
 	return FReply::Handled();
 }
 
+void UBoarResultWidget::RefreshSaveWarningText()
+{
+	if (!Text_SaveWarning)
+		return;
+
+	const bool bGamepad = GuideDevice == 1;
+	FFormatNamedArguments Keys;
+	Keys.Add(TEXT("Confirm"), UBoarInputDisplayLibrary::GetKeyLabel(bGamepad ? EKeys::Gamepad_FaceButton_Right : EKeys::Enter));
+	Keys.Add(TEXT("Back"), UBoarInputDisplayLibrary::GetKeyLabel(bGamepad ? EKeys::Gamepad_FaceButton_Bottom : EKeys::Escape));
+	Text_SaveWarning->SetText(FText::Format(
+		bConfirmingDiscard ? DiscardConfirmText : bSaveRetryFailed ? SaveRetryFailedText : SaveFailedText, Keys));
+}
+
 void UBoarResultWidget::UpdateSaveWarning()
 {
 	if (bSaveFailed)
@@ -506,7 +521,7 @@ void UBoarResultWidget::UpdateSaveWarning()
 
 	if (Text_SaveWarning)
 	{
-		Text_SaveWarning->SetText(bConfirmingDiscard ? DiscardConfirmText : bSaveRetryFailed ? SaveRetryFailedText : SaveFailedText);
+		RefreshSaveWarningText();
 		Text_SaveWarning->SetVisibility(bSaveFailed ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
 	else if (bSaveFailed && !bReportedMissingSaveWarning)

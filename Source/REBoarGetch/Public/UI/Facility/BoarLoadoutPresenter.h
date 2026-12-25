@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Gadget/GadgetPreviewClip.h"
 #include "UI/Facility/BoarLoadoutTexts.h"
 #include "UObject/Object.h"
 #include "BoarLoadoutPresenter.generated.h"
@@ -39,6 +40,15 @@ struct FBoarLoadoutEntryViewData
 	UTexture2D *Icon = nullptr;
 	/** 詳細欄の紹介画像（借用）。定義の紹介画像、無ければアイコン。どちらも無ければnullptr（表示側が共通の画像を出す）。 */
 	UTexture2D *Portrait = nullptr;
+	/** 試用タブの左列で映す実演。映像が未設定のガジェットでは、表示側がPortraitを代わりに出す。 */
+	FBoarGadgetPreviewClip PreviewClip;
+	/** 左列に試用プレビューを出すか（試用タブのガジェットの行だけtrue。解除の行・他のタブではfalse）。 */
+	bool bShowPreview = false;
+	/** 映像の代わりに砂嵐を出すか（未解放のガジェット。中身を明かさないため、PreviewClipも渡さない）。 */
+	bool bPreviewNoSignal = false;
+	/** プレビューを出している間の、左列の見出しと映像の下の1行。 */
+	FText PreviewTitle;
+	FText PreviewCaption;
 	/** 紹介画像に重ねる状態ラベル（解放タブだけ。「未解放」「解放可能」「解放済み」）。他のタブでは空。 */
 	FText Badge;
 	/**

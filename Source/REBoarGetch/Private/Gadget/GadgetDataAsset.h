@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "Gadget/GadgetPreviewClip.h"
 #include "GadgetDataAsset.generated.h"
 
 class UTexture2D;
@@ -79,6 +80,10 @@ public:
 	/** 解放済みのガジェットを選んで試用するときの移動先マップです。None では試用先を提供しません。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|Test")
 	TSoftObjectPtr<UWorld> TestLevel;
+
+	/** 研究所の試用タブで、カーソルを合わせたときに流す短い実演です。未設定なら紹介画像を出します。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|Test")
+	FBoarGadgetPreviewClip PreviewClip;
 
 	/** HUDなどで使用するガジェットの表示アイコンです。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Gadget|Display")

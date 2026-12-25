@@ -230,6 +230,19 @@ FBoarLoadoutEntryViewData UBoarLoadoutPresenter::GetCandidate(int32 Index) const
 		// 未解放の間は、名前と大まかな用途だけを公開する（詳しい説明は解放後）。
 		if (Def && Data.UnlockState != EBoarGadgetUnlockState::Unlocked)
 			Data.Description = Def->TeaserText.IsEmpty() ? Def->RoleText : Def->TeaserText;
+
+		// 解放するまでは砂嵐だけを出し、映像も紹介画像も渡さない（シルエットで隠している中身を明かさないため）。
+		const bool bUnlocked = Data.UnlockState == EBoarGadgetUnlockState::Unlocked;
+		Data.bShowPreview = Def != nullptr;
+		Data.bPreviewNoSignal = Data.bShowPreview && !bUnlocked;
+		if (Data.bShowPreview)
+		{
+			if (bUnlocked)
+				Data.PreviewClip = Def->PreviewClip;
+			Data.PreviewTitle = Texts.InfoTitleUnlockPreview;
+			Data.PreviewCaption = FText::Format(bUnlocked ? Texts.UnlockPreviewCaptionDone : Texts.UnlockPreviewCaption,
+				FText::AsNumber(Progress->GetSpecialCoinCount()), FText::AsNumber(Def->RequiredSpecialCoinCount));
+		}
 		return Data;
 	}
 
@@ -250,6 +263,13 @@ FBoarLoadoutEntryViewData UBoarLoadoutPresenter::GetCandidate(int32 Index) const
 				: Texts.TestPickState;
 		if (!Class)
 			Data.Description = Texts.TestClearDescription;
+		Data.bShowPreview = Def != nullptr;
+		if (Def)
+		{
+			Data.PreviewClip = Def->PreviewClip;
+			Data.PreviewTitle = Texts.InfoTitlePreview;
+			Data.PreviewCaption = Texts.PreviewCaption;
+		}
 		Data.bSelected = Class ? bCurrent : SelectedTest.IsNone();
 		return Data;
 	}

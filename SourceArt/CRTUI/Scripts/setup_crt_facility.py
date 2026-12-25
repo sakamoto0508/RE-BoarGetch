@@ -356,6 +356,10 @@ def build_archive_selection(frame_class, card_class):
     if old is not None and old.get_parent().get_name() != 'ColumnHost':
         C.L.remove_widget(wbp, 'ArchiveCRTOverlay')  # 以前の配置（画面全体のCanvas）から付け替える
     C.overlay(wbp, 'ArchiveCRTOverlay', 'ColumnHost', None, None, intensity=0.75)
+    # OverlaySlotの既定は左上寄せで、画像の元の大きさ（32px）でしか描かれないため、全体へ広げる。
+    o_slot = C.find(wbp, 'ArchiveCRTOverlay').get_editor_property('slot')
+    o_slot.set_editor_property('horizontal_alignment', unreal.HorizontalAlignment.H_ALIGN_FILL)
+    o_slot.set_editor_property('vertical_alignment', unreal.VerticalAlignment.V_ALIGN_FILL)
     # 展示の設定に成功したら、詳細パネルにゴールドの光。
     if C.L.find_blueprint_widget(wbp, 'DetailGlowHost') is None:
         if not C.L.wrap_widget(wbp, 'Detail', unreal.Overlay, 'DetailGlowHost', False):
