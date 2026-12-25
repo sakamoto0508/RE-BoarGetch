@@ -5,7 +5,9 @@
 #include "AssetRegistry/IAssetRegistry.h"
 #include "DataSync/BoarTuningCsv.h"
 #include "DataSync/BoarUITextValidation.h"
+#include "Engine/Blueprint.h"
 #include "Internationalization/TextPackageNamespaceUtil.h"
+#include "Misc/PackageName.h"
 #include "UObject/EnumProperty.h"
 #include "UObject/Package.h"
 #include "UObject/TextProperty.h"
@@ -19,6 +21,11 @@ namespace
 		TEXT("/Game/REBoarGetch/DataAssets/StageConfig/DA_Stage02StageConfig"),
 		TEXT("/Game/REBoarGetch/DataAssets/Gadget/DA_Gadget"),
 		TEXT("/Game/REBoarGetch/DataAssets/Gadget/DA_Gadget_BoarRadar"),
+	};
+
+	/** Class Defaultsの文章を同期するWBP。CSVではDataAssetの後に並ぶ。 */
+	const TCHAR* const SyncedWidgetPaths[] = {
+		TEXT("/Game/REBoarGetch/BP/WBP/Gameplay/WBP_GadgetLoadout_CRT"),
 	};
 
 	const TCHAR* const ExcludedAssetPaths[] = {
@@ -68,6 +75,20 @@ namespace
 		};
 		return Kinds;
 	}
+
+	/** WBPのClass Defaultsにある、文章だけを集めた構造体。中のFTextはすべて同期する。 */
+	struct FScreenTexts
+	{
+		/** 構造体を持つWidgetのC++クラス。 */
+		const TCHAR* ClassPath;
+
+		/** 構造体の変数名。 */
+		const TCHAR* StructName;
+	};
+
+	const FScreenTexts ScreenTexts[] = {
+		{TEXT("/Script/REBoarGetch.BoarLoadoutWidget"), TEXT("Texts")},
+	};
 
 	/** 1つのIDに属する文章のまとまり。 */
 	struct FTextEntry
@@ -123,9 +144,42 @@ namespace
 		return Entry;
 	}
 
+	void CollectScreenSlots(UObject& Asset, TArray<FTextSlot>& Slots, FBoarTuningReport& Report)
+	{
+		for (const FScreenTexts& Screen : ScreenTexts)
+		{
+			if (!Asset.GetClass()->IsChildOf(FindObject<UClass>(nullptr, Screen.ClassPath)))
+				continue;
+
+			const FStructProperty* Struct = FindFProperty<FStructProperty>(Asset.GetClass(), Screen.StructName);
+
+			if (!Struct)
+			{
+				Report.Error(FString::Printf(TEXT("%s に、構造体「%s」がないか、型が変わっています。同期コードの修正が必要です。"), *Asset.GetClass()->GetName(), Screen.StructName));
+				continue;
+			}
+
+			const UObject* Blueprint = Asset.GetClass()->ClassGeneratedBy;
+			const FString Id = Blueprint ? Blueprint->GetName() : Asset.GetClass()->GetName();
+
+			for (TFieldIterator<FTextProperty> Property(Struct->Struct); Property; ++Property)
+			{
+				FTextSlot& Slot = Slots.AddDefaulted_GetRef();
+				Slot.Key = FString::Printf(TEXT("Screen/%s/%s"), *Id, *Property->GetName());
+				Slot.Location = FString::Printf(TEXT("%s > Class Defaults > %s > %s"), *Id, Screen.StructName, *Property->GetName());
+				Slot.Text = Property->ContainerPtrToValuePtr<FText>(Struct->ContainerPtrToValuePtr<void>(&Asset));
+
+				// どの項目を書式として使うかはC++側にしかないが、置き換わる目印があるものは必ず書式として使われる。
+				const FString* Source = FTextInspector::GetSourceString(*Slot.Text);
+				Slot.bIsFormat = Source && !BoarUITextValidation::DescribePlaceholders(*Source, false).IsEmpty();
+			}
+		}
+	}
+
 	TArray<FTextSlot> CollectSlots(UObject& Asset, FBoarTuningReport& Report)
 	{
 		TArray<FTextSlot> Slots;
+		CollectScreenSlots(Asset, Slots, Report);
 
 		for (const FTextKind& Kind : GetKinds())
 		{
@@ -207,6 +261,43 @@ namespace
 TConstArrayView<const TCHAR*> BoarUITextAsset::GetSyncedAssetPaths()
 {
 	return SyncedAssetPaths;
+}
+
+TArray<UObject*> BoarUITextAsset::LoadSyncedAssets(FBoarTuningReport& Report)
+{
+	TArray<UObject*> Assets;
+	auto Load = [&Report](const TCHAR* Path)
+	{
+		UObject* Asset = LoadObject<UObject>(nullptr, *FString::Printf(TEXT("%s.%s"), Path, *FPackageName::GetShortName(Path)));
+
+		if (!Asset)
+			Report.Error(FString::Printf(TEXT("対象のアセットを読み込めません：%s"), Path));
+
+		return Asset;
+	};
+
+	for (const TCHAR* Path : SyncedAssetPaths)
+	{
+		if (UObject* Asset = Load(Path))
+			Assets.Add(Asset);
+	}
+
+	for (const TCHAR* Path : SyncedWidgetPaths)
+	{
+		UObject* Asset = Load(Path);
+
+		if (!Asset)
+			continue;
+
+		const UBlueprint* Blueprint = Cast<UBlueprint>(Asset);
+
+		if (Blueprint && Blueprint->GeneratedClass)
+			Assets.Add(Blueprint->GeneratedClass->GetDefaultObject());
+		else
+			Report.Error(FString::Printf(TEXT("%s のClass Defaultsを取得できません。WBPを開いてCompileしてください。"), Path));
+	}
+
+	return Assets;
 }
 
 TConstArrayView<const TCHAR*> BoarUITextAsset::GetExcludedAssetPaths()
@@ -316,7 +407,13 @@ void BoarUITextAsset::WriteTexts(UObject& Asset, const TMap<FString, FText>& Tex
 
 FText BoarUITextAsset::MakeEditedText(UObject& Asset, const FText& Current, const FString& NewText)
 {
-	if (Current.IsEmpty())
+	const FTextId Id = FTextInspector::GetTextId(Current);
+
+	// C++の既定値のKeyを使い回すと、同じKeyに2つの原文ができ、翻訳時に区別できなくなる。
+	const bool bIsNativeDefault = Asset.HasAnyFlags(RF_ClassDefaultObject) && !Current.IsCultureInvariant()
+		&& TextNamespaceUtil::ExtractPackageNamespace(Id.GetNamespace().ToString()).IsEmpty();
+
+	if (Current.IsEmpty() || bIsNativeDefault)
 	{
 		// 詳細パネルでの入力と同じ規則で、パッケージのNamespaceと新しいKeyを付ける。
 		FString Namespace;
@@ -330,6 +427,5 @@ FText BoarUITextAsset::MakeEditedText(UObject& Asset, const FText& Current, cons
 		return FText::AsCultureInvariant(NewText);
 
 	// 詳細パネルと同じ処理では、パッケージのNamespaceを持たない文章のNamespaceとKeyが作り直されてしまう。
-	const FTextId Id = FTextInspector::GetTextId(Current);
 	return FText::AsLocalizable_Advanced(Id.GetNamespace(), Id.GetKey(), *NewText, Current.GetDevNotes());
 }

@@ -6,13 +6,13 @@ Tutorial/Tutorial.Lab.Enter/Message,DA_TutorialCatalog > Definitions > Message,,
 Tutorial/Tutorial.Lab.EquipMode/Header,DA_TutorialCatalog > Definitions > Header,,
 Tutorial/Tutorial.Lab.EquipMode/Message,DA_TutorialCatalog > Definitions > Message,,「装備」タブでボアレーダーを装備しよう
 Tutorial/Tutorial.Lab.EquipRadar/Header,DA_TutorialCatalog > Definitions > Header,,
-Tutorial/Tutorial.Lab.EquipRadar/Message,DA_TutorialCatalog > Definitions > Message,,ボアレーダーを選ぼう。アミはそのまま残しておこう
+Tutorial/Tutorial.Lab.EquipRadar/Message,DA_TutorialCatalog > Definitions > Message,,ボアレーダーを選ぼう。
 Tutorial/Tutorial.Lab.EquipRadarSlot/Header,DA_TutorialCatalog > Definitions > Header,,
-Tutorial/Tutorial.Lab.EquipRadarSlot/Message,DA_TutorialCatalog > Definitions > Message,,空いているスロットに装備しよう（アミは外さなくてOK）
+Tutorial/Tutorial.Lab.EquipRadarSlot/Message,DA_TutorialCatalog > Definitions > Message,,空いているスロットに装備しよう
 Tutorial/Tutorial.Lab.SelectRadarTest/Header,DA_TutorialCatalog > Definitions > Header,,
-Tutorial/Tutorial.Lab.SelectRadarTest/Message,DA_TutorialCatalog > Definitions > Message,,ボアレーダーをTest対象に選ぼう（装備とは別の設定だぞ）
+Tutorial/Tutorial.Lab.SelectRadarTest/Message,DA_TutorialCatalog > Definitions > Message,,ボアレーダーをTest対象に選ぼう
 Tutorial/Tutorial.Lab.TestMode/Header,DA_TutorialCatalog > Definitions > Header,,
-Tutorial/Tutorial.Lab.TestMode/Message,DA_TutorialCatalog > Definitions > Message,,「試用」タブで試すガジェットを選ぼう
+Tutorial/Tutorial.Lab.TestMode/Message,DA_TutorialCatalog > Definitions > Message,,「Test」タブで試すガジェットを選ぼう
 Tutorial/Tutorial.Lab.TestPortal/Header,DA_TutorialCatalog > Definitions > Header,,
 Tutorial/Tutorial.Lab.TestPortal/Message,DA_TutorialCatalog > Definitions > Message,,"Test Portalが開いたぞ！
 ポータルに入って、ボアレーダーを試してみよう！"
@@ -25,15 +25,14 @@ Tutorial/Tutorial.Radar.Reaction/Message,DA_TutorialCatalog > Definitions > Mess
 Tutorial/Tutorial.Radar.SwitchToNet/Header,DA_TutorialCatalog > Definitions > Header,,
 Tutorial/Tutorial.Radar.SwitchToNet/Message,DA_TutorialCatalog > Definitions > Message,,アミに切り替えて、イノシシを捕まえよう！
 Tutorial/Tutorial.Radar.UseRadar/Header,DA_TutorialCatalog > Definitions > Header,,
-Tutorial/Tutorial.Radar.UseRadar/Message,DA_TutorialCatalog > Definitions > Message,,使用ボタンを長押しして、ボアレーダーを使ってみよう！
+Tutorial/Tutorial.Radar.UseRadar/Message,DA_TutorialCatalog > Definitions > Message,,ボタンを長押しして、ボアレーダーを使ってみよう！
 Tutorial/Tutorial.Stage01.ApproachBoar/Header,DA_TutorialCatalog > Definitions > Header,,
 Tutorial/Tutorial.Stage01.ApproachBoar/Message,DA_TutorialCatalog > Definitions > Message,,イノシシにアミを使って捕まえよう！
 Tutorial/Tutorial.Stage01.CageDamage/Header,DA_TutorialCatalog > Definitions > Header,,
 Tutorial/Tutorial.Stage01.CageDamage/Message,DA_TutorialCatalog > Definitions > Message,,檻が攻撃されている！ 壊されると捕まえたイノシシが逃げてしまうぞ。檻を守ろう！
 Tutorial/Tutorial.Stage01.CoinReward/Header,DA_TutorialCatalog > Definitions > Header,,ギアチップ獲得！
 Tutorial/Tutorial.Stage01.CoinReward/Message,DA_TutorialCatalog > Definitions > Message,,"ギアチップを集めると、ガジェットラボで
-新しいガジェットギアを解放できるぞ！
-解放してもギアチップは消費されないぞ。"
+新しいガジェットギアを解放できるぞ！"
 Tutorial/Tutorial.Stage01.Controls/Header,DA_TutorialCatalog > Definitions > Header,,
 Tutorial/Tutorial.Stage01.Controls/Message,DA_TutorialCatalog > Definitions > Message,,操作方法を忘れたら、オプションの操作一覧で確認できるぞ！
 Tutorial/Tutorial.Stage01.EquipNet/Header,DA_TutorialCatalog > Definitions > Header,,
@@ -100,5 +99,5 @@ Gadget/Net/Description,DA_Gadget > Description,,前方へアミを振り、命�
 Gadget/Net/TeaserText,DA_Gadget > TeaserText,,イノシシを捕まえる基本のギア
 Gadget/BoarRadar/DisplayName,DA_Gadget_BoarRadar > DisplayName,,ボアレーダー
 Gadget/BoarRadar/RoleText,DA_Gadget_BoarRadar > RoleText,,探索
-Gadget/BoarRadar/Description,DA_Gadget_BoarRadar > Description,,使用ボタンを押している間、近くのイノシシに反応する。正面に捉えるほど反応が強くなる。
+Gadget/BoarRadar/Description,DA_Gadget_BoarRadar > Description,,ボタンを押している間、近くのイノシシに反応する。正面に捉えるほど反応が強くなる。
 Gadget/BoarRadar/TeaserText,DA_Gadget_BoarRadar > TeaserText,,周囲の探索を補助するギア

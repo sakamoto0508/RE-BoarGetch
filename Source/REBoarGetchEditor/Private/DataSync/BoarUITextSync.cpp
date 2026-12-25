@@ -182,13 +182,13 @@ namespace
 
 			if (!bSaved)
 			{
-				Report.Error(FString::Printf(TEXT("%s を保存できませんでした。このDataAssetの文章は元に戻しました。CSVとBaseは変更していません。"), *Asset->GetName()));
+				Report.Error(FString::Printf(TEXT("%s を保存できませんでした。このDataAssetの文章は元に戻しました。CSVとBaseは変更していません。"), *BoarTuningSync::GetAssetLabel(*Asset)));
 				Report.Info(FString::Printf(TEXT("保存済みのDataAsset：%s。原因を取り除いてもう一度「Import」を実行すると、残りから再開します。"), SavedNames.IsEmpty() ? TEXT("なし") : *FString::Join(SavedNames, TEXT("、"))));
 				return false;
 			}
 
-			SavedNames.Add(Asset->GetName());
-			Report.Info(FString::Printf(TEXT("%s を保存しました（%d件）。"), *Asset->GetName(), Edited.Num()));
+			SavedNames.Add(BoarTuningSync::GetAssetLabel(*Asset));
+			Report.Info(FString::Printf(TEXT("%s を保存しました（%d件）。"), *BoarTuningSync::GetAssetLabel(*Asset), Edited.Num()));
 		}
 
 		return true;

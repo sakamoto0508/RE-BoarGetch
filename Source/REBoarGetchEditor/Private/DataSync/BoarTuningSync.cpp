@@ -172,13 +172,13 @@ bool BoarTuningSync::Import(const FBoarTuningSyncContext& Context, FBoarTuningRe
 	if (Report.HasErrors())
 		return false;
 
-	CheckRange(Schema, Original, Asset.GetName(), EBoarTuningSeverity::Warning, Report);
+	CheckRange(Schema, Original, GetAssetLabel(Asset), EBoarTuningSeverity::Warning, Report);
 	BoarTuningCsv::WarnEditedReferences(Schema, Csv, Base, Report);
 
 	if (Merged.Cells != Original.Cells && !ApplyAndSave(Asset, NSLOCTEXT("BoarTuningSync", "ImportTransaction", "ボア調整値をCSVから取り込む"),
 		[&]() { BoarTuningAsset::Write(Asset, Schema, Merged); }, [&]() { BoarTuningAsset::Write(Asset, Schema, Original); }, [&]() { return Context.SaveAsset(Asset); }))
 	{
-		Report.Error(FString::Printf(TEXT("%s を保存できませんでした。値を元に戻しました。CSVとBaseは変更していません。"), *Asset.GetName()));
+		Report.Error(FString::Printf(TEXT("%s を保存できませんでした。値を元に戻しました。CSVとBaseは変更していません。"), *GetAssetLabel(Asset)));
 		return false;
 	}
 
@@ -221,7 +221,15 @@ bool BoarTuningSync::SaveAssetPackage(UObject& Asset)
 	// 既定のGErrorでは保存の失敗でEditorが落ちるため、警告に留めて戻り値で判断する。
 	Args.Error = GWarn;
 	Args.SaveFlags = SAVE_NoError;
-	return UPackage::SavePackage(Asset.GetPackage(), &Asset, *GetAssetFilename(Asset), Args);
+
+	// Class Default Objectはパッケージの主なアセットではないため、元のBlueprintを指定する。
+	UObject* Blueprint = Asset.HasAnyFlags(RF_ClassDefaultObject) ? UBlueprint::GetBlueprintFromClass(Asset.GetClass()) : nullptr;
+	return UPackage::SavePackage(Asset.GetPackage(), Blueprint ? Blueprint : &Asset, *GetAssetFilename(Asset), Args);
+}
+
+FString BoarTuningSync::GetAssetLabel(const UObject& Asset)
+{
+	return FPackageName::GetShortName(Asset.GetPackage());
 }
 
 FString BoarTuningSync::GetAssetFilename(const UObject& Asset)
@@ -233,7 +241,7 @@ void BoarTuningSync::CheckAssetIsSaved(const UObject& Asset, FBoarTuningReport& 
 {
 	// 未保存の値を同期すると、あとで変更を破棄したときに「最後に同期した値」がディスク上のどの状態とも一致しなくなる。
 	if (Asset.GetPackage()->IsDirty())
-		Report.Error(FString::Printf(TEXT("%s に未保存の変更があります。保存するか元に戻してから、もう一度実行してください。"), *Asset.GetName()));
+		Report.Error(FString::Printf(TEXT("%s に未保存の変更があります。保存するか元に戻してから、もう一度実行してください。"), *GetAssetLabel(Asset)));
 }
 
 void BoarTuningSync::CheckWritable(const FString& Path, FBoarTuningReport& Report)

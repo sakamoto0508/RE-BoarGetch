@@ -3,11 +3,17 @@
 #include "DataSync/BoarTuningTypes.h"
 #include "DataSync/BoarUITextTypes.h"
 
-/** 表示テキストを持つDataAssetを、Reflectionだけを使って読み書きする。 */
+/**
+ * 表示テキストを持つDataAssetとWBPを、Reflectionだけを使って読み書きする。
+ * WBPはClass Defaultsの文章だけを対象とし、DataAssetの代わりにClass Default Objectを渡す。
+ */
 namespace BoarUITextAsset
 {
 	/** 同期するDataAssetのパス。CSVの行もこの順に並ぶ。対象を増減するときに変更するのは、ここと次の一覧だけ。 */
 	TConstArrayView<const TCHAR*> GetSyncedAssetPaths();
+
+	/** 同期するDataAssetと、WBPのClass Default Objectを、CSVに並べる順で読み込む。読み込めないものはエラーにする。 */
+	TArray<UObject*> LoadSyncedAssets(FBoarTuningReport& Report);
 
 	/** 同じ型でも、意図して同期しないDataAssetのパス。 */
 	TConstArrayView<const TCHAR*> GetExcludedAssetPaths();
@@ -27,6 +33,6 @@ namespace BoarUITextAsset
 	/** Keyが一致するFTextを置き換える。Undoの記録と保存は行わない。 */
 	void WriteTexts(UObject& Asset, const TMap<FString, FText>& Texts);
 
-	/** NamespaceとKeyを保って文章だけを変えたFTextを返す。空だった場合は、Editorで入力したときと同じくローカライズ可能にする。 */
+	/** NamespaceとKeyを保って文章だけを変えたFTextを返す。空だった場合と、C++の既定値を初めて変える場合は、Editorで入力したときと同じ新しいKeyを付ける。 */
 	FText MakeEditedText(UObject& Asset, const FText& Current, const FString& NewText);
 }

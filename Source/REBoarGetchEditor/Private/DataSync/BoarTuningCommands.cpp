@@ -103,14 +103,7 @@ namespace
 		if (IsInteractive())
 			Context.ConfirmChanges = &ConfirmTextChanges;
 
-		for (const TCHAR* Path : BoarUITextAsset::GetSyncedAssetPaths())
-		{
-			if (UObject* Asset = LoadObject<UObject>(nullptr, *FString::Printf(TEXT("%s.%s"), Path, *FPaths::GetBaseFilename(Path))))
-				Context.Assets.Add(Asset);
-			else
-				Report.Error(FString::Printf(TEXT("対象のDataAssetを読み込めません：%s"), Path));
-		}
-
+		Context.Assets = BoarUITextAsset::LoadSyncedAssets(Report);
 		BoarUITextAsset::WarnUnlistedAssets(BoarUITextAsset::FindCandidateAssetPaths(), Report);
 		const bool bSucceeded = !Report.HasErrors() && Operation(Context, Report);
 		ShowReport(TextLogName, Title, bSucceeded, Report);
