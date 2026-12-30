@@ -178,6 +178,10 @@ Screen/WBP_GadgetLoadout_CRT/InfoBodyTest,WBP_GadgetLoadout_CRT > Class Defaults
 Test Portalへ入ると試用できます。"
 Screen/WBP_GadgetLoadout_CRT/InfoTitlePreview,WBP_GadgetLoadout_CRT > Class Defaults > Texts > InfoTitlePreview,,試用プレビュー
 Screen/WBP_GadgetLoadout_CRT/PreviewCaption,WBP_GadgetLoadout_CRT > Class Defaults > Texts > PreviewCaption,,決定してTest Portalへ入ると試用できます
+Screen/WBP_GadgetLoadout_CRT/InfoTitleUnlockPreview,WBP_GadgetLoadout_CRT > Class Defaults > Texts > InfoTitleUnlockPreview,,ガジェットの実演
+Screen/WBP_GadgetLoadout_CRT/PreviewNoSignal,WBP_GadgetLoadout_CRT > Class Defaults > Texts > PreviewNoSignal,,NO SIGNAL
+Screen/WBP_GadgetLoadout_CRT/UnlockPreviewCaption,WBP_GadgetLoadout_CRT > Class Defaults > Texts > UnlockPreviewCaption,{0} {1},ギアチップ  所持 {0} ／ 必要 {1} 枚
+Screen/WBP_GadgetLoadout_CRT/UnlockPreviewCaptionDone,WBP_GadgetLoadout_CRT > Class Defaults > Texts > UnlockPreviewCaptionDone,{0},所持ギアチップ {0} 枚
 Screen/WBP_GadgetLoadout_CRT/NoTestTarget,WBP_GadgetLoadout_CRT > Class Defaults > Texts > NoTestTarget,,未選択
 Screen/WBP_GadgetLoadout_CRT/EmptySlotName,WBP_GadgetLoadout_CRT > Class Defaults > Texts > EmptySlotName,,― 空き ―
 Screen/WBP_GadgetLoadout_CRT/UnnamedGadget,WBP_GadgetLoadout_CRT > Class Defaults > Texts > UnnamedGadget,,名称未設定
@@ -230,12 +234,16 @@ Layout/WBP_GadgetLoadout_CRT/BackLabel,WBP_GadgetLoadout_CRT > Designer > BackLa
 Layout/WBP_GadgetLoadout_CRT/LabCaption,WBP_GadgetLoadout_CRT > Designer > LabCaption,,GADGET LOADOUT TERMINAL
 Layout/WBP_GadgetLoadout_CRT/SlotsCaption,WBP_GadgetLoadout_CRT > Designer > SlotsCaption,,SLOT 1–4
 Layout/WBP_GadgetLoadout_CRT/Text_PreviewCaption,WBP_GadgetLoadout_CRT > Designer > Text_PreviewCaption,,
+Layout/WBP_GadgetLoadout_CRT/Text_PreviewNoSignal,WBP_GadgetLoadout_CRT > Designer > Text_PreviewNoSignal,,
 Screen/WBP_GadgetUnlockReveal_CRT/AuthenticatingHeading,WBP_GadgetUnlockReveal_CRT > Class Defaults > AuthenticatingHeading,,ガジェットギア認証中
 Screen/WBP_GadgetUnlockReveal_CRT/UnlockedHeading,WBP_GadgetUnlockReveal_CRT > Class Defaults > UnlockedHeading,,GADGET UNLOCKED
 Screen/WBP_GadgetUnlockReveal_CRT/UnlockedSubHeading,WBP_GadgetUnlockReveal_CRT > Class Defaults > UnlockedSubHeading,,ガジェットギア解放
 Screen/WBP_GadgetUnlockReveal_CRT/RoleFormat,WBP_GadgetUnlockReveal_CRT > Class Defaults > RoleFormat,{Role},{Role}ギア
 Screen/WBP_GadgetUnlockReveal_CRT/UnlockNote,WBP_GadgetUnlockReveal_CRT > Class Defaults > UnlockNote,,装備・試用が可能になりました。
 Screen/WBP_GadgetUnlockReveal_CRT/ConfirmFormat,WBP_GadgetUnlockReveal_CRT > Class Defaults > ConfirmFormat,{Key},{Key}  確認
+Screen/WBP_GadgetUnlockReveal_CRT/SkipFormat,WBP_GadgetUnlockReveal_CRT > Class Defaults > SkipFormat,{Key},{Key}  スキップ
+Layout/WBP_GadgetUnlockReveal_CRT/Text_Caption,WBP_GadgetUnlockReveal_CRT > Designer > Text_Caption,,GADGET UNLOCK TERMINAL
+Layout/WBP_GadgetUnlockReveal_CRT/Text_Confirm,WBP_GadgetUnlockReveal_CRT > Designer > Text_Confirm,,確認
 Layout/WBP_PlayerHUD_CRT/CaptureHoloPanelCaption,WBP_PlayerHUD_CRT > Designer > CaptureHoloPanelCaption,,現在収容数 / 目標数
 Layout/WBP_PlayerHUD_CRT/CaptureLabel,WBP_PlayerHUD_CRT > Designer > CaptureLabel,,捕獲数
 Layout/WBP_PlayerHUD_CRT/CaptureLabel_2,WBP_PlayerHUD_CRT > Designer > CaptureLabel_2,,/

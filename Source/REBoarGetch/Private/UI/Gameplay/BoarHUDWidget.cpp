@@ -150,10 +150,29 @@ void UBoarHUDWidget::SetObjective(const FText& Title, const FText& Hint)
 	ObjectiveText->SetText(NewTitle);
 	if (ObjectiveHint)
 		ObjectiveHint->SetText(NewHint);
+	bHasObjectiveGuide = bGuide;
+	RefreshObjectiveVisibility();
 
 	// 目的が切り替わったことだけを短く知らせる（枚数など補足の更新では光らせない）。
 	if (bTitleChanged && ObjectiveScreen)
 		ObjectiveScreen->PlaySignalWhenVisible(EBoarCRTSignal::Focus);
+}
+
+void UBoarHUDWidget::SetDefaultObjectiveAllowed(bool bAllowed)
+{
+	bDefaultObjectiveAllowed = bAllowed;
+	RefreshObjectiveVisibility();
+}
+
+void UBoarHUDWidget::RefreshObjectiveVisibility()
+{
+	if (!ObjectiveText)
+		return;
+
+	UWidget* Root = ObjectiveScreen ? static_cast<UWidget*>(ObjectiveScreen.Get()) : ObjectiveText.Get();
+	Root->SetVisibility(bHasObjectiveGuide || bDefaultObjectiveAllowed
+			? ESlateVisibility::SelfHitTestInvisible
+			: ESlateVisibility::Collapsed);
 }
 
 void UBoarHUDWidget::SetDestinationMarker(USceneComponent* Anchor, const FText& Label)

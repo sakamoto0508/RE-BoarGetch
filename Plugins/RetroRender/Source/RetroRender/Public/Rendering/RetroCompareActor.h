@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Engine/EngineBaseTypes.h"
 #include "Rendering/RetroRenderTypes.h"
 #include "RetroCompareActor.generated.h"
 class URetroRenderComponent;
@@ -19,30 +20,36 @@ class RETRORENDER_API ARetroCompareActor : public AActor
 public:
  ARetroCompareActor();
  /** このActorのWorldにプリセットを適用する描画Component。 */
- UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<URetroRenderComponent> Renderer;
+ UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Retro") TObjectPtr<URetroRenderComponent> Renderer;
  /** デバッグUIとプリセット表示を出すか。Shippingでは常に出さない。 */
  UPROPERTY(EditAnywhere, Category="Retro|Debug") bool bEnableDebugUI = true;
+ /**
+  * 撮影の間だけ、ゲームをPauseしてカメラを固定するか。プリセット同士を同じ画面で比べるため。終わったら元の状態に戻す。
+  * オフにすると、Pause・カメラ・View Targetには一切触れず、動いているゲームをそのまま撮る。
+  */
+ UPROPERTY(EditAnywhere, Category="Retro|Debug") bool bFreezeGameDuringCapture = true;
  /** デバッグUIを開閉する。メニュー表示中・Pause中・撮影中は開かない（既存メニューの入力モードを奪わないため）。 */
- UFUNCTION(BlueprintCallable) void ToggleDebugUI();
- /** 今のプリセットで1枚撮影する。撮影中はゲームをPauseし、カメラを撮影開始時の位置に固定する。 */
- UFUNCTION(BlueprintCallable) void CaptureCurrent();
+ UFUNCTION(BlueprintCallable, Category="Retro|Debug") void ToggleDebugUI();
+ /** 今のプリセットで1枚撮影する。撮影中のPauseとカメラの固定はbFreezeGameDuringCaptureで決まる。 */
+ UFUNCTION(BlueprintCallable, Category="Retro|Debug") void CaptureCurrent();
  /** OFF・PS1・N64・PS2・CRTの順に撮影し、終わったら元のプリセット・カメラ・Pause状態に戻す。 */
- UFUNCTION(BlueprintCallable) void CaptureAll();
- UFUNCTION(BlueprintPure) bool IsCapturing() const { return CaptureIndex >= 0; }
+ UFUNCTION(BlueprintCallable, Category="Retro|Debug") void CaptureAll();
+ UFUNCTION(BlueprintPure, Category="Retro|Debug") bool IsCapturing() const { return CaptureIndex >= 0; }
  /** 次に描画するフレームを Saved/Screenshots/Retro/<Label>.png に保存する。カメラとPauseは変えない（自動テスト用）。別の撮影が進行中ならfalse。 */
- UFUNCTION(BlueprintCallable) bool RequestLabeledScreenshot(const FString& Label);
- UFUNCTION(BlueprintPure) bool IsScreenshotPending() const;
+ UFUNCTION(BlueprintCallable, Category="Retro|Debug") bool RequestLabeledScreenshot(const FString& Label);
+ UFUNCTION(BlueprintPure, Category="Retro|Debug") bool IsScreenshotPending() const;
  /** GPUの1フレーム全体の時間（ms）。このポストプロセスだけの計測値ではない。 */
- UFUNCTION(BlueprintPure) float GetGPUFrameMilliseconds() const;
+ UFUNCTION(BlueprintPure, Category="Retro|Debug") float GetGPUFrameMilliseconds() const;
  /** ゲームのViewportを指定サイズ（64〜4096px）に固定する。0以下で固定を解除する。Shippingでは何もしない。 */
- UFUNCTION(BlueprintCallable) void SetDebugViewportSize(int32 Width, int32 Height);
- UFUNCTION(BlueprintPure) FIntPoint GetDebugViewportSize() const;
+ UFUNCTION(BlueprintCallable, Category="Retro|Debug") void SetDebugViewportSize(int32 Width, int32 Height);
+ UFUNCTION(BlueprintPure, Category="Retro|Debug") FIntPoint GetDebugViewportSize() const;
  virtual void Tick(float DeltaSeconds) override;
 protected:
  virtual void BeginPlay() override;
  virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 private:
  void CloseDebugUI();
+ void FreezeGame();
  void ScreenshotProcessed();
  void FinishCapture();
  void RequestImage();
@@ -68,8 +75,18 @@ private:
  bool bWasPaused=false;
  /** 撮影前にデバッグUIを開いていたか。撮影の終了時に開き直す。 */
  bool bWasUIOpen=false;
- /** デバッグUIを開く前のマウスカーソル表示。閉じるときに戻す。 */
- bool bPreviousCursor=false;
+ /** デバッグUIを開く前の、マウスカーソルとViewportの入力の状態。閉じるときに、そのまま戻す。 */
+ struct FInputState
+ {
+  bool bCursor=false;
+  bool bIgnoreInput=false;
+  bool bHideCursorDuringCapture=false;
+  EMouseCaptureMode Capture=EMouseCaptureMode::CapturePermanently;
+  EMouseLockMode Lock=EMouseLockMode::DoNotLock;
+ };
+ FInputState PreviousInput;
+ /** この撮影で、Pauseとカメラの固定を行ったか。 */
+ bool bFrozeGame=false;
  /** 今回の撮影のファイル名に付ける日時と識別子。 */
  FString CaptureStamp;
  /** 撮影を打ち切る実時間の期限（秒、FPlatformTime基準）。保存の通知が来ないときに撮影状態から抜けるため。 */

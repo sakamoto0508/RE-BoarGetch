@@ -66,8 +66,8 @@ SCREENS = {
     'Title/WBP_SaveResetSucceeded': {'ConfirmScreen': screen(0.0), 'ConfirmCRTOverlay': overlay(0.4, 0.7)},
     'StageFlow/WBP_GameOver_CRT': {'HeadingScreen': screen(0.0), 'BackdropCRTOverlay': overlay(0.5, 0.85)},
     'StageFlow/WBP_StageIntroductionTitle': {'TitleScreen': screen(0.0, 0.85), 'TitleCRTOverlay': overlay(0.5)},
-    # 解放演出はホログラムの形成・実体化を主役にする。
-    'Gameplay/WBP_GadgetUnlockReveal_CRT': {'WindowCRT': overlay(0.2, 0.55)},
+    # 解放演出は装備画面と同じ端末に見せる（LabCRTOverlayと同じ強さ）。
+    'Gameplay/WBP_GadgetUnlockReveal_CRT': {'WindowCRT': overlay(1.0, 0.8)},
 }
 
 

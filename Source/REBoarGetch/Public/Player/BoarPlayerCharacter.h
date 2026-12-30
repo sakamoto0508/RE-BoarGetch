@@ -116,7 +116,6 @@ public:
 	/**
 	 * 着地1回で鳴らす着地音を選びます。鳴らさない場合はnullptrです。
 	 * 空中アミの急降下からの着地は落下速度に関係なくAirNetSlamLand（未設定ならHardLand）、それ以外はMinLandSpeed未満で無音、HardLandSpeed以上でHardLandです。
-	 * HardLandが未設定ならLandを使います。FallSpeedは接地直前の下向き速度（cm/s、正の値）です。
 	 */
 	static USoundBase* SelectLandSound(const FBoarPlayerAudioSettings& Audio, float FallSpeed, bool bAirNetDropLanding);
 	/** 着地音を接地の何秒前に鳴らすか（秒）を返します。空中アミの急降下中はAirNetSlamLandLeadTime、それ以外はLandSoundLeadTimeです。 */
@@ -198,7 +197,6 @@ public:
 
 	/**
 	 * 網の捕獲判定窓を今開いてよいかを返します。AnimNotifyとNetGadgetの両方から確認します。
-	 * GadgetBase::IsUsingはOneShotで開始直後にfalseへ戻るため使わず、Character側の使用状態で判断します。
 	 * @param Gadget 判定窓を開こうとしている網です。現在装備中のガジェットと一致する必要があります。
 	 * @param MontageInstanceID Notify元のMontage再生インスタンスです。不明ならINDEX_NONEを渡します。
 	 */
@@ -363,7 +361,6 @@ private:
 	/**
 	 * 操作不能のスタン状態を開始します。
 	 * 入力はIsGameplayActionBlockedで一元的に拒否し、CharacterMovementは止めずに重力・ノックバック・着地を処理させます
-	 * （DisableMovementは空中で静止してしまい、Stage停止など他の所有者の移動停止と区別できないため使いません）。
 	 */
 	void BeginStun(const FBoarPlayerHitInfo& HitInfo);
 	/** 攻撃元のない直接のStun開始です（テスト・既存呼び出し用）。 */
@@ -424,7 +421,6 @@ private:
 	/**
 	 * プレイ中のクイックSlot切替を受け付けられるか確認します。
 	 * Hold使用中と剣の攻撃の後半は終了してから切り替え、それ以外のOneShot使用中（アミ等）は拒否します。
-	 * Pause Menuの装備変更（UGadgetComponent::SetGadgetSlot）はこの判定を通りません。
 	 */
 	bool CanSwitchGadgetSlot() const;
 
@@ -491,10 +487,6 @@ private:
 	/** ジャンプ・二段ジャンプ・着地で足元に出す土煙（演出のみ）。量・広がり・色はこのComponentのDetailsで調整します。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components",meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UPlayerJumpDustComponent> JumpDustComponent;
-
-	/** 独自のカメラ制御用Component。（Aim・LockOnなどを担当） */
-	//UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components",meta = (AllowPrivateAccess = "true"))
-	//TObjectPtr<UCameraComponent> CameraComponentEx;
 
 	//-------------------------------------------------
 	// ---- 移動の設定 ----

@@ -77,7 +77,8 @@ try:
         ppv.set_folder_path('GadgetLab_ArtPass/Look')
     ppv.set_editor_property('unbound', True)
     s = ppv.get_editor_property('settings')
-    for k, v in (('auto_exposure_bias', 0.4), ('bloom_intensity', 0.35),
+    for k, v in (('auto_exposure_bias', 0.4), ('auto_exposure_min_brightness', 2.0),  # 下限の理由は ue_apply_facility_exposure.py
+                 ('bloom_intensity', 0.35),
                  ('color_saturation', unreal.Vector4(1.12, 1.12, 1.12, 1.0)),
                  ('color_contrast', unreal.Vector4(1.08, 1.08, 1.08, 1.0))):
         s.set_editor_property('override_' + k, True)

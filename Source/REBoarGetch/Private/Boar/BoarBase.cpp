@@ -10,6 +10,7 @@
 #include "BrainComponent.h"
 #include "Cage/Cage.h"
 #include "Boar/BoarDiscoveryIconComponent.h"
+#include "Boar/StateTree/BoarPatrolLocation.h"
 #include "Capture/CaptureComponent.h"
 #include "Component/FootstepDustComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -39,6 +40,12 @@ namespace
 
 	/** 切り返し中の旋回ループMontageの再生速度の下限。 */
 	constexpr float MinEscapeTurnLoopPlayRate = 0.1f;
+
+	/** 檻からの解放先を抽選する最大回数。 */
+	constexpr int32 MaxReleaseLocationAttempts = 30;
+
+	/** 檻からの解放先と檻の壁の間に空ける距離（cm）。 */
+	constexpr double ReleaseCageClearanceCm = 50.0;
 
 	/** 逃走・切り返しのデバッグログ。0=無効、1=Output Log、2=Output Log＋画面表示。 */
 	int32 GBoarEscapeTurnDebug = 0;
@@ -685,15 +692,36 @@ void ABoarBase::ReleaseBoar()
 	{
 		if (UNavigationSystemV1* NavigationSystem = UNavigationSystemV1::GetCurrent(World))
 		{
-			FNavLocation NavLocation;
+			const FVector CapsuleExtent = GetCapsuleComponent()->GetCollisionShape().GetExtent();
+			const double BoarHeight = 2.0 * CapsuleExtent.Z;
+			const double Clearance = CapsuleExtent.X + ReleaseCageClearanceCm;
 
-			// ランダムな到達可能ポイントを取得
-			// 中心位置、探索半径、検索結果
-			bFoundReleaseLocation = NavigationSystem->GetRandomReachablePointInRadius(
-				GetActorLocation(), ReleaseRadius, NavLocation);
-			if (bFoundReleaseLocation)
+			// 檻の範囲内を目的地にすると、復旧した壁の中に閉じ込められる。中にいる檻の大きさだけ探索を広げ、外側だけを選ぶ。
+			float SearchRadius = ReleaseRadius;
+			TArray<FBox, TInlineAllocator<2>> CageBounds;
+			for (TActorIterator<ACage> It(World); It; ++It)
 			{
-				ReleaseLocation = NavLocation.Location;
+				const FBox Bounds = It->GetBoarBlockingBounds(*this);
+				if (!Bounds.IsValid)
+					continue;
+
+				CageBounds.Add(Bounds);
+				if (BoarPatrolLocation::IsWithinCageClearance(Bounds, GetNavAgentLocation(), BoarHeight, Clearance))
+					SearchRadius = FMath::Max(SearchRadius, ReleaseRadius + static_cast<float>(Bounds.GetExtent().Size2D()));
+			}
+
+			for (int32 Attempt = 0; Attempt < MaxReleaseLocationAttempts && !bFoundReleaseLocation; ++Attempt)
+			{
+				FNavLocation NavLocation;
+				if (!NavigationSystem->GetRandomReachablePointInRadius(GetActorLocation(), SearchRadius, NavLocation))
+					break;
+
+				bFoundReleaseLocation = !CageBounds.ContainsByPredicate([&](const FBox& Bounds)
+				{
+					return BoarPatrolLocation::IsWithinCageClearance(Bounds, NavLocation.Location, BoarHeight, Clearance);
+				});
+				if (bFoundReleaseLocation)
+					ReleaseLocation = NavLocation.Location;
 			}
 		}
 	}

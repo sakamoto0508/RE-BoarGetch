@@ -4,6 +4,11 @@
 #include "Component/HealthComponent.h"
 #include "UI/Gameplay/BoarHUDPresenterComponent.h"
 #include "UI/Gameplay/BoarHUDWidget.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/TextBlock.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "Misc/ScopeExit.h"
 #include "UObject/Package.h"
 
 // UBoarHUDPresenterComponentのうち、HUDの表示状態と、通知の購読先の付け替えを確かめる。
@@ -63,6 +68,54 @@ bool FBoarHUDPresenterBindingTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("終了時にHPの購読を外す"), OldHealth->OnHealthChanged.IsBound());
 	TestFalse(TEXT("終了時にガジェットの購読を外す"), OldGadgets->OnGadgetLoadoutChanged.IsBound());
 	TestNull(TEXT("終了後の購読先は空"), Presenter->GetObservedGadgets());
+	return true;
+}
+
+// 施設の「今の目的」：WBPに置いた元の文はLobby用なので、許可した場所でだけ出す。
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBoarHUDObjectiveFallbackTest, "REBoarGetch.Spec.HUDPresenter.ObjectiveFallback",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FBoarHUDObjectiveFallbackTest::RunTest(const FString& Parameters)
+{
+	UClass* HUDClass = LoadClass<UBoarHUDWidget>(nullptr, TEXT("/Game/REBoarGetch/BP/WBP/Lobby/WBP_LobbyHUD_CRT.WBP_LobbyHUD_CRT_C"));
+	if (!TestNotNull(TEXT("施設のHUD"), HUDClass))
+		return false;
+
+	const auto Init = UWorld::InitializationValues().AllowAudioPlayback(false).CreateNavigation(false).CreateAISystem(false);
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &Init);
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	ON_SCOPE_EXIT
+	{
+		World->DestroyWorld(false);
+		GEngine->DestroyWorldContext(World);
+	};
+
+	auto* HUD = CreateWidget<UBoarHUDWidget>(World, HUDClass);
+	if (!TestNotNull(TEXT("HUDを生成"), HUD))
+		return false;
+	// Slateの実体を保持している間だけWidgetの参照が有効になる。
+	const TSharedRef<SWidget> Slate = HUD->TakeWidget();
+	const UWidget* Panel = HUD->WidgetTree->FindWidget(TEXT("ObjectiveScreen"));
+	const auto* Text = Cast<UTextBlock>(HUD->WidgetTree->FindWidget(TEXT("ObjectiveText")));
+	if (!TestTrue(TEXT("目的の枠と文"), Panel && Text))
+		return false;
+
+	const FString Default = Text->GetText().ToString();
+	const FText Guide = FText::FromString(TEXT("ObjectiveFallbackTest"));
+	auto IsShown = [Panel] { return Panel->GetVisibility() != ESlateVisibility::Collapsed; };
+
+	HUD->SetDefaultObjectiveAllowed(true);
+	HUD->SetObjective(FText::GetEmpty(), FText::GetEmpty());
+	TestTrue(TEXT("Lobbyでは案内が無くても元の文を出す"), IsShown());
+	TestEqual(TEXT("元の文"), Text->GetText().ToString(), Default);
+
+	HUD->SetDefaultObjectiveAllowed(false);
+	TestFalse(TEXT("ほかの施設では案内が無ければ枠ごと隠す"), IsShown());
+	HUD->SetObjective(Guide, FText::GetEmpty());
+	TestTrue(TEXT("ほかの施設でも案内があれば出す"), IsShown());
+	TestEqual(TEXT("案内の文"), Text->GetText().ToString(), Guide.ToString());
+	HUD->SetObjective(FText::GetEmpty(), FText::GetEmpty());
+	TestFalse(TEXT("案内が終わったら隠す"), IsShown());
 	return true;
 }
 #endif

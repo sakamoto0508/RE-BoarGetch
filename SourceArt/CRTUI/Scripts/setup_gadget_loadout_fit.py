@@ -13,8 +13,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import crt_common as C
 
 LOADOUT = '/Game/REBoarGetch/BP/WBP/Gameplay/WBP_GadgetLoadout_CRT'
-# 詳細欄の上端・高さ・紹介画像の一辺。
-DETAIL_Y, DETAIL_H, PORTRAIT = 522, 140, 128
+# 詳細欄の上端・高さ・紹介画像の一辺。高さは「名前＋状態1行＋説明2行」が切れずに入る値にする。
+DETAIL_Y, DETAIL_H, PORTRAIT = 522, 146, 128
+DETAIL_LINE_HEIGHT = 0.85
 DETAIL_RECT = ((48, DETAIL_Y), (1024, DETAIL_H))
 LAYOUT = {
     # 見出し：タブと重ならない高さへ上げる。
@@ -33,15 +34,15 @@ LAYOUT = {
     'DetailScanGlow': DETAIL_RECT,
     'UnlockGlow': DETAIL_RECT,
     'EquipGlow': DETAIL_RECT,
-    'Image_DetailIcon': ((69, DETAIL_Y + 6), (PORTRAIT, PORTRAIT)),
-    'Image_PortraitLock': ((169, DETAIL_Y + 8), (26, 26)),
-    'PortraitBadgeBox': ((69, DETAIL_Y + 110), (PORTRAIT, 24)),
-    'Text_DetailName': ((222, DETAIL_Y + 10), (530, 36)),
-    'Text_DetailRole': ((760, DETAIL_Y + 18), (292, 24)),
-    'DetailDescriptionScroll': ((222, DETAIL_Y + 48), (830, 84)),
+    'Image_DetailIcon': ((69, DETAIL_Y + 9), (PORTRAIT, PORTRAIT)),
+    'Image_PortraitLock': ((169, DETAIL_Y + 11), (26, 26)),
+    'PortraitBadgeBox': ((69, DETAIL_Y + 113), (PORTRAIT, 24)),
+    'Text_DetailName': ((222, DETAIL_Y + 8), (530, 36)),
+    'Text_DetailRole': ((760, DETAIL_Y + 16), (292, 24)),
+    'DetailDescriptionScroll': ((222, DETAIL_Y + 46), (830, 96)),
     # 最下段：操作ガイドまで枠の内側に収める。
-    'Text_Status': ((58, 672), (586, 48)),
-    'BackEntry': ((660, 672), (400, 52)),
+    'Text_Status': ((58, 676), (586, 48)),
+    'BackEntry': ((660, 674), (400, 50)),
     'Guide': ((60, 730), (1000, 22)),
 }
 
@@ -52,6 +53,8 @@ def main():
         C.layout(wbp, name, pos, size)
     # 左の情報欄：文が短いので、欄の中央に大きめに出す。
     C.text(wbp, 'Text_InfoBody', None, 18, (0.94, 0.98, 1.0, 1.0), 'ExtraBold', C.CENTER)
+    # 詳細の説明：2行がスクロールなしで収まる行間にする。長い文はこれまでどおりスクロールで読める。
+    C.find(wbp, 'Text_DetailDescription').set_editor_property('line_height_percentage', DETAIL_LINE_HEIGHT)
     C.compile_and_save(wbp)
     unreal.log_warning('[LoadoutFit] COMPLETE')
 

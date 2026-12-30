@@ -64,7 +64,12 @@ void ARetroCompareActor::ToggleDebugUI()
  if (DebugUI && DebugUI->IsInViewport()) { CloseDebugUI(); return; }
  // 入力モードは既存のメニューが所有している。所有を奪わないよう、ゲームプレイ中からだけ開く。
  if (Player->bShowMouseCursor || UGameplayStatics::IsGamePaused(this)) return;
- bPreviousCursor=Player->bShowMouseCursor;
+ PreviousInput.bCursor=Player->bShowMouseCursor;
+ if (UGameViewportClient* Viewport=GetWorld()->GetGameViewport())
+ {
+  PreviousInput.bIgnoreInput=Viewport->IgnoreInput(); PreviousInput.bHideCursorDuringCapture=Viewport->HideCursorDuringCapture();
+  PreviousInput.Capture=Viewport->GetMouseCaptureMode(); PreviousInput.Lock=Viewport->GetMouseLockMode();
+ }
  if (!DebugUI) { DebugUI=CreateWidget<URetroDebugWidget>(Player); DebugUI->Configure(this); }
  DebugUI->AddToViewport(10000);
  if (StatusUI) StatusUI->SetVisibility(ESlateVisibility::Collapsed);
@@ -82,7 +87,13 @@ void ARetroCompareActor::CloseDebugUI()
  if (Player)
  {
   Player->SetIgnoreMoveInput(false); Player->SetIgnoreLookInput(false);
-  Player->SetShowMouseCursor(bPreviousCursor); Player->SetInputMode(FInputModeGameOnly());
+  // GameOnlyでフォーカスをゲームへ返してから、開く前のViewportの状態を1つずつ戻す（ゲームがGame and UIなどを使っていても壊さない）。
+  Player->SetShowMouseCursor(PreviousInput.bCursor); Player->SetInputMode(FInputModeGameOnly());
+  if (UGameViewportClient* Viewport=GetWorld()->GetGameViewport())
+  {
+   Viewport->SetIgnoreInput(PreviousInput.bIgnoreInput); Viewport->SetHideCursorDuringCapture(PreviousInput.bHideCursorDuringCapture);
+   Viewport->SetMouseCaptureMode(PreviousInput.Capture); Viewport->SetMouseLockMode(PreviousInput.Lock);
+  }
  }
 }
 void ARetroCompareActor::CaptureCurrent()
@@ -93,6 +104,15 @@ void ARetroCompareActor::CaptureCurrent()
  if (!Player || !Player->PlayerCameraManager || !Renderer->IsReady()) return;
  bWasUIOpen=DebugUI && DebugUI->IsInViewport(); CloseDebugUI();
  PreviousPreset=Renderer->GetPreset(); CaptureIndex=5;
+ bFrozeGame=bFreezeGameDuringCapture;
+ if (bFrozeGame) FreezeGame();
+ CaptureStamp=FDateTime::Now().ToString(TEXT("%Y%m%d_%H%M%S"))+TEXT("_")+FGuid::NewGuid().ToString(EGuidFormats::Digits).Left(8);
+ ScreenshotHandle=FScreenshotRequest::OnScreenshotRequestProcessed().AddUObject(this,&ThisClass::ScreenshotProcessed);
+ WarmupFrames=30; CaptureDeadline=FPlatformTime::Seconds()+120;
+#endif
+}
+void ARetroCompareActor::FreezeGame()
+{
  bWasPaused=UGameplayStatics::IsGamePaused(this);
  UGameplayStatics::SetGamePaused(this,true);
  PreviousViewTarget=Player->GetViewTarget();
@@ -105,10 +125,6 @@ void ARetroCompareActor::CaptureCurrent()
  Camera->GetCameraComponent()->PostProcessSettings=POV.PostProcessSettings;
  Camera->GetCameraComponent()->PostProcessBlendWeight=POV.PostProcessBlendWeight;
  FixedCamera=Camera; Player->SetViewTarget(Camera);
- CaptureStamp=FDateTime::Now().ToString(TEXT("%Y%m%d_%H%M%S"))+TEXT("_")+FGuid::NewGuid().ToString(EGuidFormats::Digits).Left(8);
- ScreenshotHandle=FScreenshotRequest::OnScreenshotRequestProcessed().AddUObject(this,&ThisClass::ScreenshotProcessed);
- WarmupFrames=30; CaptureDeadline=FPlatformTime::Seconds()+120;
-#endif
 }
 bool ARetroCompareActor::RequestLabeledScreenshot(const FString& Label)
 {
@@ -166,7 +182,8 @@ void ARetroCompareActor::FinishCapture()
  if (Player && PreviousViewTarget) Player->SetViewTarget(PreviousViewTarget);
  if (FixedCamera) FixedCamera->Destroy(); FixedCamera=nullptr; PreviousViewTarget=nullptr;
  Renderer->SetPreset(PreviousPreset);
- UGameplayStatics::SetGamePaused(this,bWasPaused);
+ if (bFrozeGame) UGameplayStatics::SetGamePaused(this,bWasPaused);
+ bFrozeGame=false;
  CaptureIndex=-1; bAwaitingScreenshot=false;
  if (bWasUIOpen) ToggleDebugUI(); bWasUIOpen=false;
 }

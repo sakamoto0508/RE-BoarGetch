@@ -59,6 +59,9 @@ try:
             s = a.get_editor_property('settings')
             s.set_editor_property('override_auto_exposure_bias', True)
             s.set_editor_property('auto_exposure_bias', 0.4)
+            # 下限の理由は ue_apply_facility_exposure.py
+            s.set_editor_property('override_auto_exposure_min_brightness', True)
+            s.set_editor_property('auto_exposure_min_brightness', 3.8)
             s.set_editor_property('override_color_saturation', True)
             s.set_editor_property('color_saturation', unreal.Vector4(1.12, 1.12, 1.12, 1.0))
             s.set_editor_property('override_color_contrast', True)

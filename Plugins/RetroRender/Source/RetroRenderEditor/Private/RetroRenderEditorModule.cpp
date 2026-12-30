@@ -5,7 +5,9 @@
 #include "Rendering/RetroRenderComponent.h"
 #include "Framework/Notifications/NotificationManager.h"
 #include "RetroLevelMaterials.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Rendering/RetroRenderSettings.h"
+#include "UI/RetroUIRetainerBox.h"
 #include "Widgets/Notifications/SNotificationList.h"
 #include "Framework/Docking/TabManager.h"
 #include "SRetroRenderPanel.h"
@@ -30,7 +32,7 @@ class FRetroRenderEditorModule : public IModuleInterface
 	{
 		const URetroRenderComponent* Defaults = GetDefault<URetroRenderComponent>();
 		TArray<FSoftObjectPath> Paths = {Defaults->Material.ToSoftObjectPath(), Defaults->PresetData.ToSoftObjectPath(),
-			Defaults->ParameterCollection.ToSoftObjectPath()};
+			Defaults->ParameterCollection.ToSoftObjectPath(), GetDefault<URetroRenderSettings>()->ProjectPresets.ToSoftObjectPath(), URetroUIRetainerBox::GetMaterialPath()};
 		for (const TSoftObjectPtr<UMaterialParameterCollection>& Extra : GetDefault<URetroRenderSettings>()->AdditionalParameterCollections)
 		{
 			Paths.Add(Extra.ToSoftObjectPath());

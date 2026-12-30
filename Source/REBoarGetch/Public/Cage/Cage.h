@@ -104,6 +104,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Cage")
 	bool GetIsCageDestroyed() const { return bIsDestroyed; }
 
+	/**
+	 * Boarを遮る壁を囲むワールド座標のBounds。破壊中でCollisionが止まっている間も、復旧後に塞がる範囲として同じ値を返します。
+	 * 壁が無い檻では無効なBoxです。
+	 */
+	FBox GetBoarBlockingBounds(const ABoarBase& Boar) const;
+
 	/** 破壊から復旧までの待ち時間の設定値（秒、ゲーム時間）。0以下なら破壊と同時に復旧します。 */
 	float GetRespawnDelay() const { return RespawnDelay; }
 
@@ -183,6 +189,9 @@ private:
 	/** 檻を再出現させます。 */
 	UFUNCTION(BlueprintCallable, Category = "Cage")
 	void RespawnCage();
+
+	/** 復旧で壁が戻る前に、範囲内に残っている未捕獲のBoarを檻のすぐ外へ移します。閉じ込めて動けなくなるのを防ぎます。 */
+	void MoveBoarsOutBeforeRespawn();
 
 	/** 檻の現在HPです。変更はApplyDamage・回復・Respawnを通し、BPからは読み取りのみです。 */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Cage", meta = (AllowPrivateAccess = "true"))

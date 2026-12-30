@@ -58,10 +58,14 @@ public:
 
 	/**
 	 * 施設の左上の「今の目的」と補足を差し替えます。何を示すかは決めず、渡された文をそのまま表示します。
-	 * Titleが空なら、WBPに置いた元の表示へ戻します。目的の部品が無いWBPでは何もしません。
+	 * Titleが空なら、WBPに置いた元の表示へ戻します（SetDefaultObjectiveAllowedで許可した場所だけ。ほかでは枠ごと隠します）。
+	 * 目的の部品が無いWBPでは何もしません。
 	 */
 	UFUNCTION(BlueprintCallable, Category = "REBoarGetch|HUD")
 	void SetObjective(const FText& Title, const FText& Hint);
+
+	/** 示す目的が無いとき、WBPに置いた元の文を出してよいかを設定します。元の文はLobby用なので、ほかの施設ではfalseにします。 */
+	void SetDefaultObjectiveAllowed(bool bAllowed);
 
 	/** 目的地マーカーが指す位置と施設名を渡します。Anchorがnullptrなら消します。マーカーの部品が無いWBPでは何もしません。 */
 	void SetDestinationMarker(USceneComponent* Anchor, const FText& Label);
@@ -269,6 +273,12 @@ private:
 	/** WBPに置いた元の文（案内が無いときに戻す）。 */
 	TOptional<FText> DefaultObjectiveText;
 	FText DefaultObjectiveHint;
+	bool bDefaultObjectiveAllowed = true;
+	/** 最後に受け取った目的が空でないか。 */
+	bool bHasObjectiveGuide = false;
+
+	/** 目的の枠を、出す文があるときだけ表示します。 */
+	void RefreshObjectiveVisibility();
 
 	// 名前設定を実Widgetへ解決します。未配置の表示部品は更新時にスキップします。
 	void ResolveWidgetReferences();

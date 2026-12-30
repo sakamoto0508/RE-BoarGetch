@@ -69,7 +69,9 @@ namespace RetroTextureUtility
 
 	static void Save(const TArray<UPackage*>& Packages)
 	{
-		if (!Packages.IsEmpty()) UEditorLoadingAndSavingUtils::SavePackages(Packages, true);
+		if (Packages.IsEmpty() || UEditorLoadingAndSavingUtils::SavePackages(Packages, true)) return;
+		// 保存できなかったものは、Editorの中では変更済みで未保存のまま残る（ファイルは変わっていない）。
+		UE_LOG(LogTemp, Error, TEXT("[Retro] Some textures could not be saved (read-only or checked out elsewhere?). They are still marked as modified in the editor."));
 	}
 
 	int32 Apply(const TArray<FPlanItem>& Items, const URetroTextureOptions& Options)
@@ -80,6 +82,7 @@ namespace RetroTextureUtility
 			UTexture2D* T = Item.Texture.Get();
 			if (!T || Item.bSkip) continue;
 			T->Modify();
+			T->PreEditChange(nullptr); // 前の変換が終わるのを待ってから設定を変える
 			if (!HasOriginal(T)) T->GetPackage()->GetMetaData().SetValue(T, OriginalKey, *Encode(T));
 			const int32 Longest = FMath::Max(int32(T->Source.GetSizeX()), int32(T->Source.GetSizeY()));
 			if (Longest > Options.GetMaxSize()) T->MaxTextureSize = Options.GetMaxSize();
@@ -104,6 +107,7 @@ namespace RetroTextureUtility
 			T->GetPackage()->GetMetaData().GetValue(T, OriginalKey).ParseIntoArray(Parts, TEXT(";"));
 			if (Parts.Num() != 3) continue;
 			T->Modify();
+			T->PreEditChange(nullptr); // 前の変換が終わるのを待ってから設定を変える
 			T->Filter = TextureFilter(FCString::Atoi(*Parts[0]));
 			T->MaxTextureSize = FCString::Atoi(*Parts[1]);
 			T->MipGenSettings = TextureMipGenSettings(FCString::Atoi(*Parts[2]));

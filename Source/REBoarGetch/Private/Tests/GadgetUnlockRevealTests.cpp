@@ -12,6 +12,8 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
+#include "Components/TextBlock.h"
+#include "UI/CRT/BoarCRTMenuEntry.h"
 #include "UI/Facility/BoarGadgetUnlockRevealWidget.h"
 #include "UI/Facility/BoarLoadoutPresenter.h"
 #include "UI/Facility/BoarLoadoutWidget.h"
@@ -152,6 +154,15 @@ bool FBoarGadgetUnlockRevealTest::RunTest(const FString& Parameters)
 		&& !Instance->Progress->GadgetLoadout.Contains(RadarId));
 	TestTrue(TEXT("自動でTest対象にしない"), Gadgets->GetSelectedTestGadget().IsNone());
 
+	// 操作表記：演出中はスキップ、確認待ちは確認。確認ボタンはラボと同じ枠で、確認待ちの間だけ選択中の見た目にする。
+	// 画面が無いので、Slateだけ作ってNativeConstructで部品を探させる。
+	SlateWidgets.Add(Reveal->TakeWidget());
+	if (!TestTrue(TEXT("操作表記と確認ボタンの枠"), Reveal->GuideText && Reveal->ConfirmFrame))
+		return false;
+	const FString SkipGuide = Reveal->GuideText->GetText().ToString();
+	TestTrue(TEXT("演出中の表記はスキップ"), SkipGuide.EndsWith(FText::FormatNamed(Reveal->SkipFormat, TEXT("Key"), FText::GetEmpty()).ToString()));
+	TestFalse(TEXT("演出中は確認ボタンを選択中にしない"), Reveal->ConfirmFrame->IsSelected());
+
 	// 途中の時刻：段階は時間で進み、形成のSEは鳴らした分だけ（未設定でも進む）。
 	Reveal->Advance(Reveal->MaterializeStart() + 0.01f);
 	TestEqual(TEXT("時間で実体化まで進む"), Reveal->GetPhase(), EBoarUnlockRevealPhase::Materialize);
@@ -160,6 +171,8 @@ bool FBoarGadgetUnlockRevealTest::RunTest(const FString& Parameters)
 	// スキップ：確認待ちへ。成功のフィードバックは1回だけ。もう一度スキップしても変わらない。
 	Reveal->SkipToConfirm();
 	TestEqual(TEXT("スキップで確認待ち"), Reveal->GetPhase(), EBoarUnlockRevealPhase::AwaitConfirm);
+	TestTrue(TEXT("確認待ちで表記が確認に替わる"), Reveal->GuideText->GetText().ToString().EndsWith(FText::FormatNamed(Reveal->ConfirmFormat, TEXT("Key"), FText::GetEmpty()).ToString()));
+	TestTrue(TEXT("確認待ちで確認ボタンが選択中"), Reveal->ConfirmFrame->IsSelected());
 	TestTrue(TEXT("スキップでも成功を伝える"), Reveal->bSuccessPlayed);
 	TestNull(TEXT("形成のSEを残さない"), Reveal->BuildSoundComponent.Get());
 	Reveal->SkipToConfirm();

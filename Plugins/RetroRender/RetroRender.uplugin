@@ -1,10 +1,11 @@
 {
 	"FileVersion": 3,
-	"Version": 1,
-	"VersionName": "1.0",
+	"Version": 2,
+	"VersionName": "1.1",
 	"FriendlyName": "Retro Render",
-	"Description": "PS1 / N64 / PS2 / CRT look: post process, MPC-driven vertex snapping, affine mapping, texture and mesh retro utilities.",
+	"Description": "Retro look for 3D and UMG: PS1 / N64 / PS2 / CRT rendering, and a Retro UI Retainer Box that turns existing widgets into a green or amber terminal, a color CRT or pixel art.",
 	"Category": "Rendering",
+	"EnabledByDefault": false,
 	"CanContainContent": true,
 	"Modules": [
 		{

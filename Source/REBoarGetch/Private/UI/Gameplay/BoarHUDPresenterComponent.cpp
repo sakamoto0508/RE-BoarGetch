@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Player/BoarPlayerCharacter.h"
+#include "Player/BoarPlayerController.h"
 #include "Stage/StageConfig.h"
 #include "UI/Gameplay/BoarHUDWidget.h"
 #include "UI/Common/BoarUILayers.h"
@@ -39,6 +40,9 @@ void UBoarHUDPresenterComponent::CreateHUD(TSubclassOf<UBoarHUDWidget> WidgetCla
 	ABoarGameMode* StageGameMode = GetStageGameMode();
 	HUDWidget->SetCaptureCountAvailable(StageGameMode != nullptr);
 	BindGameMode(StageGameMode);
+	// WBPに置いた目的の文はLobby用なので、研究所・図鑑では案内が無いときに出さない。
+	const auto* BoarOwner = Cast<ABoarPlayerController>(Owner);
+	HUDWidget->SetDefaultObjectiveAllowed(!BoarOwner || BoarOwner->IsInLobbyLevel());
 	if (!ObjectiveTitle.IsEmpty())
 		HUDWidget->SetObjective(ObjectiveTitle, ObjectiveHint);
 	HUDWidget->SetDestinationMarker(DestinationAnchor.Get(), DestinationLabel);

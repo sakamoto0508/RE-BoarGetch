@@ -5,6 +5,7 @@
 #include "Editor.h"
 #include "Modules/ModuleManager.h"
 #include "Interfaces/IPluginManager.h"
+#include "MaterialDomain.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpression.h"
 #include "Materials/MaterialInstance.h"
@@ -41,7 +42,7 @@ namespace RetroLevelMaterials
 					const FString BasePath = Base->GetOutermost()->GetName();
 					if (BasePath == FbxPhong)
 					{
-						// Importしたまま、まだ親をM_RetroFBXPhongに付け替えていないInstance。
+						// Importしたまま、まだ親をプロジェクト側に生成したM_RetroFBXPhongに付け替えていないInstance。
 						if (Interface->GetOutermost()->GetName().StartsWith(TEXT("/Game/"))) Result.Add(Interface->GetOutermost()->GetName());
 						continue;
 					}
@@ -56,24 +57,28 @@ namespace RetroLevelMaterials
 		return Sorted;
 	}
 
-	FString RunLevelScan(bool bDryRun)
+	/** PatchRetroMaterials.py を引数付きで実行し、書き出された結果のJSONを読みやすい要約にする。 */
+	static FString RunPatcher(const FString& Arguments, const TCHAR* ResultName, const TCHAR* Title)
 	{
-		// Python プラグインはリンクしない（任意依存）ので、モジュールが読み込まれているかだけ調べる。
-		if (!GEditor || !FModuleManager::Get().IsModuleLoaded(TEXT("PythonScriptPlugin"))) return TEXT("Python Editor Script Plugin is not enabled. Enable it in Edit > Plugins to use Scan / Patch Level Materials.");
+		// どちらのPluginもリンクしない（任意依存）ので、モジュールが読み込まれているかだけ調べる。
+		TArray<FString> Missing;
+		if (!FModuleManager::Get().IsModuleLoaded(TEXT("PythonScriptPlugin"))) Missing.Add(TEXT("Python Editor Script Plugin"));
+		if (!FModuleManager::Get().IsModuleLoaded(TEXT("EditorScriptingUtilities"))) Missing.Add(TEXT("Editor Scripting Utilities"));
+		if (!GEditor || !Missing.IsEmpty()) return FString::Printf(TEXT("Enable %s in Edit > Plugins to use the material tools. Everything else in RetroRender works without it."), *FString::Join(Missing, TEXT(" and ")));
 		const TSharedPtr<IPlugin> Plugin = IPluginManager::Get().FindPlugin(TEXT("RetroRender"));
 		if (!Plugin) return TEXT("RetroRender plugin not found.");
 		const FString Script = FPaths::ConvertRelativePathToFull(Plugin->GetBaseDir() / TEXT("Scripts/PatchRetroMaterials.py"));
-		const FString ResultFile = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("RetroRender/LevelScan.json"));
+		const FString ResultFile = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("RetroRender") / ResultName);
 		IFileManager::Get().Delete(*ResultFile);
 		// "py <file> <args>" は同期実行され、引数は sys.argv に渡る。結果はスクリプトが ResultFile に書く。
 		GEditor->Exec(GEditor->GetEditorWorldContext().World(),
-			*FString::Printf(TEXT("py \"%s\" -RetroLevelScan%s"), *Script, bDryRun ? TEXT(" -RetroDryRun") : TEXT("")));
+			*FString::Printf(TEXT("py \"%s\" %s"), *Script, *Arguments));
 
 		FString Text;
 		TSharedPtr<FJsonObject> Root;
 		if (!FFileHelper::LoadFileToString(Text, *ResultFile) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) || !Root)
 		{
-			return TEXT("Level scan failed; see the Output Log ([RetroPatch]).");
+			return TEXT("The material script failed; see the Output Log ([RetroPatch]).");
 		}
 		TMap<FString, int32> Counts;
 		FString Lines;
@@ -95,8 +100,18 @@ namespace RetroLevelMaterials
 			}
 		}
 		const FString Level(Root->GetStringField(TEXT("level")));
-		FString Summary = FString::Printf(TEXT("%s %s: "), bDryRun ? TEXT("Scan") : TEXT("Patch"), *Level);
+		FString Summary = FString::Printf(TEXT("%s %s: "), Title, *Level);
 		for (const TPair<FString, int32>& Count : Counts) Summary += FString::Printf(TEXT("%s=%d  "), *Count.Key, Count.Value);
 		return Summary + TEXT("\n") + Lines;
+	}
+
+	FString RunLevelScan(bool bDryRun)
+	{
+		return RunPatcher(bDryRun ? TEXT("-RetroLevelScan -RetroDryRun") : TEXT("-RetroLevelScan"), TEXT("LevelScan.json"), bDryRun ? TEXT("Scan") : TEXT("Patch"));
+	}
+
+	FString RunUnpatch(bool bPreview)
+	{
+		return RunPatcher(bPreview ? TEXT("-RetroUnpatch -RetroPreview") : TEXT("-RetroUnpatch"), TEXT("PatchResult.json"), bPreview ? TEXT("Remove patches (preview)") : TEXT("Remove patches"));
 	}
 }

@@ -5,6 +5,7 @@
 #include "BoarGadgetUnlockRevealWidget.generated.h"
 
 class UAudioComponent;
+class UBoarCRTMenuEntry;
 class UBoarGadgetPortraitImage;
 class UButton;
 class UImage;
@@ -38,7 +39,7 @@ enum class EBoarUnlockRevealPhase : uint8
 	Materialize,
 	/** 解放成功（黄色のリング・見出しの切り替え・成功SE）。 */
 	Success,
-	/** 画像を左へ寄せ、名前と説明を出す。 */
+	/** 画像を紹介の大きさにし、下の詳細欄へ名前と説明を出す。 */
 	Introduce,
 	/** 確認の入力を待つ（自動では閉じない）。 */
 	AwaitConfirm,
@@ -59,9 +60,9 @@ DECLARE_MULTICAST_DELEGATE(FOnBoarUnlockRevealFinished);
  * 入力：表示中はすべてのキーをこの画面で受け、背後の画面へ流しません。演出中の決定・戻るはスキップ（確認待ちへ）、
  * 確認待ちの決定・戻る（押して離したとき）と確認ボタンで閉じます。1回の入力でスキップと終了が同時に起きることはありません。
  *
- * Widgetの名前（WBPで用意します）：Backdrop, Window, Image_WindowFrame, Text_Heading, Text_SubHeading, Image_Projector,
+ * Widgetの名前（WBPで用意します）：Backdrop, Window, Text_Heading, Text_SubHeading, Image_Projector,
  * Image_ProjectorBeam, Progress_Build, Image_Portrait, Image_SuccessRing, SparkPanel, InfoPanel, Text_GadgetName,
- * Text_GadgetRole, Text_GadgetDescription, Text_UnlockNote, Button_Confirm, Text_Confirm。無いものは使いません（演出は最後まで進みます）。
+ * Text_GadgetRole, Text_GadgetDescription, Text_UnlockNote, ConfirmEntry, Button_Confirm, Text_Guide。無いものは使いません（演出は最後まで進みます）。
  */
 UCLASS(Abstract, Blueprintable)
 class REBOARGETCH_API UBoarGadgetUnlockRevealWidget : public UUserWidget
@@ -114,7 +115,7 @@ protected:
 	/** 解放成功のリング・粒子。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Timing", meta = (ClampMin = "0.05"))
 	float SuccessDuration = 0.4f;
-	/** 画像を左へ寄せる時間。 */
+	/** 画像を紹介の位置と大きさへ動かす時間。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Timing", meta = (ClampMin = "0.05"))
 	float PortraitMoveDuration = 0.3f;
 	/** 名前・説明・確認ボタンが出る時間（画像の移動と同時に始まる）。 */
@@ -125,12 +126,15 @@ protected:
 	float CloseDuration = 0.15f;
 
 	// ---- 見た目 ----
-	/** ホログラム・ウィンドウ枠（形成中）のシアン。 */
+	/** ホログラム・投影台・進捗バーのシアン。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Look")
 	FLinearColor HologramColor = FLinearColor(0.22f, 0.85f, 1.f, 1.f);
-	/** 解放成功のアクセント（黄色）。 */
+	/** 見出しの色（成功の前）。装備画面の見出しと同じ白。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Look")
-	FLinearColor AccentColor = FLinearColor(1.f, 0.72f, 0.12f, 1.f);
+	FLinearColor HeadingColor = FLinearColor(0.94f, 0.98f, 1.f, 1.f);
+	/** 解放成功と役割のアクセント。装備画面の役割と同じアンバー。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Look")
+	FLinearColor AccentColor = FLinearColor(1.f, 0.62f, 0.08f, 1.f);
 	/** 走査線の幅（画像の高さに対する割合）。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Look", meta = (ClampMin = "0.002", ClampMax = "0.2"))
 	float ScanBandWidth = 0.018f;
@@ -175,9 +179,12 @@ protected:
 	/** 紹介の最後に添える一文（全ガジェット共通）。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Text")
 	FText UnlockNote;
-	/** 確認ボタンの表記。{Key} に今の入力機器の決定キーが入ります。 */
+	/** 確認待ちの操作表記。{Key} に今の入力機器の決定キーが入ります。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Text")
 	FText ConfirmFormat;
+	/** 演出中の操作表記。{Key} に今の入力機器の決定キーが入ります。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Text")
+	FText SkipFormat;
 
 	// ---- SE（未設定なら鳴らさずに演出だけ進めます） ----
 	/** ホログラム形成中だけ鳴らす音（形成の開始で鳴らし、実体化の終わり・スキップ・破棄で止めます）。 */
@@ -201,7 +208,10 @@ private:
 	/** 経過時間の見た目を描きます（同じ時刻なら何度呼んでも同じ見た目）。 */
 	void ApplyVisuals();
 	void ApplyStaticContent();
-	void RefreshConfirmLabel();
+	/** 確認ボタンを、枠（ConfirmEntry）があれば枠ごと出し入れします。 */
+	void ShowConfirm(bool bShown, bool bClickable);
+	/** 最下段の操作表記を、今の段階と入力機器に合わせます。 */
+	void RefreshGuide();
 	void PlaySuccessOnce();
 	void StopBuildSound();
 	void FinishClose();
@@ -244,7 +254,6 @@ private:
 
 	UPROPERTY(Transient) TObjectPtr<UWidget> Backdrop;
 	UPROPERTY(Transient) TObjectPtr<UWidget> Window;
-	UPROPERTY(Transient) TObjectPtr<UImage> WindowFrame;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> Heading;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SubHeading;
 	UPROPERTY(Transient) TObjectPtr<UImage> Projector;
@@ -259,5 +268,6 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> DescriptionText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> NoteText;
 	UPROPERTY(Transient) TObjectPtr<UButton> ConfirmButton;
-	UPROPERTY(Transient) TObjectPtr<UTextBlock> ConfirmText;
+	UPROPERTY(Transient) TObjectPtr<UBoarCRTMenuEntry> ConfirmFrame;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> GuideText;
 };

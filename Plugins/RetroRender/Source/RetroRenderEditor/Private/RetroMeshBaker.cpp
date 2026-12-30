@@ -96,10 +96,11 @@ namespace RetroMeshBaker
 		Baked->Build(true);
 		Baked->PostEditChange();
 		Baked->MarkPackageDirty();
-		UEditorLoadingAndSavingUtils::SavePackages({Baked->GetPackage()}, true);
+		const bool bSaved = UEditorLoadingAndSavingUtils::SavePackages({Baked->GetPackage()}, true);
 		R.Baked = Baked;
 		R.BakedTriangles = Baked->GetNumTriangles(0);
 		R.Note = Percent >= 1.f ? TEXT("below minimum, copied without reduction") : FString::Printf(TEXT("%.0f%% target"), Reduction.PercentTriangles * 100.f);
+		if (!bSaved) R.Note += TEXT(" - WARNING: baked but NOT saved (read-only?)");
 		if (R.BakedTriangles >= R.SourceTriangles && Percent < 1.f)
 		{
 			// 法線の再計算で頂点が分かれることがある。削減できなかったときは、隠さずにそう伝える。

@@ -1,44 +1,30 @@
 """Creates/refreshes the RetroRender shared assets under /RetroRender (plugin content).
 
-UnrealEditor-Cmd REBoarGetch.uproject -run=pythonscript -script=<this> -unattended -nosplash -NullRHI
+UnrealEditor-Cmd <Project>.uproject -run=pythonscript -script=<this> -unattended -nosplash -NullRHI
   - M_RetroPost        : post process material generated from Shaders/RetroPost.hlsl (always regenerated)
   - MPC_Retro          : Material Parameter Collection for geometry features (defaults 0 = no visual change)
   - MF_RetroVertexSnap : WPO -> WPO with screen-space vertex snapping (shadow pass keeps the original)
   - MF_RetroAffine3 / MF_RetroAffine2 : true screen-affine interpolation of a vertex value
   - MF_RetroTexel      : virtual-texel snapping of UVs + gradients for SampleGrad
   - DA_RetroPresets    : preset values (reset to C++ defaults only with -RetroResetPresets or when missing)
-Existing project materials/levels are NOT touched here (see PatchRetroMaterials.py).
+Only plugin content is written here. Functions that read a project MPC are generated on the project side by
+GenerateProjectAssets.py; project materials are changed only by PatchRetroMaterials.py.
 """
 from pathlib import Path
 import sys
 import unreal
 
 HERE = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True  # プラグインの中に __pycache__ を作らない
 sys.path.insert(0, str(HERE))
 import retro_project  # noqa: E402  同じフォルダの共通モジュール
 ROOT = retro_project.PLUGIN_ROOT
-# MPC を既に 2 個使うマテリアル用の追加 MPC（プロジェクト設定 snap_collections の先頭）。無ければ _LP 版は作らない。
-_SNAP = retro_project.load_config()['snap_collections']
-LP_MPC = _SNAP[0] if _SNAP else ''
 SHADERS = HERE.parent / 'Shaders'
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 lib = unreal.EditorAssetLibrary
 mel = unreal.MaterialEditingLibrary
 args = unreal.SystemLibrary.get_command_line()
 lib.make_directory(ROOT)
-
-
-def _backup_package(path):
-    import shutil
-    content = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()))
-    saved = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()))
-    rel = path[len('/Game/'):] + '.uasset'
-    src, dst = content / rel, saved / 'RetroRender' / 'MaterialBackup' / rel
-    lp = unreal.load_asset(path)
-    names = {str(p.get_editor_property('parameter_name')) for p in lp.get_editor_property('scalar_parameters')} if lp else set()
-    if src.exists() and not dst.exists() and 'VertexSnapStrength' not in names:
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dst)
 
 
 def main():
@@ -99,16 +85,6 @@ def main():
 
     mpc = load_or_create('MPC_Retro', unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
     ensure_scalars(mpc, list(SCALARS))
-    # The LowPoly pack's materials already use 2 collections (UE limit). Its MPC_UnlitStrength (used by all of
-    # them) also carries the vertex-snap scalars so MF_RetroVertexSnap_LP stays within the limit. Defaults: no effect.
-    snap_scalars = ['VertexSnapStrength', 'SnapResolutionX', 'SnapResolutionY', 'SnapMaxObjectRadius', 'SnapFlatRatio']
-    lp_mpc = unreal.load_asset(LP_MPC) if LP_MPC and lib.does_asset_exist(LP_MPC) else None
-    if lp_mpc:
-        _backup_package(LP_MPC)  # git-ignored pack: keep the untouched file once (Saved/RetroRender/MaterialBackup)
-        ensure_scalars(lp_mpc, snap_scalars)
-    else:
-        log('no snap_collections in the project config (or not installed): MF_RetroVertexSnap_LP skipped')
-
     FLOAT1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
     FLOAT2 = unreal.CustomMaterialOutputType.CMOT_FLOAT2
     FLOAT3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
@@ -222,8 +198,6 @@ def main():
         log(name + ' ok')
 
     build_snap('MF_RetroVertexSnap', mpc)
-    if lp_mpc:
-        build_snap('MF_RetroVertexSnap_LP', lp_mpc)
 
     # ---------------------------------------------------------------- MF_RetroAffine3 / 2
     PACK_CODE = r'''

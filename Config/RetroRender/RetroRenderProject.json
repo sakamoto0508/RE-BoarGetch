@@ -1,17 +1,17 @@
 {
- "_comment": "RetroRender のプロジェクト固有設定（Plugins/RetroRender/Scripts/retro_project.py 参照）。M_RetroFBXPhong はプラグイン側で常に対象。",
+ "_comment": "RetroRender のプロジェクト固有設定（Plugins/RetroRender/Scripts/retro_project.py 参照）。snap_collections の MPC ごとに /Game/RetroRender/Generated に関数を生成する（GenerateProjectAssets.py）。",
  "targets": {
   "/Game/ThirdParty/LevelPrototyping/Materials/M_FlatCol": [
    "snap"
   ],
   "/Game/ThirdParty/LPRiverForest/Materials/M_LowPoly": [
-   "snap_lp"
+   "snap"
   ],
   "/Game/ThirdParty/LPRiverForest/Materials/M_LowPolyGrass": [
-   "snap_lp"
+   "snap"
   ],
   "/Game/ThirdParty/LPRiverForest/Materials/M_LowPolyWater": [
-   "snap_lp"
+   "snap"
   ],
   "/Game/REBoarGetch/Levels/Stage01/Ground/Materials/M_Grass_LowPoly_World": [
    "snap",

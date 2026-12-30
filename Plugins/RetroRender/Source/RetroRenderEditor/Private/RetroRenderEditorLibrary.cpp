@@ -3,6 +3,10 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpression.h"
+#include "Materials/MaterialExpressionTextureSample.h"
+#include "MaterialShared.h"
+#include "Misc/App.h"
+#include "RHIGlobals.h"
 #include "Materials/MaterialFunction.h"
 #include "UObject/Package.h"
 #include "ShaderCompiler.h"
@@ -76,6 +80,106 @@ int32 URetroRenderEditorLibrary::GetRemainingShaderJobs()
 void URetroRenderEditorLibrary::FinishShaderCompilation()
 {
 	if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
+}
+
+namespace RetroGraph
+{
+	static FString Pin(const FExpressionInput& In)
+	{
+		return FString::Printf(TEXT("%s\t%d\t%d\t%d\t%d\t%d\t%d"), In.Expression ? *In.Expression->GetName() : TEXT("-"), In.OutputIndex, In.Mask, In.MaskR, In.MaskG, In.MaskB, In.MaskA);
+	}
+
+	/** 1行1件の書き出し。キー（種類・ノード名・ピン番号）と値の組。 */
+	static TArray<TPair<FString, FString>> Lines(UMaterial* Material)
+	{
+		TArray<TPair<FString, FString>> Result;
+		for (UMaterialExpression* E : Material->GetExpressions())
+		{
+			if (!E) continue;
+			Result.Emplace(TEXT("N\t") + E->GetName(), E->GetClass()->GetName());
+			for (FExpressionInputIterator It{E}; It; ++It) Result.Emplace(FString::Printf(TEXT("I\t%s\t%d"), *E->GetName(), It.Index), Pin(*It.Input));
+			if (const UMaterialExpressionTextureSample* Sample = Cast<UMaterialExpressionTextureSample>(E)) Result.Emplace(TEXT("M\t") + E->GetName(), FString::FromInt(int32(Sample->MipValueMode)));
+		}
+		for (int32 P = 0; P < MP_MAX; ++P)
+		{
+			if (const FExpressionInput* In = Material->GetExpressionInputForProperty(EMaterialProperty(P))) Result.Emplace(FString::Printf(TEXT("P\t%d"), P), Pin(*In));
+		}
+		Result.Sort([](const TPair<FString, FString>& A, const TPair<FString, FString>& B) { return A.Key < B.Key; });
+		return Result;
+	}
+}
+
+FString URetroRenderEditorLibrary::SnapshotMaterialGraph(UMaterial* Material)
+{
+	FString Text;
+	if (Material) for (const TPair<FString, FString>& Line : RetroGraph::Lines(Material)) Text += Line.Key + TEXT("=") + Line.Value + TEXT("\n");
+	return Text;
+}
+
+bool URetroRenderEditorLibrary::RestoreMaterialGraph(UMaterial* Material, const FString& Snapshot)
+{
+	if (!Material || Snapshot.IsEmpty()) return false;
+	TMap<FString, FString> Saved;
+	TArray<FString> Rows;
+	Snapshot.ParseIntoArrayLines(Rows);
+	for (const FString& Row : Rows)
+	{
+		FString Key, Value;
+		if (Row.Split(TEXT("="), &Key, &Value)) Saved.Add(Key, Value);
+	}
+	TMap<FString, UMaterialExpression*> Nodes;
+	TArray<UMaterialExpression*> Extra;
+	for (UMaterialExpression* E : Material->GetExpressions())
+	{
+		if (!E) continue;
+		Nodes.Add(E->GetName(), E);
+		if (!Saved.Contains(TEXT("N\t") + E->GetName())) Extra.Add(E);
+	}
+	for (const TPair<FString, FString>& Line : Saved)
+	{
+		if (Line.Key.StartsWith(TEXT("N\t")) && !Nodes.Contains(Line.Key.Mid(2))) return false;
+	}
+	Material->Modify();
+	auto Restore = [&Saved, &Nodes](const FString& Key, FExpressionInput& In)
+	{
+		const FString* Value = Saved.Find(Key);
+		TArray<FString> F;
+		if (!Value || Value->ParseIntoArray(F, TEXT("\t"), false) != 7) return;
+		In.Expression = Nodes.FindRef(F[0]);
+		In.OutputIndex = FCString::Atoi(*F[1]);
+		In.SetMask(FCString::Atoi(*F[2]), FCString::Atoi(*F[3]), FCString::Atoi(*F[4]), FCString::Atoi(*F[5]), FCString::Atoi(*F[6]));
+	};
+	for (const TPair<FString, UMaterialExpression*>& Node : Nodes)
+	{
+		for (FExpressionInputIterator It{Node.Value}; It; ++It) Restore(FString::Printf(TEXT("I\t%s\t%d"), *Node.Key, It.Index), *It.Input);
+		if (UMaterialExpressionTextureSample* Sample = Cast<UMaterialExpressionTextureSample>(Node.Value))
+		{
+			if (const FString* Mode = Saved.Find(TEXT("M\t") + Node.Key)) Sample->MipValueMode = ETextureMipValueMode(FCString::Atoi(**Mode));
+		}
+	}
+	for (int32 P = 0; P < MP_MAX; ++P)
+	{
+		if (FExpressionInput* In = Material->GetExpressionInputForProperty(EMaterialProperty(P))) Restore(FString::Printf(TEXT("P\t%d"), P), *In);
+	}
+	if (!Extra.IsEmpty()) RemoveRetroExpressions(Material, Extra);
+	Material->PreEditChange(nullptr);
+	Material->PostEditChange();
+	return SnapshotMaterialGraph(Material) == Snapshot;
+}
+
+TArray<FString> URetroRenderEditorLibrary::GetMaterialCompileErrors(UMaterial* Material, bool& bChecked)
+{
+	bChecked = false;
+	if (!Material) return {TEXT("No material.")};
+	// -NullRHIのコマンドレットでは描画用のリソース自体が無い。
+	FMaterialResource* Resource = Material->GetMaterialResource(GMaxRHIShaderPlatform);
+	if (!Resource) return {};
+	if (FApp::CanEverRender())
+	{
+		Resource->FinishCompilation();
+		bChecked = Resource->IsGameThreadShaderMapComplete() || !Resource->GetCompileErrors().IsEmpty();
+	}
+	return Resource->GetCompileErrors();
 }
 
 int32 URetroRenderEditorLibrary::RemoveRetroExpressions(UObject* Owner, const TArray<UMaterialExpression*>& Expressions)

@@ -1,136 +1,234 @@
-# RetroRender（RE-BoarGetch）
+# Retro Render
 
-PS1 / N64 / PS2 / CRT の見た目を、エディタとPIEで切り替えるプロジェクトプラグインです。
-Fabの「Retro Render」の公開仕様を参考にした独自実装で、製品のコードやアセットは使っていません。
+ゲームの3D描画を PS1 / N64 / PS2 / CRT 風に、UMGのUIをレトロなテレビ・端末風にする Unreal Engine 用プラグインです。
+3DとUIは別々の機能で、片方だけでも使えます。**有効にするまで、何も変わりません。**
 
-## 構成
+Fabの「Retro Render」の公開仕様を参考にした独自実装で、製品のコードやアセットは含みません。
 
-| 層 | 実体 | 役割 |
-|---|---|---|
-| Runtime | `URetroRenderComponent` | **1ワールドにつき1つ**（2つ目は警告ログを出して無効）。CVarはプロセス共通のリクエストスタックで管理し、最後の要求者が解放した時だけ元値へ戻す。1つのunbound PostProcessでMIDを適用。`MPC_Retro`と、プロジェクト設定の Additional Parameter Collections（本プロジェクトでは`MPC_UnlitStrength`）に形状系の値を書き込む。AA・Lumen反射・ポストFX・雲・低解像度描画の切り替えを、OFFや登録解除時に復元 |
-| Runtime | `ARetroRenderActor` | レベルに置く設定アクタ（エディタのビューポートでもプレビュー可） |
-| Runtime | `ARetroCompareActor` | 比較・撮影用。Ctrl+Alt+F7のUMG、`+CRT`ボタン、自動撮影API |
-| Runtime | `FRetroRenderParameters` / `DA_RetroPresets` | プリセットの値。`GetRetroParameterDescriptors()`でマテリアル名・MPC名・UI範囲を一元管理 |
-| Editor | Window/Tools ›「Retro Render」タブ | Look（プリセット・全パラメータの即時反映・CRT重ね・レベル追加・既定値保存・OFF）、Textures、Meshes |
-| Editor | `URetroRenderEditorLibrary` | Python／Blueprintから同じ処理を呼ぶ関数群（テクスチャ、Bake、シェーダー待ち、安全なノード削除） |
-| Assets（プラグイン同梱） | `/RetroRender`（`Plugins/RetroRender/Content`） | `M_RetroPost`、`MPC_Retro`、`DA_RetroPresets`、`MF_RetroVertexSnap(_LP)`、`MF_RetroAffine2/3`、`MF_RetroTexel`、`Materials/M_RetroFBXPhong` |
-| Assets（本プロジェクト専用） | `/Game/REBoarGetch/Art/Rendering/Retro` | `Baked/*_Retro`、比較用の`L_RetroCompare`／`M_RetroCompare` |
-| Scripts | `Scripts/*.py` | `SetupRetroAssets.py`（共有アセット生成）、`PatchRetroMaterials.py`（親マテリアルへの組み込み・復元）、`CheckRetroMaterials.py`（整合性チェック）、`retro_project.py`（共通：プロジェクト設定の読み込み） |
-| プロジェクト設定 | `<Project>/Config/RetroRender/` | `RetroRenderProject.json`（パッチ対象・追加MPC・検証用の情報）、`PatchRecord.json`（パッチ記録）。プラグインにはプロジェクト固有の値を書かない |
+| | |
+|---|---|
+| バージョン | 1.1 |
+| 対応エンジン | Unreal Engine 5.8（5.8.3で確認） |
+| 確認済みの環境 | Windows 11 / DirectX 12 / Shader Model 6。Editor、Development、Shipping。他のプラットフォームは未確認 |
+| 必須の依存 | なし（Python Editor Script Plugin と Editor Scripting Utilities は、マテリアルのパッチを使うときだけ必要） |
 
-コンソール：`Retro.Preset PS1|N64|PS2|CRT|OFF`、`Retro.CRT 1`、`Retro.Set VertexSnapStrength 0.5`
+## インストール
 
-## プロジェクト全体への適用（常時オン）
+1. このフォルダを `<プロジェクト>/Plugins/RetroRender` に置く。
+2. **Edit › Plugins** で **Retro Render** を有効にして、エディタを再起動する。
 
-**Project Settings › Plugins › Retro Render**（`Config/DefaultGame.ini` の `[/Script/RetroRender.RetroRenderSettings]`）
+ソースだけの配布物を使うとき（`Binaries` が無いとき）は、C++プロジェクトとしてビルドします。Gitから取得するときは、先に `git lfs pull` を実行してください（`Content` の `.uasset` がポインタのままだと読み込めません）。
 
-| 項目 | 既定値 | 内容 |
-|---|---|---|
-| Auto Apply In Game | ON | すべてのゲームワールド（PIE／パッケージ版）の開始時に、`URetroRenderWorldSubsystem` が一時アクタ `RetroRender_ProjectDefault` を生成する（レベルには保存されない） |
-| Default Preset | PS1 | 自動適用するプリセット |
-| Default CRT Overlay | ON | CRTレイヤーを重ねる |
-| Excluded Maps | なし | 自動適用しないマップ |
-| Additional Parameter Collections | なし（本プロジェクトは`MPC_UnlitStrength`） | `MPC_Retro`に加えて形状系スカラーを書き込むMPC。MPCを既に2つ使っているマテリアル用。存在しないものは無視 |
+## Quick Start
 
-レベルに `Retro Render Settings` または `RetroCompareActor` が置いてある場合は、そちらが優先される（1ワールドにつき1つ）。プレイ中の切り替えは、従来どおりコンソールの `Retro.Preset` や `Retro.CRT` で行う。OFFにすると、自動適用中でも元の描画に戻る。
+### UIをレトロにする
 
-頂点スナップなどの形状系の効果は、パッチを当てた親マテリアルだけに効く。対象はL_Stage01、L_Lobby、L_GadgetLab、L_Archiveで使われているプロジェクトマテリアル（`Config/RetroRender/RetroRenderProject.json` の `targets`、24個＋プラグイン内の`M_RetroFBXPhong`）。エンジン／Interchange由来のマテリアル（BasicShape、glTF）、空（`M_Facility_Sky`）、`M_LowPolyTerrain` はポストプロセスのみが効く。
+1. 既にあるWidget Blueprintを開く。
+2. Paletteの **Retro UI › Retro UI Retainer Box** を追加する。
+3. 今あるCanvas Panelなどを、その中へ入れる（Hierarchyで右クリック › **Wrap With…** でも可）。
+4. Detailsの **Preset** で見た目を選ぶ。
+5. **Effect Strength** で強さを調整する。
 
-## 新しいレベル・マテリアルへの対応（ツール）
+![Designerでのプレビュー](Resources/Images/RetroUI_Designer.png)
 
-- **レベルごとの作業は不要**。ポストプロセス（画素化・色数・ディザ・CRT）はプロジェクト設定によって全ゲームワールドに自動で効く。
-- 頂点スナップなど形状系の効果は、**新しい親マテリアル**に一度だけパッチを当てれば、そのマテリアルを使うすべてのレベルで有効になる。
-  1. レベルを開くと、未パッチのマテリアルがあれば通知が出る（Project Settings › Retro Render › Notify Unpatched Materials でOFFにできる）
-  2. Tools › Retro Render › Look の **Scan Level Materials** で一覧を確認する（何も変更しない）
-  3. **Patch Level Materials** を押すと、確認ダイアログのあと `[patch]`／`[reparent]` の対象だけを処理する（事前にバックアップを取り、失敗した場合はメモリ上で元に戻すので、壊れた状態でdirtyにならない）
-- 自動でスキップされるもの：エンジン／プラグイン由来のマテリアル、Sky、Material Attributesのグラフ、すでにパラメータコレクションを2つ使っているもの。理由は一覧に表示される。
-- Scan／Patch には **Python Editor Script Plugin** が必要（本プラグインの必須依存ではない。無効なときはその旨を表示するだけ）。
-- 見つけたマテリアルは `Config/RetroRender/PatchRecord.json` の `auto_targets` に記録され、`-RetroUnpatch` と `CheckRetroMaterials.py` の対象にも含まれる。
+マテリアルやBlueprintの作業は要りません。中のボタン・入力・バインディング・アニメーションはそのまま動きます。
 
-## 各機能の実装方式
+### 3Dをレトロにする
 
-- **Pixelation**：仮想グリッドの中心を1回だけサンプリングするUV量子化（最近傍）。`PixelResolutionX=0`のときは正方形ピクセル（240行なら16:9で427列、4:3で320列）。`IntegerScale`は1ブロックを整数ピクセルにそろえる設定で、1080pでは270行になる。`bLowResolutionRender`は実際に低解像度で描画する（`r.ScreenPercentage`＋最近傍アップスケール、ゲームワールドのみ）。
-- **色数削減とディザ**：Bayer 4×4／8×8。仮想ピクセルに固定しているため時間方向のちらつきはない。
-- **頂点スナップ**：WPOで、クリップ空間XYを`SnapResolution`のグリッドに丸める。シャドウパスでは元の位置を使う。NaN・near平面のガードあり。バウンズ半径が`SnapMaxObjectRadius`（既定15m）を超える物体は、効果をフェードで弱める。2三角形の巨大な地面が傾いて下の床が見えるのを防ぐため。
-- **平らな物体は頂点スナップしない**：バウンズの高さ÷幅が `SnapFlatRatio`（既定 0.08、Look タブの Geometry で調整可、0 で無効）未満の物体（広場、道、水面など）は、スナップを弱める（0.06〜0.08 でフェード）。細かく分割された円形の床をスナップすると、縁がギザギザになり、地面との継ぎ目が開くため（例：`SM_S01R_CagePlaza`）。
-- **アフィン**：Value×wとwを補間し、ピクセル側で割る。三角形ごとに画面空間で線形となり、近似ではなく真のアフィン写像になる。頂点で評価できる入力（TexCoord／WorldPosition）にのみ使える。
-- **テクセルスナップ**：UVを仮想テクセル格子に丸める（`TextureResolution`texel/UV）。ミップは丸める前のUVの勾配（ビューのミップバイアス込み）を使う。テクスチャアセットは変更しない。
-- **N64**：仮想ピクセル間の3点フィルタ、深度フォグ、ミップバイアス。**CRT**：仮想行に合わせた走査線、蛍光体マスク、湾曲、クロマのにじみ、色収差、ビネット。どのプリセットにも重ねられる。
+- 試す：ゲーム中のコンソールで `Retro.Preset PS1`、`Retro.CRT 1`
+- ゲーム全体に常に適用する：**Project Settings › Plugins › Retro Render** で **Auto Apply In Game** をオンにして、**Default Preset** を選ぶ。PS1などの低解像度の見た目をくっきり出すには、**Allow Global Render Overrides** もオンにする
+- レベルごとに調整する：**Tools › Retro Render** のパネルでプリセットを選び、レベルに **Retro Render Settings** を置く
 
-## プリセット
+![3Dのプリセット](Resources/Images/Retro3D_Presets.png)
 
-解像度・色数・有無は公開表に準拠しています。強度や色調、テクスチャ値は推定値で、Stage1で調整しました。
+左上から順に、元の描画、PS1、N64、PS2、CRT、PS1＋CRT。
 
-| | PS1 | N64 | PS2 | CRT |
-|---|---|---|---|---|
-| 仮想行 | 240（正方形ピクセル、整数倍） | 240 | 448 | 200 |
-| RGB段階 | 32 | 32 | 256 | 256 |
-| ディザ | 0.85（4×4） | 0.3 | 0.5 | 1.0（256段階のため目立たない） |
-| 頂点スナップ | 1.0（160×120） | Off | Off | Off |
-| アフィン／テクセル | 1.0／1.0（64） | Off／ミップ+1.5 | Off | Off |
-| その他 | TAA Off、反射・AO Off、ポストFX Off、雲 Off、彩度1.2 | 3点フィルタ、フォグ0.55 | ソフト0.25 | 走査線0.35、マスク0.08、湾曲0.03、にじみ1 |
+## Retro UI
 
-## 既存アセットへの変更と復元
+![UIのプリセット](Resources/Images/RetroUI_Presets.png)
 
-| 変更 | 内容 | 戻し方 |
-|---|---|---|
-| 親マテリアル24個＋`M_RetroFBXPhong`（`RetroRenderProject.json` の `targets`：InportAssets 11個〔FlatCol、LowPoly×3、Farm_House、Clinic×6〕、Lobby 7個、Stage01 Ground／Grass、Art/Materials/Cage×4） | `RetroRender`タグ付きノードを追加。MPCの既定値0では無効 | `PatchRetroMaterials.py -RetroUnpatch`。Stage01とCageはgit。InportAssetsは`Saved/RetroRender/MaterialBackup` |
-| FBX MI 4個（Player、Boar、網、檻） | 親を`M_RetroFBXPhong`に差し替え（パラメータ名は同一） | `-RetroUnpatch`で元のInterchange親に戻る（`Config/RetroRender/PatchRecord.json`に記録） |
-| `MPC_UnlitStrength` | スナップ用スカラー4つを追加（既定値0） | 削除しても無害（参照は`_LP`関数のみ） |
-| テクスチャ | パネルで明示的に適用した場合のみ。元の値はパッケージのメタデータに保存 | Textures › Revert |
-| 配置メッシュ | パネルで明示的に置換した場合のみ。元パスをComponentTagに保存（Undo可） | Meshes › Restore |
+左上から順に、元のUI、Green Terminal、Amber Terminal、Color CRT、Retro Pixel、Green Terminalの色を赤に変えたもの。
 
-**重要**：`SetupRetroAssets.py`は関数のInput/Outputノードを再利用します。作り直すと、呼び出し側マテリアルの接続がGUID不一致で外れるためです。変更後は必ず`CheckRetroMaterials.py`で確認してください。
+| Preset | 見た目 |
+|---|---|
+| OFF（初期値） | 元のUI。オフスクリーン描画をしないので、余分な負荷も無い |
+| Green Terminal | 緑の単色、走査線、軽いノイズ、蛍光体のにじみ |
+| Amber Terminal | アンバーの単色、走査線、軽いノイズ、周辺減光 |
+| Color CRT | RGBの蛍光体、走査線、軽い色収差と色にじみ |
+| Retro Pixel | 粗い画素、減色、ディザ |
+| Custom | **Parameters** を自由に調整する。直前に選んでいたプリセットの値から始まる |
 
-## InportAssets（git管理外）への依存と別環境での導入
+- **色だけ変える**：**Tint** のチェックを入れて色を選ぶ。
+- **自分のプリセットを保存する**：Content Browserで **Miscellaneous › Data Asset › Retro UI Preset Data** を作り、Customの **Custom Preset Asset** に設定する。複数のUIで共有できる。
+- **長さの単位**：PixelSizeなどのpxは設計上のpx。DPI Scaleに合わせて拡大・縮小する。
+- **湾曲**（Curvature）：見た目の位置とクリックの位置がずれるので、標準プリセットでは使わない。操作しない表示専用のUIで、**Allow Curvature**（詳細設定）をオンにして使う。
+- **描き直しの間隔**：標準は毎フレーム。**Update Interval**（詳細設定）を増やすと軽くなるが、ホバーやアニメーションの見た目が遅れる。
 
-`Content/ThirdParty/` は `.gitignore` 対象です。Stage1自体がこのフォルダの資産（LowPolyパック、LevelPrototyping、Player/Boar、網、檻）を使うため、プロジェクトを開くには元々このフォルダが必要です。バックアップ対象の一覧は [InportAssetsDependencies.json](../../Tools/RetroRender/InportAssetsDependencies.json) にあります。依存関係を再調査する場合は、プロジェクトルートからGit Bashで [InventoryInportAssets.py](../../Tools/RetroRender/InventoryInportAssets.py) を実行します。
+### 実行中に変える（Blueprint / C++）
 
-```bash
-Tools/Verification/run_ue_py.sh Tools/RetroRender/InventoryInportAssets.py
+Retro UI Retainer Boxの **Is Variable** をオンにして、次の関数を呼びます。
+
+| 関数 | 内容 |
+|---|---|
+| `SetRetroEnabled` / `IsRetroEnabled` | 設定を保ったまま、オン・オフする |
+| `SetPreset` / `GetPreset` | プリセット |
+| `SetEffectStrength` / `GetEffectStrength` | 強さ（0〜1） |
+| `SetTint` / `ClearTint` | 色を変える／プリセットの色へ戻す |
+| `SetParameters` / `GetParameters` | 値をまとめて設定（Customになる）／取得 |
+| `SetCustomPresetAsset` | 保存したプリセットを使う |
+| `ResetRetroUI` | Designerで設定した状態へ戻す |
+| `IsEffectActive` | 今、効果が掛かっているか |
+
+例：警告のときだけ赤くする（C++は `Build.cs` に `"RetroRender"` を追加）。
+
+```cpp
+#include "UI/RetroUIRetainerBox.h"
+
+UPROPERTY(meta=(BindWidget)) TObjectPtr<URetroUIRetainerBox> RetroUI;
+
+void UMyHud::SetWarning(bool bWarning)
+{
+	if (bWarning) RetroUI->SetTint(FLinearColor::Red);
+	else RetroUI->ClearTint();
+}
 ```
 
-実行すると、バックアップ用のJSONと、Git管理外のローカル報告 `Docs/InportAssetsDependencies.md` を再生成します。
+設定はWidgetごとに独立しています。
 
-**別環境での導入**（`InportAssets` は従来どおりチーム内の共有手段で配置しておく）
-1. git checkoutしてビルド（`RetroRender` プラグインは自動で有効）
-2. 次のどちらかで、InportAssets側の変更を再現する
-   - **A. 再生成（推奨）**：エディタで `Scripts/SetupRetroAssets.py` → `Scripts/PatchRetroMaterials.py` を実行（`run_ue_gui.sh` でも可）。パッチは元のWPOチェーンを自動で検出して繋ぐので、未変更のパックからそのまま再現できる。パックがない場合、そのマテリアルは `missing` としてスキップされる。
-   - **B. バックアップから復元**：エディタを閉じた状態で `pwsh -File Tools/RetroRender/InportAssetsBackup.ps1 -Restore -Archive <zip>`（プロジェクトルートから） を実行（SHA256で検証）
-3. `Scripts/CheckRetroMaterials.py` で、存在する対象マテリアルがすべて `OK` になることを確認
+## 3D
 
-**バックアップ（PowerShell 7、プロジェクトルートから）**：`pwsh -File Tools/RetroRender/InportAssetsBackup.ps1 -Backup -Archive <zip>` で、変更済みのパッケージ（現在16個）とハッシュを1つのzipにまとめる。パッチを当てる前の未変更コピーは、パッチ／セットアップ実行時に `Saved/RetroRender/MaterialBackup` へ自動保存される（初回のみ）。そのコピーは `-Restore -Pristine` で書き戻せる。
+| Preset | 仮想行 | RGBの段階 | 主な特徴 |
+|---|---|---|---|
+| PS1 | 240 | 32 | ディザ、頂点スナップ、アフィン、テクセル、反射・AO・雲を停止 |
+| N64 | 240 | 32 | 3点フィルタ、フォグ、ミップのぼかし |
+| PS2 | 448 | 256 | 弱いディザ、ソフト |
+| CRT | 200 | 256 | 走査線、蛍光体、湾曲、色にじみ |
 
-**元に戻す**：`PatchRetroMaterials.py -RetroUnpatch` で、マテリアルとMIの親が元に戻る。`MPC_UnlitStrength` に追加したスカラー4つは既定値0の不活性データとして残る。完全に元のファイルに戻すときは `-Restore -Pristine` を使う。
+CRTは、どのプリセットにも重ねられます（CRT Overlay）。プリセットをOFFにしてCRTだけを重ねることもできます。
 
-## 別プロジェクトへの導入手順
+### 実行中に変える（Blueprint / C++）
 
-ポストプロセス（画素化・色数・ディザ・CRT）は、プラグインをコピーして有効化するだけで動きます。
+`URetroRenderWorldSubsystem`（World Subsystem）から操作します。
 
-1. `Plugins/RetroRender` をフォルダごと、導入先プロジェクトの `Plugins/` にコピーする（`Binaries`／`Intermediate` は不要）。`.uasset` はプラグイン内の相対位置を保ったままコピーすること（`/RetroRender/...` のパスで参照し合っているため）。
-2. C++ プロジェクトならビルドする（Blueprint のみのプロジェクトは、エディタ起動時のビルド確認で「はい」）。
-3. Edit › Plugins で **Retro Render** を有効化し、エディタを再起動する。
-4. 何もしなくても、すべてのゲームワールド（PIE／パッケージ版）に PS1＋CRT が自動適用される。変更は Project Settings › Plugins › Retro Render（`Config/DefaultGame.ini` に保存）。
-5. パッケージ版：`M_RetroPost`／`MPC_Retro`／`DA_RetroPresets`（と Additional Parameter Collections）は、エディタモジュールがクック時に自動で追加する。
+```cpp
+#include "Rendering/RetroRenderComponent.h"
+#include "Rendering/RetroRenderWorldSubsystem.h"
 
-**形状系（頂点スナップ・アフィン・テクセルスナップ）を使う場合**（任意）
-1. Edit › Plugins で **Python Editor Script Plugin** を有効化する。
-2. レベルを開き、Tools › Retro Render › Look の **Scan / Patch Level Materials** でパッチを当てる。対象は `Config/RetroRender/PatchRecord.json` に記録される。
-3. まとめて管理したい場合は `Config/RetroRender/RetroRenderProject.json` を作り、`targets`（パスと機能 `snap`／`snap_lp`／`texel`／`world`／`uv`）を書いて `PatchRetroMaterials.py` を実行する。形式は `Scripts/retro_project.py` の先頭コメントを参照。別の場所のファイルを使うときは `-RetroConfig=<path>` を渡す。
-4. MPCを既に2つ使っているマテリアルに頂点スナップを入れたい場合は、そのMPCを `snap_collections` と Additional Parameter Collections の両方に登録し、`SetupRetroAssets.py` を実行する（`MF_RetroVertexSnap_LP` がそのMPCを参照するよう作り直される）。
+URetroRenderWorldSubsystem* Retro = GetWorld()->GetSubsystem<URetroRenderWorldSubsystem>();
+Retro->EnableRetroRender(ERetroRenderPreset::PS1, /*bCRTOverlay=*/true);
+Retro->GetRenderer()->SetParameter(TEXT("VertexSnapStrength"), 0.5f);
+Retro->DisableRetroRender(); // 元の描画に戻す
+```
 
-**注意**：同梱の `MF_RetroVertexSnap_LP` は本プロジェクトの `MPC_UnlitStrength` を参照しています。導入先にそのMPCが無いと、この関数を読み込んだときに参照切れの警告が出ます（使わなければ影響なし。必要なら上の4で作り直す）。
+- 1つのWorldで働く描画は1つだけ。今の持ち主が消えると、残りへ引き継ぐ。
+- 変えたコンソール変数・Material Parameter Collection・雲の表示は、無効化・破棄・レベル移動のときに元へ戻す。
 
-## Decimate Bakerの上書き規則
-- `_Retro` アセットにはパッケージメタデータ `RetroRender.BakedFrom=<元メッシュ>` を付ける
-- 同名アセットが既にある場合、既定では**再Bakeせず既存を使う**（手作業の修正が保たれる）。`Overwrite Existing` をONにしたときだけ再Bakeする
-- 同名でもBaker製ではないもの、または別のソースから作られたものは**常にスキップ**する（上書きしない）
-- 再Bakeで三角形が減らなかった場合（Naniteのソースなど）は警告を出し、Replaceでは差し替えない
+コンソール：`Retro.Enable 0|1`、`Retro.Preset OFF|PS1|N64|PS2|CRT`、`Retro.CRT 0|1`、`Retro.Set <名前> <値>`
 
-## 制約
+### Project Settings › Plugins › Retro Render
 
-- UEのマテリアルが参照できるパラメータコレクションは2つまでです。LowPolyパックでは`_LP`版を使います。`M_LowPolyTerrain`（Material Attributes構成）は未対応です。
-- 水は頂点シェーダーでテクスチャを読むため、アフィンとテクセルは適用せず、頂点スナップのみです。
-- エンジンのコンテンツ（SkyDome、M_ProcGrid）は変更しません。
-- Pixelation（PP方式）は描画コストを下げません。下げたい場合は`bLowResolutionRender`を使います。
-- Landscape→StaticMesh変換は未実装です（Stage1にLandscapeはありません）。SkeletalMeshの減ポリは対象外です。
+全て初期値では何もしません。
+
+| 項目 | 初期値 | 内容 |
+|---|---|---|
+| Auto Apply In Game | オフ | 全てのゲームのWorldに自動で適用する |
+| Default Preset / Default CRT Overlay | OFF / オフ | 自動で適用する見た目 |
+| Excluded Maps | なし | 自動で適用しないマップ |
+| Project Presets | なし | プロジェクトのプリセット。空なら標準の値を使う |
+| Allow Global Render Overrides | オフ | アンチエイリアスや描画解像度など、プロセス全体の設定をプリセットが変えることを許可する |
+| Additional Parameter Collections | なし | `MPC_Retro` のほかに値を書き込むMPC（下記） |
+| Notify Unpatched Materials | オフ | 形状の処理が入っていないマテリアルを、レベルを開いたときに知らせる |
+
+### 頂点スナップ・アフィン・テクセル（任意）
+
+この3つは、マテリアルに処理を追加した物体にだけ効きます。画素化・減色・CRTには不要です。
+
+1. **Python Editor Script Plugin** と **Editor Scripting Utilities** を有効にする。
+2. レベルを開き、**Tools › Retro Render › Look** の **Scan Level Materials** で対象を確認する（何も変更しない）。
+3. **Patch Level Materials** で追加する。外すときは **Remove Patches**。
+
+どちらも、予定を表示して確認してから実行します。追加しても、Retro Renderが無効の間は見た目が変わりません。変更前のファイルを `Saved/RetroRender/MaterialBackup` に残し、失敗したときは元のグラフへ戻します。空・エンジンのマテリアル・Material Attributesのグラフは対象外です。
+
+自分でマテリアルを作るときは、`MF_RetroVertexSnap`・`MF_RetroAffine2`／`3`・`MF_RetroTexel` を直接使えます。
+
+<details>
+<summary>一括で管理する・MPCを既に2つ使っているマテリアル</summary>
+
+`<プロジェクト>/Config/RetroRender/RetroRenderProject.json` に対象を書き、`Scripts/PatchRetroMaterials.py` を実行します（形式は `Scripts/retro_project.py`、引数は各スクリプトの先頭を参照）。
+
+1つのマテリアルが使えるMPCは2つまでです。既に2つ使っているマテリアルには、次の手順でスナップを追加できます。
+
+1. そのMPCを `snap_collections` に書き、`Scripts/GenerateProjectAssets.py` を実行する（専用の関数を `/Game/RetroRender/Generated` に作る）。
+2. 同じMPCを **Additional Parameter Collections** に登録する。
+
+</details>
+
+## エディタのツール（Tools › Retro Render）
+
+- **Look**：プリセットの切り替えと全パラメータの調整。**Save to Project Presets** で、標準の値を変えずにプロジェクトのプリセットとして保存する。
+- **Textures**：選んだテクスチャを低解像度・減色・最近傍にする。**Revert** で戻せる。
+- **Meshes**：三角形を減らした `_Retro` メッシュを作って置き換える。**Restore** で戻せる。同名の別アセットは上書きしない。
+- **比較と撮影**：`Retro Compare Actor` を置き、ゲーム中に Ctrl+Alt+F7。
+
+## パッケージ
+
+特別な設定は要りません。必要なアセットは、エディタモジュールがクックに自動で加えます。Pythonはパッケージに不要です。
+
+Blueprint専用プロジェクトでも使えます。ただしプラグインのコードを実行ファイルに入れるビルドが走るので、Visual StudioのC++ビルド環境が必要です。
+
+他のプロジェクトへ配る形は、Git Bashで次のように作れます（ビルド・不要なファイルの除去・`.uplugin` の調整）。
+
+```
+Scripts/BuildDistribution.sh <出力先>/RetroRender
+```
+
+UATの `BuildPlugin` だけで作ると、`.uplugin` から `"EnabledByDefault": false` が消えます。Blueprint専用プロジェクトのパッケージが「module 'RetroRender' could not be found」で起動しなくなるので、書き戻してください。
+
+## 負荷の目安
+
+RTX 4060 Laptop、パッケージ版での実測です（全画面のWidgetを1つ包んだとき）。
+
+| Retro UI | GPU時間 | Render Target |
+|---|---|---|
+| OFF | 差なし | なし |
+| 各プリセット 1280×720 | +0.06〜0.09 ms | 3.5 MB |
+| 各プリセット 2560×1440 | +0.23〜0.28 ms | 14 MB |
+
+3Dは、物が少ない検証用のシーン（1280×720、1フレーム約3.6 ms）で、CRTは差がほぼ無く、PS1・N64は反射・AO・雲などを止めるぶん0.4 msほど軽くなりました。止まる処理の量はゲームによって違うので、自分のシーンで測ってください。
+
+Retro UIの負荷は画面上の大きさに比例します。たくさんの小さなWidgetを別々に包むより、まとめて1つで包む方が軽くなります。
+
+## 制限
+
+- 画面の湾曲を使うと、クリックの位置は補正されません。
+- Retro UIの中のツールチップやドロップダウンは、別のウィンドウに描かれるため効果が掛かりません。
+- Retro UIの効果は、中のWidgetの外側（Widgetの矩形の外）には広がりません。
+- ブラー（Background Blur）をRetro UIの中に置くと、背後のゲーム画面はぼけません（Retainer Box共通の制限）。
+- 頂点スナップは、Material Attributesを使うマテリアルに自動では追加できません。
+- 画素化は描画の負荷を下げません。下げるには、プリセットの **Low Resolution Render** を使います（ゲーム中のみ）。
+- Skeletal Meshの減ポリゴンには対応していません。
+
+## 困ったとき
+
+| 症状 | 確認すること |
+|---|---|
+| 何も変わらない | 初期設定では無効。`Retro.Preset PS1` で試す。UIは **Preset** がOFFのままでないか |
+| PS1なのに、にじんで見える | **Allow Global Render Overrides** がオフ（TSR／TAAが画素を混ぜる） |
+| 頂点が揺れない・テクスチャが歪まない | マテリアルに処理が入っていない（Scan Level Materials） |
+| エディタで初めてRetro UIを使うと、一瞬UIが消える | シェーダーのコンパイル中。終わると表示される。パッケージでは起きない |
+| `M_RetroPost`／`M_RetroUI` が無いというログ | `Content` が欠けているか、Git LFSのポインタのまま |
+| Blueprint専用プロジェクトのパッケージで「module 'RetroRender' could not be found」 | `RetroRender.uplugin` に `"EnabledByDefault": false` があるか（上の「パッケージ」を参照） |
+| Patchのボタンが動かない | Python Editor Script Plugin と Editor Scripting Utilities を有効にする |
+
+## 開発者向け
+
+`Scripts/RunTests.sh`（Git Bash）が自動テストを実行します。`--rendered` を付けると、描いた画素も調べます。
+
+| 場所 | 内容 |
+|---|---|
+| `Source/RetroRender` | Runtime。`Rendering/` が3D、`UI/` がRetro UI |
+| `Source/RetroRenderEditor` | パネル、テクスチャ・メッシュのツール、クックへの追加 |
+| `Shaders/*.hlsl` | `M_RetroPost`・`M_RetroUI` の中身。変更したら `SetupRetroAssets.py`・`SetupRetroUIAssets.py` でマテリアルを作り直す |
+| `Scripts/Tests/test_retro_patch.py` | マテリアルのパッチと復元のテスト |
+
+`SetupRetroAssets.py` は、既存の関数の入出力ノードを再利用します。作り直すと、使っているマテリアルの接続が外れるためです。変更後は `CheckRetroMaterials.py` で確認してください。

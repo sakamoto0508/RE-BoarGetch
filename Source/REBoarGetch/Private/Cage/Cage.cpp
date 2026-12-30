@@ -12,6 +12,15 @@
 #include "Capture/CaptureComponent.h"
 #include "Core/BoarGameMode.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "NavigationSystem.h"
+#include "Boar/StateTree/BoarPatrolLocation.h"
+
+namespace
+{
+	/** 復旧時に檻の外へ移すBoarと壁の間に空ける距離（cm）。 */
+	constexpr double RespawnClearanceCm = 50.0;
+}
 
 ACage::ACage()
 {
@@ -233,10 +242,92 @@ void ACage::RespawnCage()
 	OnRespawned.Broadcast();
 	PlayCageSound(RestoredSound, true);
 
+	MoveBoarsOutBeforeRespawn();
 	SetActorEnableCollision(true);
 	SetActorTickEnabled(true);
 
 	GetWorldTimerManager().ClearTimer(RespawnTimerHandle);
+}
+
+FBox ACage::GetBoarBlockingBounds(const ABoarBase& Boar) const
+{
+	FBox Bounds(ForceInit);
+	const UCapsuleComponent* Capsule = Boar.GetCapsuleComponent();
+	const ECollisionChannel BoarChannel = Capsule->GetCollisionObjectType();
+	for (const UPrimitiveComponent* Component : TInlineComponentArray<UPrimitiveComponent*>(this))
+	{
+		// 破壊中はActor単位でCollisionが止まるため、Ownerの状態を見ずにComponent自身の設定で判定する。
+		if (CollisionEnabledHasQuery(Component->BodyInstance.GetCollisionEnabled(false))
+			&& Component->GetCollisionResponseToChannel(BoarChannel) == ECR_Block
+			&& Capsule->GetCollisionResponseToChannel(Component->GetCollisionObjectType()) == ECR_Block)
+			Bounds += Component->Bounds.GetBox();
+	}
+
+	return Bounds;
+}
+
+void ACage::MoveBoarsOutBeforeRespawn()
+{
+	UNavigationSystemV1* Navigation = UNavigationSystemV1::GetCurrent(GetWorld());
+	for (TActorIterator<ABoarBase> It(GetWorld()); It; ++It)
+	{
+		ABoarBase* Boar = *It;
+		if (Boar->IsCaptured())
+			continue;
+
+		const FBox Bounds = GetBoarBlockingBounds(*Boar);
+		const FVector HalfExtent = Boar->GetCapsuleComponent()->GetCollisionShape().GetExtent();
+		const FVector Center = Boar->GetActorLocation();
+		const FVector Feet = Center - FVector(0.0, 0.0, HalfExtent.Z);
+		if (!Bounds.IsValid
+			|| !BoarPatrolLocation::IsWithinCageClearance(Bounds, Feet, 2.0 * HalfExtent.Z, HalfExtent.X))
+			continue;
+
+		// 4辺のすぐ外を近い順に試し、最初に置ける地点へ移す。
+		const double Margin = HalfExtent.X + RespawnClearanceCm;
+		TArray<FVector, TInlineAllocator<4>> Exits = {
+			FVector(Bounds.Min.X - Margin, Center.Y, Center.Z), FVector(Bounds.Max.X + Margin, Center.Y, Center.Z),
+			FVector(Center.X, Bounds.Min.Y - Margin, Center.Z), FVector(Center.X, Bounds.Max.Y + Margin, Center.Z)};
+		Exits.Sort([&Center](const FVector& A, const FVector& B)
+		{
+			return FVector::DistSquared2D(A, Center) < FVector::DistSquared2D(B, Center);
+		});
+
+		bool bMoved = false;
+		for (FVector Exit : Exits)
+		{
+			if (Navigation)
+			{
+				FNavLocation Projected;
+				const FVector Search(RespawnClearanceCm, RespawnClearanceCm, 2.0 * HalfExtent.Z);
+				if (!Navigation->ProjectPointToNavigation(Exit, Projected, Search))
+					continue;
+
+				Exit = Projected.Location + FVector(0.0, 0.0, HalfExtent.Z);
+				if (BoarPatrolLocation::IsWithinCageClearance(
+					Bounds, Projected.Location, 2.0 * HalfExtent.Z, HalfExtent.X))
+					continue;
+			}
+
+			if (!Boar->TeleportTo(Exit, Boar->GetActorRotation()))
+				continue;
+
+			// 檻の中から続いている移動は、壁が戻ると進めなくなるため打ち切る（解放移動中なら通常のAIへ戻る）。
+			if (AAIController* Controller = Cast<AAIController>(Boar->GetController()))
+				Controller->StopMovement();
+			bMoved = true;
+			break;
+		}
+
+		if (bMoved)
+		{
+			UE_LOG(LogREBoarGetch, Log, TEXT("[Cage] 復旧前に %s を檻の外へ移しました。"), *GetNameSafe(Boar));
+		}
+		else
+		{
+			UE_LOG(LogREBoarGetch, Warning, TEXT("[Cage] %s を檻の外へ移せる地点がありません。"), *GetNameSafe(Boar));
+		}
+	}
 }
 
 float ACage::GetRespawnRemainingSeconds() const

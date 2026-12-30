@@ -3,6 +3,8 @@
 #include "RetroRenderEditorTypes.h"
 #include "Rendering/RetroRenderActor.h"
 #include "Rendering/RetroRenderComponent.h"
+#include "Rendering/RetroRenderSettings.h"
+#include "AssetRegistry/AssetRegistryModule.h"
 #include "ContentBrowserModule.h"
 #include "IContentBrowserSingleton.h"
 #include "Editor.h"
@@ -162,21 +164,53 @@ void SRetroRenderPanel::AddActorToLevel()
 void SRetroRenderPanel::SaveToPresetAsset()
 {
 	URetroRenderComponent* C = Primary();
-	URetroRenderPresetData* Data = C ? C->PresetData.LoadSynchronous() : nullptr;
-	if (!Data || !Data->Presets.IsValidIndex(int32(Preset))) return;
-	const FText Message = FText::Format(LOCTEXT("Confirm", "Overwrite the {0} defaults in {1} with the current values?"),
-		FText::FromString(RetroPresetName(Preset)), FText::FromString(Data->GetPathName()));
+	if (!C) return;
+	// Plugin標準のAssetには書かない（Pluginの更新で消えるため）。まだ無ければ、標準の値を写したプロジェクト用のAssetを作る。
+	const TSoftObjectPtr<URetroRenderPresetData> Source = C->ResolvePresetData();
+	const bool bCreate = Source.ToSoftObjectPath().GetLongPackageName().StartsWith(TEXT("/RetroRender/"));
+	const FString TargetPath = bCreate ? FString(TEXT("/Game/RetroRender/DA_MyProjectPresets")) : Source.ToSoftObjectPath().GetLongPackageName();
+	const FText Message = FText::Format(bCreate
+		? LOCTEXT("ConfirmCreate", "Save the current values as this project's {0} default?\n\n{1} is created and set as Project Settings > Retro Render > Project Presets. The plugin's own presets are not modified.")
+		: LOCTEXT("Confirm", "Overwrite the {0} defaults in {1} with the current values?"),
+		FText::FromString(RetroPresetName(Preset)), FText::FromString(TargetPath));
 	if (FMessageDialog::Open(EAppMsgType::YesNo, Message) != EAppReturnType::Yes) return;
+	FString Error;
+	if (!SaveProjectPreset(*C, Preset, LookState->Parameters, TargetPath, Error)) FMessageDialog::Open(EAppMsgType::Ok, FText::FromString(Error));
+	for (URetroRenderComponent* Live : LiveComponents()) Live->ReloadPresetData();
+}
+
+bool SRetroRenderPanel::SaveProjectPreset(URetroRenderComponent& Component, ERetroRenderPreset Preset, const FRetroRenderParameters& Values, const FString& TargetPath, FString& OutError)
+{
+	if (TargetPath.StartsWith(TEXT("/RetroRender/"))) { OutError = TEXT("The plugin's standard presets are read-only."); return false; }
+	const FString Name = FPaths::GetBaseFilename(TargetPath);
+	URetroRenderPresetData* Data = LoadObject<URetroRenderPresetData>(nullptr, *(TargetPath + TEXT(".") + Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Data)
+	{
+		const URetroRenderPresetData* Source = Component.ResolvePresetData().LoadSynchronous();
+		UPackage* Package = CreatePackage(*TargetPath);
+		Data = NewObject<URetroRenderPresetData>(Package, *Name, RF_Public | RF_Standalone | RF_Transactional);
+		if (Source && Source->Presets.Num() == Data->Presets.Num()) Data->Presets = Source->Presets;
+		FAssetRegistryModule::AssetCreated(Data);
+	}
+	if (!Data->Presets.IsValidIndex(int32(Preset))) { OutError = TEXT("The preset asset does not have 5 presets."); return false; }
 	Data->Modify();
-	Data->Presets[int32(Preset)] = LookState->Parameters;
+	Data->Presets[int32(Preset)] = Values;
 	Data->MarkPackageDirty();
-	UEditorLoadingAndSavingUtils::SavePackages({Data->GetPackage()}, true);
+	if (!UEditorLoadingAndSavingUtils::SavePackages({Data->GetPackage()}, true)) { OutError = TEXT("Could not save ") + TargetPath; return false; }
+	URetroRenderSettings* Settings = GetMutableDefault<URetroRenderSettings>();
+	const bool bUsesProjectDefault = Component.PresetData == GetDefault<URetroRenderComponent>()->PresetData;
+	if (bUsesProjectDefault && Settings->ProjectPresets.Get() != Data)
+	{
+		Settings->ProjectPresets = Data;
+		if (!Settings->TryUpdateDefaultConfigFile()) { OutError = TEXT("Saved, but DefaultGame.ini could not be updated. Set Project Presets by hand."); return false; }
+	}
+	return true;
 }
 
 FText SRetroRenderPanel::StatusText() const
 {
 	const TArray<URetroRenderComponent*> All = LiveComponents();
-	if (All.IsEmpty()) return LOCTEXT("NoActor", "No Retro Render component in the open level. Use 'Add to Level' (or open L_RetroCompare).");
+	if (All.IsEmpty()) return LOCTEXT("NoActor", "No Retro Render component in the open level. Use 'Add to Level' .");
 	int32 Pie = 0;
 	for (URetroRenderComponent* C : All) Pie += C->GetWorld()->WorldType == EWorldType::PIE ? 1 : 0;
 	return FText::FromString(FString::Printf(TEXT("Preset %s%s  |  driving %d component(s): %d editor, %d PIE"), *RetroPresetName(Preset),
@@ -211,19 +245,29 @@ TSharedRef<SWidget> SRetroRenderPanel::BuildLook()
 			]
 			+ SWrapBox::Slot()[ActionButton(LOCTEXT("Add", "Add to Level"), LOCTEXT("AddTip", "Spawn (or select) a Retro Render Settings actor in the open level."), [this]() { AddActorToLevel(); })]
 			+ SWrapBox::Slot()[ActionButton(LOCTEXT("Pull", "Refresh"), LOCTEXT("PullTip", "Read the values from the live component."), [this]() { PullLook(); })]
-			+ SWrapBox::Slot()[ActionButton(LOCTEXT("Reset", "Reset Preset"), LOCTEXT("ResetTip", "Restore the preset defaults from DA_RetroPresets."), [this]() { for (URetroRenderComponent* C : LiveComponents()) C->ResetCurrentPreset(); PullLook(); })]
-			+ SWrapBox::Slot()[ActionButton(LOCTEXT("Save", "Save as Preset Default"), LOCTEXT("SaveTip", "Write these values into DA_RetroPresets for the current preset."), [this]() { SaveToPresetAsset(); })]
+			+ SWrapBox::Slot()[ActionButton(LOCTEXT("Reset", "Reset Preset"), LOCTEXT("ResetTip", "Restore the preset defaults (the project presets, or the plugin standard presets)."), [this]() { for (URetroRenderComponent* C : LiveComponents()) C->ResetCurrentPreset(); PullLook(); })]
+			+ SWrapBox::Slot()[ActionButton(LOCTEXT("Save", "Save to Project Presets"), LOCTEXT("SaveTip", "Write these values into this project's preset asset. The plugin's standard presets are never modified."), [this]() { SaveToPresetAsset(); })]
 			+ SWrapBox::Slot()[ActionButton(LOCTEXT("ScanLevel", "Scan Level Materials"),
 				LOCTEXT("ScanLevelTip", "List the open level's materials and whether they have the retro geometry patch (no changes)."),
 				[this]() { LevelReport = RetroLevelMaterials::RunLevelScan(true); })]
 			+ SWrapBox::Slot()[ActionButton(LOCTEXT("PatchLevel", "Patch Level Materials"),
-				LOCTEXT("PatchLevelTip", "Add vertex snapping to the open level's unpatched project materials (backed up first; revert with PatchRetroMaterials.py -RetroUnpatch)."),
+				LOCTEXT("PatchLevelTip", "Add vertex snapping to the open level's unpatched project materials. A preview is shown first; files are backed up and the graph is restored if compiling or saving fails."),
 				[this]()
 				{
 					const FString Preview = RetroLevelMaterials::RunLevelScan(true);
 					if (FMessageDialog::Open(EAppMsgType::YesNo, FText::FromString(Preview + TEXT("\nPatch the materials marked [patch] / [reparent]?"))) == EAppReturnType::Yes)
 					{
 						LevelReport = RetroLevelMaterials::RunLevelScan(false);
+					}
+				})]
+			+ SWrapBox::Slot()[ActionButton(LOCTEXT("Unpatch", "Remove Patches"),
+				LOCTEXT("UnpatchTip", "Remove every RetroRender node from the patched project materials and give reparented material instances their original parent back. A preview is shown first."),
+				[this]()
+				{
+					const FString Preview = RetroLevelMaterials::RunUnpatch(true);
+					if (FMessageDialog::Open(EAppMsgType::YesNo, FText::FromString(Preview + TEXT("\nRemove the patches listed above?"))) == EAppReturnType::Yes)
+					{
+						LevelReport = RetroLevelMaterials::RunUnpatch(false);
 					}
 				})]
 			+ SWrapBox::Slot()[ActionButton(LOCTEXT("Off", "Original (OFF)"), LOCTEXT("OffTip", "Disable every retro effect; pipeline CVars and clouds are restored."), [this]() { bCRTOverlay = false; SelectPreset(ERetroRenderPreset::OFF); PushLook(); })]

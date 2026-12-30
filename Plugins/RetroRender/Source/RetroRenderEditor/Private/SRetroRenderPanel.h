@@ -21,6 +21,8 @@ public:
 	void SetActiveTab(int32 Index);
 	/** テスト用の入口。ボタンを押したときと同じ処理を通る。 */
 	void TestSelectPreset(ERetroRenderPreset P) { SelectPreset(P); }
+	/** 値をプロジェクトのプリセットAsset（無ければ作る）へ保存し、Project Settingsに登録する。Plugin標準のAssetには書かない。 */
+	static bool SaveProjectPreset(URetroRenderComponent& Component, ERetroRenderPreset Preset, const FRetroRenderParameters& Values, const FString& TargetPath, FString& OutError);
 	void TestPreviewTextures(const TArray<class UTexture2D*>& Textures);
 
 private:

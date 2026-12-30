@@ -12,4 +12,6 @@ namespace RetroLevelMaterials
 	TArray<FString> FindUnpatched(UWorld* World);
 	/** このEditorで Scripts/PatchRetroMaterials.py -RetroLevelScan を実行し、読みやすい結果の要約を返す。Python Editor Script Pluginが必要。 */
 	FString RunLevelScan(bool bDryRun);
+	/** 組み込みを全て外す（PatchRetroMaterials.py -RetroUnpatch）。bPreviewなら予定だけを返す。 */
+	FString RunUnpatch(bool bPreview);
 }

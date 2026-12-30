@@ -16,6 +16,7 @@
 #include "UI/Common/BoarInputDisplayLibrary.h"
 #include "UI/Common/BoarUIInput.h"
 #include "UI/CRT/BoarCRTFeedbackLibrary.h"
+#include "UI/CRT/BoarCRTMenuEntry.h"
 #include "UI/Facility/BoarGadgetPortraitImage.h"
 
 #define LOCTEXT_NAMESPACE "BoarGadgetUnlockReveal"
@@ -69,6 +70,7 @@ UBoarGadgetUnlockRevealWidget::UBoarGadgetUnlockRevealWidget(const FObjectInitia
 	RoleFormat = LOCTEXT("RoleFormat", "{Role}ギア");
 	UnlockNote = LOCTEXT("UnlockNote", "装備・試用が可能になりました。");
 	ConfirmFormat = LOCTEXT("ConfirmFormat", "{Key}  確認");
+	SkipFormat = LOCTEXT("SkipFormat", "{Key}  スキップ");
 }
 
 float UBoarGadgetUnlockRevealWidget::BuildStart() const { return OpeningDuration; }
@@ -89,7 +91,6 @@ void UBoarGadgetUnlockRevealWidget::NativeConstruct()
 	auto Find = [this](const TCHAR* Name) { return WidgetTree->FindWidget(FName(Name)); };
 	Backdrop = Find(TEXT("Backdrop"));
 	Window = Find(TEXT("Window"));
-	WindowFrame = Cast<UImage>(Find(TEXT("Image_WindowFrame")));
 	Heading = Cast<UTextBlock>(Find(TEXT("Text_Heading")));
 	SubHeading = Cast<UTextBlock>(Find(TEXT("Text_SubHeading")));
 	Projector = Cast<UImage>(Find(TEXT("Image_Projector")));
@@ -104,7 +105,8 @@ void UBoarGadgetUnlockRevealWidget::NativeConstruct()
 	DescriptionText = Cast<UTextBlock>(Find(TEXT("Text_GadgetDescription")));
 	NoteText = Cast<UTextBlock>(Find(TEXT("Text_UnlockNote")));
 	ConfirmButton = Cast<UButton>(Find(TEXT("Button_Confirm")));
-	ConfirmText = Cast<UTextBlock>(Find(TEXT("Text_Confirm")));
+	ConfirmFrame = Cast<UBoarCRTMenuEntry>(Find(TEXT("ConfirmEntry")));
+	GuideText = Cast<UTextBlock>(Find(TEXT("Text_Guide")));
 
 	if (ConfirmButton)
 	{
@@ -166,15 +168,12 @@ void UBoarGadgetUnlockRevealWidget::ApplyStaticContent()
 	if (DescriptionText)
 		DescriptionText->SetText(GadgetDescription);
 	if (NoteText)
-	{
 		NoteText->SetText(UnlockNote);
-		NoteText->SetColorAndOpacity(FSlateColor(HologramColor));
-	}
 	if (SubHeading)
 		SubHeading->SetText(UnlockedSubHeading);
 	if (BuildProgress)
 		BuildProgress->SetFillColorAndOpacity(HologramColor);
-	RefreshConfirmLabel();
+	RefreshGuide();
 
 	// 紹介画像：解放タブと同じ共通Material。色・幅・強さはこの画面の設定で上書きする（このImage専用のInstance）。
 	if (Portrait)
@@ -193,12 +192,18 @@ void UBoarGadgetUnlockRevealWidget::ApplyStaticContent()
 	}
 }
 
-void UBoarGadgetUnlockRevealWidget::RefreshConfirmLabel()
+void UBoarGadgetUnlockRevealWidget::ShowConfirm(bool bShown, bool bClickable)
 {
-	if (!ConfirmText)
+	SetRevealShown(ConfirmFrame ? static_cast<UWidget*>(ConfirmFrame) : ConfirmButton.Get(), bShown, bClickable);
+}
+
+void UBoarGadgetUnlockRevealWidget::RefreshGuide()
+{
+	if (!GuideText)
 		return;
 	const FText Key = UBoarInputDisplayLibrary::GetKeyLabel(bGamepadLabels ? EKeys::Gamepad_FaceButton_Right : EKeys::Enter);
-	ConfirmText->SetText(FText::FormatNamed(ConfirmFormat, TEXT("Key"), Key));
+	const FText& Format = Phase < EBoarUnlockRevealPhase::AwaitConfirm ? SkipFormat : ConfirmFormat;
+	GuideText->SetText(FText::FormatNamed(Format, TEXT("Key"), Key));
 }
 
 void UBoarGadgetUnlockRevealWidget::NativeTick(const FGeometry& Geometry, float DeltaTime)
@@ -248,6 +253,11 @@ void UBoarGadgetUnlockRevealWidget::EnterPhase(EBoarUnlockRevealPhase NewPhase)
 	Phase = NewPhase;
 	switch (NewPhase)
 	{
+	case EBoarUnlockRevealPhase::Opening:
+		if (ConfirmFrame)
+			ConfirmFrame->SetSelected(false, false);
+		RefreshGuide();
+		break;
 	case EBoarUnlockRevealPhase::HologramBuild:
 		if (!bSkipping && HologramBuildSound && !BuildSoundComponent)
 			if (auto* Audio = GetGameInstance() ? GetGameInstance()->GetSubsystem<UBoarAudioManagerSubsystem>() : nullptr)
@@ -260,7 +270,11 @@ void UBoarGadgetUnlockRevealWidget::EnterPhase(EBoarUnlockRevealPhase NewPhase)
 		break;
 	case EBoarUnlockRevealPhase::AwaitConfirm:
 		StopBuildSound();
-		SetRevealShown(ConfirmButton, true, true);
+		ShowConfirm(true, true);
+		// 決定の対象はこのボタンだけなので、ラボの一覧で選んでいる項目と同じ見た目にする。
+		if (ConfirmFrame)
+			ConfirmFrame->SetSelected(true);
+		RefreshGuide();
 		break;
 	default:
 		break;
@@ -306,7 +320,7 @@ void UBoarGadgetUnlockRevealWidget::Confirm()
 	Phase = EBoarUnlockRevealPhase::Closing;
 	CloseElapsed = 0.f;
 	PendingConfirmKey = FKey();
-	SetRevealShown(ConfirmButton, true, false);
+	ShowConfirm(true, false);
 	if (CloseDuration <= 0.f)
 		FinishClose();
 }
@@ -335,7 +349,7 @@ FReply UBoarGadgetUnlockRevealWidget::NativeOnPreviewKeyDown(const FGeometry& Ge
 	if (Key.IsGamepadKey() != bGamepadLabels)
 	{
 		bGamepadLabels = Key.IsGamepadKey();
-		RefreshConfirmLabel();
+		RefreshGuide();
 	}
 
 	// 表示中のキーはすべてここで止める（背後のタブ切替・装備・解放・戻るへ流さない）。押しっぱなしの繰り返しは使わない。
@@ -375,7 +389,7 @@ FReply UBoarGadgetUnlockRevealWidget::NativeOnMouseMove(const FGeometry& Geometr
 	if (bGamepadLabels && !MouseEvent.GetCursorDelta().IsNearlyZero())
 	{
 		bGamepadLabels = false;
-		RefreshConfirmLabel();
+		RefreshGuide();
 	}
 	return Super::NativeOnMouseMove(Geometry, MouseEvent);
 }
@@ -406,15 +420,11 @@ void UBoarGadgetUnlockRevealWidget::ApplyVisuals()
 		Window->SetRenderScale(FVector2D(Scale, Scale));
 	}
 
-	// ウィンドウ枠：形成中はシアン、成功でシアン→黄色。
-	const float FrameAccent = RevealEaseOut(Progress(E, SuccessStart(), SuccessDuration * 0.5f));
-	Tint(WindowFrame, FMath::Lerp(HologramColor, AccentColor, FrameAccent));
-
-	// 見出し：認証中 → GADGET UNLOCKED（成功の瞬間に切り替え、色も黄色へ）。
+	// 見出し：認証中 → GADGET UNLOCKED（成功の瞬間に切り替え、色もアクセントへ）。
 	if (Heading)
 	{
 		Heading->SetText(bSucceeded ? UnlockedHeading : AuthenticatingHeading);
-		Heading->SetColorAndOpacity(FSlateColor(bSucceeded ? AccentColor : HologramColor));
+		Heading->SetColorAndOpacity(FSlateColor(bSucceeded ? AccentColor : HeadingColor));
 		// 認証中は控えめに明滅させる（長い点滅にしない）。
 		const float Blink = bSucceeded ? 1.f : FMath::Lerp(0.65f, 1.f, 0.5f + 0.5f * FMath::Cos(E * 7.f));
 		Heading->SetRenderOpacity(Blink);
@@ -443,7 +453,7 @@ void UBoarGadgetUnlockRevealWidget::ApplyVisuals()
 		BuildProgress->SetRenderOpacity(1.f - Mat);
 	}
 
-	// 紹介画像：下から形成 → 上からカラーへ → 成功の瞬間だけ輪郭を黄色く → 左へ寄せる。
+	// 紹介画像：下から形成 → 上からカラーへ → 成功の瞬間だけ輪郭を黄色く → 紹介の位置と大きさへ。
 	if (Portrait)
 	{
 		Portrait->SetPortraitBlend(1.f, E >= MaterializeStart() ? 1.f : 0.f, Mat, Build);
@@ -482,15 +492,14 @@ void UBoarGadgetUnlockRevealWidget::ApplyVisuals()
 		}
 	}
 
-	// 名前・説明・確認ボタン：画像の移動と同時に右から出す。
+	// 名前・説明・確認ボタン：画像の拡大と同時に右から出す。
 	if (InfoPanel)
 	{
 		SetRevealShown(InfoPanel, E >= IntroduceStart());
 		InfoPanel->SetRenderOpacity(Info);
 		InfoPanel->SetRenderTranslation(FVector2D(FMath::Lerp(40.f, 0.f, Info), 0.f));
 	}
-	if (ConfirmButton)
-		SetRevealShown(ConfirmButton, E >= IntroduceStart(), Phase == EBoarUnlockRevealPhase::AwaitConfirm);
+	ShowConfirm(E >= IntroduceStart(), Phase == EBoarUnlockRevealPhase::AwaitConfirm);
 }
 
 #undef LOCTEXT_NAMESPACE

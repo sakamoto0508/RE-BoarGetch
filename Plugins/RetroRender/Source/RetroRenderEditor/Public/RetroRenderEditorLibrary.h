@@ -29,6 +29,21 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category="Retro Render|Materials")
 	static int32 RemoveRetroExpressions(UObject* MaterialOrFunction, const TArray<UMaterialExpression*>& Expressions);
+	/**
+	 * Materialのグラフの接続を、1行1件の文字列に書き出す（ノード名・クラス、全ての入力ピン、Materialの各プロパティ、TextureのMipの取り方）。
+	 * 隠れているピンや成分マスクも含むので、文字列が同じならグラフの接続は同じ。組み込みの前後の比較と、失敗したときの復元に使う。
+	 */
+	UFUNCTION(BlueprintCallable, Category="Retro Render|Materials")
+	static FString SnapshotMaterialGraph(UMaterial* Material);
+	/** SnapshotMaterialGraphの状態へ接続を戻し、後から増えたノードを取り除く。元のノードが無くなっていたら何もせずfalse。 */
+	UFUNCTION(BlueprintCallable, Category="Retro Render|Materials")
+	static bool RestoreMaterialGraph(UMaterial* Material, const FString& Snapshot);
+	/**
+	 * Materialのシェーダーのコンパイルを待ち、エラーを返す。bCheckedがfalseのときは、描画できない実行方法
+	 * （-NullRHIなど）のためシェーダーを確かめていない（グラフの変換エラーだけを返す）。
+	 */
+	UFUNCTION(BlueprintCallable, Category="Retro Render|Materials")
+	static TArray<FString> GetMaterialCompileErrors(UMaterial* Material, bool& bChecked);
 	/** 指定したWorldでのMPCのスカラーの今の値（MPCまたはパラメータが無ければNaN）。 */
 	UFUNCTION(BlueprintCallable, Category="Retro Render|Verification", meta=(WorldContext="WorldContext"))
 	static float GetCollectionScalar(UObject* WorldContext, class UMaterialParameterCollection* Collection, FName Name);
